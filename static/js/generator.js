@@ -27,7 +27,10 @@
     // Outside / inside board finish (independent colours) + surface gloss (0 matte .. 1 gloss)
     finish: { outer: '#ba8c62', outerKey: 'kraft', inner: '#ba8c62', innerKey: 'kraft', gloss: 0 },
     // Panel-by-panel design: mode 'panel' (Panel Editor) or 'full' (Full Sheet artwork)
-    design: { mode: 'panel', editSide: 'outer', selectedFace: null, panels: {} }
+    design: { mode: 'panel', editSide: 'outer', selectedFace: null, panels: {} },
+    // Print PDF options (gated $7 export) + free tile-count plan + 3D share link state
+    print: { mode: 'dieline', sheet: 'single', sharedView: false },
+    plan: null
   };
   if (PAGE.pre.t != null && PAGE.pre.t !== '') {
     var preT = parseFloat(PAGE.pre.t);
@@ -70,7 +73,9 @@
     ppLogoName: $('ppLogoName'), ppLogoScale: $('ppLogoScale'), ppLogoScaleVal: $('ppLogoScaleVal'),
     ppLogoX: $('ppLogoX'), ppLogoXVal: $('ppLogoXVal'), ppLogoY: $('ppLogoY'), ppLogoYVal: $('ppLogoYVal'),
     ppLogoRot: $('ppLogoRot'), ppLogoRotVal: $('ppLogoRotVal'),
-    ppLogoReset: $('ppLogoReset'), ppLogoRemove: $('ppLogoRemove'), ppResetPanel: $('ppResetPanel')
+    ppLogoReset: $('ppLogoReset'), ppLogoRemove: $('ppLogoRemove'), ppResetPanel: $('ppResetPanel'),
+    printModeSeg: $('printModeSeg'), printSheetSeg: $('printSheetSeg'), printPlanBadge: $('printPlanBadge'),
+    btnShare3d: $('btnShare3d'), share3dBtn: $('share3dBtn')
   };
 
   var doc = null, seq = 0, timer = null;
@@ -203,6 +208,7 @@
     }
     render2D(doc);
     renderStats(doc);
+    fetchPrintPlan();
     // Refresh the panel editor for this structure/size
     var defs = panelsFor(doc);
     if (!state.design.selectedFace || !defs.some(function (x) { return x.faceId === state.design.selectedFace; })) {
@@ -477,6 +483,26 @@
     return defs.length ? defs[0].faceId : null;
   }
 
+  // Rotation-only placement of a panel's design frame on the flat sheet (never mirrored).
+  // Shared by the 2D panel texture, the 3D texture and the 1:1 artwork PDF export.
+  function panelPlacement(def, side) {
+    var basis = basisFor(def, side);
+    var M = basis.M;
+    var detM = M[0] * M[3] - M[1] * M[2];
+    var cands = detM < 0
+      ? [[M[0], M[2], -M[1], -M[3]], [-M[0], -M[2], M[1], M[3]]]
+      : [[M[0], M[2], M[1], M[3]], [-M[0], -M[2], -M[1], -M[3]]];
+    var pick = cands[0];
+    for (var ci = 0; ci < cands.length; ci++) {
+      var ca = cands[ci];
+      if (ca[3] > 1e-6 || (Math.abs(ca[3]) <= 1e-6 && ca[0] > 0)) { pick = ca; break; }
+    }
+    var a = pick[0], b = pick[1], c = pick[2], d = pick[3];
+    var tx = basis.ref[0] + a * basis.u0 + c * basis.v0;
+    var ty = basis.ref[1] + b * basis.u0 + d * basis.v0;
+    return { a: a, b: b, c: c, d: d, tx: tx, ty: ty, dw: basis.dw, dh: basis.dh };
+  }
+
   function panelDisplayName(def, side) {
     if (!def) return '';
     if (side === 'outer') return def.name;
@@ -602,20 +628,8 @@
         // Place the design texture through the panel basis. The dieline schematic never shows
         // mirrored lettering and prefers upright text: of the rotation-only placements that fit
         // the panel box, pick the one where the design's "down" points down the sheet.
-        var M = basis.M;
-        var detM = M[0] * M[3] - M[1] * M[2];
-        var cands = detM < 0
-          ? [[M[0], M[2], -M[1], -M[3]], [-M[0], -M[2], M[1], M[3]]]
-          : [[M[0], M[2], M[1], M[3]], [-M[0], -M[2], -M[1], -M[3]]];
-        var pick = cands[0];
-        for (var ci = 0; ci < cands.length; ci++) {
-          var ca = cands[ci];
-          if (ca[3] > 1e-6 || (Math.abs(ca[3]) <= 1e-6 && ca[0] > 0)) { pick = ca; break; }
-        }
-        var a = pick[0], b = pick[1], c = pick[2], d = pick[3];
-        var tx = basis.ref[0] + a * basis.u0 + c * basis.v0;
-        var ty = basis.ref[1] + b * basis.u0 + d * basis.v0;
-        var mat = [a, b, c, d, tx, ty].map(function (v) { return (+v.toFixed(5)); }).join(' ');
+        var pl = panelPlacement(def, side);
+        var mat = [pl.a, pl.b, pl.c, pl.d, pl.tx, pl.ty].map(function (v) { return (+v.toFixed(5)); }).join(' ');
         var wrap = svgEl('g', { 'clip-path': 'url(#' + cid + ')', 'pointer-events': 'none', 'data-panel-wrap': def.faceId });
         var ig = svgEl('g', { transform: 'matrix(' + mat + ')' });
         var im = svgEl('image', {
@@ -1082,8 +1096,28 @@
 
   // ------------------------------------------------------------------ exports
 
+  function _fnameFromResp(r, fmt) {
+    var cd = r.headers.get('Content-Disposition') || '';
+    var m = /filename="([^"]+)"/.exec(cd);
+    return m ? m[1] : ('parceldie-' + state.slug + '.' + fmt);
+  }
+
+  function _downloadBlob(blob, fname, passHdr, note) {
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = fname;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+    if (window.PD) {
+      window.PD.toast('Downloaded ' + fname + (note || '') + (passHdr === 'credit_spent' ? ' · 1 credit used' : ''));
+      window.PD.refreshPass();
+    }
+  }
+
   function exportFile(fmt, isRetry) {
     if (!doc) return;
+    if (fmt === 'pdf') { exportPrintPdf(isRetry); return; }
     var url = '/api/export/' + state.slug + '/' + fmt + '?' + qs();
     fetch(url, { credentials: 'same-origin' })
       .then(function (r) {
@@ -1101,24 +1135,350 @@
             if (window.PD) window.PD.toast(j.message || 'Export failed.', true);
           });
         }
-        var cd = r.headers.get('Content-Disposition') || '';
-        var m = /filename="([^"]+)"/.exec(cd);
-        var fname = m ? m[1] : ('parceldie-' + state.slug + '.' + fmt);
+        var fname = _fnameFromResp(r, fmt);
         var passHdr = r.headers.get('X-ParcelDie-Pass');
-        return r.blob().then(function (blob) {
-          var a = document.createElement('a');
-          a.href = URL.createObjectURL(blob);
-          a.download = fname;
-          document.body.appendChild(a);
-          a.click();
-          setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
-          if (window.PD) {
-            window.PD.toast('Downloaded ' + fname + (passHdr === 'credit_spent' ? ' · 1 credit used' : ''));
-            window.PD.refreshPass();
-          }
-        });
+        return r.blob().then(function (blob) { _downloadBlob(blob, fname, passHdr); });
       })
       .catch(function () { if (window.PD) window.PD.toast('Network error during export.', true); });
+  }
+
+  // Print PDF: POSTs the Panel Editor design (artwork mode) so the server can render the
+  // 1:1 artwork + dieline proof or the tiled A4 / Letter pages. Paywall (402) is identical.
+  function exportPrintPdf(isRetry, override) {
+    if (!doc) return;
+    var o = override || state.print;
+    var mode = o.mode === 'artwork' ? 'artwork' : 'dieline';
+    var sheet = (o.sheet === 'a4' || o.sheet === 'letter') ? o.sheet : 'single';
+    var payload = { mode: mode, sheet: sheet, design: mode === 'artwork' ? buildDesignPayload() : null };
+    var url = '/api/export/' + state.slug + '/pdf?' + qs();
+    fetch(url, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    })
+      .then(function (r) {
+        if (r.status === 402 || r.status === 403) {
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            if (!isRetry && window.PD) {
+              window.PD.openDialog(null, { onSuccess: function () { exportPrintPdf(true, o); } });
+            } else if (window.PD) {
+              window.PD.toast(j.message || 'A pass is required.', true);
+            }
+          });
+        }
+        if (!r.ok) {
+          return r.json().catch(function () { return {}; }).then(function (j) {
+            if (window.PD) window.PD.toast(j.message || 'Print PDF export failed.', true);
+          });
+        }
+        var fname = _fnameFromResp(r, 'pdf');
+        var passHdr = r.headers.get('X-ParcelDie-Pass');
+        var note = '';
+        if (mode === 'artwork') {
+          var pn = parseInt(r.headers.get('X-ParcelDie-Artwork-Panels') || '0', 10) || 0;
+          var ln = parseInt(r.headers.get('X-ParcelDie-Artwork-Logos') || '0', 10) || 0;
+          note = ' · artwork (' + pn + ' panel' + (pn === 1 ? '' : 's') + (ln ? ', ' + ln + ' logo' + (ln === 1 ? '' : 's') : '') + ')';
+        }
+        return r.blob().then(function (blob) { _downloadBlob(blob, fname, passHdr, note); });
+      })
+      .catch(function () { if (window.PD) window.PD.toast('Network error during export.', true); });
+  }
+
+  // ------------------------------------------------------------------ free tile-count plan
+
+  var planTimer = null;
+  function fetchPrintPlan() {
+    clearTimeout(planTimer);
+    planTimer = setTimeout(function () {
+      if (!doc) return;
+      fetch('/api/print-plan/' + state.slug + '?' + qs(), { credentials: 'same-origin' })
+        .then(function (r) { return r.ok ? r.json() : null; })
+        .then(function (j) { if (j && j.ok) { state.plan = j; updatePrintPlanBadge(); } })
+        .catch(function () { /* badge keeps its last value */ });
+    }, 140);
+  }
+
+  function _tileText(tp) {
+    return tp.cols + '×' + tp.rows + ' = ' + tp.pages + ' ' + tp.name + ' page' + (tp.pages === 1 ? '' : 's');
+  }
+
+  function updatePrintPlanBadge() {
+    var el = els.printPlanBadge;
+    if (!el) return;
+    var p = state.plan;
+    if (!p) { el.textContent = 'Free preview: tile count loads with the dieline.'; return; }
+    var a4 = p.tiles.a4, lt = p.tiles.letter, sel = state.print.sheet || 'single';
+    var over = (sel === 'a4' && a4.pages > p.max_pages) || (sel === 'letter' && lt.pages > p.max_pages);
+    var html = 'Free preview · A4 tile: <b>' + _tileText(a4) + '</b> · US Letter tile: <b>' + _tileText(lt) + '</b> · ' + p.overlap_mm + ' mm overlap · 50 mm ruler';
+    if (sel === 'a4') html += ' · selected: <b>' + a4.pages + ' A4 pages (' + a4.cols + '×' + a4.rows + ', ' + a4.orientation + ')</b>';
+    if (sel === 'letter') html += ' · selected: <b>' + lt.pages + ' US Letter pages (' + lt.cols + '×' + lt.rows + ', ' + lt.orientation + ')</b>';
+    if (over) html += ' · over the ' + p.max_pages + '-page tile limit — use the 1:1 single sheet';
+    el.innerHTML = html;
+    el.classList.toggle('is-over', !!over);
+  }
+
+  // ------------------------------------------------------------------ artwork design payload (PDF export)
+
+  // Rasterise a Panel Editor logo (PNG / JPEG / WebP / SVG) to a clean, bounded PNG (or JPEG) data URL.
+  function rasterizeLogo(p) {
+    if (!p || !p.img) return null;
+    if (p._logoData && p._logoData.tok === p.imgTok && p._logoData.src === p.url) return p._logoData.data;
+    var img = p.img;
+    var iw = img.naturalWidth || img.width || 300, ih = img.naturalHeight || img.height || 300;
+    if (!(iw > 0) || !(ih > 0)) { iw = 300; ih = 300; }
+    var side = function (maxPx) {
+      var k = Math.min(1, maxPx / Math.max(iw, ih));
+      return [Math.max(1, Math.round(iw * k)), Math.max(1, Math.round(ih * k))];
+    };
+    function draw(maxPx) {
+      var wh = side(maxPx);
+      var cv = document.createElement('canvas');
+      cv.width = wh[0]; cv.height = wh[1];
+      var ctx = cv.getContext('2d');
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(img, 0, 0, wh[0], wh[1]);
+      return cv;
+    }
+    var data = null;
+    try {
+      var cv = draw(800);
+      data = cv.toDataURL('image/png');
+      if (data.length > 500000) data = cv.toDataURL('image/jpeg', 0.86);
+      if (data.length > 1700000) data = draw(520).toDataURL('image/jpeg', 0.82);
+    } catch (e) { data = null; }
+    p._logoData = { tok: p.imgTok, src: p.url, data: data };
+    return data;
+  }
+
+  function panelExportItem(p, def, side) {
+    if (!p) return null;
+    var hasContent = p.bg || (p.text1 && p.text1.trim()) || (p.text2 && p.text2.trim()) || p.img;
+    if (!hasContent) return null;
+    var pl = panelPlacement(def, side);
+    var item = {
+      bg: p.bg || null,
+      text1: (p.text1 || '').slice(0, 40), text2: (p.text2 || '').slice(0, 40),
+      textColor: p.textColor || '#1b2a33', size: p.size || 16, bold: !!p.bold, align: p.align || 'center',
+      frame: { m: [pl.a, pl.b, pl.c, pl.d], tx: pl.tx, ty: pl.ty, dw: pl.dw, dh: pl.dh }
+    };
+    if (p.img) {
+      var logo = rasterizeLogo(p);
+      if (logo) {
+        item.logo = logo; item.logoScale = p.scale || 100; item.logoX = p.ox || 0; item.logoY = p.oy || 0; item.logoRot = p.rot || 0;
+      }
+    }
+    return item;
+  }
+
+  function buildDesignPayload() {
+    var panels = {};
+    if (doc) {
+      panelsFor(doc).forEach(function (def) {
+        var f = state.design.panels[def.faceId];
+        if (!f) return;
+        ['outer', 'inner'].forEach(function (side) {
+          var item = panelExportItem(f[side], def, side);
+          if (!item) return;
+          panels[def.faceId] = panels[def.faceId] || {};
+          panels[def.faceId][side] = item;
+        });
+      });
+    }
+    return {
+      v: 1,
+      finish: { outer: state.finish.outer, inner: state.finish.inner, gloss: state.finish.gloss ? 1 : 0 },
+      panels: panels
+    };
+  }
+
+  // ------------------------------------------------------------------ 3D share link (#cfg=...)
+
+  function utf8ToB64url(s) {
+    var bytes = new TextEncoder().encode(s);
+    var bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64urlToUtf8(s) {
+    s = String(s || '').replace(/-/g, '+').replace(/_/g, '/');
+    while (s.length % 4) s += '=';
+    var bin = atob(s);
+    var bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function hexOk(v) { return typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v); }
+  function numOk(v) { return typeof v === 'number' && isFinite(v); }
+  function keyForColor(color) {
+    var c = String(color || '').toLowerCase();
+    if (c === '#ba8c62') return 'kraft';
+    if (c === '#f3efe4') return 'white';
+    if (c === '#2f353b') return 'black';
+    return 'custom';
+  }
+
+  // Compact, URL-safe snapshot: size, board, options, finish colours, gloss and per-panel
+  // background colour + text. Uploaded logo images are never put in a link (size / privacy).
+  function buildSharePayload() {
+    var cfg = {
+      v: 1, vw: '3d',
+      L: state.L, W: state.W, H: state.H, u: state.units, m: state.mode,
+      b: state.board, bl: state.bleed,
+      f: { o: state.finish.outer, i: state.finish.inner, g: state.finish.gloss ? 1 : 0 },
+      o: {}, p: {}
+    };
+    if (state.board === 'custom') cfg.t = state.t != null ? state.t : currentThickness();
+    OPT_KEYS.forEach(function (k) {
+      var v = state.options[k];
+      var def = OPT_SPEC[k] && OPT_SPEC[k].default;
+      if (v != null && v !== def) cfg.o[k] = v;
+    });
+    if (doc) {
+      panelsFor(doc).forEach(function (def) {
+        var f = state.design.panels[def.faceId];
+        if (!f) return;
+        var entry = {};
+        ['outer', 'inner'].forEach(function (side) {
+          var p = f[side];
+          if (!p) return;
+          var hasContent = p.bg || (p.text1 && p.text1.trim()) || (p.text2 && p.text2.trim());
+          if (!hasContent) return;
+          var o = { b: p.bg || null, a: (p.text1 || '').slice(0, 40), c: (p.text2 || '').slice(0, 40) };
+          if (p.textColor && String(p.textColor).toLowerCase() !== '#1b2a33') o.k = p.textColor;
+          if (p.size && Number(p.size) !== 16) o.s = Number(p.size);
+          if (p.bold === false) o.w = 0;
+          if (p.align && p.align !== 'center') o.l = p.align;
+          if (p.img) o.ni = 1;
+          entry[side === 'outer' ? 'o' : 'i'] = o;
+        });
+        if (entry.o || entry.i) cfg.p[def.faceId] = entry;
+      });
+    }
+    return cfg;
+  }
+
+  function shareUrl() {
+    return window.location.origin + '/dieline/' + state.slug + '?' + qs() + '#cfg=' + utf8ToB64url(JSON.stringify(buildSharePayload()));
+  }
+
+  function sanitizeSharedPanel(o) {
+    if (!o || typeof o !== 'object') return null;
+    var p = newPanelState();
+    var clean = function (s) { return String(s).replace(/[\u0000-\u001f\u007f]/g, '').slice(0, 40); };
+    if (hexOk(o.b)) p.bg = o.b.toLowerCase();
+    if (typeof o.a === 'string') p.text1 = clean(o.a);
+    if (typeof o.c === 'string') p.text2 = clean(o.c);
+    if (hexOk(o.k)) p.textColor = o.k.toLowerCase();
+    if (numOk(o.s)) p.size = Math.max(6, Math.min(36, o.s));
+    if (o.w === 0) p.bold = false;
+    if (o.l === 'left' || o.l === 'right' || o.l === 'center') p.align = o.l;
+    return p;
+  }
+
+  function applyShareConfig(cfg) {
+    if (!cfg || typeof cfg !== 'object') return false;
+    var boards = {};
+    (PAGE.boards || []).forEach(function (b) { boards[b.key] = b; });
+    var changed = false;
+    if (numOk(cfg.L) && numOk(cfg.W) && numOk(cfg.H) && cfg.L > 0 && cfg.W > 0 && cfg.H > 0 && cfg.L <= 100000 && cfg.W <= 100000 && cfg.H <= 100000) {
+      state.L = cfg.L; state.W = cfg.W; state.H = cfg.H; changed = true;
+    }
+    if (cfg.u === 'mm' || cfg.u === 'cm' || cfg.u === 'in') { state.units = cfg.u; changed = true; }
+    if (cfg.m === 'inner' || cfg.m === 'outer') { state.mode = cfg.m; changed = true; }
+    if (numOk(cfg.bl) && cfg.bl >= 0 && cfg.bl <= 20) { state.bleed = cfg.bl; changed = true; }
+    if (cfg.b === 'custom') {
+      if (numOk(cfg.t) && cfg.t >= 0.1 && cfg.t <= 12) { state.board = 'custom'; state.t = cfg.t; changed = true; }
+    } else if (typeof cfg.b === 'string' && boards[cfg.b]) {
+      state.board = cfg.b; state.t = null; changed = true;
+    }
+    if (cfg.o && typeof cfg.o === 'object') {
+      OPT_KEYS.forEach(function (k) {
+        var v = cfg.o[k];
+        if (typeof v === 'string' && optValid(k, v)) { state.options[k] = v; changed = true; }
+      });
+    }
+    var f = (cfg.f && typeof cfg.f === 'object') ? cfg.f : {};
+    if (hexOk(f.o)) { state.finish.outer = f.o.toLowerCase(); state.finish.outerKey = keyForColor(state.finish.outer); changed = true; }
+    if (hexOk(f.i)) { state.finish.inner = f.i.toLowerCase(); state.finish.innerKey = keyForColor(state.finish.inner); changed = true; }
+    if (f.g === 1 || f.g === 0) { state.finish.gloss = f.g; changed = true; }
+    if (cfg.p && typeof cfg.p === 'object') {
+      var n = 0;
+      Object.keys(cfg.p).slice(0, 60).forEach(function (fid) {
+        if (!/^[a-z0-9_]{1,32}$/i.test(fid)) return;
+        var e = cfg.p[fid];
+        if (!e || typeof e !== 'object') return;
+        var o = sanitizeSharedPanel(e.o), i = sanitizeSharedPanel(e.i);
+        if (!o && !i) return;
+        state.design.panels[fid] = state.design.panels[fid] || {};
+        if (o) state.design.panels[fid].outer = o;
+        if (i) state.design.panels[fid].inner = i;
+        n++;
+      });
+      if (n) changed = true;
+    }
+    return changed;
+  }
+
+  // Read #cfg=... from the URL. Any damage falls back to the default box — never throws.
+  function applyShareFromHash() {
+    var h = '';
+    try { h = String(window.location.hash || ''); } catch (e) { return false; }
+    if (h.indexOf('#cfg=') !== 0) return false;
+    var raw = h.slice(5);
+    var bad = function () {
+      if (window.PD) window.PD.toast('This share link is damaged — showing the default box instead.', true);
+      return false;
+    };
+    if (!raw || raw.length > 12000) return bad();
+    var cfg = null;
+    try {
+      cfg = JSON.parse(b64urlToUtf8(decodeURIComponent(raw)));
+    } catch (e) { return bad(); }
+    if (!cfg || typeof cfg !== 'object' || cfg.v !== 1) return bad();
+    var ok = false;
+    try { ok = applyShareConfig(cfg); } catch (e) { ok = false; }
+    if (!ok) return bad();
+    state.print.sharedView = true;
+    return true;
+  }
+
+  function legacyCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.top = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove();
+      return ok;
+    } catch (e) { return false; }
+  }
+
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () { return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+
+  function copyShareLink() {
+    if (!doc) return;
+    var url = null;
+    try { url = shareUrl(); } catch (e) { url = null; }
+    if (!url) { if (window.PD) window.PD.toast('Could not build the share link.', true); return; }
+    window.PD_SHARE_URL = url;   // exposed for tests / manual copy fallback
+    copyText(url).then(function (ok) {
+      if (window.PD) {
+        if (ok) window.PD.toast('3D share link copied — opens this box in 3D, same colours & text, no login. (Logos stay private.)');
+        else window.PD.toast('Share link: ' + url);
+      }
+    });
   }
 
   function downloadPreviewPng() {
@@ -1281,6 +1641,70 @@
     if (els.zoomOut) els.zoomOut.addEventListener('click', function () { foldView.zoomBy(1 / 1.18); });
   }
 
+  // ------------------------------------------------------------------ print options + share binding
+
+  function bindPrintOptions() {
+    if (els.printModeSeg) {
+      els.printModeSeg.querySelectorAll('.seg-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+          state.print.mode = b.dataset.printmode === 'artwork' ? 'artwork' : 'dieline';
+          els.printModeSeg.querySelectorAll('.seg-btn').forEach(function (x) { x.classList.toggle('is-active', x === b); });
+          updatePrintPlanBadge();
+        });
+      });
+    }
+    if (els.printSheetSeg) {
+      els.printSheetSeg.querySelectorAll('.seg-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+          state.print.sheet = (b.dataset.sheet === 'a4' || b.dataset.sheet === 'letter') ? b.dataset.sheet : 'single';
+          els.printSheetSeg.querySelectorAll('.seg-btn').forEach(function (x) { x.classList.toggle('is-active', x === b); });
+          updatePrintPlanBadge();
+        });
+      });
+    }
+  }
+
+  function bindShare() {
+    if (els.btnShare3d) els.btnShare3d.addEventListener('click', copyShareLink);
+    if (els.share3dBtn) els.share3dBtn.addEventListener('click', copyShareLink);
+  }
+
+  // Push the current state back into the controls (after a #cfg= share link was applied).
+  function syncControlsFromState() {
+    document.querySelectorAll('.seg-btn[data-unit]').forEach(function (x) { x.classList.toggle('is-active', x.dataset.unit === state.units); });
+    document.querySelectorAll('.seg-btn[data-mode]').forEach(function (x) { x.classList.toggle('is-active', x.dataset.mode === state.mode); });
+    ['L', 'W', 'H'].forEach(function (k) { if (els[k]) els[k].value = state[k]; });
+    if (state.board === 'custom') {
+      els.board.value = 'custom';
+      els.customTWrap.hidden = false;
+      if (state.t != null) els.customT.value = state.t;
+    } else if (PAGE.boards.some(function (b) { return b.key === state.board; })) {
+      els.board.value = state.board;
+      els.customTWrap.hidden = true;
+    } else {
+      els.board.value = 'custom';
+      state.board = 'custom';
+      els.customTWrap.hidden = false;
+      if (state.t == null) state.t = parseFloat(els.customT.value) || 1.5;
+      els.customT.value = state.t;
+    }
+    if (els.bleed) els.bleed.value = String(state.bleed);
+    ['outer', 'inner'].forEach(function (side) {
+      var inp = side === 'outer' ? els.outerColor : els.innerColor;
+      if (inp) inp.value = state.finish[side];
+      markFinishRow(side === 'outer' ? els.outerFinishRow : els.innerFinishRow, state.finish[side + 'Key'], state.finish[side]);
+    });
+    if (els.glossSeg) {
+      els.glossSeg.querySelectorAll('.seg-btn').forEach(function (b) {
+        b.classList.toggle('is-active', (parseFloat(b.dataset.gloss) || 0) === (state.finish.gloss ? 1 : 0));
+      });
+    }
+    syncOptionInputs();
+    refreshLabels();
+    showHexFields();
+    updateThickLabel();
+  }
+
   // ------------------------------------------------------------------ events
 
   function switchView(v) {
@@ -1409,32 +1833,31 @@
   }
 
   function init() {
-    // reflect initial state in the controls
-    document.querySelectorAll('.seg-btn[data-unit]').forEach(function (x) { x.classList.toggle('is-active', x.dataset.unit === state.units); });
-    document.querySelectorAll('.seg-btn[data-mode]').forEach(function (x) { x.classList.toggle('is-active', x.dataset.mode === state.mode); });
-    if (state.board !== 'custom' && PAGE.boards.some(function (b) { return b.key === state.board; })) {
-      els.board.value = state.board;
-    } else {
-      els.board.value = 'custom';
-      state.board = 'custom';
-      els.customTWrap.hidden = false;
-      if (state.t == null) state.t = parseFloat(els.customT.value) || 1.5;
-      els.customT.value = state.t;
-    }
-    els.bleed.value = String(state.bleed);
-    refreshLabels();
-    showHexFields();
-    updateThickLabel();
+    // A #cfg=... 3D share link overrides the defaults before the first paint (damaged -> ignored).
+    var shared = applyShareFromHash();
+    // reflect state in the controls
+    syncControlsFromState();
     setupOptionsUI();
     bindOptions();
     bindPanelEditor();
     bindArtwork();
     bindCamera();
+    bindPrintOptions();
+    bindShare();
     updateArtwork();
     bind();
     // Sync the finish / design controls with the initial state
     applyFinish();
     setDesignMode(state.design.mode);
+    if (shared) {
+      // shared 3D link: rebuild from the shared geometry and open the 3D view directly
+      syncControlsFromState();
+      applyFinish();
+      fetchDoc();
+      switchView('3d');
+      if (window.PD) window.PD.toast('Opened a shared 3D design — same box, colours & text. Logo images are not included in links.');
+      return;
+    }
     // First paint comes from the document the server already embedded (no API round trip).
     if (PAGE.doc && PAGE.doc.sheet && PAGE.doc.layers) {
       doc = PAGE.doc;

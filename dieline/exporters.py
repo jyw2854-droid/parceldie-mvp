@@ -153,7 +153,12 @@ def _hex_rgb(hexstr):
     return tuple(int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
 
 
-def _pdf_draw_geometry(c, doc):
+def _pdf_draw_geometry(c, doc, labels=True):
+    """Draw the dieline layers (bleed, fold, perf, cut, annotations) at 1:1 in the sheet page frame.
+
+    labels=False keeps only the title + dimension arrows (used for the artwork proof so printed
+    panel text is never covered by the centred panel-name labels).
+    """
     x, y, pw, ph = _tx(doc)
     ph_pt = ph * RL_MM
 
@@ -233,6 +238,8 @@ def _pdf_draw_geometry(c, doc):
     c.setFillColorRGB(r, g, b)
     c.setStrokeColorRGB(r, g, b)
     for a in doc["layers"]["annotations"]:
+        if a["kind"] == "text" and not labels:
+            continue
         if a["kind"] == "title":
             c.setFont("Helvetica-Bold", 7.5)
             px, py = P(a["x"], a["y"])
@@ -268,7 +275,7 @@ def _pdf_draw_geometry(c, doc):
     c.restoreState()
 
 
-def _pdf_spec_page(c, doc):
+def _pdf_spec_page(c, doc, extra_rows=None, extra_note=None):
     """Page 2: dimensions & spec sheet (A4 portrait)."""
     A4W, A4H = 210 * RL_MM, 297 * RL_MM
     c.setPageSize((A4W, A4H))
@@ -295,19 +302,50 @@ def _pdf_spec_page(c, doc):
         ("Options", ", ".join("%s=%s" % (k, v) for k, v in (doc.get("options") or {}).items()) or "default"),
         ("Signature", doc["signature"]),
     ]
+    if extra_rows:
+        rows.extend(extra_rows)
     y = A4H - 44 * RL_MM
     c.setFont("Helvetica", 9.5)
+    from reportlab.pdfbase import pdfmetrics
     for k, v in rows:
+        # wrap long values (e.g. many structure options) so nothing runs off the A4 page
+        text = str(v)
+        lines = []
+        cur = ""
+        for word in text.split(" "):
+            cand = (cur + " " + word).strip()
+            try:
+                fits = pdfmetrics.stringWidth(cand, "Helvetica", 9.5) <= 121 * RL_MM
+            except Exception:
+                fits = len(cand) <= 84
+            if not fits and cur:
+                lines.append(cur)
+                cur = word
+            else:
+                cur = cand
+        if cur:
+            lines.append(cur)
+        if not lines:
+            lines = [""]
         c.setFont("Helvetica-Bold", 9.5)
         c.drawString(18 * RL_MM, y, k)
         c.setFont("Helvetica", 9.5)
-        c.drawString(70 * RL_MM, y, str(v))
+        for li, line in enumerate(lines):
+            c.drawString(70 * RL_MM, y - li * 4.6 * RL_MM, line)
+        y -= 4.6 * RL_MM * (len(lines) - 1)
         c.setStrokeColorRGB(0.85, 0.85, 0.82)
         c.setLineWidth(0.4)
         c.line(18 * RL_MM, y - 2.2 * RL_MM, 192 * RL_MM, y - 2.2 * RL_MM)
         y -= 7.0 * RL_MM
 
-    y -= 4 * RL_MM
+    if extra_note:
+        y -= 3.0 * RL_MM
+        c.setFont("Helvetica-Bold", 9.6)
+        c.setFillColorRGB(0.12, 0.16, 0.2)
+        c.drawString(18 * RL_MM, y, extra_note)
+        y -= 6.0 * RL_MM
+    else:
+        y -= 4 * RL_MM
     c.setFont("Helvetica-Bold", 11)
     c.drawString(18 * RL_MM, y, "Layers / line key")
     y -= 6.5 * RL_MM

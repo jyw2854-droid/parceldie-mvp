@@ -283,8 +283,8 @@
           <p class="ctrl-note">Full-sheet artwork wraps one flat image over the whole blank. Use Panel Editor above for per-panel colours, text and logos.</p>
         </div>
 
-        <p class="ctrl-note">Processed locally in your browser — your artwork never leaves your device.</p>
-        <p class="ctrl-note">Design preview is for visual verification in your browser; the paid $7 SVG / PDF / DXF download stays the clean engineering dieline.</p>
+        <p class="ctrl-note">Design is processed locally in your browser: your artwork never leaves your device for previews. Only when you export the artwork PDF is the final logo image (PNG/JPEG/WebP) sent once to render the PDF, then immediately discarded; nothing is stored.</p>
+        <p class="ctrl-note">The paid $7 print PDF can output either the clean dieline only, or your panel design (colours, text, logo) in true 1:1 mm with the cut / crease / perf layers on top — pick Dieline only or With artwork in the export bar below.</p>
       </div>
 
       <div class="ctrl-group">
@@ -342,6 +342,7 @@
             <button type="button" data-fold="50">Half 50%</button>
             <button type="button" data-fold="100" class="is-active">Closed 100%</button>
             <span class="fold-pct" id="foldPct">100%</span>
+            <button type="button" class="share-3d-btn" id="share3dBtn" title="Copy a link that opens this exact box, colours and text in 3D — no login needed">Copy 3D link</button>
           </div>
         </div>
         <p class="canvas-hint">Drag to spin · pinch or − / + to zoom · ⟳ Auto rotates 360°</p>
@@ -365,9 +366,29 @@
       </div>
       <div class="export-actions">
         <button type="button" class="btn btn-ghost" id="btnPreviewPng">Watermarked PNG · free</button>
+        <button type="button" class="btn btn-ghost" id="btnShare3d" title="Copy a link that opens this exact box, colours and text in 3D — no login needed">Copy 3D share link · free</button>
         <button type="button" class="btn btn-kraft" data-export="svg">SVG <small>$7 pass</small></button>
-        <button type="button" class="btn btn-kraft" data-export="pdf">PDF <small>$7 pass</small></button>
+        <button type="button" class="btn btn-kraft" data-export="pdf">Print PDF <small>$7 pass</small></button>
         <button type="button" class="btn btn-kraft" data-export="dxf">DXF <small>$7 pass</small></button>
+      </div>
+      <div class="print-options" id="printOptions">
+        <div class="print-opt">
+          <span class="ctrl-label">Print PDF mode</span>
+          <div class="seg" role="group" aria-label="Print PDF mode" id="printModeSeg">
+            <button type="button" class="seg-btn is-active" data-printmode="dieline">Dieline only</button>
+            <button type="button" class="seg-btn" data-printmode="artwork">With artwork · 1:1 proof</button>
+          </div>
+        </div>
+        <div class="print-opt">
+          <span class="ctrl-label">Sheet</span>
+          <div class="seg" role="group" aria-label="Print sheet size" id="printSheetSeg">
+            <button type="button" class="seg-btn is-active" data-sheet="single">1:1 Single sheet</button>
+            <button type="button" class="seg-btn" data-sheet="a4">Tiled A4</button>
+            <button type="button" class="seg-btn" data-sheet="letter">Tiled US Letter</button>
+          </div>
+        </div>
+        <p class="print-plan-badge" id="printPlanBadge" aria-live="polite">Free preview: working out the A4 / US Letter tile count…</p>
+        <p class="print-note" id="printNote">Every sheet prints at 100% with a 50 mm test ruler. Tiled pages carry a 10 mm overlap, Row / Col labels, cut frame lines and + registration marks.</p>
       </div>
     </div>
   </div>
@@ -409,8 +430,11 @@
             <tr><td>Interactive 3D fold preview</td><td>✓</td><td>✓</td></tr>
             <tr><td>Outside / inside finish + per-panel colours, text &amp; logos</td><td>✓</td><td>✓</td></tr>
             <tr><td>Save 3D mockup PNG (current view)</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Copy 3D share link (no login for the viewer)</td><td>✓</td><td>✓</td></tr>
             <tr><td>Watermarked PNG preview</td><td>✓</td><td>✓</td></tr>
             <tr><td>Clean 1:1 SVG + vector PDF + DXF</td><td>—</td><td>✓</td></tr>
+            <tr><td>Print PDF: dieline only or artwork + dieline 1:1 proof</td><td>—</td><td>✓</td></tr>
+            <tr><td>Print-at-home tiled PDF (A4 / US Letter, 10 mm overlap)</td><td>—</td><td>✓</td></tr>
             <tr><td>Separate CUT / FOLD / BLEED layers</td><td>—</td><td>✓</td></tr>
             <tr><td>Dimensions &amp; spec sheet</td><td>—</td><td>✓</td></tr>
             <tr><td>Commercial use</td><td>—</td><td>✓</td></tr>

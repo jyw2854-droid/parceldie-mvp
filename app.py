@@ -18,6 +18,7 @@ from dieline import dimweight as dw
 from dieline import exporters as ex
 from dieline import geometry as geo
 from dieline import payments as pay
+from dieline import printkit as pk
 from dieline import store as st
 from dieline import thumbs as th
 
@@ -186,6 +187,17 @@ def inject_globals():
         "canonical_base": SITE_URL or "",
         "asset_v": ASSET_V,
     }
+
+
+@app.before_request
+def _per_request_body_limit():
+    """Only the artwork PDF export may send a bigger body (rasterised logos, data URLs).
+
+    Every other route keeps the global 256 KB cap; the artwork request is capped at 6 MB and is
+    rate limited, and every logo is validated + re-encoded in memory (never stored).
+    """
+    if request.method == "POST" and request.path.startswith("/api/export/") and request.path.endswith("/pdf"):
+        request.max_content_length = 6 * 1024 * 1024
 
 
 @app.after_request
@@ -473,6 +485,98 @@ def api_export(slug, fmt):
     return resp
 
 
+# --------------------------------------------------------------------------- API: print PDF (artwork + tiled)
+
+
+@app.route("/api/print-plan/<slug>")
+def api_print_plan(slug):
+    """Free preview: how many A4 / US Letter pages a tiled print takes (badge in the export area)."""
+    if slug not in geo.STRUCTURES:
+        return jsonify({"ok": False, "error": "unknown_structure", "message": "Unknown box structure."}), 404
+    doc = _doc_from_query(slug)
+    a4 = pk.tile_plan(doc, "a4")
+    letter = pk.tile_plan(doc, "letter")
+    return jsonify({
+        "ok": True,
+        "sheet": {"w": doc["sheet"]["w"], "h": doc["sheet"]["h"],
+                  "page_w": doc["sheet"]["page_w"], "page_h": doc["sheet"]["page_h"]},
+        "tiles": {"a4": a4, "letter": letter},
+        "max_pages": pk.MAX_TILES,
+        "overlap_mm": pk.TILE_OVERLAP,
+        "ruler_mm": pk.RULER_MM,
+        "scale_note": "Check scale = 100% (Actual Size) — 50 mm test ruler on every page",
+    })
+
+
+@app.route("/api/export/<slug>/pdf", methods=["POST"])
+def api_export_print(slug):
+    """Gated print PDF: dieline-only or artwork 1:1 proof, single sheet or tiled A4 / US Letter.
+
+    Geometry comes from the query string (same parameters as the free preview); the JSON body
+    carries the optional Panel Editor design (colours, text, rasterised logos). It is processed
+    in memory for this one response and immediately discarded — nothing is stored on the server.
+    """
+    if slug not in geo.STRUCTURES:
+        return jsonify({"ok": False, "error": "unknown_structure", "message": "Unknown box structure."}), 404
+    if not _rate_limit("printpdf", 90, 600):
+        return jsonify({"ok": False, "error": "rate_limited", "message": "Too many PDF exports — try again in a minute."}), 429
+    doc = _doc_from_query(slug)  # validation first: bad dimensions -> 400
+    body = request.get_json(silent=True)
+    if body is None:
+        body = {}
+    if not isinstance(body, dict):
+        return jsonify({"ok": False, "error": "bad_body", "message": "Request body must be a JSON object."}), 400
+    mode = str(body.get("mode") or request.args.get("mode") or "dieline").lower()
+    sheet = str(body.get("sheet") or request.args.get("sheet") or "single").lower()
+    if mode not in ("dieline", "artwork"):
+        return jsonify({"ok": False, "error": "bad_mode", "message": "mode must be dieline or artwork."}), 400
+    if sheet not in ("single", "a4", "letter"):
+        return jsonify({"ok": False, "error": "bad_sheet", "message": "sheet must be single, a4 or letter."}), 400
+
+    design = None
+    if mode == "artwork":
+        try:
+            design = pk.parse_design(body.get("design") or {}, doc)
+        except pk.PrintError as e:
+            return jsonify({"ok": False, "error": e.code, "message": e.message}), e.status
+
+    token = _pass_token()
+    ok, code, info = STORE.authorize_export(token, doc["signature"])
+    if not ok:
+        return jsonify({
+            "ok": False, "error": code,
+            "message": "A one-time Dieline Pass is required to download print-ready PDFs. Free preview stays free.",
+            "pricing_url": "/pricing", "tiers": [st.TIERS[k] for k in st.TIER_ORDER],
+            "pass": info,
+        }), 402
+
+    try:
+        data = pk.to_print_pdf(doc, design=design, mode=mode, sheet=sheet)
+    except pk.PrintError as e:
+        return jsonify({"ok": False, "error": e.code, "message": e.message}), e.status
+
+    inner = doc["dims"]["inner"]
+    base = "parceldie-%s-%gx%gx%gmm" % (slug, inner["L"], inner["W"], inner["H"])
+    if mode == "artwork":
+        base += "-artwork-proof"
+    if sheet in ("a4", "letter"):
+        plan = pk.tile_plan(doc, sheet)
+        fname = "%s-%s-tiles-%dx%d.pdf" % (base, sheet, plan["cols"], plan["rows"])
+    else:
+        fname = "%s-print.pdf" % base if mode == "artwork" else "%s-t%g.pdf" % (base, doc["params"]["t"])
+    resp = Response(data, mimetype="application/pdf")
+    resp.headers["Content-Disposition"] = 'attachment; filename="%s"' % fname
+    resp.headers["X-ParcelDie-Pass"] = code
+    resp.headers["X-ParcelDie-Signature"] = doc["signature"]
+    resp.headers["X-ParcelDie-Mode"] = mode
+    resp.headers["X-ParcelDie-Sheet"] = sheet
+    resp.headers["X-ParcelDie-Artwork-Panels"] = str((design or {}).get("stats", {}).get("panels", 0)) if design else "0"
+    resp.headers["X-ParcelDie-Artwork-Logos"] = str((design or {}).get("stats", {}).get("logos", 0)) if design else "0"
+    if info and info.get("credits_remaining") is not None:
+        resp.headers["X-ParcelDie-Credits"] = str(info["credits_remaining"])
+    return resp
+
+
 # --------------------------------------------------------------------------- API: DIM calculator
 
 
@@ -595,6 +699,14 @@ def not_found(e):
         return jsonify({"ok": False, "error": "not_found", "message": "Not found."}), 404
     return render_template("404.html", page="404", title="Page not found | %s" % BRAND,
                            meta_desc="This page does not exist."), 404
+
+
+@app.errorhandler(413)
+def payload_too_large(e):
+    if request.path.startswith("/api/"):
+        return jsonify({"ok": False, "error": "payload_too_large",
+                        "message": "Request body is too large (6 MB max including logos)."}), 413
+    return "Payload too large", 413
 
 
 @app.errorhandler(405)

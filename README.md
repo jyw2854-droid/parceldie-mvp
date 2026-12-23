@@ -75,7 +75,21 @@ Assumptions the UI states plainly: **list-rate formulas** (negotiated contracts,
 - **Panel Editor** — every structure exposes its real editable faces from the geometry engine as chips (e.g. Mailer: Bottom, Back, Lid / Top, Front, Left, Right; Tuck carton: Front, Left, Back, Right, Lid / Top, Bottom) and clicking a face on the 2D dieline selects it too. Per face and per side (Outside / Inside) you can set a custom background colour (or inherit the finish), two lines of text (colour, size, bold, left/centre/right) and a local logo/image (scale, X, Y, rotate). Text is laid out upright on the folded box; the 2D dieline shows how it sits on the flat sheet. `Inside Lid` shows through when the box is opened 50 %.
 - **Full Sheet tab** — the original whole-sheet artwork upload + 2D overlay / 3D wrap, kept as a separate tab so the two design modes never collide.
 - **Save 3D PNG** — free 2× PNG mockup of the current angle, fold amount, finish and panel design, rendered in the browser and downloaded straight away.
-- Uploads never leave the device (FileReader / object URLs); the paid SVG / PDF / DXF export stays the clean engineering dieline behind the $7 pass.
+- Uploads never leave the device for previews (FileReader / object URLs). The only exception is the paid *artwork print PDF*: the final logo image is sent once in the POST body to render the PDF and is discarded immediately (never stored).
+
+**Print PDF — artwork + dieline 1:1 proof, and tiled A4 / US Letter (paid, $7 pass, same design credit):**
+
+- **Print PDF mode** — `Dieline only` (clean cut/crease/perf drawing) or `With artwork · 1:1 proof` (outside/inside finish colours, per-panel background colours, 1–2 lines of text, uploaded logo, surface gloss note — printed at true 1:1 mm *under* the CUT / FOLD / PERF / BLEED layers). If the inside differs from the outside an extra **INSIDE artwork (reverse side)** page is added. Followed by the A4 spec sheet (incl. print-file rows).
+- **Sheet** — `1:1 Single sheet` (page widened to at least 150 mm so the header fits; top header band = structure, dims, board `t`, bleed, `PRINT 100% · Check scale = 100% (Actual Size)` and a **50 mm test ruler**) or `Tiled A4` / `Tiled US Letter` (portrait/landscape auto; 8 mm margins, 16 mm label band, **10 mm overlap**, `Row r/n · Col c/n · Page i of N`, join hints, solid cut frame + corner crop ticks, **+ registration crosshairs** in the overlap bands, 50 mm ruler on every page; max 64 tiles).
+- **Free preview** — `GET /api/print-plan/<slug>?…` returns the tile plan (rows × cols = pages for A4 and US Letter); the export bar badge shows e.g. `A4 tile: 3×2 = 6 A4 pages · US Letter tile: 3×2 = 6 US Letter pages` and the selected option without any pass.
+- **Server guards** — `POST /api/export/<slug>/pdf` is rate limited (90 / 10 min), keeps the **402 paywall** before any bytes, allows a 6 MB body only on that route (global 256 KB cap stays), validates/clamps every colour, text (40 chars), number, frame matrix (proper rotation only — mirrors rejected, fallback = face bbox frame), decodes logos with PIL only for PNG/JPEG/WebP ≤ 16 MP and ≤ 1.9 MB, re-encodes to a clean PNG in memory (SVG data URLs and garbage are ignored), dedupes identical logos and caps 12 logos / 7 MB total.
+- **Limitations** — gloss is described on the proof (a PDF cannot carry a physical gloss coat); inside artwork is only on the 1:1 single-sheet proof (tiled pages print the outside sheet); Korean/Unicode panel text embeds Noto Sans CJK when present on the server, otherwise falls back to Adobe's non-embedded Korean CID font (`HYGothic-Medium`).
+
+**3D share link (free):**
+
+- `Copy 3D share link` (export bar) and `Copy 3D link` (3D view bar) build `/dieline/<slug>?<geometry>#cfg=<base64url JSON>` and copy it to the clipboard (async clipboard → `execCommand` fallback; `window.PD_SHARE_URL` is exposed for tests).
+- The payload carries L/W/H, units, inner/outer mode, board key + custom `t`, bleed, structure options, outside/inside finish colours, gloss and per-panel background colour + text (colour, size, bold, align). **Logo images are never put in a URL** (size + privacy) — the payload only carries a `ni: 1` hint; the viewer is told logos are not included.
+- Opening the link (no login, no cookie) applies the config, jumps straight to the **3D Fold Preview** with the same box, colours and text, and shows a short notice. Any damaged/garbage `#cfg=` (bad base64, bad JSON, wrong types, unknown version, huge string) falls back to the default box with an error toast and never throws; partly valid payloads apply only the valid fields.
 
 **Routes**
 
@@ -84,6 +98,10 @@ Assumptions the UI states plainly: **list-rate formulas** (negotiated contracts,
 - `/dielines` — catalog (filter tabs; `?category=` deep link)
 - `/dieline/<slug>` — generator (2D + 3D + stats + gated export)
 - `/dieline/<slug>/<L>x<W>x<H>[mm|cm|in]` — SEO preset pages (3 per structure, in `sitemap.xml`)
+- `/api/dieline/<slug>` — geometry JSON · `/api/preview/<slug>.png` — watermarked preview PNG (free)
+- `/api/print-plan/<slug>` — free tile plan for A4 / US Letter (rows, cols, pages, orientation, overlap, max pages)
+- `/api/export/<slug>/svg|dxf` (GET, 402 paywall) · `/api/export/<slug>/pdf` GET = legacy 2-page clean dieline PDF; **POST** = print PDF (`{mode: dieline|artwork, sheet: single|a4|letter, design: {…}?}` + geometry query, 402 paywall)
+- `/api/checkout`, `/api/checkout/sandbox-complete`, `/api/pass`, `/api/pricing`, `/api/health` (see `app.py`)
 - `/pricing`, `/terms`, `/privacy`, `/thanks`, `/robots.txt`, `/sitemap.xml`
 
 **Pricing (transparent, shown above the fold and in the pay dialog before any download)**
@@ -111,6 +129,9 @@ products/dieline-mvp/
                           next-stock-box comparison, savings/tier change, deep links to the generator
     exporters.py          SVG (mm viewBox + physical mm), vector PDF (ReportLab, 1:1 mm page + A4 spec sheet),
                           AutoCAD R12 DXF (mm, layers), watermarked preview PNG (Pillow)
+    printkit.py           print PDF kit: Panel-Editor design validation (colours/text/frames/logos in memory only),
+                          1:1 artwork + dieline proof PDF (outside / inside artwork pages, header band + 50 mm ruler),
+                          tiled A4 / US Letter PDF (10 mm overlap, Row/Col labels, cut frame, registration marks, 64-page cap)
     store.py              SQLite: orders, passes (SHA-256 hashed tokens), unlocks (design signature per pass)
     payments.py           Paddle Billing / Stripe one-time checkout adapters + webhook signature verification,
                           explicit sandbox checkout (only with {"sandbox": true})
@@ -122,7 +143,7 @@ products/dieline-mvp/
   static/js/three-lite.js dependency-free 3D fold renderer (canvas 2D, perspective orbit, painter sort, materials,
                           label artwork, radius/centre interpolation while folding) — no WebGL → never a blank canvas
   static/js/generator.js  generator page controller (2D SVG, 3D controls, stats, exports, layer toggles, presets)
-  tests/                  unittest suites + Playwright E2E (tests/e2e.py)
+  tests/                  unittest suites + Playwright E2E (tests/e2e.py, e2e_panel.py, e2e_print_share.py)
   scripts/make_samples.py builds the sample export pack
   render.yaml · Dockerfile · Procfile · gunicorn.conf.py · .env.example
 ```
@@ -159,12 +180,14 @@ Env vars (see `.env.example`): `PARCELDIE_SITE_URL`, `PARCELDIE_SUPPORT_EMAIL` (
 ## 6. Tests
 
 ```bash
-# 69 unit tests (stdlib unittest — pytest is not installed in this environment)
+# 150 unit tests (stdlib unittest — pytest is not installed in this environment)
 python3 -m unittest discover -s tests -p "test_*.py" -v
 
-# Playwright E2E + visual QA (starts the app on 127.0.0.1:5177 with a temp DB)
-LD_LIBRARY_PATH=/workspace/local-libs/usr/lib/x86_64-linux-gnu:/workspace/local-libs/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH \
-  python3 tests/e2e.py
+# Playwright E2E + visual QA (each script starts its own app with a temp DB)
+export LD_LIBRARY_PATH=/workspace/local-libs/usr/lib/x86_64-linux-gnu:/workspace/local-libs/lib/x86_64-linux-gnu:$LD_LIBRARY_PATH
+python3 tests/e2e.py              # core flows, port 5177
+python3 tests/e2e_panel.py        # panel editor, port 5179
+python3 tests/e2e_print_share.py  # print PDF + 3D share link, port 5181
 ```
 
 **Last run results**
@@ -176,11 +199,14 @@ LD_LIBRARY_PATH=/workspace/local-libs/usr/lib/x86_64-linux-gnu:/workspace/local-
 - `tests/test_panel_design.py` (8 tests): finish / panel-editor / Save 3D PNG markup, panel name maps cover all 12 structures with real geometry face IDs, three-lite keeps outside-inside detection + gloss + upright design basis + PNG exporter, mobile CSS rules.
 - `tests/e2e_panel.py` (127 checks, Playwright/Chromium): outside white + inside brand colour, 2D click-to-select, Lid two-line text + logo sliders, Front custom background + text, Inside Lid "Thank you!", 3D 50 % open (inside colour + message, verified by pixel census and a text on/off diff), 3D 100 % closed, gloss highlight diff, Full Sheet tab round trip, free Save 3D PNG download (signature + size + ink pixels), all 12 structures, mobile 390×844 touch targets / 16px inputs / no overflow. Evidence screenshots: `downloads/parceldie-panel-custom-2026-12-23/`.
 - `tests/e2e.py` (255 checks, Playwright/Chromium): desktop 1280×800, tablet 768×1024, mobile 390×844 (real mobile emulation): zero console errors, zero page errors, zero failed requests, zero unexpected HTTP errors, no horizontal overflow (checked against `clientWidth` **and** `visualViewport`); DIM calculator live recalculation + deep link into the generator; catalog filters (5/4/3/12); 2D SVG renders, dimension change rebuilds signature, layer toggle hides the CUT group, preset chip resets; 3D canvas non-blank & distinct at 0 % / 50 % / 100 % fold, slider, drag-orbit, materials; **all 12 structures** 3D closed + 2D screens each; hexagon hides W and shows across-flats; unpaid export opens pay dialog → sandbox tier → sandbox confirm → pass badge updates → SVG auto-downloads; PDF & DXF download without a second dialog; free watermarked PNG downloads; pricing sandbox buy; mobile slider + structure select.
+- `tests/test_print_share.py` (29 tests): free tile-plan maths + endpoint (A4 / US Letter cols × rows, page coverage, orientation, grows with box size, bad geometry 400); print export 402 paywall on all mode/sheet combinations + forged token + bad mode/sheet/structure; 6 MB body limit (413 JSON) only on the print route while the global 256 KB cap stays; dieline-only 1:1 PDF (page = max(page_w,150) × page_h+18, `Check scale = 100%`, `50 mm`, `PRINT 100%`, structure/board text); legacy GET PDF unchanged; artwork proof (3 pages outside/inside/spec, panel text, finish colour painted `.184314 .207843 .231373 rg`, embedded RGBA logo = image + soft mask, inside page only when inside differs, spec rows with GLOSS / inside artwork / panels); tiled A4 / US Letter page count = plan + spec, tile page sizes, Row/Col/Page, overlap, joins, 50 mm, artwork tiles carry the design; >64 tiles → 400 `too_many_pages`; all 12 structures render single + tiled; second design still 402 `no_credits`; payload clamps (colours, text 40 chars, control chars, size/scale/rot, align, mirror frame rejected → bbox fallback, unknown faces ignored, SVG/garbage/oversize logos dropped, PNG/JPEG/WebP accepted, 90° rotated frame accepted); logo never written to disk; share/print markup + JS wiring + CSS contract.
+- `tests/e2e_print_share.py` (117 checks, Playwright/Chromium): desktop 1280×800 + mobile 390×844: print options block (Dieline only / With artwork, Single sheet / Tiled A4 / Tiled US Letter) and state; free tile-count badge equals the API plan and the selected option; unpaid Print PDF → POST 402 (body carries mode/sheet, Lid text, PNG logo data URL, frame matrix, finish + gloss) → paywall dialog → sandbox unlock → auto-retry downloads the artwork 1:1 proof (3 pages) → Tiled A4 (plan+1 pages, Row/Col/Page, overlap, joins) → Tiled US Letter → dieline-only 1:1 (2 pages); Copy 3D share link (clipboard + `#cfg=` payload decoded: L/W/H, finish, gloss, Lid text, `ni: 1`, no logo, < 2500 chars) from both buttons; opening the link in a fresh logged-out context lands on the 3D view with the same size, finish colours, gloss, Lid/Front design textures and 2D panel editor values, and no logo; 7 damaged/malicious hashes (bad base64, bad JSON, wrong types, bad containers, version 9, control bytes, partial) fall back safely without console/page errors; mobile print options, badge update, 40px+ share button unclipped, shared link on mobile. Evidence: `downloads/parceldie-print-share-2026-12-24/` (4 sample PDFs + 9 screenshots).
 
 ## 7. Verification artefacts
 
 - Screenshots: `/workspace/downloads/dieline-mvp-verify/` — `01-desktop-hero-calculator.png`, `02-desktop-mailer-3d-half.png`, `02b-…-3d-flat.png`, `03-desktop-mailer-3d-closed.png`, `04-desktop-dieline-2d.png`, `05-mobile-390.png`, `05b–05e` mobile views, `06-mobile-390-generator.png`, `06b-mobile-390-generator-3d.png`, `07-tablet-768-generator.png`, `07b-tablet-768-landing.png`, `08-desktop-rsc-shipping-2d.png`, `08b-desktop-rsc-shipping-3d.png`, `09-desktop-paywall-sandbox.png`, `10-desktop-pricing.png`, `11-desktop-dim-calculator.png`, `12-desktop-catalog-filter.png`, and `structures/2d-*.png` + `structures/3d-*.png` for all 12 structures.
 - Sample export pack: `/workspace/downloads/dieline-mvp-samples/` — `parceldie-mailer-box-200x150x50mm-t1.5.svg|pdf|dxf`, `parceldie-mailer-box-200x150x50mm-PREVIEW-watermarked.png`, `SPEC.txt` (regenerate with `python3 scripts/make_samples.py`).
+- Print + share pack: `/workspace/downloads/parceldie-print-share-2026-12-24/` — `01-mailer-box-artwork-1to1-proof.pdf` (outside artwork + inside artwork + spec), `02-mailer-box-artwork-tiled-A4.pdf` (6 tiles + spec), `03-mailer-box-artwork-tiled-USLetter.pdf` (9 tiles + spec), `04-mailer-box-dieline-only-1to1.pdf`, plus desktop / mobile screenshots and the shared-link 3D shot.
 
 ## 8. Deploy (when approved)
 
@@ -200,6 +226,8 @@ LD_LIBRARY_PATH=/workspace/local-libs/usr/lib/x86_64-linux-gnu:/workspace/local-
 ## 9. Honest limitations (do not oversell)
 
 - **Payment gateway keys are not connected.** All checkout flows in this build are the labelled Demo / Sandbox mode; no money moves. Paddle/Stripe adapter code exists and its webhook verification is unit-tested, but it has never been exercised against a live Paddle/Stripe account.
+- **Print PDF artwork is a design proof, not a rip file:** vector text + embedded logo image at 1:1 mm under the Cut/Fold/Perf layers; gloss is only described in the spec rows (no spot-UV / lamination separation), inside artwork exists only on the 1:1 single-sheet proof (tiled pages print the outside sheet), pillow-box design uses a simple bbox frame, and Unicode panel text relies on a CJK font on the server (Noto Sans CJK if installed, else Adobe `HYGothic-Medium` CID fallback without embedding).
+- **Share link holds no logo images and is not a short link** — the whole config travels in the URL hash (`#cfg=…`, typically 300–900 chars); very old browsers without `TextEncoder`/`navigator.clipboard` use the `execCommand` copy fallback.
 - **Real physical cut-test still required before commercial mass-production guarantees.** Every export carries the tolerance disclaimer ("always cut a physical white dummy on the production board; flute compression, crease take-up and caliper vary by mill and grain direction"). The 3D previews are kinematic guides.
 - Simplified kinematics/approximations (documented in UI copy): auto-lock "crash-lock" bottom diagonals are crease lines only (web panels not animated in 3D); snap-lock locking tabs are approximated; pillow box is a lens-profile approximation of ECMA F10.10 (not the exact arc-length formula); bleed outline is an offset union approximation (not exact Minkowski rounding); hexagon glue tabs fold flat into the neighbouring wall plane and are trimmed to fit the wall height.
 - No accounts, no design cloud storage (by design — "no login wall"); unlocks are tied to the pass token/cookie, so on another device the user re-enters the pass (the `/thanks` page reads the pass from the cookie; the token is delivered as `pass_token` in the sandbox-complete response for tests — a production build should email the pass link or let the user copy it from `/thanks`).
