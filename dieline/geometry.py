@@ -43,9 +43,13 @@ BOARD_BY_KEY = {b["key"]: b for b in BOARDS}
 
 CATEGORIES = [
     {"id": "all", "label": "All"},
-    {"id": "ecommerce", "label": "E-commerce & Shipping"},
-    {"id": "retail", "label": "Retail & Cosmetics"},
-    {"id": "gift", "label": "Gift & Bakery"},
+    {"id": "ecommerce", "label": "E-Commerce Mailers"},
+    {"id": "food", "label": "Food & Bakery"},
+    {"id": "beauty", "label": "Cosmetics & Wellness"},
+    {"id": "apparel", "label": "Apparel & Retail"},
+    {"id": "gift", "label": "Gifting & Events"},
+    {"id": "shipping", "label": "Shipping & Heavy-Duty"},
+    {"id": "display", "label": "Display & Counter"},
 ]
 
 UNITS = {"mm": 1.0, "cm": 10.0, "in": 25.4}
@@ -76,7 +80,7 @@ STRUCTURES = {
     "rsc-shipping-box": {
         "name": "RSC Shipping Box",
         "code": "FEFCO 0201",
-        "category": "ecommerce",
+        "category": "shipping",
         "sub": "Regular slotted carton · the world's shipping box",
         "blurb": "Standard slotted carton: four panels, glue tab and four top / bottom flaps from one corrugated blank.",
         "default": {"L": 300, "W": 200, "H": 150},
@@ -95,7 +99,7 @@ STRUCTURES = {
     "tuck-end-carton": {
         "name": "Reverse Tuck End Carton",
         "code": "ECMA A20.20.03.01",
-        "category": "retail",
+        "category": "beauty",
         "sub": "Top tuck on the front, bottom tuck on the back",
         "blurb": "The everyday retail carton: four pinstripe panels, tapered glue flap, dust flaps and tuck closures on opposite panels so blanks nest head-to-tail.",
         "default": {"L": 60, "W": 40, "H": 120},
@@ -114,7 +118,7 @@ STRUCTURES = {
     "straight-tuck-end": {
         "name": "Straight Tuck End Carton",
         "code": "ECMA A20.20.03.03",
-        "category": "retail",
+        "category": "beauty",
         "sub": "Both tucks from the front · clean uninterrupted display face",
         "blurb": "Same glued tube as a reverse tuck but both closure panels hinge on the front panel, leaving the back face clean at top and bottom for retail.",
         "default": {"L": 70, "W": 50, "H": 130},
@@ -132,7 +136,7 @@ STRUCTURES = {
     "sleeve-box": {
         "name": "Sleeve / Slipcase Box",
         "code": "Tube sleeve",
-        "category": "ecommerce",
+        "category": "apparel",
         "sub": "Open-ended wrap with glue seam",
         "blurb": "Four-panel open-ended sleeve that slides over a tray or product. One glue seam, no flaps.",
         "default": {"L": 160, "W": 100, "H": 40},
@@ -168,7 +172,7 @@ STRUCTURES = {
     "auto-lock-bottom": {
         "name": "Auto-Lock Bottom Box",
         "code": "ECMA A60.20",
-        "category": "retail",
+        "category": "beauty",
         "sub": "Crash-lock / auto bottom · tuck top",
         "blurb": "Fast-assembly retail carton: pre-glued crash-lock bottom springs open in one movement, with a tuck top and dust flaps.",
         "default": {"L": 90, "W": 70, "H": 120},
@@ -187,7 +191,7 @@ STRUCTURES = {
     "snap-lock-bottom": {
         "name": "Snap-Lock / 1-2-3 Bottom Box",
         "code": "ECMA A55.20",
-        "category": "retail",
+        "category": "beauty",
         "sub": "Economical sturdy no-glue locking base",
         "blurb": "1-2-3 bottom: two tapered side flaps, a notched back flap and a front flap with a lock tongue that snaps under it. Tuck top.",
         "default": {"L": 70, "W": 70, "H": 90},
@@ -224,7 +228,7 @@ STRUCTURES = {
     "gable-box": {
         "name": "Gable Box",
         "code": "Gable carry box",
-        "category": "gift",
+        "category": "food",
         "sub": "Built-in handle · bakery, takeaway, gift sets",
         "blurb": "Carry box with pitched roof panels, a finger-hole handle formed by two back-to-back handle panels and triangular gable ends, on a locking 1-2-3 bottom.",
         "default": {"L": 160, "W": 90, "H": 100},
@@ -245,7 +249,7 @@ STRUCTURES = {
     "display-tray": {
         "name": "Open-Top Display Tray",
         "code": "Counter tray",
-        "category": "retail",
+        "category": "display",
         "sub": "Sloped sides, low front lip, glued corners",
         "blurb": "Open-top retail counter tray: full-height back wall, low front lip and sloped side walls that fall from back to front, with four glued corner tabs.",
         "default": {"L": 200, "W": 150, "H": 90},
@@ -282,6 +286,101 @@ STRUCTURES = {
         ],
         "uses": "Premium gift sets, candles, confectionery, wedding favours, tea gifts.",
     },
+    "flip-top-box": {
+        "name": "Flip-Top Bakery / Pizza Box",
+        "code": "FEFCO 0426-style",
+        "category": "food",
+        "sub": "Hinged lid + front skirt · pizza, cake, pastry",
+        "blurb": "One-piece flip-top box: a shallow tray with glue-free corner tabs, a full lid hinged on the back wall and a front skirt that drops over the front wall — pizza, cake and pastry boxes from a single blank.",
+        "default": {"L": 330, "W": 330, "H": 45},
+        "board": "eflute",
+        "labels": {"L": "Length (left–right)", "W": "Depth (front–back)", "H": "Wall height"},
+        "presets": [(330, 330, 45), (305, 305, 45), (260, 260, 35), (250, 180, 60)],
+        "formulas": [
+            ("Base", "(L + t) × (W + t)"),
+            ("Walls ×4", "height H + t, corner tabs clamp(0.4·(H + t), 8, 22) wide"),
+            ("Lid", "(L + t) × (W + t), hinged on the back wall top edge"),
+            ("Front skirt", "(L + t) × clamp(0.55·(H + t), 10, 60), folds down outside the front wall"),
+        ],
+        "uses": "Pizza boxes, cake and pastry boxes, donut boxes, bakery takeaway, counter service trays.",
+    },
+    "drawer-box": {
+        "name": "Drawer / Matchbox Box",
+        "code": "Tray + sleeve",
+        "category": "gift",
+        "sub": "Slide-out tray in a wrap-around sleeve",
+        "blurb": "Two-piece slide drawer: a glued-corner inner tray with a calculated 0.6 mm clearance per side and an outer sleeve tube that wraps it. Ideal for watches, jewellery, cosmetics and sample kits.",
+        "default": {"L": 150, "W": 100, "H": 35},
+        "board": "fc350",
+        "labels": {"L": "Inner length (tray)", "W": "Inner width (tray)", "H": "Inner height (tray)"},
+        "presets": [(150, 100, 35), (180, 120, 40), (110, 80, 25), (220, 150, 50)],
+        "formulas": [
+            ("Inner tray", "(L + t) × (W + t), walls height H + t, corner tabs like the tray"),
+            ("Sleeve clearance", "1.2 mm on every side (0.6 mm per side)"),
+            ("Sleeve tube", "inner (L + t + 1.2) × (H + t + 1.2), length W + t + 2.4"),
+            ("Sleeve glue flap", "clamp(0.12·(L + t), 10, 16)"),
+        ],
+        "uses": "Watch and jewellery rigid drawers, matchbox-style samples, lipstick and cosmetic drawers, gift kits.",
+    },
+    "octagon-box": {
+        "name": "Octagon Gift Box",
+        "code": "Oct tray + lid",
+        "category": "gift",
+        "sub": "Eight-sided lid & base · luxury gifting",
+        "blurb": "Regular octagonal tray and lid: eight walls each, 45° glue tabs on every edge, calculated lid clearance. One across-corners diameter and one height — the across-flats size is derived.",
+        "default": {"L": 180, "W": 166, "H": 70},
+        "board": "fc350",
+        "fields": ["L", "H"],
+        "w_derived": "oct_flats",
+        "labels": {"L": "Across corners (inner diameter)", "W": "Across flats (derived)", "H": "Inner height"},
+        "presets": [(180, 166, 70), (220, 203, 80), (150, 139, 55), (280, 259, 100)],
+        "formulas": [
+            ("Side length", "across corners / 2 (+ t/2 at the crease line)"),
+            ("Across flats", "cos(22.5°) × across corners = 0.9239 · L"),
+            ("Base tray", "regular octagon, eight walls of height H + t"),
+            ("Glue tabs ×8", "parallelogram in the 45° wedge beside each wall, fold 45°"),
+            ("Lid clearances", "lid across corners = L + 2t + 0.8, skirt depth clamp(0.5·H, 8, 50)"),
+        ],
+        "uses": "Luxury gift sets, mooncakes, candles, chocolates, wedding favours, hampers.",
+    },
+    "hsc-box": {
+        "name": "Half-Slotted Carton (HSC)",
+        "code": "FEFCO 0200",
+        "category": "shipping",
+        "sub": "RSC body with top flaps only · trays & wrap-around",
+        "blurb": "Standard half-slotted carton: the four RSC panels, glue tab and top flaps with an open bottom — for wrap-around packs, shelf trays and inner cartons inside a master shipper.",
+        "default": {"L": 300, "W": 200, "H": 120},
+        "board": "bflute",
+        "labels": {"L": "Length", "W": "Width", "H": "Height"},
+        "presets": [(300, 200, 120), (250, 180, 100), (400, 300, 200), (200, 140, 80)],
+        "formulas": [
+            ("Panels ×4", "(L + t), (W + t), (L + t), (W + t)"),
+            ("Body height", "H + t"),
+            ("Major top flaps (on length panels)", "(W − 3) / 2 each"),
+            ("Minor flaps (on width panels)", "(L − 3) / 2 each"),
+            ("Bottom", "open — no bottom flaps"),
+            ("Glue tab", "clamp(0.35·(W + t), 18, 35)"),
+        ],
+        "uses": "Wrap-around packaging, shelf trays, inner cartons, books and catalogues, produce trays.",
+    },
+    "suitcase-box": {
+        "name": "Suitcase Carry Box",
+        "code": "Suitcase box",
+        "category": "gift",
+        "sub": "Flat top with die-cut hand slot · carry kits",
+        "blurb": "One-piece carry box: four walls on a 1-2-3 snap-lock bottom and a flat top formed by two overlapping top halves, with a die-cut stadium hand slot through both layers.",
+        "default": {"L": 240, "W": 160, "H": 110},
+        "board": "fc350",
+        "labels": {"L": "Length", "W": "Width", "H": "Body wall height"},
+        "presets": [(240, 160, 110), (300, 200, 120), (180, 120, 90), (350, 220, 150)],
+        "formulas": [
+            ("Panels ×4", "(L + t), (W + t), (L + t), (W + t), wall height H + t"),
+            ("Top halves ×2", "(L + t) × (W + t)/2, front half overlaps 4 mm and sits one layer higher"),
+            ("Hand slot", "stadium cut through both top halves, length min(L − 25, 120), height 20"),
+            ("Bottom", "1-2-3 snap-lock (same geometry as the snap-lock carton)"),
+        ],
+        "uses": "Cake and pastry carriers, meal kits, merch and event kits, DIY or paint sets, gift packs.",
+    },
 }
 
 STRUCTURE_ORDER = list(STRUCTURES.keys())
@@ -293,7 +392,7 @@ STRUCTURE_ORDER = list(STRUCTURES.keys())
 # the box height (base/bottom at z=0, lid/top above), so they need no extra rotation.
 _TUBE_STRUCTURES = {
     "rsc-shipping-box", "tuck-end-carton", "straight-tuck-end",
-    "auto-lock-bottom", "snap-lock-bottom", "gable-box",
+    "auto-lock-bottom", "snap-lock-bottom", "gable-box", "suitcase-box", "hsc-box",
 }
 
 
@@ -760,11 +859,15 @@ _WINDOW_FACE = {
     "sleeve-box": "top",
     "two-piece-box": "l_base",
     "hexagon-box": "l_base",
+    "octagon-box": "l_base",
+    "flip-top-box": "lid",
+    "drawer-box": "l_top",
+    "suitcase-box": "front",
 }
-_HANDLE_TOP = {"gable-box"}
-_HANDLE_SIDE = {"rsc-shipping-box", "mailer-box", "two-piece-box", "display-tray"}
+_HANDLE_TOP = {"gable-box", "suitcase-box"}
+_HANDLE_SIDE = {"rsc-shipping-box", "mailer-box", "two-piece-box", "display-tray", "flip-top-box"}
 _THUMB_STRUCTURES = {"tuck-end-carton", "straight-tuck-end", "auto-lock-bottom", "snap-lock-bottom",
-                     "mailer-box", "sleeve-box", "two-piece-box", "display-tray"}
+                     "mailer-box", "sleeve-box", "two-piece-box", "display-tray", "flip-top-box", "suitcase-box"}
 _HANG_STRUCTURES = {"tuck-end-carton", "straight-tuck-end", "auto-lock-bottom", "snap-lock-bottom"}
 _TEAR_STRUCTURES = {"mailer-box", "rsc-shipping-box", "sleeve-box", "tuck-end-carton", "straight-tuck-end"}
 
@@ -850,6 +953,8 @@ def _apply_options(structure, opts, res, L, W, H, t):
         elif structure == "two-piece-box":
             targets = [("b_left", "y"), ("b_right", "y")]
         elif structure == "display-tray":
+            targets = [("left", "y"), ("right", "y")]
+        elif structure == "flip-top-box":
             targets = [("left", "y"), ("right", "y")]
         for fid, axis in targets:
             f = by_id.get(fid)
@@ -939,6 +1044,12 @@ def _apply_options(structure, opts, res, L, W, H, t):
         elif structure == "display-tray":
             if "front" in by_id:
                 _notch_rect(by_id["front"], ["bottom"])
+        elif structure == "flip-top-box":
+            if "front" in by_id:
+                _notch_rect(by_id["front"], ["bottom"])
+        elif structure == "suitcase-box":
+            if "front" in by_id:
+                _notch_rect(by_id["front"], ["top"])
 
     # ---- hang_tab -----------------------------------------------------------
     ht = opts["hang_tab"]
@@ -1035,7 +1146,7 @@ def _mirror_faces(faces, cx, prefix_from, prefix_to):
     return out
 
 
-def _build_rsc(L, W, H, t):
+def _build_rsc(L, W, H, t, bottom=True):
     Lm, Wm, Hm = L + t, W + t, H + t
     g = min(35.0, max(18.0, 0.35 * Wm))
     tl = max(3.0, W / 2.0 - 1.5)   # flaps on length panels (cover W)
@@ -1060,9 +1171,43 @@ def _build_rsc(L, W, H, t):
         faces.append(_f("tf%d" % (i + 1), "TOP FLAP", rect(x[i], -fl, x[i + 1], 0), parent=ids[i],
                         hinge=((x[i], 0), (x[i + 1], 0)), angle=90.0, small=True,
                         nudge=(0.0, -gap if side_flap else gap, 0.0)))
-        faces.append(_f("bf%d" % (i + 1), "BOTTOM FLAP", rect(x[i], Hm, x[i + 1], Hm + fl), parent=ids[i],
-                        hinge=((x[i], Hm), (x[i + 1], Hm)), angle=90.0, small=True,
-                        nudge=(0.0, gap if side_flap else -gap, 0.0)))
+        if bottom:
+            faces.append(_f("bf%d" % (i + 1), "BOTTOM FLAP", rect(x[i], Hm, x[i + 1], Hm + fl), parent=ids[i],
+                            hinge=((x[i], Hm), (x[i + 1], Hm)), angle=90.0, small=True,
+                            nudge=(0.0, gap if side_flap else -gap, 0.0)))
+    faces[0]["print"] = True
+    return {"faces": faces, "holes": [], "extra_folds": []}
+
+
+def _build_hsc(L, W, H, t):
+    """Half-slotted carton (FEFCO 0200): RSC side walls + top flaps only, open bottom."""
+    return _build_rsc(L, W, H, t, bottom=False)
+
+
+def _build_suitcase(L, W, H, t):
+    """Carry box with a flat top and a die-cut hand slot formed by two overlapping top halves."""
+    Lm, Wm, Hm = L + t, W + t, H + t
+    g = min(16.0, max(10.0, 0.18 * Wm))
+    x = [0.0, Lm, Lm + Wm, 2 * Lm + Wm, 2 * Lm + 2 * Wm]
+    x5 = x[4] + g
+    ids = ["front", "side_l", "back", "side_r"]
+    labels = ["FRONT", "SIDE", "BACK", "SIDE"]
+    faces = []
+    for i in range(4):
+        faces.append(_f(ids[i], labels[i], rect(x[i], 0, x[i + 1], Hm), parent=ids[i - 1] if i else None,
+                        hinge=((x[i], 0), (x[i], Hm)) if i else None, angle=90.0))
+    tp = min(4.0, Hm * 0.1)
+    faces.append(_f("glue", "GLUE", [(x[4], 0), (x5, tp), (x5 - 3.0, Hm - tp), (x[4], Hm)],
+                    parent="side_r", hinge=((x[4], 0), (x[4], Hm)), angle=90.0, small=True,
+                    nudge=(0.0, 0.0, _layer_gap(t))))
+    gap = _layer_gap(t)
+    half = Wm / 2.0
+    # top halves: the front one overlaps the back one by 4 mm and sits one layer higher
+    faces.append(_f("handle_front", "TOP / HANDLE", rect(x[0], -half - 4.0, x[1], 0), parent="front",
+                    hinge=((x[0], 0), (x[1], 0)), angle=90.0, nudge=(0.0, -gap, 0.0)))
+    faces.append(_f("handle_back", "TOP / HANDLE", rect(x[2], -half, x[3], 0), parent="back",
+                    hinge=((x[2], 0), (x[3], 0)), angle=90.0))
+    _add_snap_bottom(faces, x, Hm, Lm, Wm, t)
     faces[0]["print"] = True
     return {"faces": faces, "holes": [], "extra_folds": []}
 
@@ -1074,7 +1219,7 @@ def _tuck_body(L, W, H, t, top_on_front=True):
     closure_d = W
     tuck_d = min(15.0, max(8.0, 0.25 * H))
     tuck_w = max(12.0, Lm - 2 * t - 1.5)
-    dust_d = 0.6 * closure_d
+    dust_d = min(0.6 * closure_d, 0.48 * Lm)   # opposing dust flaps must never overlap mid-air
     x = [0.0, Lm, Lm + Wm, 2 * Lm + Wm, 2 * Lm + 2 * Wm]
     x5 = x[4] + g
     ids = ["front", "side_l", "back", "side_r"]
@@ -1225,23 +1370,93 @@ def _build_auto_lock(L, W, H, t):
     return {"faces": faces, "holes": [], "extra_folds": extra_folds}
 
 
-def _build_sleeve(L, W, H, t):
+def _build_flip_top(L, W, H, t):
+    """Flip-top clamshell / pizza & cake box: base tray with corner tabs + hinged lid and front skirt."""
+    Lm, Wm, Hm = L + t, W + t, H + t
+    faces = []
+    faces.append(_f("base", "BASE", rect(0, 0, Lm, Wm)))
+    faces.append(_f("back", "BACK WALL", rect(0, -Hm, Lm, 0), parent="base",
+                    hinge=((0, 0), (Lm, 0)), angle=90.0))
+    faces.append(_f("lid", "LID", rect(0, -Hm - Wm, Lm, -Hm), parent="back",
+                    hinge=((0, -Hm), (Lm, -Hm)), angle=90.0, print=True))
+    tuck_d = max(10.0, min(60.0, 0.55 * Hm))
+    gap = _layer_gap(t)
+    # front skirt folds down just OUTSIDE the front wall (nudged forward so they never z-fight)
+    faces.append(_f("tuck", "FRONT SKIRT", rect(0, -Hm - Wm - tuck_d, Lm, -Hm - Wm), parent="lid",
+                    hinge=((0, -Hm - Wm), (Lm, -Hm - Wm)), angle=90.0, nudge=(0.0, -gap, 0.0)))
+    faces.append(_f("front", "FRONT WALL", rect(0, Wm, Lm, Wm + Hm), parent="base",
+                    hinge=((0, Wm), (Lm, Wm)), angle=90.0))
+    faces.append(_f("left", "SIDE WALL", rect(-Hm, 0, 0, Wm), parent="base",
+                    hinge=((0, 0), (0, Wm)), angle=90.0))
+    faces.append(_f("right", "SIDE WALL", rect(Lm, 0, Lm + Hm, Wm), parent="base",
+                    hinge=((Lm, 0), (Lm, Wm)), angle=90.0))
+    # corner tabs on both side walls (lock just inside the back / front walls, same as the tray)
+    tw = min(22.0, max(8.0, 0.4 * Hm))
+    ch = min(4.0, tw * 0.3)
+    x0, y0, Li, Wi = 0.0, 0.0, Lm, Wm
+    faces.append(_f("tab_lt", "TAB", [(-Hm, 0), (-Hm, -tw + ch), (-Hm + ch, -tw), (-ch, -tw), (0, 0)], parent="left",
+                    hinge=((-Hm, 0), (0, 0)), angle=90.0, small=True, nudge=(0.0, -gap, 0.0)))
+    faces.append(_f("tab_lb", "TAB", [(-Hm, Wm), (-Hm, Wm + tw - ch), (-Hm + ch, Wm + tw), (-ch, Wm + tw), (0, Wm)],
+                    parent="left", hinge=((-Hm, Wm), (0, Wm)), angle=90.0, small=True, nudge=(0.0, gap, 0.0)))
+    faces.append(_f("tab_rt", "TAB", [(Lm + Hm, 0), (Lm + Hm, -tw + ch), (Lm + Hm - ch, -tw), (Lm + ch, -tw), (Lm, 0)],
+                    parent="right", hinge=((Lm, 0), (Lm + Hm, 0)), angle=90.0, small=True, nudge=(0.0, -gap, 0.0)))
+    faces.append(_f("tab_rb", "TAB", [(Lm + Hm, Wm), (Lm + Hm, Wm + tw - ch), (Lm + Hm - ch, Wm + tw), (Lm + ch, Wm + tw), (Lm, Wm)],
+                    parent="right", hinge=((Lm, Wm), (Lm + Hm, Wm)), angle=90.0, small=True, nudge=(0.0, gap, 0.0)))
+    return {"faces": faces, "holes": [], "extra_folds": []}
+
+
+def _tube_faces(L, W, H, t, part, prefix, labels=("BOTTOM", "SIDE", "TOP", "SIDE")):
+    """Open-ended 4-panel sleeve tube (panels strung along flat x, tube axis along flat y)."""
     Wm, Hm, Lm = W + t, H + t, L + t
     g = min(16.0, max(10.0, 0.12 * Lm))
     x = [0.0, Wm, Wm + Hm, 2 * Wm + Hm, 2 * Wm + 2 * Hm]
     x5 = x[4] + g
-    ids = ["bottom", "side_a", "top", "side_b"]
-    labels = ["BOTTOM", "SIDE", "TOP", "SIDE"]
+    ids = [prefix + "bottom", prefix + "side_a", prefix + "top", prefix + "side_b"]
     faces = []
     for i in range(4):
         faces.append(_f(ids[i], labels[i], rect(x[i], 0, x[i + 1], Lm), parent=ids[i - 1] if i else None,
-                        hinge=((x[i], 0), (x[i], Lm)) if i else None, angle=90.0))
+                        hinge=((x[i], 0), (x[i], Lm)) if i else None, angle=90.0, part=part))
     tp = min(4.0, Lm * 0.06)
-    faces.append(_f("glue", "GLUE", [(x[4], 0), (x5, tp), (x5 - 3.0, Lm - tp), (x[4], Lm)],
-                    parent="side_b", hinge=((x[4], 0), (x[4], Lm)), angle=90.0, small=True,
+    faces.append(_f(prefix + "glue", "GLUE", [(x[4], 0), (x5, tp), (x5 - 3.0, Lm - tp), (x[4], Lm)],
+                    parent=ids[3], hinge=((x[4], 0), (x[4], Lm)), angle=90.0, small=True, part=part,
                     nudge=(0.0, 0.0, _layer_gap(t))))
     faces[2]["print"] = True
+    return faces
+
+
+def _build_sleeve(L, W, H, t):
+    faces = _tube_faces(L, W, H, t, "main", "")
     return {"faces": faces, "holes": [], "extra_folds": []}
+
+
+def _build_drawer(L, W, H, t):
+    """Matchbox / slide drawer: inner tray + outer sleeve, assembled one inside the other."""
+    clr = 1.2
+    wb = H + t
+    bfaces, bgeo = _tray_faces(wb, wb, L, W, H, t, "base", 90.0, "b_")
+    bminx, bminy, bmaxx, bmaxy = _faces_bbox(bfaces)
+    Ls = W + t + 2 * clr      # sleeve tube axis (flat y) wraps the tray's W side
+    Ws = L + t + 2 * clr      # sleeve inner width (flat x) wraps the tray's L side
+    Hs = H + t + 2 * clr      # sleeve inner height wraps the tray walls
+    sfaces = _tube_faces(Ls, Ws, Hs, t, "lid", "l_", labels=("SLEEVE BOTTOM", "SLEEVE SIDE", "SLEEVE TOP", "SLEEVE SIDE"))
+    sminx, sminy, smaxx, smaxy = _faces_bbox(sfaces)
+    gap = max(22.0, min(46.0, 0.08 * (bmaxx - bminx)))
+    dx = bmaxx + gap - sminx
+    dy = bminy - sminy
+    for f in sfaces:
+        f["poly"] = [(x + dx, y + dy) for x, y in f["poly"]]
+        if f["hinge"]:
+            (ax, ay), (bx, by) = f["hinge"]
+            f["hinge"] = ((ax + dx, ay + dy), (bx + dx, by + dy))
+    for f in bfaces:
+        if f["id"] == "b_front":
+            f["print"] = True
+    parts_meta = [
+        {"id": "base", "root": "b_base", "assembled": [0.0, 0.0, round(_layer_gap(t) + 0.5, 3)]},
+        {"id": "lid", "root": "l_bottom", "assembled": None, "z_lift": 0.0},
+    ]
+    return {"faces": bfaces + sfaces, "holes": [], "extra_folds": [], "model_parts": parts_meta}
+
 
 
 def _tray_faces(x0, y0, Li, Wi, h_in, t, part, sign, prefix):
@@ -1292,7 +1507,7 @@ def _build_two_piece(L, W, H, t):
     wl = Hl + t
     lfaces, lgeo = _tray_faces(wl, wl, Li, Wi, Hl, t, "lid", -90.0, "l_")
     lminx, lminy, lmaxx, lmaxy = _faces_bbox(lfaces)
-    dx = (bmaxx - bminx) + 15.0 - lminx
+    dx = (bmaxx - bminx) + max(22.0, min(46.0, 0.08 * (bmaxx - bminx))) - lminx
     dy = bminy - lminy
     for f in lfaces:
         f["poly"] = [(x + dx, y + dy) for x, y in f["poly"]]
@@ -1401,11 +1616,14 @@ def _build_pillow(L, W, H, t):
     # front panel: top edge y=0, bottom ridge y=P
     right_arc_f = ridge_arc((xR, 0), (xR, P), s, side=-1, n=n)      # bulge to +x
     left_arc_f = ridge_arc((xL, P), (xL, 0), s, side=+1, n=n)        # bulge to -x (right side of P->top direction)
-    front_poly = [(xL, 0), (xR, 0)] + right_arc_f[1:-1] + [(xL, P)] + left_arc_f[1:-1]
+    # Keep every arc endpoint: the old polygon dropped the last point of each bowed side, so the
+    # straight ridge edge jumped to the bow's inner point and a V-shaped slit opened between the
+    # front and back panels (and the glue seam looked detached).
+    front_poly = ([(xL, 0), (xR, 0)] + right_arc_f[1:] + [(xL, P)] + left_arc_f[1:-1])
     # back panel shifted by P
     right_arc_b = ridge_arc((xR, P), (xR, 2 * P), s, side=-1, n=n)
     left_arc_b = ridge_arc((xL, 2 * P), (xL, P), s, side=+1, n=n)
-    back_poly = [(xL, P), (xR, P)] + right_arc_b[1:-1] + [(xL, 2 * P)] + left_arc_b[1:-1]
+    back_poly = ([(xL, P), (xR, P)] + right_arc_b[1:] + [(xL, 2 * P)] + left_arc_b[1:-1])
     faces = []
     faces.append(_f("front", "FRONT PANEL", front_poly, angle=0))
     faces.append(_f("back", "BACK PANEL", back_poly, parent="front", hinge=((xL, P), (xR, P)), angle=180.0, lift=0.8))
@@ -1468,7 +1686,40 @@ def _hex_part(cx, cy, R, h, t, sign, tab_sign, part, prefix):
     return faces
 
 
-def _build_hexagon(L, W, H, t):
+def _ngon_part(cx, cy, R, h, t, sign, tab_sign, part, prefix, n=6):
+    step = 360.0 / n
+    v = [(cx + R * math.cos(math.radians(step * k)), cy - R * math.sin(math.radians(step * k))) for k in range(n)]
+    nrm = [(math.cos(math.radians(step * k + step / 2.0)), -math.sin(math.radians(step * k + step / 2.0))) for k in range(n)]
+    faces = []
+    gap = _layer_gap(t)
+    faces.append(_f(prefix + "base", "LID BASE" if part == "lid" else ("HEX BASE" if n == 6 else "OCT BASE"), v, part=part, angle=sign))
+    tw = min(14.0, max(4.0, 0.30 * R))
+    h_t = max(h * 0.5, h - 0.7 * tw)
+    for k in range(n):
+        a = v[k]
+        b = v[(k + 1) % n]
+        nn = nrm[k]
+        n2 = nrm[(k + 1) % n]
+        wall_id = prefix + "wall%d" % k
+        poly = [a, b, (b[0] + nn[0] * h, b[1] + nn[1] * h), (a[0] + nn[0] * h, a[1] + nn[1] * h)]
+        faces.append(_f(wall_id, "WALL %d" % (k + 1), poly, parent=prefix + "base", part=part,
+                        hinge=(a, b), angle=sign))
+        # glue tab in the wedge beyond the wall's right edge, folding onto the NEXT wall's inside face
+        hinge_a = b
+        hinge_b = (b[0] + nn[0] * h_t, b[1] + nn[1] * h_t)
+        tab_poly = [b, (b[0] + n2[0] * tw, b[1] + n2[1] * tw),
+                    (b[0] + n2[0] * tw + nn[0] * h_t, b[1] + n2[1] * tw + nn[1] * h_t), hinge_b]
+        faces.append(_f(prefix + "tab%d" % k, "TAB", tab_poly, parent=wall_id, part=part,
+                        hinge=(hinge_a, hinge_b), angle=tab_sign, small=True,
+                        nudge=(-n2[0] * gap, n2[1] * gap, 0.0)))
+    return faces
+
+
+def _hex_part(cx, cy, R, h, t, sign, tab_sign, part, prefix):
+    return _ngon_part(cx, cy, R, h, t, sign, tab_sign, part, prefix, n=6)
+
+
+def _build_ngon(L, W, H, t, n, flats_factor):
     clr = 0.8
     Rm = (L + t) / 2.0
     h_b = H + t
@@ -1476,12 +1727,12 @@ def _build_hexagon(L, W, H, t):
     Ll = L + 2 * t + clr
     Rm_l = (Ll + t) / 2.0
     h_l = Hl + t
-    # base centred at origin, lid to the right after measuring
-    bfaces = _hex_part(0.0, 0.0, Rm, h_b, t, 90.0, 60.0, "base", "b_")
-    lfaces = _hex_part(0.0, 0.0, Rm_l, h_l, t, -90.0, -60.0, "lid", "l_")
+    tab_ang = 360.0 / n
+    bfaces = _ngon_part(0.0, 0.0, Rm, h_b, t, 90.0, tab_ang, "base", "b_", n)
+    lfaces = _ngon_part(0.0, 0.0, Rm_l, h_l, t, -90.0, -tab_ang, "lid", "l_", n)
     bminx, bminy, bmaxx, bmaxy = _faces_bbox(bfaces)
     lminx, lminy, lmaxx, lmaxy = _faces_bbox(lfaces)
-    dx = (bmaxx - bminx) + 15.0 - lminx
+    dx = (bmaxx - bminx) + max(22.0, min(46.0, 0.08 * (bmaxx - bminx))) - lminx
     dy = bminy - lminy
     for f in lfaces:
         f["poly"] = [(x + dx, y + dy) for x, y in f["poly"]]
@@ -1496,7 +1747,8 @@ def _build_hexagon(L, W, H, t):
         {"id": "lid", "root": "l_base", "assembled": None, "z_lift": h_b + 0.8},
     ]
     return {"faces": bfaces + lfaces, "holes": [], "extra_folds": [], "model_parts": parts_meta,
-            "derived": {"across_flats": L * math.sqrt(3) / 2.0}}
+            "derived": {"across_flats": L * flats_factor}}
+
 
 
 _BUILDERS = {
@@ -1595,9 +1847,12 @@ def _build_mailer(L, W, H, t):
     return {"faces": faces, "holes": holes, "extra_folds": []}
 
 
+_ACROSS_FLATS_FACTOR = {"hexagon-box": math.sqrt(3) / 2.0, "octagon-box": math.cos(math.pi / 8.0)}
+
 _BUILDERS = {
     "mailer-box": _build_mailer,
     "rsc-shipping-box": _build_rsc,
+    "hsc-box": _build_hsc,
     "tuck-end-carton": lambda L, W, H, t: _build_tuck(L, W, H, t, reverse=True),
     "straight-tuck-end": lambda L, W, H, t: _build_tuck(L, W, H, t, reverse=False),
     "sleeve-box": _build_sleeve,
@@ -1607,7 +1862,11 @@ _BUILDERS = {
     "pillow-box": _build_pillow,
     "gable-box": _build_gable,
     "display-tray": _build_display_tray,
-    "hexagon-box": _build_hexagon,
+    "hexagon-box": lambda L, W, H, t: _build_ngon(L, W, H, t, 6, _ACROSS_FLATS_FACTOR["hexagon-box"]),
+    "octagon-box": lambda L, W, H, t: _build_ngon(L, W, H, t, 8, _ACROSS_FLATS_FACTOR["octagon-box"]),
+    "flip-top-box": _build_flip_top,
+    "drawer-box": _build_drawer,
+    "suitcase-box": _build_suitcase,
 }
 
 
@@ -1708,8 +1967,8 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
     else:
         Lin, Win, Hin = Lv, Wv, Hv
     hex_derived = None
-    if structure == "hexagon-box":
-        Win = Lin * math.sqrt(3) / 2.0
+    if structure in _ACROSS_FLATS_FACTOR:
+        Win = Lin * _ACROSS_FLATS_FACTOR[structure]
         hex_derived = {"across_flats": Win}
     if min(Lin, Win, Hin) < 6.0:
         raise GeometryError("too_small", "Box is too small for this board thickness (minimum inside dimension 6 mm).")
@@ -1788,16 +2047,16 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
     perf_len = sum(_line_len(lp["points"], False) for lp in perf_lines)
     net_area = sum(abs(poly_area(fc["poly"])) for fc in faces)
 
-    margin = max(10.0, bleed + 7.0)
+    margin = max(10.0, bleed + 7.0, min(30.0, 0.028 * max(flat_w, flat_h)))
     page_w = flat_w + 2 * margin
     page_h = flat_h + 2 * margin
 
     # ---- annotations
     ann = []
     title = "%s · %s · INSIDE %.1f × %.1f × %.1f mm · t=%.2f mm · %s · 1:1 mm · bleed %.1f mm" % (
-        meta["name"], meta["code"], Lin, (Win if structure != "hexagon-box" else L * 1.0), Hin, t,
+        meta["name"], meta["code"], Lin, (Win if structure not in _ACROSS_FLATS_FACTOR else L * 1.0), Hin, t,
         BOARD_BY_KEY[board_key]["short"] if board_key else ("%.2f mm board" % t), bleed)
-    if structure == "hexagon-box":
+    if structure in _ACROSS_FLATS_FACTOR:
         title = "%s · %s · ACROSS CORNERS %.1f mm · H %.1f mm · t=%.2f mm · %s · 1:1 mm · bleed %.1f mm" % (
             meta["name"], meta["code"], Lin, Hin, t,
             BOARD_BY_KEY[board_key]["short"] if board_key else ("%.2f mm board" % t), bleed)
@@ -1813,10 +2072,20 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
         size = max(2.0, min(4.2, min(w, h) * 0.12))
         ann.append({"kind": "text", "x": r3(cx), "y": r3(cy - size * 0.15), "text": fc["label"],
                     "sub": "%.1f × %.1f" % (w, h), "size": r3(size)})
-    ann.append({"kind": "dim", "x1": r3(minx), "y1": r3(maxy + margin * 0.55), "x2": r3(maxx), "y2": r3(maxy + margin * 0.55),
+    ann.append({"kind": "dim", "x1": r3(minx), "y1": r3(maxy + margin * 0.60), "x2": r3(maxx), "y2": r3(maxy + margin * 0.60),
                 "text": "FLAT %.1f mm" % flat_w})
-    ann.append({"kind": "dim", "x1": r3(maxx + margin * 0.55), "y1": r3(miny), "x2": r3(maxx + margin * 0.55), "y2": r3(maxy),
+    ann.append({"kind": "dim", "x1": r3(maxx + margin * 0.60), "y1": r3(miny), "x2": r3(maxx + margin * 0.60), "y2": r3(maxy),
                 "text": "FLAT %.1f mm" % flat_h, "vertical": True})
+    # multi-part blanks (tray + lid, tray + sleeve): tag each part so the two tiles never look merged
+    if len(parts) > 1:
+        part_names = {"base": "BASE / TRAY", "lid": "LID", "sleeve": "SLEEVE"}
+        for part in parts:
+            ppts = [p for fc in faces if fc["part"] == part for p in fc["poly"]]
+            pminx = min(p[0] for p in ppts)
+            pmaxx = max(p[0] for p in ppts)
+            pminy = min(p[1] for p in ppts)
+            ann.append({"kind": "text", "x": r3((pminx + pmaxx) / 2.0), "y": r3(pminy - 2.2),
+                        "text": part_names.get(part, part.upper()), "size": 3.4})
 
     # ---- 3D model
     pillow = res.get("pillow")
@@ -1824,6 +2093,9 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
     center = [0.0, 0.0, 0.0]
     if pillow:
         model = {"type": "pillow", "L": r3(Lin), "W": r3(Win), "H": r3(Hin), "P": r3(pillow["P"]), "E": r3(pillow["E"])}
+        # flat panel polygons for the panel editor (the pillow outline is a single curved loop now)
+        model["panels"] = {fc["id"]: [[r3(x), r3(y)] for x, y in fc["poly"]]
+                           for fc in faces if fc["id"] in ("front", "back")}
         center = [r3(Lin / 2.0 + pillow["E"]), r3(-pillow["P"]), r3(Hin / 4.0)]
         model["sheet"] = {"minx": r3(minx), "miny": r3(miny), "maxx": r3(maxx), "maxy": r3(maxy)}
     else:
@@ -1925,7 +2197,7 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             "inner": {"L": r3(Lin), "W": r3(Win), "H": r3(Hin)},
             "mfg": {"L": r3(Lin + t), "W": r3(Win + t), "H": r3(Hin + t)},
             "outer": {"L": r3(Lin + 2 * t), "W": r3(Win + 2 * t), "H": r3(Hin + 2 * t)},
-            "across_flats": r3(Win) if structure == "hexagon-box" else None,
+            "across_flats": r3(Win) if structure in _ACROSS_FLATS_FACTOR else None,
         },
         "sheet": {
             "w": r3(flat_w), "h": r3(flat_h), "minx": r3(minx), "miny": r3(miny), "maxx": r3(maxx), "maxy": r3(maxy),

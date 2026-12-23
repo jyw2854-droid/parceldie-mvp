@@ -65,11 +65,12 @@ class PageTests(unittest.TestCase):
         self.assertIn("Disallow: /api/", rb)
         self.assertIn("Sitemap:", rb)
 
-    def test_home_has_12_structures_and_category_tabs(self):
+    def test_home_has_structures_and_category_tabs(self):
         html = self.c.get("/").data.decode()
         for slug in g.STRUCTURE_ORDER:
             self.assertIn('href="/dieline/%s"' % slug, html)
-        for cat in ("E-commerce &amp; Shipping", "Retail &amp; Cosmetics", "Gift &amp; Bakery"):
+        for cat in ("E-Commerce Mailers", "Food &amp; Bakery", "Cosmetics &amp; Wellness", "Apparel &amp; Retail",
+                    "Gifting &amp; Events", "Shipping &amp; Heavy-Duty", "Display &amp; Counter"):
             self.assertIn(cat, html)
         self.assertIn('data-cat="all"', html)
         self.assertIn("DEMO / SANDBOX CHECKOUT", html)
@@ -111,7 +112,9 @@ class PageTests(unittest.TestCase):
     def test_api_health(self):
         j = self.c.get("/api/health").get_json()
         self.assertTrue(j["ok"])
-        self.assertEqual(j["structures"], 12)
+        self.assertEqual(j["structures"], len(g.STRUCTURES))
+        self.assertGreaterEqual(j["structures"], 16)
+        self.assertEqual(j["templates"], 100)
         self.assertEqual(j["payment_provider"], None)
         self.assertTrue(j["demo_mode"])
 

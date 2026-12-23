@@ -2,9 +2,9 @@
 {% block content %}
 <section class="page-head">
   <div class="wrap narrow-left">
-    <p class="eyebrow">Dieline library · 12 structures</p>
-    <h1>Box dieline templates — parametric, 3D, print-ready</h1>
-    <p class="lede">Every structure is generated from your exact L×W×H and board caliper: panels, flaps, tucks, glue tabs, slots and thickness allowance. Preview flat and folded in 3D for free; export 1:1 SVG, vector PDF, DXF and AI (Illustrator-compatible PDF) for $7 once.</p>
+    <p class="eyebrow">Dieline library · {{ presets|length }} templates · {{ structures|length }} parametric base structures</p>
+    <h1>Box dieline templates — 100 boxes, parametric &amp; 3D preview</h1>
+    <p class="lede">Every template is generated from its exact L×W×H and board caliper: panels, flaps, tucks, windows, handles, hang tabs, glue tabs, slots and thickness allowance. <strong>{{ presets|length }} ready-to-customize templates · 100% parametric.</strong> Pick one, tweak it in the 3D generator, and export 1:1 SVG, vector PDF, DXF and AI (Illustrator-compatible PDF) for $7 once.</p>
   </div>
 </section>
 <section class="section catalog-section">
@@ -16,24 +16,30 @@
   <div class="wrap grid-3">
     <div>
       <h3>Pick by product</h3>
-      <p><strong>E-commerce &amp; shipping:</strong> mailer box for unboxing, RSC for freight, sleeve for trays and soap.</p>
-      <p><strong>Retail &amp; cosmetics:</strong> tuck-end cartons, auto-lock and 1-2-3 snap-lock for jars, candles and bottles, plus counter display trays.</p>
-      <p><strong>Gift &amp; bakery:</strong> two-piece lid &amp; base, pillow, gable carry box and hexagon gift box.</p>
+      <p><strong>E-commerce mailers:</strong> roll-end mailers with windows, side handles, thumb notches and tear strips for D2C unboxing.</p>
+      <p><strong>Food &amp; bakery:</strong> pizza boxes, cake and pastry boxes with windows, donut boxes, gable bakery carriers and burger clamshells.</p>
+      <p><strong>Cosmetics &amp; wellness:</strong> tuck cartons with hang tabs, auto-lock and 1-2-3 snap-lock jars, soap sleeves with cut-out windows.</p>
+      <p><strong>Apparel &amp; retail:</strong> shirt mailers, sleeves, pillow boxes and two-piece boxes.</p>
+      <p><strong>Gifting &amp; events:</strong> lid &amp; base boxes, hexagon and octagon gift boxes, rigid drawer boxes and suitcase carry boxes.</p>
+      <p><strong>Shipping &amp; heavy-duty:</strong> RSC cartons from small parcels to pallet-size master cases, plus half-slotted HSC trays.</p>
+      <p><strong>Display &amp; counter:</strong> open-top display trays, pegboard cartons with euro slots and shelf-ready flip-top displays.</p>
     </div>
     <div>
-      <h3>What every structure includes</h3>
+      <h3>What every template includes</h3>
       <ul class="tick-list">
         <li>Real parametric geometry, not a scaled image</li>
         <li>Board-thickness allowance (0.4 – 4.0 mm presets or custom)</li>
         <li>Inner or outer dimension mode · mm / cm / inch</li>
-        <li>Separate Cut, Fold, Bleed and annotation layers</li>
+        <li>Separate Cut, Fold, Bleed, Perforation and annotation layers</li>
         <li>Live 3D fold preview (0 % flat → 100 % closed)</li>
+        <li>Windows, handles, hang tabs, thumb notches and tear strips that really cut the dieline</li>
       </ul>
     </div>
     <div>
       <h3>Not sure which box?</h3>
       <p>Start with the <a href="/dim-weight-calculator">DIM weight calculator</a>: it recommends the inner size, then hands your numbers straight to the right generator.</p>
       <p>Buying one box at a time is <a href="/pricing">$7 once</a> — no subscription, no auto-renewal, commercial use included.</p>
+      <p><a href="/dielines">Back to all {{ presets|length }} templates ↑</a></p>
     </div>
   </div>
 </section>

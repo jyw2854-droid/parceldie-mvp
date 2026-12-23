@@ -15,6 +15,7 @@ from flask import (Flask, Response, abort, g, jsonify, make_response, redirect, 
                    request, url_for)
 
 from dieline import dimweight as dw
+from dieline import catalog_presets as cp
 from dieline import exporters as ex
 from dieline import geometry as geo
 from dieline import payments as pay
@@ -186,6 +187,7 @@ def inject_globals():
         "pass_info": STORE.pass_info(tok),
         "canonical_base": SITE_URL or "",
         "asset_v": ASSET_V,
+        "template_count": len(cp.PRESETS),
     }
 
 
@@ -221,7 +223,7 @@ def security_headers(resp):
 @app.route("/")
 def home():
     return render_template("index.html", page="home", title="%s — Free DIM Weight Calculator + Parametric Box Dieline Generator" % BRAND,
-                           meta_desc="Right-size your box for free: DIM weight calculator + 12 parametric box dielines with 3D fold preview. Print-ready SVG, vector PDF, DXF & Illustrator-compatible AI (PDF) for a $7 one-time pass — no subscription, no auto-renewal.",
+                           meta_desc="Right-size your box for free: DIM weight calculator + 17 parametric box structures and 100 ready-to-customize templates with 3D fold preview. Print-ready SVG, vector PDF, DXF & Illustrator-compatible AI (PDF) for a $7 one-time pass — no subscription, no auto-renewal.",
                            preselect_cat=request.args.get("category", "all"))
 
 
@@ -235,9 +237,13 @@ def calculator_page():
 
 @app.route("/dielines")
 def catalog():
-    return render_template("catalog.html", page="dielines", preselect_cat=request.args.get("category", "all"),
-                           title="Box Dieline Templates — 12 Parametric Structures with 3D Preview | %s" % BRAND,
-                           meta_desc="Browse 12 parametric box dielines: mailer, RSC shipping box, tuck end, sleeve, two-piece lid & base, auto-lock bottom, snap-lock 1-2-3 bottom, pillow, gable, display tray and hexagon gift box.")
+    cat = request.args.get("category", "all")
+    if cat not in cp.CATEGORY_LABELS:
+        cat = "all"
+    return render_template("catalog.html", page="dielines", preselect_cat=cat, presets=cp.PRESETS,
+                           cat_counts=cp.category_counts(), q=request.args.get("q", "")[:120],
+                           title="Box Dieline Templates — 100 Ready-to-Customize Boxes with 3D Preview | %s" % BRAND,
+                           meta_desc="Browse 100 parametric box templates across 7 categories — mailer boxes, pizza and cake boxes, tuck cartons, drawer boxes, hexagon and octagon gift boxes, shipping cartons and counter displays. Search by feature, filter by industry, open in the 3D generator.")
 
 
 OPTION_KEYS = ("handle_style", "window_style", "window_size", "thumb_notch", "hang_tab", "tear_strip")
@@ -308,9 +314,57 @@ def _initial_doc(slug, pre, options=None):
         return None
 
 
+def _preset_public(p):
+    return {
+        "slug": p["slug"], "title": p["title"], "structure": p["structure"], "structure_name": p["structure_name"],
+        "category": p["category"], "category_label": p["category_label"], "code": p["code"],
+        "board": p["board"], "board_label": p["board_label"], "L": p["L"], "W": p["W"], "H": p["H"],
+        "options": p["options"], "features": p["features"], "use": p["use"], "href": p["href"],
+        "thumb": p["thumb"], "search": p["search"],
+    }
+
+
+def _preset_pre(p):
+    return {"L": p["L"], "W": p["W"], "H": p["H"], "units": "mm", "mode": "inner",
+            "board": p["board"], "bleed": "3", "opt": p["options"]}
+
+
+def _render_preset(slug, canonical_path=None):
+    p = cp.get_preset(slug)
+    if p is None:
+        abort(404)
+    structure = p["structure"]
+    m = _structure_meta(structure)
+    pre = _preset_pre(p)
+    doc = _initial_doc(structure, pre, options=p["options"])
+    title = "%s — Free Dieline Generator & 3D Fold Preview | %s" % (p["title"], BRAND)
+    meta_desc = ("%s Free parametric %s dieline preset at %d × %d × %d mm in %s, with %s. "
+                 "Tweak the size, preview 2D and 3D for free, export 1:1 SVG, PDF, DXF and AI (PDF) for $7 once.") % (
+        p["use"], m["name"].lower(), p["L"], p["W"], p["H"], p["board_label"],
+        (" / ".join(p["features"]) if p["features"] else "all panels recalculated live"))
+    related = []
+    for q in cp.PRESETS:
+        if q["slug"] != p["slug"] and (q["category"] == p["category"] or q["structure"] == structure):
+            related.append({"href": q["href"], "thumb": q["thumb"], "code": q["code"], "title": q["title"],
+                            "sub": q["use"], "slug": q["slug"]})
+        if len(related) >= 6:
+            break
+    return render_template("generator.html", page="generator", slug=structure, meta=m, pre=pre, preset=p,
+                           meta_json=m, title=title, meta_desc=meta_desc,
+                           canonical="%s%s" % (SITE_URL or "", canonical_path or ("/template/%s" % p["slug"])),
+                           initial_doc=doc, related=related)
+
+
+@app.route("/template/<slug>")
+def template_page(slug):
+    return _render_preset(slug)
+
+
 @app.route("/dieline/<slug>")
 def dieline_page(slug):
     if slug not in geo.STRUCTURES:
+        if cp.get_preset(slug) is not None:
+            return _render_preset(slug)
         abort(404)
     m = _structure_meta(slug)
     q = request.args
@@ -321,10 +375,18 @@ def dieline_page(slug):
     title = "%s Dieline Generator (%s) — Free 3D Fold Preview & 1:1 Export | %s" % (m["name"], m["code"], BRAND)
     meta_desc = "%s Free parametric %s dieline at your exact L×W×H with board-thickness allowance, Cut/Fold/Bleed layers, live 3D fold preview and 1:1 SVG/PDF/DXF/AI export." % (
         m["blurb"], m["name"].lower())
-    return render_template("generator.html", page="generator", slug=slug, meta=m, pre=pre,
+    related = [{"href": "/dieline/%s" % s["slug"], "thumb": "/thumb/%s.svg" % s["slug"], "code": s["code"],
+                "title": s["name"], "sub": s["sub"], "slug": s["slug"]}
+               for s in _structures_public() if s["slug"] != slug and s["category"] == m["category"]]
+    for s in _structures_public():
+        if len(related) >= 4:
+            break
+        if s["slug"] != slug and all(r["slug"] != s["slug"] for r in related):
+            related.append({"href": "/dieline/%s" % s["slug"], "thumb": "/thumb/%s.svg" % s["slug"],
+                            "code": s["code"], "title": s["name"], "sub": s["sub"], "slug": s["slug"]})
+    return render_template("generator.html", page="generator", slug=slug, meta=m, pre=pre, preset=None,
                            meta_json=_structure_meta(slug), title=title, meta_desc=meta_desc, canonical=canonical,
-                           initial_doc=_initial_doc(slug, pre, options or None),
-                           related=[s for s in _structures_public() if s["slug"] != slug and s["category"] == m["category"]])
+                           initial_doc=_initial_doc(slug, pre, options or None), related=related)
 
 
 _SIZE_RE = re.compile(r"^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)(?:-?(mm|cm|in))?$", re.I)
@@ -391,6 +453,16 @@ def thumb_svg(slug):
     return resp
 
 
+@app.route("/thumb/p/<slug>.svg")
+def thumb_preset_svg(slug):
+    if cp.get_preset(slug) is None:
+        abort(404)
+    svg = th.thumb_preset_svg(slug)
+    resp = Response(svg, mimetype="image/svg+xml")
+    resp.headers["Cache-Control"] = "public, max-age=604800"
+    return resp
+
+
 @app.route("/robots.txt")
 def robots():
     lines = ["User-agent: *", "Allow: /", "Disallow: /api/", "Disallow: /thanks", "", "Sitemap: %s/sitemap.xml" % _base_url()]
@@ -406,6 +478,8 @@ def sitemap():
         urls.append(("/dieline/%s" % slug, "0.9"))
         for (L, W, H) in geo.STRUCTURES[slug]["presets"][:3]:
             urls.append(("/dieline/%s/%sx%sx%smm" % (slug, L, W, H), "0.7"))
+    for p in cp.PRESETS:
+        urls.append(("/template/%s" % p["slug"], "0.8"))
     parts = ['<?xml version="1.0" encoding="UTF-8"?>',
              '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
@@ -691,6 +765,7 @@ def webhook_stripe():
 @app.route("/api/health")
 def api_health():
     return jsonify({"ok": True, "service": "parceldie", "structures": len(geo.STRUCTURES),
+                    "templates": len(cp.PRESETS),
                     "payment_provider": CFG.provider, "demo_mode": CFG.demo and CFG.provider is None})
 
 

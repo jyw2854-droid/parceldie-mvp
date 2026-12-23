@@ -1,5 +1,6 @@
 """Crisp mini SVG thumbnails for the catalog: the real flat 2D dieline (red cut + blue fold)
-next to the folded 3D isometric box, both computed from dieline.geometry for every structure.
+next to the folded 3D isometric box, both computed from dieline.geometry for every structure
+and every catalog preset (proportions, windows, handles, hang tabs and cutouts included).
 """
 from __future__ import annotations
 
@@ -32,7 +33,7 @@ def _path(points, closed=True):
 
 
 def _fit(pts, box):
-    """Map 2D points into box=(x, y, w, h) preserving aspect; returns (xfn, yfn) + transformed pts."""
+    """Map 2D points into box=(x, y, w, h) preserving aspect; returns (xfn, yfn)."""
     xs = [p[0] for p in pts]
     ys = [p[1] for p in pts]
     minx, maxx, miny, maxy = min(xs), max(xs), min(ys), max(ys)
@@ -58,9 +59,9 @@ def _newell(pts):
     return (nx / l, ny / l, nz / l)
 
 
-def _fold_face_points(model, face, pts_yup):
-    by_id = {f["id"]: f for f in model["faces"]}
-    offs = {p["id"]: p["offset"] for p in model["parts"]}
+def _fold_face_points(model, face, pts_yup, by_id=None, offs=None):
+    by_id = by_id or {f["id"]: f for f in model["faces"]}
+    offs = offs or {p["id"]: p["offset"] for p in model["parts"]}
     ox, oy, oz = offs.get(face["part"], (0.0, 0.0, 0.0))
     cur = face
     chain = []
@@ -165,44 +166,12 @@ def _plane_order(faces, d, proj):
     return out
 
 
-def _folded_svg(doc, box):
-    """Painter-sorted isometric box silhouette (shaded kraft faces, punched holes, dashed perf)."""
-    model = doc["model"]
-    if model.get("type") != "rig":
-        return ""
-    yaw, pitch = -0.72, 0.52
+def _projector(all_xy, box, yaw=-0.72, pitch=0.52):
     cy, sy = math.cos(yaw), math.sin(yaw)
     cp, sp = math.cos(pitch), math.sin(pitch)
     d = (cp * cy, cp * sy, sp)
     r = (-sy, cy, 0.0)
     u = (-sp * cy, -sp * sy, cp)
-    light = (-0.38, -0.52, 0.76)
-    ll = math.sqrt(sum(v * v for v in light))
-    light = tuple(v / ll for v in light)
-    base = (196, 152, 108)
-
-    faces = []
-    all_xy = []
-    for f in model["faces"]:
-        wp = _fold_face_points(model, f, [(pt[0], pt[1]) for pt in f["poly"]])
-        n = _newell(wp)
-        facing = n[0] * d[0] + n[1] * d[1] + n[2] * d[2]
-        sn = (-n[0], -n[1], -n[2]) if facing < 0 else n
-        sh = 0.5 + 0.5 * max(0.0, sn[0] * light[0] + sn[1] * light[1] + sn[2] * light[2])
-        sh = max(0.46, min(1.06, sh))
-        holes = []
-        for h in f.get("holes") or []:
-            holes.append(_fold_face_points(model, f, [(pt[0], pt[1]) for pt in h["points"]]))
-        perf = []
-        for ln in f.get("perf") or []:
-            perf.append(_fold_face_points(model, f, [(pt[0], pt[1]) for pt in ln]))
-        depth = sum(p[0] * d[0] + p[1] * d[1] + p[2] * d[2] for p in wp) / max(1, len(wp))
-        faces.append({"wp": wp, "holes": holes, "perf": perf, "sh": sh, "depth": depth})
-        for p in wp:
-            all_xy.append(p)
-    if not faces:
-        return ""
-
     xs = [p[0] * r[0] + p[1] * r[1] + p[2] * r[2] for p in all_xy]
     ys = [p[0] * u[0] + p[1] * u[1] + p[2] * u[2] for p in all_xy]
     minx, maxx, miny, maxy = min(xs), max(xs), min(ys), max(ys)
@@ -216,36 +185,128 @@ def _folded_svg(doc, box):
         Y = p[0] * u[0] + p[1] * u[1] + p[2] * u[2]
         return [ox + X * s, oy - Y * s]
 
+    return d, proj
+
+
+def _shade(n, d, light=( -0.38, -0.52, 0.76), base=(196, 152, 108)):
+    ll = math.sqrt(sum(v * v for v in light)) or 1.0
+    light = tuple(v / ll for v in light)
+    facing = n[0] * d[0] + n[1] * d[1] + n[2] * d[2]
+    sn = (-n[0], -n[1], -n[2]) if facing < 0 else n
+    sh = 0.5 + 0.5 * max(0.0, sn[0] * light[0] + sn[1] * light[1] + sn[2] * light[2])
+    sh = max(0.46, min(1.06, sh))
+    return int(base[0] * sh), int(base[1] * sh), int(base[2] * sh)
+
+
+def _pillow_svg(doc, box):
+    """Curved pillow box thumbnail (the folded 3D preview uses a separate smooth mesh)."""
+    m = doc["model"]
+    L, W, H = m["L"], m["W"], m["H"]
+    halfW = W / 2.0
+    nX, nU = 12, 8
+    faces = []
+
+    def vert(u, xi, sign):
+        x = (xi / nX - 0.5) * L
+        y = halfW * u
+        prof = math.pow(max(0.0, 1.0 - u * u), 0.72)
+        taper = math.sqrt(max(0.0, 1.0 - math.pow(abs(x) / (L / 2.0), 6)))
+        z = (H / 2.0) * prof * taper * sign
+        return (x, y, z)
+
+    for side in range(2):
+        sign = 1.0 if side == 0 else -1.0
+        for i in range(nX):
+            for j in range(nU):
+                u0 = -1.0 + 2.0 * j / nU
+                u1 = -1.0 + 2.0 * (j + 1) / nU
+                quad = [vert(u0, i, sign), vert(u1, i, sign), vert(u1, i + 1, sign), vert(u0, i + 1, sign)]
+                if sign < 0:
+                    quad = quad[::-1]
+                n = _newell(quad)
+                depth = sum(p[0] * 0.5 + p[1] * 0.3 + p[2] * 0.8 for p in quad) / 4.0
+                faces.append({"wp": quad, "n": n, "depth": depth})
+    all_xy = [p for f in faces for p in f["wp"]]
+    d, proj = _projector(all_xy, box)
+    faces.sort(key=lambda f: sum(p[0] * d[0] + p[1] * d[1] + p[2] * d[2] for p in f["wp"]) / 4.0)
     out = []
+    for f in faces:
+        if f["n"][0] * d[0] + f["n"][1] * d[1] + f["n"][2] * d[2] < -1e-6:
+            continue  # back-facing
+        pp = [proj(p) for p in f["wp"]]
+        col = _shade(f["n"], d)
+        out.append('<path d="%s" fill="rgb(%d,%d,%d)" stroke="rgb(%d,%d,%d)" stroke-width="0.25" stroke-linejoin="round"/>'
+                   % (_path(pp, True), col[0], col[1], col[2], col[0], col[1], col[2]))
+    return "\n".join(out)
+
+
+WINDOW_FILL = "#9fc9d8"
+WINDOW_EDGE = "#3b6f86"
+
+
+def _folded_svg(doc, box):
+    """Painter-sorted isometric box silhouette (shaded kraft faces, punched holes, dashed perf)."""
+    model = doc["model"]
+    if model.get("type") == "pillow":
+        return _pillow_svg(doc, box)
+    if model.get("type") != "rig":
+        return ""
+    base = (196, 152, 108)
+    by_id = {f["id"]: f for f in model["faces"]}
+    offs = {p["id"]: p["offset"] for p in model["parts"]}
+
+    faces = []
+    all_xy = []
+    for f in model["faces"]:
+        wp = _fold_face_points(model, f, [(pt[0], pt[1]) for pt in f["poly"]], by_id, offs)
+        n = _newell(wp)
+        holes = []
+        for h in f.get("holes") or []:
+            holes.append((_fold_face_points(model, f, [(pt[0], pt[1]) for pt in h["points"]], by_id, offs),
+                          h.get("kind", "")))
+        perf = []
+        for ln in f.get("perf") or []:
+            perf.append(_fold_face_points(model, f, [(pt[0], pt[1]) for pt in ln], by_id, offs))
+        faces.append({"wp": wp, "n": n, "holes": holes, "perf": perf})
+        all_xy.extend(wp)
+    if not faces:
+        return ""
+
+    d, proj = _projector(all_xy, box)
+    for f in faces:
+        f["depth"] = sum(p[0] * d[0] + p[1] * d[1] + p[2] * d[2] for p in f["wp"]) / max(1, len(f["wp"]))
     order = _plane_order(faces, d, proj)
+    out = []
     for f in order:
         pp = [proj(p) for p in f["wp"]]
         dpath = _path(pp, True)
-        for h in f["holes"]:
+        for h, _kind in f["holes"]:
             dpath += " " + _path([proj(p) for p in h], True)
-        col = (int(base[0] * f["sh"]), int(base[1] * f["sh"]), int(base[2] * f["sh"]))
+        col = _shade(f["n"], d, base=base)
         out.append('<path d="%s" fill="rgb(%d,%d,%d)" fill-rule="evenodd" stroke="%s" stroke-width="0.45" stroke-linejoin="round"/>'
                    % (dpath, col[0], col[1], col[2], INK))
+        facing = f["n"][0] * d[0] + f["n"][1] * d[1] + f["n"][2] * d[2]
+        if True:
+            for h, kind in f["holes"]:
+                hp = [proj(p) for p in h]
+                if kind in ("window", "handle", "hang"):
+                    # translucent glazing so windows and cut-outs read clearly at thumbnail size
+                    out.append('<path d="%s" fill="%s" fill-opacity="%s" stroke="%s" stroke-width="0.6"/>'
+                               % (_path(hp, True), WINDOW_FILL, "0.62" if kind == "window" else "0.38", WINDOW_EDGE))
         for ln in f["perf"]:
             lp = [proj(p) for p in ln]
             out.append('<path d="%s" fill="none" stroke="%s" stroke-width="0.6" stroke-dasharray="2.2 1.4"/>' % (_path(lp, False), PERF))
     return "\n".join(out)
 
 
-@functools.lru_cache(maxsize=64)
-def thumb_svg(slug: str) -> str:
-    """Return a complete standalone mini SVG (flat dieline + folded 3D box) for one structure."""
-    meta = geo.STRUCTURES[slug]
-    d0 = meta["default"]
-    doc = geo.build_dieline(slug, d0["L"], d0["W"], d0["H"], units="mm", mode="inner",
-                            board=meta["board"], bleed=0.0)
+def _svg_shell(doc, label):
     parts = []
     parts.append('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" role="img" aria-label="%s dieline thumbnail">'
-                 % (VB_W, VB_H, escape(meta["name"])))
+                 % (VB_W, VB_H, escape(label, {'"': '&quot;'})))
     parts.append('<rect x="0.5" y="0.5" width="%d" height="%d" rx="10" fill="%s" stroke="#e6dcc9"/>' % (VB_W - 1, VB_H - 1, PAPER))
 
     # ---- left: flat 2D dieline silhouette
-    flat_box = (10, 30, 140, 128)
+    flat_box = (10, 26, 140, 130)
     all_pts = []
     for layer in ("cut", "holes", "fold", "perf"):
         for lp in doc["layers"].get(layer, []):
@@ -254,28 +315,46 @@ def thumb_svg(slug: str) -> str:
     fx, fy = _fit(all_pts, flat_box)
     parts.append('<g fill="none" stroke-linejoin="round" stroke-linecap="round">')
     for lp in doc["layers"].get("fold", []):
-        closed = bool(lp.get("closed"))
         pts = [(fx(p[0]), fy(p[1])) for p in lp["points"]]
-        parts.append('<path d="%s" stroke="%s" stroke-width="0.55" stroke-dasharray="2.2 1.5"/>' % (_path(pts, False), FOLD))
+        parts.append('<path d="%s" stroke="%s" stroke-width="0.6" stroke-dasharray="2.2 1.5"/>' % (_path(pts, False), FOLD))
     for lp in doc["layers"].get("perf", []):
         pts = [(fx(p[0]), fy(p[1])) for p in lp["points"]]
-        parts.append('<path d="%s" stroke="%s" stroke-width="0.7" stroke-dasharray="2.4 1.3"/>' % (_path(pts, False), PERF))
-    for lp in doc["layers"].get("bleed", []):
-        pass
+        parts.append('<path d="%s" stroke="%s" stroke-width="0.75" stroke-dasharray="2.4 1.3"/>' % (_path(pts, False), PERF))
     for lp in doc["layers"].get("cut", []) + doc["layers"].get("holes", []):
         pts = [(fx(p[0]), fy(p[1])) for p in lp["points"]]
-        sw = 0.6 if lp.get("kind") in ("handle", "window", "hang") else 0.95
+        sw = 0.75 if lp.get("kind") in ("handle", "window", "hang") else 1.0
         parts.append('<path d="%s" stroke="%s" stroke-width="%s"/>' % (_path(pts, True), CUT, _fmt(sw, 2)))
     parts.append("</g>")
 
     # ---- right: folded 3D box silhouette
-    parts.append(_folded_svg(doc, (158, 30, 96, 128)))
+    parts.append(_folded_svg(doc, (158, 26, 96, 130)))
 
     # ---- captions
     parts.append('<g font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="7.4" '
                  'font-weight="700" letter-spacing="0.9" fill="#8a7a63">')
-    parts.append('<text x="12" y="20">2D DIELINE</text>')
-    parts.append('<text x="158" y="20">3D FOLDED</text>')
+    parts.append('<text x="12" y="18">2D DIELINE</text>')
+    parts.append('<text x="158" y="18">3D FOLDED</text>')
     parts.append("</g>")
     parts.append("</svg>")
     return "\n".join(parts)
+
+
+@functools.lru_cache(maxsize=256)
+def thumb_svg(slug: str) -> str:
+    """Standalone mini SVG (flat dieline + folded 3D box) for one base structure (its default size)."""
+    meta = geo.STRUCTURES[slug]
+    d0 = meta["default"]
+    doc = geo.build_dieline(slug, d0["L"], d0["W"], d0["H"], units="mm", mode="inner",
+                            board=meta["board"], bleed=0.0)
+    return _svg_shell(doc, meta["name"])
+
+
+@functools.lru_cache(maxsize=256)
+def thumb_preset_svg(preset_slug: str) -> str:
+    """Standalone mini SVG for one catalog preset (its exact size, board and active options)."""
+    from . import catalog_presets as cp
+    p = cp.get_preset(preset_slug)
+    if p is None:
+        raise KeyError(preset_slug)
+    doc = cp.build_preset_doc(p, bleed=0.0)
+    return _svg_shell(doc, p["title"])

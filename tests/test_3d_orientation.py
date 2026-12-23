@@ -19,17 +19,19 @@ from dieline import geometry as g  # noqa: E402
 
 _RIG = [s for s in g.STRUCTURE_ORDER if s != "pillow-box"]
 _TUBE = ["rsc-shipping-box", "tuck-end-carton", "straight-tuck-end",
-         "auto-lock-bottom", "snap-lock-bottom", "gable-box"]
+         "auto-lock-bottom", "snap-lock-bottom", "gable-box", "suitcase-box", "hsc-box"]
 _FRONT_FACE = {
     "mailer-box": "front", "rsc-shipping-box": "p1", "tuck-end-carton": "front",
     "straight-tuck-end": "front", "auto-lock-bottom": "front", "snap-lock-bottom": "front",
     "gable-box": "front", "two-piece-box": "b_front", "display-tray": "front",
+    "flip-top-box": "front", "drawer-box": "b_front", "hsc-box": "p1", "suitcase-box": "front",
 }
 _TOP_FACE = {
     "mailer-box": "lid", "rsc-shipping-box": "tf1", "tuck-end-carton": "top_closure",
     "straight-tuck-end": "top_closure", "auto-lock-bottom": "top_closure",
     "snap-lock-bottom": "top_closure", "gable-box": "handle_front", "two-piece-box": "l_base",
-    "hexagon-box": "l_base",
+    "hexagon-box": "l_base", "octagon-box": "l_base",
+    "flip-top-box": "lid", "drawer-box": "l_top", "hsc-box": "tf1", "suitcase-box": "handle_front",
 }
 
 

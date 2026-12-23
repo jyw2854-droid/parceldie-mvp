@@ -46,7 +46,15 @@ Assumptions the UI states plainly: **list-rate formulas** (negotiated contracts,
 
 ## 3. Product surface
 
-**12 parametric structures** (all real parametric geometry from exact L × W × H + board thickness `t`, all with 2D dieline + 3D preview + SVG/PDF/DXF + unit tests):
+**17 parametric base structures** (all real parametric geometry from exact L × W × H + board thickness `t`, all with 2D dieline + 3D preview + SVG/PDF/DXF + unit tests) and a **100-template catalog** (`dieline/catalog_presets.py`, `/dielines`, SEO pages `/template/<slug>`):
+
+> **2026-12-24 update — preview audit + 100-template catalog**
+> * **5 new base geometries** (12 → 17): `flip-top-box` (FEFCO 0426-style pizza / cake clamshell: hinged lid + front skirt + corner tabs), `drawer-box` (matchbox tray in an outer sleeve, 2 parts assembled in 3D), `octagon-box` (8-walled tray + lid, across-flats derived), `hsc-box` (FEFCO 0200 half-slotted carton), `suitcase-box` (flat-top carry box with die-cut hand slot on two overlapping top halves). All pass flat-overlap, closed-state coplanar-overlap and orientation checks on 5 boards.
+> * **Preview root-cause fixes**: pillow-box cut outline dropped its arc endpoints → V-shaped slit between the front/back panels and a detached glue seam (now one clean closed loop); pillow-box had **no 3D in catalog thumbnails** (curved mesh renderer added); snap-lock dust flaps overlapped mid-air on square boxes (`dust_d ≤ 0.48·L`); two-piece / hexagon / octagon tiles were cramped with no part tags (wider gap + `BASE / TRAY` / `LID` labels); sheet margin now scales with blank size so dimension text never sits on the cut line; thumbnails glaze windows / handles / hang slots so cut-outs read at 264 px, and titles with quotes no longer break the SVG.
+> * **100 templates** across 7 categories (E-Commerce Mailers 16 · Food & Bakery 16 · Cosmetics & Wellness 16 · Apparel & Retail 12 · Gifting & Events 16 · Shipping & Heavy-Duty 12 · Display & Counter 12) with unique slugs, realistic L×W×H + board + active options (window / handle / hang tab / thumb notch / tear strip), per-preset verified 2D+3D thumbnails (`/thumb/p/<slug>.svg`), count badge, category tabs, instant search (name, industry, FEFCO/ECMA code, feature) and pre-loaded generator pages `/template/<slug>` (aliases `/dieline/<slug>` also work; all 12 legacy URLs unchanged). Sitemap now lists all 100 template URLs.
+> * Tests: 182 unit tests (`tests/test_catalog.py` +22), `tests/e2e_catalog.py` (99 checks), `tests/e2e.py` (290), `tests/e2e_panel.py` (152), `tests/e2e_print_share.py` (143). Evidence: `downloads/parceldie-catalog-100-2026-12-24/`.
+
+**The original 12 parametric structures** (all still at `/dieline/<slug>`):
 
 | Slug | Structure | Code | Category | Default (mm) |
 |---|---|---|---|---|
@@ -62,6 +70,11 @@ Assumptions the UI states plainly: **list-rate formulas** (negotiated contracts,
 | `pillow-box` | Pillow box (curved folds, lens profile, tuck + glue seam) | ECMA F10.10 | Gift & Bakery | 150×80×35 |
 | `gable-box` | Gable carry box (pitched roof, back-to-back handle, gable ends, 1-2-3 bottom) | — | Gift & Bakery | 160×90×100 |
 | `hexagon-box` | Hexagon gift box (hex tray + lid; W derived = √3/2 · L across corners; tabs on all six edges) | — | Gift & Bakery | 150×90×70 |
+| `flip-top-box` | Flip-top bakery / pizza box (hinged lid, front skirt, corner tabs) | FEFCO 0426-style | Food & Bakery | 330×330×45 E-flute |
+| `drawer-box` | Drawer / matchbox box (inner tray + outer sleeve, 2 parts) | — | Gifting & Events | 150×100×35 |
+| `octagon-box` | Octagon gift box (oct tray + lid; W derived = cos 22.5° · L) | — | Gifting & Events | 180×166×70 |
+| `hsc-box` | Half-slotted carton (RSC body, top flaps only) | FEFCO 0200 | Shipping & Heavy-Duty | 300×200×120 B-flute |
+| `suitcase-box` | Suitcase carry box (flat top, die-cut hand slot, 1-2-3 bottom) | — | Gifting & Events | 240×160×110 |
 
 **Board presets:** Folding carton 300 gsm `t = 0.4 mm` · Folding carton 350 gsm `t = 0.5 mm` · E-Flute `1.5 mm` · B-Flute `3.0 mm` · C-Flute `4.0 mm` (+ custom `t`).
 
@@ -192,6 +205,7 @@ export LD_LIBRARY_PATH=/workspace/local-libs/usr/lib/x86_64-linux-gnu:/workspace
 python3 tests/e2e.py              # core flows, port 5177
 python3 tests/e2e_panel.py        # panel editor, port 5179
 python3 tests/e2e_print_share.py  # print PDF + 3D share link, port 5181
+python3 tests/e2e_catalog.py      # 100-template catalog, search/filter, preset preload, new bases, port 5188
 ```
 
 **Last run results**

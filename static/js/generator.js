@@ -36,6 +36,13 @@
     var preT = parseFloat(PAGE.pre.t);
     if (isFinite(preT) && preT >= 0.1 && preT <= 12) { state.t = preT; state.board = 'custom'; }
   }
+  // Catalog preset (/template/<slug>): start with the preset's exact structural options
+  if (PAGE.pre && PAGE.pre.opt) {
+    OPT_KEYS.forEach(function (k) {
+      var v = PAGE.pre.opt[k];
+      if (typeof v === 'string' && OPT_SPEC[k] && (OPT_SPEC[k].values || []).indexOf(v) >= 0) state.options[k] = v;
+    });
+  }
   var els = {
     form: $('genForm'), structure: $('structureSelect'),
     L: $('inputL'), W: $('inputW'), H: $('inputH'), wrapW: $('wrapW'), dimsInputs: $('dimsInputs'),
@@ -143,11 +150,20 @@
   }
   function hideError() { if (els.error) els.error.hidden = true; }
 
+  function isNgonSlug(s) { return s === 'hexagon-box' || s === 'octagon-box'; }
+
   function showHexFields() {
-    var hex = state.slug === 'hexagon-box';
+    var hex = isNgonSlug(state.slug);
     if (els.wrapW) els.wrapW.classList.toggle('is-hidden', hex);
     if (els.dimsInputs) els.dimsInputs.classList.toggle('two', hex);
-    if (els.hexNote) els.hexNote.hidden = !hex;
+    if (els.hexNote) {
+      els.hexNote.hidden = !hex;
+      if (hex) {
+        els.hexNote.textContent = state.slug === 'octagon-box'
+          ? 'Octagon: W is derived — across flats = cos(22.5°) × across corners = 0.9239 × L.'
+          : 'Hexagon: W is derived — across flats = √3/2 × across corners.';
+      }
+    }
   }
 
   function refreshLabels() {
@@ -368,6 +384,15 @@
       b_wall3: 'Base Wall 4', b_wall4: 'Base Wall 5', b_wall5: 'Base Wall 6',
       l_base: 'Lid / Top', l_wall0: 'Lid Wall 1', l_wall1: 'Lid Wall 2', l_wall2: 'Lid Wall 3',
       l_wall3: 'Lid Wall 4', l_wall4: 'Lid Wall 5', l_wall5: 'Lid Wall 6' },
+    'octagon-box': { b_base: 'Base Bottom', b_wall0: 'Base Wall 1', b_wall1: 'Base Wall 2', b_wall2: 'Base Wall 3',
+      b_wall3: 'Base Wall 4', b_wall4: 'Base Wall 5', b_wall5: 'Base Wall 6', b_wall6: 'Base Wall 7', b_wall7: 'Base Wall 8',
+      l_base: 'Lid / Top', l_wall0: 'Lid Wall 1', l_wall1: 'Lid Wall 2', l_wall2: 'Lid Wall 3', l_wall3: 'Lid Wall 4',
+      l_wall4: 'Lid Wall 5', l_wall5: 'Lid Wall 6', l_wall6: 'Lid Wall 7', l_wall7: 'Lid Wall 8' },
+    'flip-top-box': { base: 'Bottom', back: 'Back Wall', lid: 'Lid / Top', front: 'Front Wall', left: 'Left', right: 'Right' },
+    'drawer-box': { b_base: 'Tray Bottom', b_front: 'Tray Front', b_back: 'Tray Back', b_left: 'Tray Left', b_right: 'Tray Right',
+      l_bottom: 'Sleeve Bottom', l_side_a: 'Sleeve Side', l_top: 'Sleeve Top', l_side_b: 'Sleeve Side 2' },
+    'hsc-box': { p1: 'Front', p2: 'Side', p3: 'Back', p4: 'Side' },
+    'suitcase-box': { front: 'Front', side_l: 'Left', back: 'Back', side_r: 'Right', handle_front: 'Top / Handle', handle_back: 'Top / Handle' },
     'pillow-box': { front: 'Front', back: 'Back' }
   };
 
@@ -412,16 +437,11 @@
         });
       });
     } else if (d.model && d.model.type === 'pillow') {
-      var loops = (d.layers.cut || []).filter(function (lp) { return lp.closed && lp.points && lp.points.length > 8; });
-      var midY = (d.sheet.miny + d.sheet.maxy) / 2;
-      var frontLoop = null, backLoop = null;
-      loops.forEach(function (lp) {
-        var cy = 0; lp.points.forEach(function (pt) { cy += pt[1]; }); cy /= lp.points.length;
-        if (cy < midY) frontLoop = lp; else backLoop = lp;
-      });
-      [['front', 'Front', frontLoop], ['back', 'Back', backLoop]].forEach(function (row) {
+      // the pillow outline is one curved loop; the server hands over the two flat panel polygons
+      var mp = d.model.panels || {};
+      [['front', 'Front', mp.front], ['back', 'Back', mp.back]].forEach(function (row) {
         if (!row[2]) return;
-        var poly = row[2].points;
+        var poly = row[2];
         var bb = polyBBox(poly);
         out.push({
           faceId: row[0], name: row[1], poly: poly, holes: [], bbox: bb,
@@ -1086,7 +1106,7 @@
       ['Outside box', dims.outer.L + ' × ' + dims.outer.W + ' × ' + dims.outer.H + ' mm'],
       ['Board', (d.board.short || 'custom') + ' · ' + d.params.t + ' mm']
     ];
-    if (d.structure === 'hexagon-box') {
+    if (isNgonSlug(d.structure)) {
       cells[4] = ['Across flats', dims.across_flats + ' mm'];
     }
     els.stats.innerHTML = cells.map(function (c) {

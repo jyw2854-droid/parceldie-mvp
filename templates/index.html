@@ -8,13 +8,13 @@
       <p class="lede">Free DIM weight calculator finds the smallest box that protects your product and cuts your billable weight. Then see the dieline flat and fold it in 3D — and own the print-ready files for <strong>$7 once</strong>.</p>
       <ul class="hero-points">
         <li>Free calculator, 2D dieline &amp; 3D fold preview — <strong>no account</strong></li>
-        <li>12 parametric structures with real board-thickness allowance</li>
+        <li>17 parametric base structures · 100 ready-to-customize templates</li>
         <li>1:1 SVG + vector PDF + DXF + AI (Illustrator-compatible PDF) · Cut / Fold / Bleed layers · commercial use</li>
         <li><strong>No auto-renewal. No login wall.</strong> Pay per dieline when you actually need the file.</li>
       </ul>
       <div class="hero-cta">
         <a class="btn btn-ink btn-lg" href="#dim-calculator">Calculate my box — free</a>
-        <a class="btn btn-ghost btn-lg" href="#structures">Browse 12 dielines</a>
+        <a class="btn btn-ghost btn-lg" href="/dielines">Browse 100 templates</a>
       </div>
       <p class="hero-proof"><span class="dot dot-cut"></span>Cut <span class="dot dot-fold"></span>Fold <span class="dot dot-bleed"></span>Bleed — the same engineering layers your die maker expects.</p>
     </div>
@@ -55,7 +55,7 @@
       <div class="step">
         <span class="step-num">02</span>
         <h3>Preview the dieline &amp; fold it in 3D</h3>
-        <p>Pick one of 12 structures. Every cut, crease, flap, tuck, glue tab and board allowance is recalculated from your numbers. Drag the fold slider from flat to closed box — no signup.</p>
+        <p>Pick one of 100 templates or 17 base structures. Every cut, crease, flap, window, handle, hang tab, glue tab and board allowance is recalculated from your numbers. Drag the fold slider from flat to closed box — no signup.</p>
       </div>
       <div class="step">
         <span class="step-num">03</span>
@@ -71,12 +71,12 @@
     <div class="section-head">
       <div>
         <p class="eyebrow">Dieline library</p>
-        <h2 class="section-title">12 parametric box structures</h2>
-        <p class="section-sub">Filter by what you sell. Every structure has full geometry, board allowance, 3D fold preview and SVG / PDF / DXF / AI export.</p>
+        <h2 class="section-title">{{ structures|length }} parametric box structures · {{ template_count }} templates</h2>
+        <p class="section-sub">Filter by what you sell. Every structure has full geometry, board allowance, 3D fold preview and SVG / PDF / DXF / AI export. Need a ready-made size? <a href="/dielines">Browse all 100 templates →</a></p>
       </div>
-      <a class="btn btn-ghost" href="/dielines">Open the full catalog →</a>
+      <a class="btn btn-ghost" href="/dielines">Open all 100 templates →</a>
     </div>
-    {% include "_catalog.html" %}
+    {% include "_structures.html" %}
   </div>
 </section>
 
@@ -115,7 +115,7 @@
           <li>Commercial use allowed</li>
           {% else %}
           <li>Unlimited dielines for 30 days</li>
-          <li>All 12 structures + all formats</li>
+          <li>All 17 structures &amp; 100 templates + all formats</li>
           <li>One payment · does NOT auto-renew</li>
           <li>Commercial use allowed</li>
           {% endif %}

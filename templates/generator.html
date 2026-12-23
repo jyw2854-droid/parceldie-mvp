@@ -3,11 +3,12 @@
 <section class="gen-head">
   <div class="wrap gen-head-inner">
     <div>
-      <p class="crumbs"><a href="/dielines">Dielines</a> <span>/</span> {{ meta.name }}</p>
-      <h1>{{ meta.name }} <span class="h1-code">{{ meta.code }}</span></h1>
-      <p class="gen-sub">{{ meta.blurb }}</p>
+      <p class="crumbs">{% if preset %}<a href="/dielines">Templates</a> <span>/</span> <a href="/dielines?category={{ preset.category }}">{{ preset.category_label }}</a> <span>/</span> {{ preset.title }}{% else %}<a href="/dielines">Dielines</a> <span>/</span> {{ meta.name }}{% endif %}</p>
+      <h1>{% if preset %}{{ preset.title }}{% else %}{{ meta.name }}{% endif %} <span class="h1-code">{{ meta.code }}</span></h1>
+      <p class="gen-sub">{% if preset %}{{ preset.use }} {% endif %}{{ meta.blurb }}</p>
     </div>
     <div class="gen-head-badges">
+      {% if preset %}<span class="pill">{{ preset.board_label }} · {{ preset.L }}×{{ preset.W }}×{{ preset.H }} mm</span>{% endif %}
       <span class="pill">{{ meta.sub }}</span>
       <span class="pill pill-green">Free preview · no account</span>
     </div>
@@ -477,17 +478,17 @@
         <p class="eyebrow">More templates</p>
         <h2 class="section-title">Related box structures</h2>
       </div>
-      <a class="btn btn-ghost" href="/dielines">See all 12 templates →</a>
+      <a class="btn btn-ghost" href="/dielines">See all {{ template_count }} templates →</a>
     </div>
     <div class="struct-grid related-grid">
       {% for s in related %}
       <article class="struct-card">
-        <a class="struct-thumb" href="/dieline/{{ s.slug }}" aria-label="{{ s.name }} preview: flat 2D dieline and folded 3D box" tabindex="-1">
-          <img class="thumb-img" src="/thumb/{{ s.slug }}.svg" alt="{{ s.name }} — real 2D dieline and 3D folded box preview" width="264" height="168" loading="lazy" decoding="async">
+        <a class="struct-thumb" href="{{ s.href }}" aria-label="{{ s.title }} preview: flat 2D dieline and folded 3D box" tabindex="-1">
+          <img class="thumb-img" src="{{ s.thumb }}" alt="{{ s.title }} — real 2D dieline and 3D folded box preview" width="264" height="168" loading="lazy" decoding="async">
         </a>
         <div class="struct-meta">
           <span class="struct-code">{{ s.code }}</span>
-          <h3><a href="/dieline/{{ s.slug }}">{{ s.name }}</a></h3>
+          <h3><a href="{{ s.href }}">{{ s.title }}</a></h3>
           <p class="struct-sub">{{ s.sub }}</p>
         </div>
       </article>
@@ -497,7 +498,7 @@
 </section>
 {% endif %}
 
-<script id="pageData" type="application/json">{{ {"slug": slug, "meta": meta_json, "pre": pre, "boards": boards, "demoMode": demo_mode, "paymentLabel": payment_label, "passActive": pass_info.active, "doc": initial_doc}|tojson }}</script>
+<script id="pageData" type="application/json">{{ {"slug": slug, "meta": meta_json, "pre": pre, "boards": boards, "demoMode": demo_mode, "paymentLabel": payment_label, "passActive": pass_info.active, "doc": initial_doc, "preset": (preset.slug if preset else none)}|tojson }}</script>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/three-lite.js') }}?v={{ asset_v }}"></script>

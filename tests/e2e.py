@@ -38,6 +38,7 @@ from PIL import Image  # noqa: E402
 
 import app as A  # noqa: E402
 from dieline import geometry as g  # noqa: E402
+from dieline import catalog_presets as cp  # noqa: E402
 
 PORT = 5177
 BASE = "http://127.0.0.1:%d" % PORT
@@ -221,19 +222,15 @@ def run():
         # "Generate dieline for this box" navigates to generator with dims pre-filled
         href = page.get_attribute("#dimGenLink", "href")
         check(href and href.startswith("/dieline/mailer-box?L=") and "mode=inner" in href, "DIM result deep-links to mailer generator: %s" % href)
-        # catalog filter tabs on landing
-        page.click('.cat-tab[data-cat="retail"]')
-        visible = page.eval_on_selector_all("#structGrid .struct-card:not(.is-hidden)", "els => els.length")
-        check(visible == 5, "landing catalog filter Retail shows 5 structures (got %d)" % visible)
-        page.click('.cat-tab[data-cat="gift"]')
-        visible = page.eval_on_selector_all("#structGrid .struct-card:not(.is-hidden)", "els => els.length")
-        check(visible == 4, "landing catalog filter Gift shows 4 structures (got %d)" % visible)
-        page.click('.cat-tab[data-cat="ecommerce"]')
-        visible = page.eval_on_selector_all("#structGrid .struct-card:not(.is-hidden)", "els => els.length")
-        check(visible == 3, "landing catalog filter E-commerce shows 3 structures (got %d)" % visible)
+        # catalog filter tabs on landing (base structures, 7 industry categories)
+        for cat in ("food", "beauty", "gift", "ecommerce", "shipping", "display"):
+            page.click('.cat-tab[data-cat="%s"]' % cat)
+            visible = page.eval_on_selector_all("#structGrid .struct-card:not(.is-hidden)", "els => els.length")
+            want = sum(1 for x in g.STRUCTURES.values() if x["category"] == cat)
+            check(visible == want, "landing catalog filter %s shows %d structures (got %d)" % (cat, want, visible))
         page.click('.cat-tab[data-cat="all"]')
         visible = page.eval_on_selector_all("#structGrid .struct-card:not(.is-hidden)", "els => els.length")
-        check(visible == 12, "landing catalog filter All shows 12 structures (got %d)" % visible)
+        check(visible == len(g.STRUCTURE_ORDER), "landing catalog filter All shows %d structures (got %d)" % (len(g.STRUCTURE_ORDER), visible))
 
         # follow the deep link into the generator
         page.click("#dimGenLink")
@@ -454,9 +451,10 @@ def run():
 
         page.goto(BASE + "/dielines", wait_until="networkidle")
         no_horizontal_overflow(page, "catalog 1280")
-        page.click('.cat-tab[data-cat="retail"]')
+        page.click('.cat-tab[data-cat="food"]')
         visible = page.eval_on_selector_all("#structGrid .struct-card:not(.is-hidden)", "els => els.length")
-        check(visible == 5, "/dielines filter Retail shows 5 (got %d)" % visible)
+        want_food = sum(1 for x in cp.PRESETS if x["category"] == "food")
+        check(visible == want_food, "/dielines filter Food & Bakery shows %d (got %d)" % (want_food, visible))
         shot = screenshot(page, "12-desktop-catalog-filter.png")
         print("  saved", shot)
 
@@ -534,9 +532,9 @@ def run():
         page.goto(BASE + "/dielines", wait_until="networkidle")
         load_lazy_thumbs(page)
         thumbs = page.eval_on_selector_all("img.thumb-img", "els => els.map(e => ({src: e.getAttribute('src'), w: e.naturalWidth, h: e.naturalHeight}))")
-        check(len(thumbs) == 12, "catalog desktop: 12 real thumbnail images (got %d)" % len(thumbs))
-        check(all(t["src"] == "/thumb/%s.svg" % s for t, s in zip(thumbs, g.STRUCTURE_ORDER)), "catalog desktop: each card uses its own /thumb/<slug>.svg")
-        check(all(t["w"] > 100 and t["h"] > 60 for t in thumbs), "catalog desktop: all thumbnails loaded with intrinsic size")
+        check(len(thumbs) == 100, "catalog desktop: 100 real thumbnail images (got %d)" % len(thumbs))
+        check(all(t["src"] == "/thumb/p/%s.svg" % s for t, s in zip(thumbs, [pp["slug"] for pp in cp.PRESETS])), "catalog desktop: each card uses its own /thumb/p/<slug>.svg")
+        check(all(t["w"] > 100 and t["h"] > 60 for t in thumbs), "catalog desktop: all 100 thumbnails loaded with intrinsic size")
         no_horizontal_overflow(page, "catalog v2 desktop 1280")
         shot = screenshot(page, "v2-desktop-catalog.png", full=True)
         print("  saved", shot)
