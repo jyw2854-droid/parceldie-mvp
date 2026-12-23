@@ -16,7 +16,7 @@ TIERS = {
     "single": {
         "id": "single", "name": "Single Dieline Pass", "price": "$7", "price_cents": 700,
         "credits": 1, "unlimited": False, "valid_days": None,
-        "tagline": "1 dieline · SVG + PDF + DXF", "per": "one box design, all three formats",
+        "tagline": "1 dieline · SVG + PDF + DXF + AI (PDF)", "per": "one box design, all formats (SVG, PDF, DXF, AI)",
         "note": "One-time payment. No auto-renewal.",
     },
     "pack5": {
