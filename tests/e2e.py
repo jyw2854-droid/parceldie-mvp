@@ -1,7 +1,7 @@
 """Playwright end-to-end + visual QA for ParcelDie.
 
 Run (from products/dieline-mvp):
-    LD_LIBRARY_PATH=/workspace/local-libs/usr/lib/x86_64-linux-gnu python3 tests/e2e.py
+    LD_LIBRARY_PATH=/workspace/local-libs/usr/lib/x86_64-linux-gnu:/workspace/local-libs/lib/x86_64-linux-gnu python3 tests/e2e.py
 
 Starts the Flask app on a local port with a throw-away SQLite DB, drives Chromium at desktop /
 tablet / mobile sizes, checks console errors, failed requests, horizontal overflow, geometry
@@ -96,6 +96,65 @@ def no_horizontal_overflow(page, label):
 def wait_dieline(page):
     page.wait_for_function("() => { const e = document.getElementById('dielineSvg'); return e && e.querySelector('svg') && e.getAttribute('data-signature'); }", timeout=15000)
     page.wait_for_timeout(150)
+
+
+def elem_png(locator):
+    return locator.screenshot()
+
+
+def diff_ratio(a_bytes, b_bytes):
+    """Fraction of sampled pixels that differ between two PNG screenshots."""
+    ia = Image.open(io.BytesIO(a_bytes)).convert("RGB")
+    ib = Image.open(io.BytesIO(b_bytes)).convert("RGB")
+    if ia.size != ib.size:
+        ib = ib.resize(ia.size)
+    pa, pb = ia.load(), ib.load()
+    w, h = ia.size
+    diff = tot = 0
+    for y in range(0, h, 2):
+        for x in range(0, w, 2):
+            tot += 1
+            if pa[x, y] != pb[x, y]:
+                diff += 1
+    return diff / max(1, tot)
+
+
+def load_lazy_thumbs(page, timeout=20000):
+    """Scroll through the page so loading='lazy' thumbnail images all fetch, then wait for them."""
+    page.evaluate("""async () => {
+        const step = Math.max(200, Math.floor(window.innerHeight * 0.7));
+        for (let y = 0; y <= document.documentElement.scrollHeight; y += step) {
+            window.scrollTo(0, y);
+            await new Promise(r => requestAnimationFrame(() => setTimeout(r, 90)));
+        }
+        window.scrollTo(0, 0);
+        document.querySelectorAll('img.thumb-img').forEach(i => {
+            if (!i.complete || !i.naturalWidth) {
+                i.loading = 'eager';
+                const s = i.getAttribute('src');
+                i.setAttribute('src', s);
+            }
+        });
+    }""")
+    page.wait_for_function("() => Array.from(document.querySelectorAll('img.thumb-img')).every(i => i.complete && i.naturalWidth > 0)", timeout=timeout)
+
+
+def make_artwork_fixture(path):
+    """Colourful mock designer dieline artwork (PNG): panels + big brand blocks + a red stripe."""
+    from PIL import ImageDraw
+    W, H = 800, 500
+    im = Image.new("RGB", (W, H), (255, 246, 222))
+    d = ImageDraw.Draw(im)
+    # 4 vertical panels + lid strip bands so wrapping is obvious on every face
+    for i, col in enumerate([(255, 120, 60), (60, 170, 240), (255, 210, 60), (120, 200, 120)]):
+        x0 = int(W * i / 4)
+        d.rectangle([x0, 0, int(W * (i + 1) / 4) - 1, H], fill=col)
+    d.rectangle([0, 150, W, 230], fill=(20, 30, 60))
+    d.rectangle([0, 230, W, 250], fill=(235, 30, 80))
+    d.ellipse([W // 2 - 70, H // 2 - 70, W // 2 + 70, H // 2 + 70], fill=(255, 255, 255), outline=(20, 30, 60), width=6)
+    for i in range(0, W, 40):
+        d.line([i, 0, i + 40, 60], fill=(20, 30, 60), width=4)
+    im.save(path, "PNG")
 
 
 def canvas_nonblank(page, sel="#fold3d"):
@@ -453,6 +512,288 @@ def run():
         check(not mrec.page_errors, "mobile: zero page errors %s" % mrec.page_errors[:2])
         check(not mrec.failed_requests, "mobile: zero failed requests %s" % mrec.failed_requests[:2])
         mctx.close()
+
+        # ------------------------------------------------------------------ 10. v2 desktop: real catalog thumbnails
+        rec.console_errors.clear(); rec.page_errors.clear(); rec.failed_requests.clear(); rec.bad_responses.clear()
+        page.goto(BASE + "/dielines", wait_until="networkidle")
+        load_lazy_thumbs(page)
+        thumbs = page.eval_on_selector_all("img.thumb-img", "els => els.map(e => ({src: e.getAttribute('src'), w: e.naturalWidth, h: e.naturalHeight}))")
+        check(len(thumbs) == 12, "catalog desktop: 12 real thumbnail images (got %d)" % len(thumbs))
+        check(all(t["src"] == "/thumb/%s.svg" % s for t, s in zip(thumbs, g.STRUCTURE_ORDER)), "catalog desktop: each card uses its own /thumb/<slug>.svg")
+        check(all(t["w"] > 100 and t["h"] > 60 for t in thumbs), "catalog desktop: all thumbnails loaded with intrinsic size")
+        no_horizontal_overflow(page, "catalog v2 desktop 1280")
+        shot = screenshot(page, "v2-desktop-catalog.png", full=True)
+        print("  saved", shot)
+        page.goto(BASE + "/", wait_until="networkidle")
+        load_lazy_thumbs(page)
+        page.locator("#structures").scroll_into_view_if_needed()
+        page.wait_for_timeout(250)
+        shot = screenshot(page, "v2-desktop-landing-catalog.png")
+        print("  saved", shot)
+        no_horizontal_overflow(page, "landing v2 desktop 1280")
+
+        # ------------------------------------------------------------------ 11. v2 desktop: structural options
+        rec.console_errors.clear(); rec.page_errors.clear(); rec.failed_requests.clear(); rec.bad_responses.clear()
+        page.goto(BASE + "/dieline/gable-box", wait_until="networkidle")
+        wait_dieline(page)
+        check(page.is_visible("#optFieldHandle"), "gable-box: handle option field visible")
+        check(page.is_visible("#optFieldWindow"), "gable-box: window option field available")
+        page.click('.stage-tab[data-view="3d"]')
+        page.wait_for_timeout(350)
+        gable3d_holes = page.evaluate("() => (PDFoldView.model.faces.filter(f => f.holes && f.holes.length).map(f => f.id + ':' + f.holes.length))")
+        check("handle_front:1" in gable3d_holes and "handle_back:1" in gable3d_holes, "gable-box 3D model carries handle holes: %s" % gable3d_holes)
+        shot = screenshot(page, "v2-desktop-gable-3d-handle.png")
+        print("  saved", shot)
+        # hole visibly punched: compare 3D canvas with handle_style top_slot vs none
+        before_hole = elem_png(page.locator("#fold3d"))
+        sig0 = page.get_attribute("#dielineSvg", "data-signature")
+        page.select_option("#optHandleStyle", "none")
+        page.wait_for_function("(prev) => document.getElementById('dielineSvg').getAttribute('data-signature') !== prev", arg=sig0, timeout=8000)
+        page.wait_for_timeout(250)
+        after_hole = elem_png(page.locator("#fold3d"))
+        check(diff_ratio(before_hole, after_hole) > 0.01, "gable-box: removing the handle hole changes the 3D pixels (diff %.3f)" % diff_ratio(before_hole, after_hole))
+        check(page.evaluate("() => PDFoldView.model.faces.filter(f => f.holes && f.holes.length).length") == 0, "gable-box: handle_style=none removes 3D holes")
+        page.click('#optPresetChips .chip-btn[data-opt-preset="handle"]')
+        page.wait_for_function("() => document.getElementById('optHandleStyle').value === 'top_slot'", timeout=5000)
+        page.wait_for_timeout(300)
+        check(page.get_attribute("#dielineSvg", "data-signature") == sig0, "gable-box: Carry Handles chip restores the top slot handle")
+
+        # mailer box: window + thumb notch + tear strip
+        page.goto(BASE + "/dieline/mailer-box", wait_until="networkidle")
+        wait_dieline(page)
+        page.click('.stage-tab[data-view="3d"]')
+        page.wait_for_timeout(300)
+        base_canvas = elem_png(page.locator("#fold3d"))
+        sig_m0 = page.get_attribute("#dielineSvg", "data-signature")
+        page.click('#optPresetChips .chip-btn[data-opt-preset="gift"]')
+        page.wait_for_function("(prev) => document.getElementById('dielineSvg').getAttribute('data-signature') !== prev", arg=sig_m0, timeout=8000)
+        check(page.input_value("#optWindowStyle") == "rect", "mailer: Gift Window chip sets window_style=rect")
+        page.wait_for_timeout(250)
+        check(len(page.evaluate("() => PDFoldView.model.faces.find(f => f.id === 'lid').holes")) == 1, "mailer: 3D lid has the window hole")
+        page.click("#optThumbNotch")
+        page.wait_for_timeout(450)
+        page.check("#optTearStrip")
+        page.wait_for_timeout(550)
+        perf_visible = page.is_visible("#legendPerf")
+        check(perf_visible, "mailer: tear strip shows the perforation legend")
+        model_perf = page.evaluate("() => { const f = PDFoldView.model.faces.find(f => f.id === 'lid'); return (f.perf || []).length; }")
+        check(model_perf == 1, "mailer: 3D lid carries the tear perforation line")
+        page.wait_for_timeout(200)
+        opt_canvas = elem_png(page.locator("#fold3d"))
+        check(diff_ratio(base_canvas, opt_canvas) > 0.015, "mailer: window+notch+tear visibly change the 3D render (diff %.3f)" % diff_ratio(base_canvas, opt_canvas))
+        shot = screenshot(page, "v2-desktop-mailer-options-3d.png")
+        print("  saved", shot)
+        page.click('.stage-tab[data-view="2d"]')
+        page.wait_for_timeout(250)
+        perf_paths = page.eval_on_selector_all('#dielineSvg svg g[data-layer="perf"] path', "els => els.length")
+        check(perf_paths == 1, "mailer: 2D dieline draws the perforation line (got %d)" % perf_paths)
+        hole_paths = page.eval_on_selector_all('#dielineSvg svg g[data-layer="cut"] path', "els => els.length")
+        # outer outline + notch void loop + 4 base lock slots + window cutout = 7 cut paths
+        check(hole_paths == 7, "mailer: 2D cut layer has outline + notch void + 4 base slots + window hole (got %d)" % hole_paths)
+        shot = screenshot(page, "v2-desktop-mailer-options-2d.png")
+        print("  saved", shot)
+
+        # Reverse tuck carton: hang tab + circle window
+        page.goto(BASE + "/dieline/tuck-end-carton", wait_until="networkidle")
+        wait_dieline(page)
+        page.select_option("#optHangTab", "euro")
+        page.wait_for_timeout(450)
+        page.select_option("#optWindowStyle", "circle")
+        page.wait_for_timeout(450)
+        page.click('.stage-tab[data-view="3d"]')
+        page.wait_for_timeout(350)
+        tab_faces = page.evaluate("() => PDFoldView.model.faces.filter(f => f.id === 'hang_tab').length")
+        check(tab_faces == 1, "tuck carton: euro hang tab face added to the 3D model")
+        shot = screenshot(page, "v2-desktop-tuck-hangtab-3d.png")
+        print("  saved", shot)
+
+        # ------------------------------------------------------------------ 12. v2 desktop: client-side artwork upload & wrap
+        rec.console_errors.clear(); rec.page_errors.clear(); rec.failed_requests.clear(); rec.bad_responses.clear()
+        fix_path = os.path.join(VERIFY_DIR, "fixture-artwork.png")
+        make_artwork_fixture(fix_path)
+        page.goto(BASE + "/dieline/mailer-box", wait_until="networkidle")
+        wait_dieline(page)
+        check(not page.is_visible("#artControls"), "artwork: controls hidden before upload")
+        txt_upload = page.inner_text("#artGroup")
+        check("never leaves your device" in txt_upload, "artwork: privacy note shown (processed locally)")
+        page.click('.stage-tab[data-view="2d"]')
+        page.wait_for_timeout(200)
+        svg_box = page.locator("#dielineSvg")
+        before2d = elem_png(svg_box)
+        req_count_before = len(rec.failed_requests)
+        page.set_input_files("#artworkUpload", fix_path)
+        page.wait_for_selector("#artControls:not([hidden])", timeout=6000)
+        page.wait_for_function("() => { const i = document.querySelector('#dielineSvg image[data-art-img]'); return i && i.getAttribute('href') && parseFloat(i.getAttribute('opacity')) > 0.5; }", timeout=6000)
+        page.wait_for_timeout(250)
+        after2d = elem_png(svg_box)
+        r2d = diff_ratio(before2d, after2d)
+        check(r2d > 0.05, "artwork 2D: uploaded full dieline artwork overlays the flat sheet (pixel diff %.3f)" % r2d)
+        check("Loaded: fixture-artwork.png" in page.inner_text("#artFileName"), "artwork: filename shown in controls")
+        shot = screenshot(page, "v2-desktop-artwork-2d-overlay.png")
+        print("  saved", shot)
+        # opacity / scale / offset / flip / fit controls
+        page.eval_on_selector("#artOpacity", "el => { el.value = 40; el.dispatchEvent(new Event('input', {bubbles:true})); }")
+        page.wait_for_timeout(120)
+        op = page.eval_on_selector('#dielineSvg image[data-art-img]', "i => parseFloat(i.getAttribute('opacity'))")
+        check(abs(op - 0.4) < 0.02, "artwork: opacity slider updates the 2D overlay opacity (%.2f)" % op)
+        page.eval_on_selector("#artScale", "el => { el.value = 70; el.dispatchEvent(new Event('input', {bubbles:true})); }")
+        page.fill("#artOffX", "25")
+        page.fill("#artOffY", "-10")
+        page.wait_for_timeout(120)
+        tr = page.eval_on_selector('#dielineSvg image[data-art-img]', "i => i.getAttribute('transform')")
+        check("scale(0.7000 0.7000)" in tr and "translate(" in tr, "artwork: scale + X/Y offset update the transform: %s" % tr)
+        page.click("#artFlip")
+        page.wait_for_timeout(120)
+        tr2 = page.eval_on_selector('#dielineSvg image[data-art-img]', "i => i.getAttribute('transform')")
+        check("scale(-0.7000 0.7000)" in tr2, "artwork: Flip H mirrors horizontally: %s" % tr2)
+        page.click("#artFit")
+        page.wait_for_timeout(120)
+        tr3 = page.eval_on_selector('#dielineSvg image[data-art-img]', "i => i.getAttribute('transform')")
+        check("scale(1.0000 1.0000)" in tr3 and "scale(-" not in tr3, "artwork: Fit to sheet resets scale/offset/flip: %s" % tr3)
+        # wrap onto 3D box
+        page.eval_on_selector("#artOpacity", "el => { el.value = 90; el.dispatchEvent(new Event('input', {bubbles:true})); }")
+        page.click('.stage-tab[data-view="3d"]')
+        page.wait_for_timeout(350)
+        before3d = elem_png(page.locator("#fold3d"))
+        page.click('#artModeSeg .seg-btn[data-artmode="3d"]')
+        page.wait_for_timeout(450)
+        after3d = elem_png(page.locator("#fold3d"))
+        r3d = diff_ratio(before3d, after3d)
+        check(r3d > 0.12, "artwork 3D: uploaded artwork visibly wraps onto the folded box (pixel diff %.3f)" % r3d)
+        art_pixels = page.evaluate("""() => {
+            const c = document.getElementById('fold3d'); const ctx = c.getContext('2d');
+            const d = ctx.getImageData(0, 0, c.width, c.height).data;
+            let colourful = 0, opaque = 0;
+            for (let i = 0; i < d.length; i += 4 * 53) {
+                if (d[i+3] > 0) opaque++;
+                const r = d[i], g = d[i+1], b = d[i+2];
+                if (Math.max(r,g,b) - Math.min(r,g,b) > 45) colourful++;
+            }
+            return {opaque, colourful};
+        }""")
+        check(art_pixels["colourful"] > 15, "artwork 3D: wrapped faces show the artwork colours: %s" % art_pixels)
+        shot = screenshot(page, "v2-desktop-artwork-wrapped-3d.png")
+        print("  saved", shot)
+        # flip the box so the lid artwork faces us too and capture another view
+        page.click('.cam-btn[data-cam="top"]')
+        page.wait_for_timeout(450)
+        shot = screenshot(page, "v2-desktop-artwork-wrapped-3d-top.png")
+        print("  saved", shot)
+        # clear artwork
+        page.click("#artClear")
+        page.wait_for_timeout(350)
+        cleared = elem_png(page.locator("#fold3d"))
+        check(diff_ratio(after3d, cleared) > 0.10, "artwork: Clear artwork removes the 3D wrap")
+        check(page.is_hidden("#artControls"), "artwork: Clear artwork hides the controls")
+        check(len(rec.failed_requests) == req_count_before, "artwork: zero failed requests during local upload")
+        check(not rec.unexpected_console(), "v2 desktop: zero console errors %s" % rec.unexpected_console()[:2])
+        check(not rec.page_errors, "v2 desktop: zero page errors %s" % rec.page_errors[:2])
+        check(not rec.unexpected_http(), "v2 desktop: zero unexpected HTTP errors %s" % rec.unexpected_http()[:2])
+
+        # ------------------------------------------------------------------ 13. v2 mobile 390: camera presets + zoom + pinch + options
+        mctx2 = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+        mpage = mctx2.new_page()
+        mrec = Recorder(mpage)
+        mpage.goto(BASE + "/dielines", wait_until="networkidle")
+        load_lazy_thumbs(mpage)
+        mpage.wait_for_function("() => Array.from(document.querySelectorAll('img.thumb-img')).every(i => i.complete && i.naturalWidth > 0)", timeout=15000)
+        no_horizontal_overflow(mpage, "catalog v2 mobile 390")
+        mpage.locator(".cat-tabs").scroll_into_view_if_needed()
+        mpage.wait_for_timeout(200)
+        shot = screenshot(mpage, "v2-mobile-catalog.png", full=False)
+        print("  saved", shot)
+
+        mpage.goto(BASE + "/dieline/gable-box", wait_until="networkidle")
+        wait_dieline(mpage)
+        no_horizontal_overflow(mpage, "gable v2 mobile 390")
+        mpage.click('.stage-tab[data-view="3d"]')
+        mpage.wait_for_timeout(350)
+        check(mpage.eval_on_selector("#fold3d", "c => getComputedStyle(c).touchAction") == "none", "mobile: 3D canvas touch-action is none (drag never scrolls the page)")
+        for b in ("iso", "front", "back", "top", "side", "reset"):
+            check(mpage.is_visible('.cam-btn[data-cam="%s"]' % b), "mobile: camera preset %s visible" % b)
+        check(mpage.is_visible("#zoomIn") and mpage.is_visible("#zoomOut"), "mobile: + and − zoom buttons visible")
+        # preset camera views change orientation + pixels
+        mpage.click('.cam-btn[data-cam="front"]')
+        mpage.wait_for_timeout(420)
+        yaw_front = mpage.evaluate("() => PDFoldView.yaw")
+        pitch_front = mpage.evaluate("() => PDFoldView.pitch")
+        check(abs(yaw_front + math.pi / 2) < 0.05 and abs(pitch_front - 0.10) < 0.05, "mobile: Front preset lands at yaw -90°, pitch 0.10 (%.2f, %.2f)" % (yaw_front, pitch_front))
+        shot_front = elem_png(mpage.locator("#fold3d"))
+        mpage.click('.cam-btn[data-cam="top"]')
+        mpage.wait_for_timeout(420)
+        pitch_top = mpage.evaluate("() => PDFoldView.pitch")
+        check(abs(pitch_top - 1.45) < 0.05, "mobile: Top preset lands at pitch 1.45 (%.2f)" % pitch_top)
+        shot_top = elem_png(mpage.locator("#fold3d"))
+        check(diff_ratio(shot_front, shot_top) > 0.05, "mobile: Front vs Top preset visibly changes the render (diff %.3f)" % diff_ratio(shot_front, shot_top))
+        mpage.click('.cam-btn[data-cam="side"]')
+        mpage.wait_for_timeout(420)
+        check(abs(mpage.evaluate("() => PDFoldView.yaw")) < 0.05, "mobile: Side preset lands at yaw 0")
+        mpage.click('.cam-btn[data-cam="reset"]')
+        mpage.wait_for_timeout(420)
+        z_after_reset = mpage.evaluate("() => PDFoldView.zoom")
+        check(abs(z_after_reset - 1.0) < 0.02, "mobile: Reset restores iso view + 100%% zoom (%.2f)" % z_after_reset)
+        # one-tap zoom buttons
+        mpage.click("#zoomIn")
+        mpage.wait_for_timeout(120)
+        z_in = mpage.evaluate("() => PDFoldView.zoom")
+        check(z_in > 1.1 and ("%d%%" % round(z_in * 100)) == mpage.inner_text("#zoomPct"), "mobile: + button zooms in and updates label (%s, %.2f)" % (mpage.inner_text("#zoomPct"), z_in))
+        mpage.click("#zoomOut")
+        mpage.wait_for_timeout(120)
+        z_out = mpage.evaluate("() => PDFoldView.zoom")
+        check(z_out < z_in, "mobile: − button zooms out (%.2f -> %.2f)" % (z_in, z_out))
+        # synthetic 2-finger pinch: zoom must grow
+        mpage.evaluate("""() => {
+            const c = document.getElementById('fold3d');
+            const r = c.getBoundingClientRect();
+            const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+            const fire = (type, id, x, y) => c.dispatchEvent(new PointerEvent(type, {pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: 'touch', isPrimary: id === 11}));
+            fire('pointerdown', 11, cx - 40, cy);
+            fire('pointerdown', 12, cx + 40, cy);
+            fire('pointermove', 11, cx - 80, cy);
+            fire('pointermove', 12, cx + 80, cy);
+            fire('pointerup', 11, cx - 80, cy);
+            fire('pointerup', 12, cx + 80, cy);
+        }""")
+        mpage.wait_for_timeout(150)
+        z_pinch = mpage.evaluate("() => PDFoldView.zoom")
+        check(z_pinch > z_out * 1.2, "mobile: 2-finger pinch zoom increases zoom (%.2f -> %.2f)" % (z_out, z_pinch))
+        # synthetic 1-finger orbit drag
+        yaw0 = mpage.evaluate("() => PDFoldView.yaw")
+        mpage.evaluate("""() => {
+            const c = document.getElementById('fold3d');
+            const r = c.getBoundingClientRect();
+            const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+            const fire = (type, id, x, y) => c.dispatchEvent(new PointerEvent(type, {pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: 'touch', isPrimary: true}));
+            fire('pointerdown', 21, cx, cy);
+            fire('pointermove', 21, cx + 70, cy - 20);
+            fire('pointerup', 21, cx + 70, cy - 20);
+        }""")
+        mpage.wait_for_timeout(120)
+        yaw1 = mpage.evaluate("() => PDFoldView.yaw")
+        check(abs(yaw1 - yaw0) > 0.3, "mobile: 1-finger drag orbits the box (yaw %.2f -> %.2f)" % (yaw0, yaw1))
+        mpage.click('.cam-btn[data-cam="reset"]')
+        mpage.wait_for_timeout(420)
+        shot = screenshot(mpage, "v2-mobile-generator-3d-controls.png", full=False)
+        print("  saved", shot)
+        # mobile option controls usable (window on mailer)
+        mpage.goto(BASE + "/dieline/mailer-box", wait_until="networkidle")
+        wait_dieline(mpage)
+        no_horizontal_overflow(mpage, "mailer v2 mobile 390")
+        mpage.select_option("#optWindowStyle", "oval")
+        mpage.wait_for_timeout(500)
+        check(mpage.input_value("#optWindowStyle") == "oval", "mobile: window option selectable")
+        mpage.click("#optTearStrip")
+        mpage.wait_for_timeout(500)
+        check(mpage.is_checked("#optTearStrip"), "mobile: tear strip toggled")
+        check(mpage.eval_on_selector_all('#dielineSvg svg g[data-layer="perf"] path', "els => els.length") == 1, "mobile: tear strip perforation line drawn in 2D")
+        no_horizontal_overflow(mpage, "mailer options v2 mobile 390")
+        shot = screenshot(mpage, "v2-mobile-mailer-options.png", full=False)
+        print("  saved", shot)
+        check(not mrec.unexpected_console(), "v2 mobile: zero console errors %s" % mrec.unexpected_console()[:2])
+        check(not mrec.page_errors, "v2 mobile: zero page errors %s" % mrec.page_errors[:2])
+        check(not mrec.failed_requests, "v2 mobile: zero failed requests")
+        mrec.console_errors.clear()
+        mctx2.close()
 
         # ------------------------------------------------------------------ 9. save a watermarked preview + spec for the sample pack
         import requests  # noqa: E402

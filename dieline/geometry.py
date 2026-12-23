@@ -652,6 +652,339 @@ def stadium_loop(cx, cy, w, h, n=8):
     return pts
 
 
+def ellipse_loop(cx, cy, rx, ry, n=20):
+    """Closed ellipse loop (rx along x, ry along y)."""
+    return [(cx + rx * math.cos(2 * math.pi * i / n), cy + ry * math.sin(2 * math.pi * i / n)) for i in range(n)]
+
+
+def _dist_point_seg(p, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    l2 = dx * dx + dy * dy
+    if l2 < 1e-18:
+        return math.hypot(p[0] - a[0], p[1] - a[1])
+    t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2))
+    return math.hypot(p[0] - (a[0] + t * dx), p[1] - (a[1] + t * dy))
+
+
+def _min_edge_dist(p, poly):
+    n = len(poly)
+    return min(_dist_point_seg(p, poly[i], poly[(i + 1) % n]) for i in range(n))
+
+
+def _loop_clear(loop, poly, margin=1.5):
+    """True when every loop vertex is inside poly and at least `margin` mm from its edges."""
+    for p in loop:
+        if not point_in_poly(p, poly):
+            return False
+        if _min_edge_dist(p, poly) < margin:
+            return False
+    return True
+
+
+def _fit_loop_in_poly(make_loop, poly, margin=1.5, min_scale=0.32):
+    """Scale a centred loop (make_loop(k) -> points) about its centre until it sits inside poly."""
+    k = 1.0
+    while k >= min_scale - 1e-9:
+        loop = make_loop(k)
+        if _loop_clear(loop, poly, margin):
+            return loop
+        k -= 0.06
+    return None
+
+
+def _rect_with_notches(x0, y0, x1, y1, notches, n=8):
+    """Rectangle polygon (positive winding) with inward semicircular notches.
+
+    notches: list of (side, center_coord, radius) with side in top/bottom/left/right.
+    """
+    by_side = {}
+    for side, c, r in notches:
+        by_side.setdefault(side, []).append((c, r))
+    for lst in by_side.values():
+        lst.sort()
+
+    def arc(cx, cy, r, a0, a1):
+        return [(cx + r * math.cos(a0 + (a1 - a0) * k / n), cy + r * math.sin(a0 + (a1 - a0) * k / n))
+                for k in range(n + 1)]
+
+    pts = [(x0, y0)]
+    for c, r in by_side.get("top", []):
+        pts += arc(c, y0, r, math.pi, 0.0)            # bulge +y (into the panel)
+    pts.append((x1, y0))
+    for c, r in by_side.get("right", []):
+        pts += arc(x1, c, r, 1.5 * math.pi, 0.5 * math.pi)  # bulge -x
+    pts.append((x1, y1))
+    for c, r in reversed(by_side.get("bottom", [])):
+        pts += arc(c, y1, r, 0.0, -math.pi)           # bulge -y
+    pts.append((x0, y1))
+    for c, r in reversed(by_side.get("left", [])):
+        pts += arc(x0, c, r, 0.5 * math.pi, -0.5 * math.pi)  # bulge +x
+    return pts
+
+
+def _notch_radius(edge_len, depth):
+    return min(9.0, edge_len * 0.12, depth * 0.35)
+
+
+# --------------------------------------------------------------------------- structural options
+
+OPTION_VALUES = {
+    "handle_style": ["none", "top_slot", "side_oval"],
+    "window_style": ["none", "rect", "circle", "oval"],
+    "window_size": ["small", "medium", "large"],
+    "thumb_notch": ["off", "on"],
+    "hang_tab": ["none", "round", "euro"],
+    "tear_strip": ["off", "on"],
+}
+
+_WINDOW_FACE = {
+    "mailer-box": "lid",
+    "rsc-shipping-box": "p1",
+    "tuck-end-carton": "front",
+    "straight-tuck-end": "front",
+    "auto-lock-bottom": "front",
+    "snap-lock-bottom": "front",
+    "gable-box": "front",
+    "sleeve-box": "top",
+    "two-piece-box": "l_base",
+    "hexagon-box": "l_base",
+}
+_HANDLE_TOP = {"gable-box"}
+_HANDLE_SIDE = {"rsc-shipping-box", "mailer-box", "two-piece-box", "display-tray"}
+_THUMB_STRUCTURES = {"tuck-end-carton", "straight-tuck-end", "auto-lock-bottom", "snap-lock-bottom",
+                     "mailer-box", "sleeve-box", "two-piece-box", "display-tray"}
+_HANG_STRUCTURES = {"tuck-end-carton", "straight-tuck-end", "auto-lock-bottom", "snap-lock-bottom"}
+_TEAR_STRUCTURES = {"mailer-box", "rsc-shipping-box", "sleeve-box", "tuck-end-carton", "straight-tuck-end"}
+
+
+def default_options(structure):
+    return {
+        "handle_style": "top_slot" if structure in _HANDLE_TOP else "none",
+        "window_style": "none",
+        "window_size": "medium",
+        "thumb_notch": "off",
+        "hang_tab": "none",
+        "tear_strip": "off",
+    }
+
+
+def structure_options(structure):
+    """Option values valid for a structure (drives the generator's option controls)."""
+    d = default_options(structure)
+    h_vals = ["none"] + (["top_slot"] if structure in _HANDLE_TOP else []) + (["side_oval"] if structure in _HANDLE_SIDE else [])
+    w_vals = ["none", "rect", "circle", "oval"] if structure in _WINDOW_FACE else ["none"]
+    return {
+        "handle_style": {"values": h_vals, "default": d["handle_style"]},
+        "window_style": {"values": w_vals, "default": d["window_style"]},
+        "window_size": {"values": ["small", "medium", "large"], "default": d["window_size"]},
+        "thumb_notch": {"values": ["off", "on"] if structure in _THUMB_STRUCTURES else ["off"], "default": d["thumb_notch"]},
+        "hang_tab": {"values": ["none", "round", "euro"] if structure in _HANG_STRUCTURES else ["none"], "default": d["hang_tab"]},
+        "tear_strip": {"values": ["off", "on"] if structure in _TEAR_STRUCTURES else ["off"], "default": d["tear_strip"]},
+    }
+
+
+def _resolve_options(structure, raw):
+    spec = structure_options(structure)
+    raw = raw or {}
+    out = {}
+    for k, sp in spec.items():
+        v = raw.get(k)
+        if v is None or v == "":
+            out[k] = sp["default"]
+            continue
+        if isinstance(v, bool):
+            v = "on" if v else "off"
+        v = str(v).strip().lower()
+        if k in ("thumb_notch", "tear_strip"):
+            v = {"1": "on", "true": "on", "yes": "on", "0": "off", "false": "off", "no": "off"}.get(v, v)
+        if v not in OPTION_VALUES[k]:
+            raise GeometryError("bad_option", "Unknown value for option '%s'." % k)
+        out[k] = v if v in sp["values"] else sp["default"]
+    return out
+
+
+def _apply_options(structure, opts, res, L, W, H, t):
+    """Carve real cut holes, notches, hang tabs and perforation lines into the builder result."""
+    faces = res["faces"]
+    by_id = {f["id"]: f for f in faces}
+    res.setdefault("holes", [])
+    res.setdefault("perf", [])
+
+    def add_hole(face_id, loop, kind):
+        res["holes"].append({"points": loop, "face": face_id, "kind": kind})
+
+    # ---- handle_style -------------------------------------------------------
+    hs = opts["handle_style"]
+    if structure in _HANDLE_TOP and hs == "top_slot":
+        for fid in ("handle_front", "handle_back"):
+            f = by_id.get(fid)
+            if not f:
+                continue
+            poly = f["poly"]
+            x0, y0, x1, y1 = poly_bbox(poly)
+            w, h = x1 - x0, y1 - y0
+            cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
+            hole_w = max(12.0, min(max(24.0, min(w - 25.0, 120.0)), w - 16.0))
+            hole_h = max(6.0, min(20.0, h - 8.0, hole_w * 0.6))
+            loop = _fit_loop_in_poly(lambda k: stadium_loop(cx, cy, hole_w * k, hole_h * k, n=10), poly, margin=1.5)
+            if loop is not None:
+                add_hole(fid, loop, "handle")
+    elif hs == "side_oval":
+        targets = []
+        if structure == "rsc-shipping-box":
+            targets = [("p2", "x"), ("p4", "x")]
+        elif structure == "mailer-box":
+            targets = [("wl_outer", "y"), ("wr_outer", "y")]
+        elif structure == "two-piece-box":
+            targets = [("b_left", "y"), ("b_right", "y")]
+        elif structure == "display-tray":
+            targets = [("left", "y"), ("right", "y")]
+        for fid, axis in targets:
+            f = by_id.get(fid)
+            if not f:
+                continue
+            poly = f["poly"]
+            x0, y0, x1, y1 = poly_bbox(poly)
+            w, h = x1 - x0, y1 - y0
+            cx, cy = poly_centroid(poly)
+            if axis == "x":
+                rx = max(10.0, min(45.0, w * 0.30))
+                ry = max(6.0, min(14.0, h * 0.14))
+            else:
+                rx = max(6.0, min(14.0, w * 0.30))
+                ry = max(10.0, min(45.0, h * 0.30))
+            rx = min(rx, w / 2.0 - 5.0)
+            ry = min(ry, h / 2.0 - 5.0)
+            if rx < 4.0 or ry < 4.0:
+                continue
+            loop = _fit_loop_in_poly(lambda k, cx=cx, cy=cy, rx=rx, ry=ry: ellipse_loop(cx, cy, rx * k, ry * k, n=20),
+                                     poly, margin=2.0)
+            if loop is not None:
+                add_hole(fid, loop, "handle")
+
+    # ---- window_style -------------------------------------------------------
+    ws = opts["window_style"]
+    if ws != "none" and structure in _WINDOW_FACE:
+        fid = _WINDOW_FACE[structure]
+        f = by_id.get(fid)
+        if f:
+            poly = f["poly"]
+            x0, y0, x1, y1 = poly_bbox(poly)
+            w, h = x1 - x0, y1 - y0
+            cx, cy = poly_centroid(poly)
+            frac = {"small": 0.36, "medium": 0.5, "large": 0.64}[opts["window_size"]]
+            base = frac * min(w, h)
+            m = max(4.0, min(w, h) * 0.08)
+            if ws == "rect":
+                rw = max(16.0, min(w - 2 * m, base * 1.25))
+                rh = max(12.0, min(h - 2 * m, base * 0.82))
+                rad = min(rw, rh) * 0.14
+                make = lambda k, cx=cx, cy=cy, rw=rw, rh=rh, rad=rad: rounded_rect(
+                    cx - rw * k / 2.0, cy - rh * k / 2.0, cx + rw * k / 2.0, cy + rh * k / 2.0, rad * k, n=5)
+            elif ws == "circle":
+                r = max(6.0, base * 0.5)
+                make = lambda k, cx=cx, cy=cy, r=r: ellipse_loop(cx, cy, r * k, r * k, n=24)
+            else:  # oval
+                rx = max(8.0, base * 0.62)
+                ry = max(6.0, base * 0.42)
+                make = lambda k, cx=cx, cy=cy, rx=rx, ry=ry: ellipse_loop(cx, cy, rx * k, ry * k, n=24)
+            loop = _fit_loop_in_poly(make, poly, margin=3.0)
+            if loop is not None:
+                add_hole(fid, loop, "window")
+
+    # ---- thumb_notch --------------------------------------------------------
+    if opts["thumb_notch"] == "on":
+        def _notch_rect(face, sides):
+            x0, y0, x1, y1 = poly_bbox(face["poly"])
+            w, h = x1 - x0, y1 - y0
+            notches = []
+            for side in sides:
+                if side in ("top", "bottom"):
+                    edge_len, depth, c = w, h, (x0 + x1) / 2.0
+                else:
+                    edge_len, depth, c = h, w, (y0 + y1) / 2.0
+                r = _notch_radius(edge_len, depth)
+                if r >= 2.0:
+                    notches.append((side, c, r))
+            if notches:
+                face["poly"] = _rect_with_notches(x0, y0, x1, y1, notches)
+
+        if structure in ("tuck-end-carton", "straight-tuck-end", "auto-lock-bottom", "snap-lock-bottom"):
+            if "top_closure" in by_id:
+                _notch_rect(by_id["top_closure"], ["top"])
+            if "bot_closure" in by_id:
+                _notch_rect(by_id["bot_closure"], ["bottom"])
+        elif structure == "mailer-box":
+            if "lid" in by_id:
+                _notch_rect(by_id["lid"], ["top"])
+        elif structure == "sleeve-box":
+            if "top" in by_id:
+                _notch_rect(by_id["top"], ["top", "bottom"])
+        elif structure == "two-piece-box":
+            for fid, side in (("l_front", "bottom"), ("l_back", "top"), ("l_left", "left"), ("l_right", "right")):
+                if fid in by_id:
+                    _notch_rect(by_id[fid], [side])
+        elif structure == "display-tray":
+            if "front" in by_id:
+                _notch_rect(by_id["front"], ["bottom"])
+
+    # ---- hang_tab -----------------------------------------------------------
+    ht = opts["hang_tab"]
+    if ht != "none" and structure in _HANG_STRUCTURES and "back" in by_id:
+        back = by_id["back"]
+        x0, y0, x1, y1 = poly_bbox(back["poly"])
+        Lm = x1 - x0
+        hw = max(12.0, min(Lm * 0.22, 24.0))
+        cx = (x0 + x1) / 2.0
+        tab_h = 20.0
+        rc = min(5.0, hw * 0.4, tab_h * 0.3)
+        pts = [(cx - hw, y0)]
+        for k in range(1, 7):
+            a = math.pi + (math.pi / 2.0) * k / 6.0
+            pts.append((cx - hw + rc + rc * math.cos(a), y0 - tab_h + rc + rc * math.sin(a)))
+        for k in range(0, 7):
+            a = 1.5 * math.pi + (math.pi / 2.0) * k / 6.0
+            pts.append((cx + hw - rc + rc * math.cos(a), y0 - tab_h + rc + rc * math.sin(a)))
+        pts.append((cx + hw, y0))
+        tab = _f("hang_tab", "HANG TAB", pts, parent="back", hinge=((cx - hw, y0), (cx + hw, y0)), angle=-90.0)
+        faces.append(tab)
+        by_id["hang_tab"] = tab
+        hcy = y0 - tab_h * 0.58
+        if ht == "round":
+            r = max(2.0, min(3.5, tab_h * 0.2, hw * 0.45))
+            loop = _fit_loop_in_poly(lambda k: ellipse_loop(cx, hcy, r * k, r * k, n=20), pts, margin=1.5)
+        else:  # euro slot
+            sw = max(12.0, min(hw * 2.0 - 10.0, 26.0))
+            sh = max(5.0, min(8.0, tab_h * 0.36))
+            loop = _fit_loop_in_poly(lambda k: stadium_loop(cx, hcy, sw * k, sh * k, n=8), pts, margin=1.5)
+        if loop is not None:
+            add_hole("hang_tab", loop, "hang")
+
+    # ---- tear_strip ---------------------------------------------------------
+    if opts["tear_strip"] == "on" and structure in _TEAR_STRUCTURES:
+        def add_perf(fid, yy, inset=2.5):
+            f = by_id.get(fid)
+            if not f:
+                return
+            x0, y0, x1, y1 = poly_bbox(f["poly"])
+            if x1 - x0 <= 2 * inset + 2.0:
+                return
+            res["perf"].append({"points": [[x0 + inset, yy], [x1 - inset, yy]], "face": fid})
+
+        if structure == "mailer-box" and "lid" in by_id:
+            x0, y0, x1, y1 = poly_bbox(by_id["lid"]["poly"])
+            add_perf("lid", y0 + min(25.0, (y1 - y0) * 0.22))
+        elif structure == "rsc-shipping-box" and "p1" in by_id:
+            x0, y0, x1, y1 = poly_bbox(by_id["p1"]["poly"])
+            add_perf("p1", y0 + (y1 - y0) * 0.20, inset=3.0)
+        elif structure == "sleeve-box" and "top" in by_id:
+            x0, y0, x1, y1 = poly_bbox(by_id["top"]["poly"])
+            add_perf("top", y0 + (y1 - y0) * 0.32)
+        elif structure in ("tuck-end-carton", "straight-tuck-end") and "front" in by_id:
+            x0, y0, x1, y1 = poly_bbox(by_id["front"]["poly"])
+            add_perf("front", y0 + (y1 - y0) * 0.18)
+
+
 # --------------------------------------------------------------------------- builders
 
 
@@ -1011,9 +1344,6 @@ def _build_gable(L, W, H, t):
         hid = "handle_" + pid
         faces.append(_f(hid, "HANDLE", rect(xa, -roof_len - handle_h, xb, -roof_len), parent=rid,
                         hinge=((xa, -roof_len), (xb, -roof_len)), angle=-roof_ang, lift=0.5))
-        cx = (xa + xb) / 2.0
-        cy = -roof_len - handle_h / 2.0
-        holes.append(stadium_loop(cx, cy, hole_w, hole_h, n=10))
     # gable end triangles on the side panels (coplanar with the wall — they rise with it)
     for pid, xa, xb in (("side_l", x[1], x[2]), ("side_r", x[3], x[4])):
         apex = ((xa + xb) / 2.0, -rise)
@@ -1224,8 +1554,8 @@ def _build_mailer(L, W, H, t):
     sw = tab_w + 1.0
     sd = 2.5
     for ty in (t1, t2):
-        holes.append(rect(bx0 + 1.2, ty - sw / 2.0, bx0 + 1.2 + sd, ty + sw / 2.0))
-        holes.append(rect(bx1 - 1.2 - sd, ty - sw / 2.0, bx1 - 1.2, ty + sw / 2.0))
+        holes.append({"points": rect(bx0 + 1.2, ty - sw / 2.0, bx0 + 1.2 + sd, ty + sw / 2.0), "face": "base", "kind": "slot"})
+        holes.append({"points": rect(bx1 - 1.2 - sd, ty - sw / 2.0, bx1 - 1.2, ty + sw / 2.0), "face": "base", "kind": "slot"})
     return {"faces": faces, "holes": holes, "extra_folds": []}
 
 
@@ -1303,7 +1633,7 @@ def fold_transforms(model_faces, s=1.0):
 # --------------------------------------------------------------------------- main entry
 
 
-def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=None, bleed=3.0):
+def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=None, bleed=3.0, options=None):
     if structure not in STRUCTURES:
         raise GeometryError("unknown_structure", "Unknown box structure.")
     meta = STRUCTURES[structure]
@@ -1351,9 +1681,16 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
         raise GeometryError("too_large", "Box is too large for this generator (maximum 2500 mm).")
 
     res = _BUILDERS[structure](Lin, Win, Hin, t)
+    res.setdefault("holes", [])
+    res.setdefault("extra_folds", [])
+    res.setdefault("perf", [])
+    opts = _resolve_options(structure, options)
+    _apply_options(structure, opts, res, Lin, Win, Hin, t)
     faces = res["faces"]
     holes = res.get("holes", [])
     extra_folds = res.get("extra_folds", [])
+    perf = res.get("perf", [])
+    hole_loops = [h["points"] if isinstance(h, dict) else h for h in holes]
 
     # ---- cut outline per part = boundary of union of the part's face polygons
     parts = []
@@ -1383,7 +1720,14 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             fold_lines.append({"points": [[r3(ax), r3(ay)], [r3(bx), r3(by)]], "part": fc["part"]})
     for ef in extra_folds:
         fold_lines.append({"points": [[r3(x), r3(y)] for x, y in ef["points"]], "part": "main", "kind": ef.get("kind", "crease")})
-    hole_lines = [{"points": [[r3(x), r3(y)] for x, y in lp], "closed": True, "hole": True, "part": "main"} for lp in holes]
+    hole_lines = []
+    for h in holes:
+        if isinstance(h, dict):
+            hole_lines.append({"points": [[r3(x), r3(y)] for x, y in h["points"]], "closed": True, "hole": True,
+                               "part": "main", "kind": h.get("kind", ""), "face": h.get("face")})
+        else:
+            hole_lines.append({"points": [[r3(x), r3(y)] for x, y in h], "closed": True, "hole": True, "part": "main"})
+    perf_lines = [{"points": [[r3(x), r3(y)] for x, y in ln["points"]], "part": "main", "kind": "tear"} for ln in perf]
 
     # ---- bounds & stats
     all_pts = [pt for lp in cut_lines for pt in lp["points"]]
@@ -1405,6 +1749,7 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
 
     cut_len = sum(_line_len(lp["points"], True) for lp in cut_lines) + sum(_line_len(lp["points"], True) for lp in hole_lines)
     fold_len = sum(_line_len(lp["points"], lp.get("closed", False) and len(lp["points"]) > 2 and lp.get("kind") == "curve") for lp in fold_lines)
+    perf_len = sum(_line_len(lp["points"], False) for lp in perf_lines)
     net_area = sum(abs(poly_area(fc["poly"])) for fc in faces)
 
     margin = max(10.0, bleed + 7.0)
@@ -1444,8 +1789,16 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
     if pillow:
         model = {"type": "pillow", "L": r3(Lin), "W": r3(Win), "H": r3(Hin), "P": r3(pillow["P"]), "E": r3(pillow["E"])}
         center = [r3(Lin / 2.0 + pillow["E"]), r3(-pillow["P"]), r3(Hin / 4.0)]
+        model["sheet"] = {"minx": r3(minx), "miny": r3(miny), "maxx": r3(maxx), "maxy": r3(maxy)}
     else:
         mfaces = []
+        face_holes = {}
+        for h in holes:
+            if isinstance(h, dict) and h.get("face"):
+                face_holes.setdefault(h["face"], []).append(h)
+        face_perf = {}
+        for ln in perf:
+            face_perf.setdefault(ln.get("face"), []).append(ln)
         for fc in faces:
             poly_yu = [(r3(x), r3(-y)) for x, y in fc["poly"]]
             hinge = None
@@ -1454,12 +1807,19 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
                 b = (r3(fc["hinge"][1][0]), r3(-fc["hinge"][1][1]))
                 a, b = _orient_hinge(fc["poly"] and [(x, -y) for x, y in fc["poly"]] or poly_yu, a, b)
                 hinge = {"a": [a[0], a[1]], "b": [b[0], b[1]], "angle": r3(fc["angle"])}
-            mfaces.append({
+            mf = {
                 "id": fc["id"], "label": fc["label"], "poly": [[p[0], p[1]] for p in poly_yu],
                 "parent": fc["parent"], "hinge": hinge, "part": fc["part"], "print": bool(fc.get("print")),
                 "lift": r3(fc.get("lift", 0.0)),
                 "hinge2d": fc["hinge"],
-            })
+            }
+            fh = face_holes.get(fc["id"])
+            if fh:
+                mf["holes"] = [{"points": [[r3(x), r3(-y)] for x, y in h["points"]], "kind": h.get("kind", "")} for h in fh]
+            fp = face_perf.get(fc["id"])
+            if fp:
+                mf["perf"] = [[[r3(x), r3(-y)] for x, y in ln["points"]] for ln in fp]
+            mfaces.append(mf)
         # strip helper field
         for mf in mfaces:
             mf.pop("hinge2d", None)
@@ -1501,12 +1861,14 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             "parts": [{"id": pid, "offset": [r3(offs.get(pid, (0, 0, 0))[0]), r3(offs.get(pid, (0, 0, 0))[1]), r3(offs.get(pid, (0, 0, 0))[2])]} for pid in parts],
             "center": [r3(center[0]), r3(center[1]), r3(center[2])],
             "upAxis": "y" if structure in _TUBE_STRUCTURES else "z",
+            "sheet": {"minx": r3(minx), "miny": r3(miny), "maxx": r3(maxx), "maxy": r3(maxy)},
         }
 
     # ---- signature (stable across formats; drives export unlocks)
     sig_src = json.dumps({
-        "v": 1, "s": structure, "L": round(Lin, 2), "W": round(Win, 2), "H": round(Hin, 2),
+        "v": 2, "s": structure, "L": round(Lin, 2), "W": round(Win, 2), "H": round(Hin, 2),
         "m": mode, "t": round(t, 3), "b": round(bleed, 2),
+        "o": [opts[k] for k in ("handle_style", "window_style", "window_size", "thumb_notch", "hang_tab", "tear_strip")],
     }, sort_keys=True)
     signature = hashlib.sha256(sig_src.encode("utf-8")).hexdigest()[:32]
 
@@ -1530,11 +1892,13 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             "w": r3(flat_w), "h": r3(flat_h), "minx": r3(minx), "miny": r3(miny), "maxx": r3(maxx), "maxy": r3(maxy),
             "margin": r3(margin), "page_w": r3(page_w), "page_h": r3(page_h),
         },
+        "options": opts,
         "layers": {
             "cut": cut_lines,
             "holes": hole_lines,
             "fold": fold_lines,
             "bleed": bleed_lines,
+            "perf": perf_lines,
             "annotations": ann,
         },
         "face_labels": [
@@ -1544,7 +1908,7 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
         ],
         "stats": {
             "flat_w": r3(flat_w), "flat_h": r3(flat_h),
-            "cut_length": r3(cut_len), "fold_length": r3(fold_len),
+            "cut_length": r3(cut_len), "fold_length": r3(fold_len), "perf_length": r3(perf_len),
             "net_area_mm2": round(net_area, 1),
             "net_area_m2": round(net_area / 1e6, 5), "net_area_sqin": round(net_area / 645.16, 1),
             "blank_area_m2": round(flat_w * flat_h / 1e6, 4),

@@ -7,12 +7,23 @@
   var $ = function (id) { return document.getElementById(id); };
 
   var UNIT_MM = { mm: 1, cm: 10, 'in': 25.4 };
+  var OPT_KEYS = ['handle_style', 'window_style', 'window_size', 'thumb_notch', 'hang_tab', 'tear_strip'];
+  var OPT_SPEC = (PAGE.meta && PAGE.meta.options) || {};
+  function defaultOptions() {
+    var o = {};
+    OPT_KEYS.forEach(function (k) {
+      o[k] = (OPT_SPEC[k] && OPT_SPEC[k].default) || (k === 'window_size' ? 'medium' : (k === 'thumb_notch' || k === 'tear_strip' ? 'off' : 'none'));
+    });
+    return o;
+  }
   var state = {
     slug: PAGE.slug, meta: PAGE.meta,
     L: parseFloat(PAGE.pre.L), W: parseFloat(PAGE.pre.W), H: parseFloat(PAGE.pre.H),
     units: PAGE.pre.units || 'mm', mode: PAGE.pre.mode || 'inner',
     board: PAGE.pre.board || PAGE.meta.board, t: null, bleed: parseFloat(PAGE.pre.bleed || 3),
-    material: 'kraft', accent: null, labelImg: null, fold: 1, view: '2d'
+    material: 'kraft', accent: null, labelImg: null, fold: 1, view: '2d',
+    options: defaultOptions(),
+    art: { img: null, url: null, name: '', opacity: 0.85, scale: 1, ox: 0, oy: 0, flip: false, mode: '2d' }
   };
   var els = {
     form: $('genForm'), structure: $('structureSelect'),
@@ -23,16 +34,29 @@
     dielineSvg: $('dielineSvg'), view2d: $('view2d'), view3d: $('view3d'),
     canvas3d: $('fold3d'), foldSlider: $('foldSlider'), foldPct: $('foldPct'),
     stats: $('statsRow'), error: $('genError'),
-    previewPng: $('btnPreviewPng')
+    previewPng: $('btnPreviewPng'),
+    optHandle: $('optHandleStyle'), optWindow: $('optWindowStyle'), optWindowSize: $('optWindowSize'),
+    optHang: $('optHangTab'), optThumb: $('optThumbNotch'), optTear: $('optTearStrip'),
+    fHandle: $('optFieldHandle'), fWindow: $('optFieldWindow'), fHang: $('optFieldHang'),
+    fThumb: $('optFieldThumb'), fTear: $('optFieldTear'), optChips: $('optPresetChips'),
+    artUpload: $('artworkUpload'), artControls: $('artControls'), artName: $('artFileName'),
+    artOpacity: $('artOpacity'), artOpacityVal: $('artOpacityVal'),
+    artScale: $('artScale'), artScaleVal: $('artScaleVal'),
+    artOffX: $('artOffX'), artOffY: $('artOffY'),
+    artFit: $('artFit'), artFlip: $('artFlip'), artClear: $('artClear'),
+    layerPerfToggle: $('layerPerfToggle'), legendPerf: $('legendPerf'),
+    zoomPct: $('zoomPct'), zoomIn: $('zoomIn'), zoomOut: $('zoomOut')
   };
 
-  var foldView = null;
-  if (window.PDFold && els.canvas3d) {
-    foldView = window.PDFold.create(els.canvas3d);
-    window.PDFoldView = foldView;  // handy for debugging and automated checks
-  }
   var doc = null, seq = 0, timer = null;
   var layerEls = {};
+  var foldView = window.PDFold && els.canvas3d ? window.PDFold.create(els.canvas3d) : null;
+  if (foldView) {
+    window.PDFoldView = foldView;  // handy for debugging and automated checks
+    foldView.onZoom = function (z) {
+      if (els.zoomPct) els.zoomPct.textContent = Math.round(z * 100) + '%';
+    };
+  }
 
   // ------------------------------------------------------------------ state <-> inputs
 
@@ -50,9 +74,15 @@
   }
 
   function qs() {
-    return 'L=' + encodeURIComponent(state.L) + '&W=' + encodeURIComponent(state.W) + '&H=' + encodeURIComponent(state.H) +
+    var s = 'L=' + encodeURIComponent(state.L) + '&W=' + encodeURIComponent(state.W) + '&H=' + encodeURIComponent(state.H) +
       '&units=' + encodeURIComponent(state.units) + '&mode=' + encodeURIComponent(state.mode) +
       '&' + boardParam() + '&bleed=' + encodeURIComponent(state.bleed);
+    OPT_KEYS.forEach(function (k) {
+      var v = state.options[k];
+      var def = OPT_SPEC[k] && OPT_SPEC[k].default;
+      if (v != null && v !== def) s += '&' + k + '=' + encodeURIComponent(v);
+    });
+    return s;
   }
 
   function syncUrl() {
@@ -132,6 +162,7 @@
       foldView.setMaterial(state.material);
       foldView.setAccent(state.accent);
       foldView.setFold(state.fold);
+      syncArtworkTo3D();
       if (state.view === '3d') foldView.resize();
     }
   }
@@ -171,6 +202,19 @@
       gBleed.appendChild(svgEl('path', { d: pathD(lp.points, true) }));
     });
     root.appendChild(gBleed);
+
+    var gPerf = svgEl('g', { 'data-layer': 'perf', fill: 'none', stroke: '#7c3aed', 'stroke-width': 0.6 * u, 'stroke-dasharray': (3.4 * u) + ' ' + (1.4 * u), 'stroke-linecap': 'butt' });
+    (d.layers.perf || []).forEach(function (lp) {
+      gPerf.appendChild(svgEl('path', { d: pathD(lp.points, false) }));
+    });
+    root.appendChild(gPerf);
+
+    // client-side artwork overlay (aligned to the flat sheet bounding box; never stored on the server)
+    var gArt = svgEl('g', { 'data-layer': 'artwork' });
+    var artImg = svgEl('image', { preserveAspectRatio: 'none', x: minx, y: miny, width: sh.w, height: sh.h, opacity: 0 });
+    artImg.setAttribute('data-art-img', '1');
+    gArt.appendChild(artImg);
+    root.appendChild(gArt);
 
     var gFold = svgEl('g', { 'data-layer': 'fold', fill: 'none', stroke: '#2563EB', 'stroke-width': 0.5 * u, 'stroke-dasharray': (2.6 * u) + ' ' + (1.3 * u), 'stroke-linecap': 'butt' });
     d.layers.fold.forEach(function (lp) {
@@ -222,11 +266,152 @@
     root.appendChild(gAnn);
 
     host.appendChild(svg);
-    layerEls = { bleed: gBleed, fold: gFold, cut: gCut, annotations: gAnn };
+    layerEls = { bleed: gBleed, perf: gPerf, art: gArt, artImg: artImg, fold: gFold, cut: gCut, annotations: gAnn };
+    var hasPerf = (d.layers.perf || []).length > 0;
+    if (els.layerPerfToggle) els.layerPerfToggle.hidden = !hasPerf;
+    if (els.legendPerf) els.legendPerf.hidden = !hasPerf;
     applyLayerVisibility();
+    applyArtwork2D();
     // keep the readable caption for screen readers / tests
     host.setAttribute('data-signature', d.signature);
     host.setAttribute('data-sheet', sh.w + 'x' + sh.h);
+  }
+
+  // ------------------------------------------------------------------ client-side artwork (2D overlay + 3D wrap)
+
+  function applyArtwork2D() {
+    if (!doc || !layerEls.artImg) return;
+    var imgEl = layerEls.artImg;
+    var a = state.art;
+    if (!a.img || !a.url || a.mode !== '2d') {
+      imgEl.setAttribute('opacity', '0');
+      if (layerEls.art) layerEls.art.style.display = 'none';
+      return;
+    }
+    var sh = doc.sheet;
+    var cx = (sh.minx + sh.maxx) / 2, cy = (sh.miny + sh.maxy) / 2;
+    var sx = a.scale * (a.flip ? -1 : 1), sy = a.scale;
+    imgEl.setAttribute('href', a.url);
+    imgEl.setAttribute('opacity', String(a.opacity));
+    imgEl.setAttribute('transform', 'translate(' + (cx + a.ox) + ' ' + (cy + a.oy) + ') scale(' + sx.toFixed(4) + ' ' + sy.toFixed(4) + ') translate(' + (-cx) + ' ' + (-cy) + ')');
+    if (layerEls.art) layerEls.art.style.display = '';
+  }
+
+  function syncArtworkTo3D() {
+    if (!foldView) return;
+    var a = state.art;
+    if (a.img && a.mode === '3d') {
+      foldView.setArtwork({ img: a.img, opacity: a.opacity, scale: a.scale, ox: a.ox, oy: a.oy, flip: a.flip });
+    } else {
+      foldView.setArtwork(null);
+    }
+  }
+
+  function updateArtwork() {
+    var a = state.art;
+    if (els.artControls) els.artControls.hidden = !a.img;
+    if (els.artName) els.artName.textContent = a.name ? ('Loaded: ' + a.name) : '';
+    if (els.artOpacity && els.artOpacityVal) els.artOpacityVal.textContent = Math.round(a.opacity * 100) + '%';
+    if (els.artScale && els.artScaleVal) els.artScaleVal.textContent = Math.round(a.scale * 100) + '%';
+    if (els.artFlip) els.artFlip.classList.toggle('is-active', !!a.flip);
+    applyArtwork2D();
+    syncArtworkTo3D();
+  }
+
+  function bindArtwork() {
+    if (els.artUpload) {
+      els.artUpload.addEventListener('change', function () {
+        var file = els.artUpload.files && els.artUpload.files[0];
+        if (!file) return;
+        if (file.size > 12 * 1024 * 1024) {
+          if (window.PD) window.PD.toast('Artwork is over 12 MB — pick a smaller file.', true);
+          els.artUpload.value = '';
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function () {
+          var img = new Image();
+          img.onload = function () {
+            state.art.img = img;
+            state.art.url = reader.result;
+            state.art.name = file.name || 'artwork';
+            state.art.mode = '2d';
+            document.querySelectorAll('#artModeSeg .seg-btn').forEach(function (b) {
+              b.classList.toggle('is-active', b.dataset.artmode === '2d');
+            });
+            updateArtwork();
+            if (window.PD) window.PD.toast('Artwork loaded locally — preview only, nothing was uploaded.');
+          };
+          img.onerror = function () {
+            if (window.PD) window.PD.toast('Could not read that image file.', true);
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    document.querySelectorAll('#artModeSeg .seg-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        state.art.mode = b.dataset.artmode;
+        document.querySelectorAll('#artModeSeg .seg-btn').forEach(function (x) {
+          x.classList.toggle('is-active', x === b);
+        });
+        if (state.art.mode === '3d') switchView('3d');
+        updateArtwork();
+      });
+    });
+
+    if (els.artOpacity) {
+      els.artOpacity.addEventListener('input', function () {
+        state.art.opacity = Math.max(0, Math.min(100, parseFloat(els.artOpacity.value))) / 100;
+        updateArtwork();
+      });
+    }
+    if (els.artScale) {
+      els.artScale.addEventListener('input', function () {
+        state.art.scale = Math.max(0.4, Math.min(1.6, parseFloat(els.artScale.value) / 100));
+        updateArtwork();
+      });
+    }
+    if (els.artOffX) {
+      els.artOffX.addEventListener('input', function () {
+        state.art.ox = parseFloat(els.artOffX.value) || 0;
+        updateArtwork();
+      });
+    }
+    if (els.artOffY) {
+      els.artOffY.addEventListener('input', function () {
+        state.art.oy = parseFloat(els.artOffY.value) || 0;
+        updateArtwork();
+      });
+    }
+    if (els.artFit) {
+      els.artFit.addEventListener('click', function () {
+        state.art.scale = 1; state.art.ox = 0; state.art.oy = 0; state.art.flip = false;
+        if (els.artScale) els.artScale.value = '100';
+        if (els.artOffX) els.artOffX.value = '0';
+        if (els.artOffY) els.artOffY.value = '0';
+        updateArtwork();
+      });
+    }
+    if (els.artFlip) {
+      els.artFlip.addEventListener('click', function () {
+        state.art.flip = !state.art.flip;
+        updateArtwork();
+      });
+    }
+    if (els.artClear) {
+      els.artClear.addEventListener('click', function () {
+        state.art.img = null; state.art.url = null; state.art.name = '';
+        state.art.scale = 1; state.art.ox = 0; state.art.oy = 0; state.art.flip = false;
+        if (els.artUpload) els.artUpload.value = '';
+        if (els.artScale) els.artScale.value = '100';
+        if (els.artOffX) els.artOffX.value = '0';
+        if (els.artOffY) els.artOffY.value = '0';
+        updateArtwork();
+      });
+    }
   }
 
   function applyLayerVisibility() {
@@ -311,6 +496,147 @@
       .catch(function () { if (window.PD) window.PD.toast('Could not create preview PNG.', true); });
   }
 
+  // ------------------------------------------------------------------ structure options UI
+
+  var OPT_PRESETS = [
+    { id: 'gift', label: 'Gift Window', need: 'window_style', set: { window_style: 'rect', window_size: 'medium' } },
+    { id: 'handle', label: 'Carry Handles', need: 'handle_style', set: null },
+    { id: 'hang', label: 'Retail Hang', need: 'hang_tab', set: { hang_tab: 'round' } },
+    { id: 'tear', label: 'Tear Strip', need: 'tear_strip', set: { tear_strip: 'on' } }
+  ];
+
+  function optValid(key, val) {
+    var sp = OPT_SPEC[key];
+    return !sp || (sp.values || []).indexOf(val) >= 0;
+  }
+
+  function syncWindowSizeEnabled() {
+    if (els.optWindowSize) els.optWindowSize.disabled = state.options.window_style === 'none' || !optValid('window_style', 'rect');
+  }
+
+  function syncOptionInputs() {
+    if (els.optHandle) els.optHandle.value = state.options.handle_style;
+    if (els.optWindow) els.optWindow.value = state.options.window_style;
+    if (els.optWindowSize) els.optWindowSize.value = state.options.window_size;
+    if (els.optHang) els.optHang.value = state.options.hang_tab;
+    if (els.optThumb) els.optThumb.checked = state.options.thumb_notch === 'on';
+    if (els.optTear) els.optTear.checked = state.options.tear_strip === 'on';
+    syncWindowSizeEnabled();
+  }
+
+  function setupOptionsUI() {
+    // read optional option values from the shareable URL
+    try {
+      var q = new URLSearchParams(window.location.search);
+      OPT_KEYS.forEach(function (k) {
+        var v = q.get(k);
+        if (v != null && optValid(k, v)) state.options[k] = v;
+      });
+    } catch (e) { /* ignore */ }
+
+    function showField(key, el) {
+      var sp = OPT_SPEC[key];
+      var multi = !!(sp && (sp.values || []).length > 1);
+      if (el) el.hidden = !multi;
+      return multi;
+    }
+    showField('handle_style', els.fHandle);
+    showField('window_style', els.fWindow);
+    showField('hang_tab', els.fHang);
+    showField('thumb_notch', els.fThumb);
+    showField('tear_strip', els.fTear);
+
+    function filterSelect(sel, key) {
+      if (!sel) return;
+      var sp = OPT_SPEC[key];
+      var vals = sp ? sp.values : null;
+      if (vals) {
+        Array.prototype.forEach.call(sel.options, function (o) {
+          var ok = vals.indexOf(o.value) >= 0;
+          o.hidden = !ok;
+          o.disabled = !ok;
+        });
+        if (vals.indexOf(state.options[key]) < 0) state.options[key] = sp.default;
+      }
+      sel.value = state.options[key];
+    }
+    filterSelect(els.optHandle, 'handle_style');
+    filterSelect(els.optWindow, 'window_style');
+    filterSelect(els.optWindowSize, 'window_size');
+    filterSelect(els.optHang, 'hang_tab');
+    syncOptionInputs();
+
+    if (els.optChips) {
+      els.optChips.innerHTML = '';
+      OPT_PRESETS.forEach(function (p) {
+        var sp = OPT_SPEC[p.need];
+        if (sp && (sp.values || []).length <= 1) return;
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'chip chip-btn';
+        b.textContent = p.label;
+        b.dataset.optPreset = p.id;
+        b.addEventListener('click', function () {
+          var set = p.set;
+          if (p.id === 'handle') set = { handle_style: state.slug === 'gable-box' ? 'top_slot' : 'side_oval' };
+          Object.keys(set).forEach(function (k) { if (optValid(k, set[k])) state.options[k] = set[k]; });
+          syncOptionInputs();
+          fetchDoc();
+        });
+        els.optChips.appendChild(b);
+      });
+      var rb = document.createElement('button');
+      rb.type = 'button';
+      rb.className = 'chip chip-btn';
+      rb.textContent = 'Reset options';
+      rb.addEventListener('click', function () {
+        state.options = defaultOptions();
+        syncOptionInputs();
+        fetchDoc();
+      });
+      els.optChips.appendChild(rb);
+    }
+  }
+
+  function bindOptions() {
+    function onSel(el, key) {
+      if (!el) return;
+      el.addEventListener('change', function () {
+        state.options[key] = el.value;
+        syncWindowSizeEnabled();
+        fetchDoc();
+      });
+    }
+    onSel(els.optHandle, 'handle_style');
+    onSel(els.optWindow, 'window_style');
+    onSel(els.optWindowSize, 'window_size');
+    onSel(els.optHang, 'hang_tab');
+    if (els.optThumb) {
+      els.optThumb.addEventListener('change', function () {
+        state.options.thumb_notch = els.optThumb.checked ? 'on' : 'off';
+        fetchDoc();
+      });
+    }
+    if (els.optTear) {
+      els.optTear.addEventListener('change', function () {
+        state.options.tear_strip = els.optTear.checked ? 'on' : 'off';
+        fetchDoc();
+      });
+    }
+  }
+
+  function bindCamera() {
+    if (!foldView) return;
+    document.querySelectorAll('.cam-btn[data-cam]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        document.querySelectorAll('.cam-btn[data-cam]').forEach(function (x) { x.classList.toggle('is-active', x === b); });
+        foldView.setPreset(b.dataset.cam, true);
+      });
+    });
+    if (els.zoomIn) els.zoomIn.addEventListener('click', function () { foldView.zoomBy(1.18); });
+    if (els.zoomOut) els.zoomOut.addEventListener('click', function () { foldView.zoomBy(1 / 1.18); });
+  }
+
   // ------------------------------------------------------------------ events
 
   function switchView(v) {
@@ -325,6 +651,7 @@
     if (v === '3d' && foldView) {
       foldView.resize();
       foldView.setFold(state.fold);
+      syncArtworkTo3D();
     }
   }
 
@@ -479,6 +806,11 @@
     refreshLabels();
     showHexFields();
     updateThickLabel();
+    setupOptionsUI();
+    bindOptions();
+    bindArtwork();
+    bindCamera();
+    updateArtwork();
     bind();
     fetchDoc();
   }

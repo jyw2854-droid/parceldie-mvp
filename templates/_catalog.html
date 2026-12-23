@@ -12,24 +12,8 @@
   <div class="struct-grid" id="structGrid">
     {% for s in structures %}
     <article class="struct-card" data-cat="{{ s.category }}">
-      <a class="struct-thumb" href="/dieline/{{ s.slug }}" aria-hidden="true" tabindex="-1">
-        <svg viewBox="0 0 132 84" class="thumb-svg">
-          <rect x="2" y="2" width="128" height="80" rx="8" class="th-bg"/>
-          {% if s.category == 'ecommerce' %}
-          <path d="M26 30l40-14 40 14v28l-40 14-40-14z" fill="none" stroke="#1b2a33" stroke-width="2.2"/>
-          <path d="M26 30l40 14 40-14M66 44v28" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="4 3"/>
-          <path d="M66 30v14" fill="none" stroke="#e11d48" stroke-width="1.8"/>
-          {% elif s.category == 'retail' %}
-          <rect x="38" y="16" width="56" height="52" rx="2" fill="none" stroke="#1b2a33" stroke-width="2.2"/>
-          <path d="M38 26h56M38 58h56" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="4 3"/>
-          <path d="M46 16v-6h40v6" fill="none" stroke="#e11d48" stroke-width="1.8"/>
-          <path d="M46 68v6h40v-6" fill="none" stroke="#e11d48" stroke-width="1.8"/>
-          {% else %}
-          <path d="M66 12l36 20v26l-36 14-36-14V32z" fill="none" stroke="#1b2a33" stroke-width="2.2"/>
-          <path d="M30 32l36 20 36-20M66 52v20" fill="none" stroke="#2563eb" stroke-width="1.8" stroke-dasharray="4 3"/>
-          <path d="M48 21l36 20" fill="none" stroke="#e11d48" stroke-width="1.8"/>
-          {% endif %}
-        </svg>
+      <a class="struct-thumb" href="/dieline/{{ s.slug }}" aria-label="{{ s.name }} preview: flat 2D dieline and folded 3D box" tabindex="-1">
+        <img class="thumb-img" src="/thumb/{{ s.slug }}.svg" alt="{{ s.name }} — real 2D dieline and 3D folded box preview" width="264" height="168" loading="lazy" decoding="async">
       </a>
       <div class="struct-meta">
         <span class="struct-code">{{ s.code }}</span>

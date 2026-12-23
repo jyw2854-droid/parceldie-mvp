@@ -1,6 +1,8 @@
 /* ParcelDie 3D fold preview — a dependency-free canvas renderer.
    Rig models: flat panels + hinge tree (exact same math as the server geometry engine).
-   Pillow model: procedural lens-profile mesh driven by L / W / H. */
+   Pillow model: procedural lens-profile mesh driven by L / W / H.
+   v2: mobile pinch-zoom + camera presets, punched handle/window cutouts, perforation lines
+   and client-side artwork wrapping onto every face. */
 (function () {
   'use strict';
 
@@ -9,6 +11,17 @@
     white: [243, 239, 228],
     charcoal: [47, 53, 59]
   };
+
+  var CAM_PRESETS = {
+    iso: { yaw: -0.72, pitch: 0.52 },
+    front: { yaw: -Math.PI / 2, pitch: 0.10 },
+    back: { yaw: Math.PI / 2, pitch: 0.10 },
+    top: { yaw: -Math.PI / 2, pitch: 1.45 },
+    side: { yaw: 0.0, pitch: 0.10 },
+    reset: { yaw: -0.72, pitch: 0.52, zoom: 1 }
+  };
+
+  function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
 
   function rotHinge(p, a, b, th) {
     var ux = b[0] - a[0], uy = b[1] - a[1];
@@ -38,9 +51,9 @@
   }
 
   function hexToRgb(hex) {
-    var h = hex.replace('#', '');
+    var h = String(hex || '').replace('#', '');
     if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
-    return [parseInt(h.substr(0, 2), 16), parseInt(h.substr(2, 2), 16), parseInt(h.substr(4, 2), 16)];
+    return [parseInt(h.substr(0, 2), 16) || 0, parseInt(h.substr(2, 2), 16) || 0, parseInt(h.substr(4, 2), 16) || 0];
   }
 
   function mixRgb(a, b, t) {
@@ -53,37 +66,90 @@
     this.model = null;
     this.chains = null;
     this.fold = 1;
-    this.yaw = -0.72;
-    this.pitch = 0.52;
+    this.yaw = CAM_PRESETS.iso.yaw;
+    this.pitch = CAM_PRESETS.iso.pitch;
     this.zoom = 1;
     this.material = 'kraft';
     this.accent = null;
     this.labelImg = null;
+    this.artwork = null;
+    this.sheet = null;
     this.radius = 100;
     this.center = [0, 0, 0];
+    this._anim = null;
+    this.onZoom = null;
     this._bind();
   }
 
+  FoldView.prototype._emitZoom = function () {
+    if (typeof this.onZoom === 'function') {
+      try { this.onZoom(this.zoom); } catch (e) { /* ignore */ }
+    }
+  };
+
   FoldView.prototype._bind = function () {
     var self = this;
-    var dragging = false, lx = 0, ly = 0;
+    var pointers = {};
+    var pointerCount = 0;
+    var lastPinch = 0;
+
+    function pinchDist() {
+      var ids = Object.keys(pointers);
+      if (ids.length < 2) return 0;
+      var a = pointers[ids[0]], b = pointers[ids[1]];
+      return Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
+    }
+
     this.canvas.addEventListener('pointerdown', function (e) {
-      dragging = true; lx = e.clientX; ly = e.clientY;
-      try { self.canvas.setPointerCapture(e.pointerId); } catch (err) {}
+      self._stopAnim();
+      pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      pointerCount = Object.keys(pointers).length;
+      try { self.canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
+      if (pointerCount === 2) lastPinch = pinchDist();
     });
+
     this.canvas.addEventListener('pointermove', function (e) {
-      if (!dragging) return;
-      self.yaw += (e.clientX - lx) * 0.008;
-      self.pitch = Math.max(0.06, Math.min(1.5, self.pitch - (e.clientY - ly) * 0.008));
-      lx = e.clientX; ly = e.clientY;
-      self.draw();
+      var prev = pointers[e.pointerId];
+      if (!prev) return;
+      pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
+      pointerCount = Object.keys(pointers).length;
+      if (pointerCount === 1) {
+        // single finger / mouse: orbit
+        self.yaw += (e.clientX - prev.x) * 0.008;
+        self.pitch = clamp(self.pitch - (e.clientY - prev.y) * 0.008, 0.06, 1.52);
+        self.draw();
+      } else if (pointerCount >= 2) {
+        // two fingers: pinch zoom
+        var d = pinchDist();
+        if (lastPinch > 0 && d > 0) {
+          self.zoom = clamp(self.zoom * (d / lastPinch), 0.4, 3.5);
+          self._emitZoom();
+          self.draw();
+        }
+        lastPinch = d;
+      }
     });
-    function up(e) { dragging = false; }
-    this.canvas.addEventListener('pointerup', up);
-    this.canvas.addEventListener('pointercancel', up);
+
+    function endPointer(e) {
+      if (pointers[e.pointerId]) {
+        delete pointers[e.pointerId];
+        pointerCount = Object.keys(pointers).length;
+        if (pointerCount < 2) lastPinch = 0;
+      }
+    }
+    this.canvas.addEventListener('pointerup', endPointer);
+    this.canvas.addEventListener('pointercancel', endPointer);
+
+    // Belt & braces for iOS Safari: never let a drag on the 3D canvas scroll the page.
+    this.canvas.addEventListener('touchstart', function (e) { self._stopAnim(); }, { passive: true });
+    this.canvas.addEventListener('touchmove', function (e) {
+      if (e.cancelable) e.preventDefault();
+    }, { passive: false });
+
     this.canvas.addEventListener('wheel', function (e) {
       e.preventDefault();
-      self.zoom = Math.max(0.45, Math.min(2.8, self.zoom * (e.deltaY < 0 ? 1.1 : 0.9)));
+      self.zoom = clamp(self.zoom * (e.deltaY < 0 ? 1.1 : 0.9), 0.4, 3.5);
+      self._emitZoom();
       self.draw();
     }, { passive: false });
   };
@@ -96,6 +162,7 @@
     this.radiusFlat = 100;
     this.radiusClosed = 100;
     this.floorZ = 0;
+    this.sheet = (model && model.sheet) ? model.sheet : null;
     if (!model) { this.chains = null; return; }
     if (model.type === 'pillow') {
       var L = model.L, W = model.W, H = model.H, P = model.P;
@@ -129,7 +196,6 @@
       var c = T(model.center || [0, 0, 0]);
       this.center = c;
       var self = this;
-      // flat extents + closed extents -> camera smoothly zooms in while folding
       var fminx = Infinity, fmaxx = -Infinity, fminy = Infinity, fmaxy = -Infinity;
       model.faces.forEach(function (f) {
         f.poly.forEach(function (pt) {
@@ -176,6 +242,65 @@
   FoldView.prototype.setMaterial = function (m) { this.material = m; this.draw(); };
   FoldView.prototype.setAccent = function (hex) { this.accent = hex; this.draw(); };
   FoldView.prototype.setLabel = function (img) { this.labelImg = img; this.draw(); };
+
+  // Full-dieline artwork wrapping: { img, opacity (0..1), scale (1 = sheet fit), ox, oy (mm), flip (bool) }
+  FoldView.prototype.setArtwork = function (art) { this.artwork = art || null; this.draw(); };
+
+  FoldView.prototype.setZoom = function (z) {
+    this.zoom = clamp(z, 0.4, 3.5);
+    this._emitZoom();
+    this.draw();
+  };
+  FoldView.prototype.zoomBy = function (f) { this.setZoom(this.zoom * f); };
+
+  FoldView.prototype._stopAnim = function () {
+    if (this._anim && this._anim.raf) { cancelAnimationFrame(this._anim.raf); }
+    this._anim = null;
+  };
+
+  // Camera presets: jump (or smoothly glide) to Iso / Front / Back / Top / Side / Reset.
+  FoldView.prototype.setPreset = function (name, animate) {
+    var p = CAM_PRESETS[name] || CAM_PRESETS.iso;
+    var tz = p.zoom != null ? p.zoom : this.zoom;
+    if (animate === false) {
+      this._stopAnim();
+      this.yaw = p.yaw; this.pitch = p.pitch; this.zoom = tz;
+      this._emitZoom(); this.draw();
+      return;
+    }
+    this.setCamera(p.yaw, p.pitch, tz, 260);
+  };
+
+  FoldView.prototype.setCamera = function (yaw, pitch, zoom, dur) {
+    this._stopAnim();
+    var self = this;
+    var y0 = this.yaw, p0 = this.pitch, z0 = this.zoom;
+    // take the shortest way around for yaw
+    var dy = yaw - y0;
+    while (dy > Math.PI) dy -= Math.PI * 2;
+    while (dy < -Math.PI) dy += Math.PI * 2;
+    var ty = y0 + dy;
+    var tp = pitch, tz = zoom != null ? zoom : z0;
+    var t0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    var durMs = dur || 240;
+    function frame(now) {
+      var k = Math.min(1, (now - t0) / durMs);
+      var e = 1 - Math.pow(1 - k, 3);
+      self.yaw = y0 + (ty - y0) * e;
+      self.pitch = p0 + (tp - p0) * e;
+      self.zoom = z0 + (tz - z0) * e;
+      self._emitZoom();
+      self.draw();
+      if (k < 1) {
+        self._anim = { raf: requestAnimationFrame(frame) };
+      } else {
+        self._anim = null;
+        self.yaw = ty;
+      }
+    }
+    this._anim = { raf: requestAnimationFrame(frame) };
+  };
+
   FoldView.prototype.resize = function () {
     var dpr = Math.min(2, window.devicePixelRatio || 1);
     var w = this.canvas.clientWidth || 800, h = this.canvas.clientHeight || 440;
@@ -184,6 +309,23 @@
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this._w = w; this._h = h;
     this.draw();
+  };
+
+  // Fold a point given in a face's flat (y-up) coordinates into world space at the current fold state.
+  FoldView.prototype._faceProjector = function (fi) {
+    var f = this.model.faces[fi];
+    var chain = this.chains[fi];
+    var off = (this.byPart && this.byPart[f.part]) || [0, 0, 0];
+    var s = this.fold, T = this.T;
+    return function (pt) {
+      var p = [pt[0], pt[1], 0];
+      for (var i = 0; i < chain.length; i++) {
+        var hg = chain[i];
+        p = rotHinge(p, hg.a, hg.b, hg.angle * s);
+      }
+      p[0] += off[0] * s; p[1] += off[1] * s; p[2] += off[2] * s;
+      return T(p);
+    };
   };
 
   // Build every polygon for the current fold state in world space (x right, y depth, z up).
@@ -214,7 +356,7 @@
           pts[k] = [pts[k][0] + n[0] * f.lift * s, pts[k][1] + n[1] * f.lift * s, pts[k][2] + n[2] * f.lift * s];
         }
       }
-      out.push({ pts: pts, normal: n, face: f, part: f.part });
+      out.push({ pts: pts, normal: n, face: f, part: f.part, fi: fi });
     });
     return out;
   };
@@ -256,7 +398,6 @@
     var padY = Math.max(16, h * 0.10);
     var availX = Math.max(10, w / 2 - padX);
     var availY = Math.max(10, h / 2 - padY);
-    // Largest focal factor that keeps every vertex inside the padded canvas (padded for shadow too).
     var f = Infinity;
     for (var i = 0; i < verts.length; i++) {
       var v = verts[i];
@@ -279,17 +420,80 @@
     };
   };
 
+  function tracePoly(ctx, pts) {
+    if (!pts || pts.length < 3) return;
+    ctx.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) ctx.lineTo(pts[i][0], pts[i][1]);
+    ctx.closePath();
+  }
+
+  // Draw the uploaded artwork onto one face by mapping flat-sheet UV cells through the fold transform
+  // (affine per cell -> fast, perspective-correct enough, pure Canvas 2D).
+  FoldView.prototype._drawArtworkFace = function (ctx, cam, d) {
+    var art = this.artwork;
+    if (!art || !art.img || !this.sheet || !d.face) return;
+    var img = art.img;
+    var iw = img.naturalWidth || img.width || 0, ih = img.naturalHeight || img.height || 0;
+    if (!iw || !ih) return;
+    var sh = this.sheet;
+    var SW = Math.max(1e-6, sh.maxx - sh.minx), SH = Math.max(1e-6, sh.maxy - sh.miny);
+    var cxS = (sh.minx + sh.maxx) / 2, cyS = (sh.miny + sh.maxy) / 2;
+    var scale = art.scale || 1, ox = art.ox || 0, oy = art.oy || 0, flip = art.flip ? -1 : 1;
+    var self = this;
+
+    function uv(x, yDown) {
+      return [((x - (cxS + ox)) / (SW * scale)) * flip + 0.5, (yDown - (cyS + oy)) / (SH * scale) + 0.5];
+    }
+    function flatFromUV(u, v) {
+      return [(u - 0.5) * (SW * scale) / flip + cxS + ox, -((v - 0.5) * (SH * scale) + cyS + oy)];
+    }
+
+    var fpts = d.face.poly;
+    var u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+    for (var i = 0; i < fpts.length; i++) {
+      var q = uv(fpts[i][0], -fpts[i][1]);
+      if (q[0] < u0) u0 = q[0]; if (q[0] > u1) u1 = q[0];
+      if (q[1] < v0) v0 = q[1]; if (q[1] > v1) v1 = q[1];
+    }
+    u0 = Math.max(0, u0); v0 = Math.max(0, v0); u1 = Math.min(1, u1); v1 = Math.min(1, v1);
+    if (u1 - u0 < 1e-4 || v1 - v0 < 1e-4) return;
+
+    var fp = self._faceProjector(d.fi);
+    var nu = clamp(Math.round((u1 - u0) * 5), 1, 4);
+    var nv = clamp(Math.round((v1 - v0) * 5), 1, 4);
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.globalAlpha = art.opacity == null ? 0.85 : art.opacity;
+    for (var iu = 0; iu < nu; iu++) {
+      for (var iv = 0; iv < nv; iv++) {
+        var ua = u0 + (u1 - u0) * iu / nu, ub = u0 + (u1 - u0) * (iu + 1) / nu;
+        var va = v0 + (v1 - v0) * iv / nv, vb = v0 + (v1 - v0) * (iv + 1) / nv;
+        var A = flatFromUV(ua, va), B = flatFromUV(ub, va), C = flatFromUV(ua, vb);
+        var PA = cam.project(fp(A)), PB = cam.project(fp(B)), PC = cam.project(fp(C));
+        var sx = ua * iw, sy = va * ih, sw = (ub - ua) * iw, shh = (vb - va) * ih;
+        if (sw <= 0.01 || shh <= 0.01) continue;
+        ctx.save();
+        ctx.transform(1, 0, 0, 1, PA[0], PA[1]);
+        ctx.transform((PB[0] - PA[0]) / sw, (PB[1] - PA[1]) / sw,
+                      (PC[0] - PA[0]) / shh, (PC[1] - PA[1]) / shh, 0, 0);
+        try { ctx.drawImage(img, sx, sy, sw, shh, 0, 0, sw, shh); } catch (err) { /* ignore */ }
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  };
+
   FoldView.prototype.draw = function () {
     var ctx = this.ctx, w = this._w || 800, h = this._h || 440;
     ctx.clearRect(0, 0, w, h);
     if (!this.model) return;
+    var self = this;
     var base = MATERIALS[this.material] || MATERIALS.kraft;
     var col = base;
     if (this.accent) col = mixRgb(base, hexToRgb(this.accent), 0.42);
     var polys = this._buildPolys();
     var cam = this._camera(polys);
 
-    // project + shade
     var light = [-0.38, -0.52, 0.76];
     var ll = Math.sqrt(light[0] * light[0] + light[1] * light[1] + light[2] * light[2]);
     light = [light[0] / ll, light[1] / ll, light[2] / ll];
@@ -307,11 +511,29 @@
       var shadeN = facing < 0 ? [-n[0], -n[1], -n[2]] : n;
       var sh = 0.5 + 0.5 * Math.max(0, shadeN[0] * light[0] + shadeN[1] * light[1] + shadeN[2] * light[2]);
       sh = Math.max(0.42, Math.min(1.08, sh));
-      return { proj: proj, depth: zsum / proj.length, rgb: [col[0] * sh, col[1] * sh, col[2] * sh], face: pl.face, part: pl.part };
+      var holes = [];
+      if (pl.face && pl.face.holes && pl.face.holes.length) {
+        var fp = self._faceProjector(pl.fi);
+        pl.face.holes.forEach(function (hole) {
+          if (!hole.points || hole.points.length < 3) return;
+          holes.push({ kind: hole.kind || '', pts: hole.points.map(function (pt) { return cam.project(fp(pt)); }) });
+        });
+      }
+      var perf = [];
+      if (pl.face && pl.face.perf && pl.face.perf.length) {
+        var fpp = self._faceProjector(pl.fi);
+        pl.face.perf.forEach(function (ln) {
+          if (ln && ln.length >= 2) perf.push(ln.map(function (pt) { return cam.project(fpp(pt)); }));
+        });
+      }
+      return {
+        proj: proj, holes: holes, perf: perf, depth: zsum / proj.length,
+        rgb: [col[0] * sh, col[1] * sh, col[2] * sh], shade: sh, face: pl.face, part: pl.part, fi: pl.fi
+      };
     });
     drawList.sort(function (a, b) { return a.depth - b.depth; });
 
-    // ground shadow: sit it directly under the box's footprint, centred on the lowest vertices
+    // ground shadow directly under the box's footprint
     var minWorldZ = Infinity, maxWorldZ = -Infinity;
     polys.forEach(function (pl) {
       pl.pts.forEach(function (p) {
@@ -347,21 +569,74 @@
     }
 
     var printProj = null;
+    var hasArt = !!(this.artwork && this.artwork.img);
     drawList.forEach(function (d) {
       var p = d.proj;
       ctx.beginPath();
-      ctx.moveTo(p[0][0], p[0][1]);
-      for (var i = 1; i < p.length; i++) ctx.lineTo(p[i][0], p[i][1]);
-      ctx.closePath();
+      tracePoly(ctx, p);
+      for (var hi = 0; hi < d.holes.length; hi++) tracePoly(ctx, d.holes[hi].pts);
       ctx.fillStyle = 'rgb(' + Math.round(d.rgb[0]) + ',' + Math.round(d.rgb[1]) + ',' + Math.round(d.rgb[2]) + ')';
-      ctx.fill();
+      try { ctx.fill('evenodd'); } catch (err) { ctx.fill(); }
+
+      if (hasArt && d.face) {
+        ctx.save();
+        ctx.beginPath();
+        tracePoly(ctx, p);
+        for (var hj = 0; hj < d.holes.length; hj++) tracePoly(ctx, d.holes[hj].pts);
+        try { ctx.clip('evenodd'); } catch (err) { /* ignore */ }
+        self._drawArtworkFace(ctx, cam, d);
+        // keep the 3D shading over the flat artwork
+        if (d.shade < 1) {
+          ctx.fillStyle = 'rgba(14,18,22,' + ((1 - d.shade) * 0.85).toFixed(3) + ')';
+          ctx.fillRect(0, 0, w, h);
+        } else if (d.shade > 1) {
+          ctx.fillStyle = 'rgba(255,250,240,' + ((d.shade - 1) * 0.8).toFixed(3) + ')';
+          ctx.fillRect(0, 0, w, h);
+        }
+        ctx.restore();
+      }
+
+      // face + cut-hole outlines
+      ctx.beginPath();
+      tracePoly(ctx, p);
+      for (var hk = 0; hk < d.holes.length; hk++) tracePoly(ctx, d.holes[hk].pts);
       ctx.lineWidth = 1;
       ctx.strokeStyle = 'rgba(20,26,30,0.22)';
       ctx.stroke();
+
+      // translucent window panes
+      for (var hw = 0; hw < d.holes.length; hw++) {
+        var hole = d.holes[hw];
+        if (hole.kind !== 'window') continue;
+        ctx.beginPath();
+        tracePoly(ctx, hole.pts);
+        ctx.fillStyle = 'rgba(196,228,244,0.42)';
+        ctx.fill();
+        ctx.lineWidth = 1.2;
+        ctx.strokeStyle = 'rgba(244,252,255,0.85)';
+        ctx.stroke();
+      }
+
+      // perforation / tear strip lines on the face
+      if (d.perf.length) {
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.lineWidth = 1.4;
+        ctx.strokeStyle = 'rgba(255,255,255,0.92)';
+        for (var pi = 0; pi < d.perf.length; pi++) {
+          var seg = d.perf[pi];
+          ctx.beginPath();
+          ctx.moveTo(seg[0][0], seg[0][1]);
+          for (var si = 1; si < seg.length; si++) ctx.lineTo(seg[si][0], seg[si][1]);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
       if (d.face && d.face.print) printProj = p;
     });
 
-    // artwork label on the print face (affine approximation from 3 corners)
+    // simple top-face label mode (kept alongside the full artwork wrap)
     if (this.labelImg && printProj && printProj.length >= 4) {
       try {
         var img = this.labelImg;
@@ -408,5 +683,9 @@
     }
   };
 
-  window.PDFold = { create: function (canvas) { return new FoldView(canvas); }, MATERIALS: MATERIALS };
+  window.PDFold = {
+    create: function (canvas) { return new FoldView(canvas); },
+    MATERIALS: MATERIALS,
+    CAM_PRESETS: CAM_PRESETS
+  };
 })();

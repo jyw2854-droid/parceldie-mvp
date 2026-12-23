@@ -88,6 +88,52 @@
         </div>
       </div>
 
+      <div class="ctrl-group" id="optGroup">
+        <span class="ctrl-label">Structure options</span>
+        <div class="opt-field" id="optFieldHandle" hidden>
+          <label class="opt-label" for="optHandleStyle">Handle cutout</label>
+          <select id="optHandleStyle" class="ctrl-input">
+            <option value="none">No handle cutout</option>
+            <option value="top_slot">Top carry slot (gable roof)</option>
+            <option value="side_oval">Side oval hand-holes</option>
+          </select>
+        </div>
+        <div class="opt-field" id="optFieldWindow" hidden>
+          <div class="opt-grid">
+            <div>
+              <label class="opt-label" for="optWindowStyle">Window cutout</label>
+              <select id="optWindowStyle" class="ctrl-input">
+                <option value="none">No window</option>
+                <option value="rect">Rounded rectangle</option>
+                <option value="circle">Circle</option>
+                <option value="oval">Oval</option>
+              </select>
+            </div>
+            <div>
+              <label class="opt-label" for="optWindowSize">Window size</label>
+              <select id="optWindowSize" class="ctrl-input">
+                <option value="small">Small</option>
+                <option value="medium">Medium</option>
+                <option value="large">Large</option>
+              </select>
+            </div>
+          </div>
+        </div>
+        <div class="opt-field" id="optFieldHang" hidden>
+          <label class="opt-label" for="optHangTab">Retail hang tab</label>
+          <select id="optHangTab" class="ctrl-input">
+            <option value="none">No hang tab</option>
+            <option value="round">Round hole</option>
+            <option value="euro">Euro slot</option>
+          </select>
+        </div>
+        <div class="opt-checks">
+          <label class="opt-check" id="optFieldThumb" hidden><input type="checkbox" id="optThumbNotch"> Thumb / finger notch</label>
+          <label class="opt-check" id="optFieldTear" hidden><input type="checkbox" id="optTearStrip"> Tear strip (perforation)</label>
+        </div>
+        <div class="chip-row" id="optPresetChips"></div>
+      </div>
+
       <div class="ctrl-group">
         <span class="ctrl-label">3D finish</span>
         <div class="swatch-row" role="group" aria-label="Material finish">
@@ -100,9 +146,44 @@
           <input id="accentColor" type="color" value="#2f6f5e" aria-label="Print tint colour">
           <button type="button" class="link-btn" id="accentClear">Clear</button>
         </div>
-        <label class="upload-label" for="labelUpload">Label artwork on top face (optional)
+        <label class="upload-label" for="labelUpload">Top face label / logo only (optional, simple mode)
           <input id="labelUpload" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml">
         </label>
+      </div>
+
+      <div class="ctrl-group" id="artGroup">
+        <span class="ctrl-label">Your artwork · 100% local</span>
+        <label class="upload-label" for="artworkUpload">Upload designer / agency artwork (PNG · JPG · WebP · SVG)
+          <input id="artworkUpload" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml">
+        </label>
+        <div class="seg seg-full" role="group" aria-label="Artwork preview mode" id="artModeSeg">
+          <button type="button" class="seg-btn is-active" data-artmode="2d">2D dieline overlay</button>
+          <button type="button" class="seg-btn" data-artmode="3d">Wrap on 3D box</button>
+        </div>
+        <div id="artControls" hidden>
+          <div class="art-file" id="artFileName"></div>
+          <div class="art-slider-row">
+            <label for="artOpacity">Opacity</label>
+            <input id="artOpacity" type="range" min="0" max="100" value="85">
+            <output id="artOpacityVal">85%</output>
+          </div>
+          <div class="art-slider-row">
+            <label for="artScale">Scale</label>
+            <input id="artScale" type="range" min="40" max="160" step="1" value="100">
+            <output id="artScaleVal">100%</output>
+          </div>
+          <div class="art-nudge">
+            <label>X offset (mm) <input id="artOffX" type="number" step="1" value="0" inputmode="decimal"></label>
+            <label>Y offset (mm) <input id="artOffY" type="number" step="1" value="0" inputmode="decimal"></label>
+          </div>
+          <div class="art-actions">
+            <button type="button" class="mini-btn" id="artFit">Fit to sheet</button>
+            <button type="button" class="mini-btn" id="artFlip">Flip H</button>
+            <button type="button" class="mini-btn" id="artClear">Clear artwork</button>
+          </div>
+        </div>
+        <p class="ctrl-note">Processed locally in your browser — your artwork never leaves your device.</p>
+        <p class="ctrl-note">Artwork preview is for visual verification in your browser; the paid $7 SVG / PDF / DXF download stays the clean engineering dieline.</p>
       </div>
 
       <div class="ctrl-group">
@@ -111,6 +192,7 @@
           <label><input type="checkbox" data-layer="cut" checked> <span class="dot dot-cut"></span>Cut</label>
           <label><input type="checkbox" data-layer="fold" checked> <span class="dot dot-fold"></span>Fold</label>
           <label><input type="checkbox" data-layer="bleed" checked> <span class="dot dot-bleed"></span>Bleed</label>
+          <label id="layerPerfToggle" hidden><input type="checkbox" data-layer="perf" checked> <span class="dot dot-perf"></span>Perforation</label>
           <label><input type="checkbox" data-layer="annotations" checked> Dimensions</label>
         </div>
       </div>
@@ -125,6 +207,7 @@
         <span><i class="lg lg-cut"></i>Cut</span>
         <span><i class="lg lg-fold"></i>Fold</span>
         <span><i class="lg lg-bleed"></i>Bleed</span>
+        <span id="legendPerf" hidden><i class="lg lg-perf"></i>Perf</span>
       </div>
     </div>
 
@@ -133,6 +216,21 @@
         <div id="dielineSvg" class="svg-wrap" role="img" aria-label="2D dieline preview"></div>
       </div>
       <div id="view3d" class="view view-3d" hidden>
+        <div class="cam-bar" role="group" aria-label="3D camera views">
+          <div class="cam-presets">
+            <button type="button" class="cam-btn" data-cam="iso">Iso</button>
+            <button type="button" class="cam-btn" data-cam="front">Front</button>
+            <button type="button" class="cam-btn" data-cam="back">Back</button>
+            <button type="button" class="cam-btn" data-cam="top">Top</button>
+            <button type="button" class="cam-btn" data-cam="side">Side</button>
+            <button type="button" class="cam-btn" data-cam="reset">Reset</button>
+          </div>
+          <div class="zoom-group">
+            <button type="button" class="cam-btn cam-zoom" id="zoomOut" aria-label="Zoom out">−</button>
+            <span class="zoom-pct" id="zoomPct">100%</span>
+            <button type="button" class="cam-btn cam-zoom" id="zoomIn" aria-label="Zoom in">+</button>
+          </div>
+        </div>
         <canvas id="fold3d" aria-label="3D fold preview"></canvas>
         <div class="fold-bar">
           <input id="foldSlider" type="range" min="0" max="100" value="100" aria-label="Fold amount: 0 percent flat, 100 percent closed box">
@@ -143,7 +241,7 @@
             <span class="fold-pct" id="foldPct">100%</span>
           </div>
         </div>
-        <p class="canvas-hint">Drag to orbit · scroll / pinch to zoom</p>
+        <p class="canvas-hint">1 finger drag = orbit · 2-finger pinch or − / + = zoom</p>
       </div>
       <div id="genError" class="gen-error" role="alert" hidden></div>
     </div>
@@ -220,6 +318,34 @@
     </div>
   </div>
 </section>
+
+{% if related %}
+<section class="section alt related-section" aria-label="More box structures">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">More templates</p>
+        <h2 class="section-title">Related box structures</h2>
+      </div>
+      <a class="btn btn-ghost" href="/dielines">See all 12 templates →</a>
+    </div>
+    <div class="struct-grid related-grid">
+      {% for s in related %}
+      <article class="struct-card">
+        <a class="struct-thumb" href="/dieline/{{ s.slug }}" aria-label="{{ s.name }} preview: flat 2D dieline and folded 3D box" tabindex="-1">
+          <img class="thumb-img" src="/thumb/{{ s.slug }}.svg" alt="{{ s.name }} — real 2D dieline and 3D folded box preview" width="264" height="168" loading="lazy" decoding="async">
+        </a>
+        <div class="struct-meta">
+          <span class="struct-code">{{ s.code }}</span>
+          <h3><a href="/dieline/{{ s.slug }}">{{ s.name }}</a></h3>
+          <p class="struct-sub">{{ s.sub }}</p>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+{% endif %}
 
 <script id="pageData" type="application/json">{{ {"slug": slug, "meta": meta_json, "pre": pre, "boards": boards, "demoMode": demo_mode, "paymentLabel": payment_label, "passActive": pass_info.active}|tojson }}</script>
 {% endblock %}

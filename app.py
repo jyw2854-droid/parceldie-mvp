@@ -18,6 +18,7 @@ from dieline import exporters as ex
 from dieline import geometry as geo
 from dieline import payments as pay
 from dieline import store as st
+from dieline import thumbs as th
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
@@ -90,7 +91,7 @@ def _structures_public():
             "slug": slug, "name": m["name"], "code": m["code"], "category": m["category"], "sub": m["sub"],
             "blurb": m["blurb"], "uses": m["uses"], "default": m["default"], "board": m["board"],
             "fields": m.get("fields", ["L", "W", "H"]), "labels": m["labels"], "presets": m["presets"],
-            "formulas": m["formulas"],
+            "formulas": m["formulas"], "options": geo.structure_options(slug),
         })
     return out
 
@@ -101,7 +102,7 @@ def _structure_meta(slug):
         "slug": slug, "name": m["name"], "code": m["code"], "category": m["category"], "sub": m["sub"],
         "blurb": m["blurb"], "uses": m["uses"], "default": m["default"], "board": m["board"],
         "fields": m.get("fields", ["L", "W", "H"]), "labels": m["labels"], "presets": m["presets"],
-        "formulas": m["formulas"], "w_derived": m.get("w_derived"),
+        "formulas": m["formulas"], "w_derived": m.get("w_derived"), "options": geo.structure_options(slug),
     }
 
 
@@ -129,10 +130,11 @@ def _doc_from_query(slug: str):
     else:
         t = None
     bleed = args.get("bleed", "3")
+    options = {k: args.get(k) for k in ("handle_style", "window_style", "window_size", "thumb_notch", "hang_tab", "tear_strip")}
     doc = geo.build_dieline(
         slug, args.get("L"), args.get("W"), args.get("H"),
         units=args.get("units", "mm"), mode=args.get("mode", "inner"),
-        t=t, board=board, bleed=bleed,
+        t=t, board=board, bleed=bleed, options=options,
     )
     return doc
 
@@ -215,7 +217,8 @@ def dieline_page(slug):
     meta_desc = "%s Free parametric %s dieline at your exact L×W×H with board-thickness allowance, Cut/Fold/Bleed layers, live 3D fold preview and 1:1 SVG/PDF/DXF export." % (
         m["blurb"], m["name"].lower())
     return render_template("generator.html", page="generator", slug=slug, meta=m, pre=pre,
-                           meta_json=_structure_meta(slug), title=title, meta_desc=meta_desc, canonical=canonical)
+                           meta_json=_structure_meta(slug), title=title, meta_desc=meta_desc, canonical=canonical,
+                           related=[s for s in _structures_public() if s["slug"] != slug and s["category"] == m["category"]])
 
 
 _SIZE_RE = re.compile(r"^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)(?:-?(mm|cm|in))?$", re.I)
@@ -242,7 +245,8 @@ def _render_generator(slug, pre, canonical_path):
         m["name"].lower(), pre["L"], pre["W"], pre["H"], pre["units"])
     return render_template("generator.html", page="generator", slug=slug, meta=m, pre=pre,
                            meta_json=m, title=title, meta_desc=meta_desc,
-                           canonical="%s%s" % (SITE_URL or "", canonical_path))
+                           canonical="%s%s" % (SITE_URL or "", canonical_path),
+                           related=[s for s in _structures_public() if s["slug"] != slug and s["category"] == m["category"]])
 
 
 @app.route("/pricing")
@@ -268,6 +272,16 @@ def privacy_page():
 def thanks_page():
     return render_template("thanks.html", page="thanks", title="Thank you | %s" % BRAND,
                            meta_desc="Your ParcelDie pass.", order=request.args.get("order", ""))
+
+
+@app.route("/thumb/<slug>.svg")
+def thumb_svg(slug):
+    if slug not in geo.STRUCTURES:
+        abort(404)
+    svg = th.thumb_svg(slug)
+    resp = Response(svg, mimetype="image/svg+xml")
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
 
 
 @app.route("/robots.txt")

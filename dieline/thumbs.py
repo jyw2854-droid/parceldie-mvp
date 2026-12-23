@@ -1,0 +1,198 @@
+"""Crisp mini SVG thumbnails for the catalog: the real flat 2D dieline (red cut + blue fold)
+next to the folded 3D isometric box, both computed from dieline.geometry for every structure.
+"""
+from __future__ import annotations
+
+import functools
+import math
+from xml.sax.saxutils import escape
+
+from . import geometry as geo
+
+CUT = "#E11D48"
+FOLD = "#2563EB"
+PERF = "#7C3AED"
+INK = "#3b2f24"
+PAPER = "#fbf7ef"
+
+VB_W, VB_H = 264, 168
+
+
+def _fmt(v, nd=1):
+    s = ("%." + str(nd) + "f") % float(v)
+    if "." in s:
+        s = s.rstrip("0").rstrip(".")
+    return "0" if s in ("-0", "") else s
+
+
+def _path(points, closed=True):
+    d = "M" + " ".join("%s %s" % (_fmt(x), _fmt(y)) for x, y in points[:1])
+    d += "".join(" L%s %s" % (_fmt(x), _fmt(y)) for x, y in points[1:])
+    return d + (" Z" if closed else "")
+
+
+def _fit(pts, box):
+    """Map 2D points into box=(x, y, w, h) preserving aspect; returns (xfn, yfn) + transformed pts."""
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    minx, maxx, miny, maxy = min(xs), max(xs), min(ys), max(ys)
+    w = max(1e-6, maxx - minx)
+    h = max(1e-6, maxy - miny)
+    bx, by, bw, bh = box
+    s = min(bw / w, bh / h)
+    ox = bx + (bw - w * s) / 2.0 - minx * s
+    oy = by + (bh - h * s) / 2.0 - miny * s
+    return (lambda x: ox + x * s), (lambda y: oy + y * s)
+
+
+def _newell(pts):
+    nx = ny = nz = 0.0
+    n = len(pts)
+    for i in range(n):
+        a = pts[i]
+        b = pts[(i + 1) % n]
+        nx += (a[1] - b[1]) * (a[2] + b[2])
+        ny += (a[2] - b[2]) * (a[0] + b[0])
+        nz += (a[0] - b[0]) * (a[1] + b[1])
+    l = math.sqrt(nx * nx + ny * ny + nz * nz) or 1.0
+    return (nx / l, ny / l, nz / l)
+
+
+def _fold_face_points(model, face, pts_yup):
+    by_id = {f["id"]: f for f in model["faces"]}
+    offs = {p["id"]: p["offset"] for p in model["parts"]}
+    ox, oy, oz = offs.get(face["part"], (0.0, 0.0, 0.0))
+    cur = face
+    chain = []
+    guard = 0
+    while cur is not None and cur.get("hinge") and cur.get("parent") and by_id.get(cur["parent"]) and guard < 64:
+        chain.append(cur["hinge"])
+        cur = by_id.get(cur["parent"])
+        guard += 1
+    out = []
+    tube = model.get("upAxis") == "y"
+    for (x, y) in pts_yup:
+        p = (x, y, 0.0)
+        for h in chain:
+            p = geo.rot_about_axis(p, (h["a"][0], h["a"][1], 0.0), (h["b"][0], h["b"][1], 0.0), math.radians(h["angle"]))
+        p = (p[0] + ox, p[1] + oy, p[2] + oz)
+        if tube:  # same rotation the 3D viewer applies so tube boxes stand on the wall height
+            p = (p[0], -p[2], p[1])
+        out.append(p)
+    return out
+
+
+def _folded_svg(doc, box):
+    """Painter-sorted isometric box silhouette (shaded kraft faces, punched holes, dashed perf)."""
+    model = doc["model"]
+    if model.get("type") != "rig":
+        return ""
+    yaw, pitch = -0.72, 0.52
+    cy, sy = math.cos(yaw), math.sin(yaw)
+    cp, sp = math.cos(pitch), math.sin(pitch)
+    d = (cp * cy, cp * sy, sp)
+    r = (-sy, cy, 0.0)
+    u = (-sp * cy, -sp * sy, cp)
+    light = (-0.38, -0.52, 0.76)
+    ll = math.sqrt(sum(v * v for v in light))
+    light = tuple(v / ll for v in light)
+    base = (196, 152, 108)
+
+    faces = []
+    all_xy = []
+    for f in model["faces"]:
+        wp = _fold_face_points(model, f, [(pt[0], pt[1]) for pt in f["poly"]])
+        n = _newell(wp)
+        facing = n[0] * d[0] + n[1] * d[1] + n[2] * d[2]
+        sn = (-n[0], -n[1], -n[2]) if facing < 0 else n
+        sh = 0.5 + 0.5 * max(0.0, sn[0] * light[0] + sn[1] * light[1] + sn[2] * light[2])
+        sh = max(0.46, min(1.06, sh))
+        holes = []
+        for h in f.get("holes") or []:
+            holes.append(_fold_face_points(model, f, [(pt[0], pt[1]) for pt in h["points"]]))
+        perf = []
+        for ln in f.get("perf") or []:
+            perf.append(_fold_face_points(model, f, [(pt[0], pt[1]) for pt in ln]))
+        depth = sum(p[0] * d[0] + p[1] * d[1] + p[2] * d[2] for p in wp) / max(1, len(wp))
+        faces.append({"wp": wp, "holes": holes, "perf": perf, "sh": sh, "depth": depth})
+        for p in wp:
+            all_xy.append(p)
+    if not faces:
+        return ""
+
+    xs = [p[0] * r[0] + p[1] * r[1] + p[2] * r[2] for p in all_xy]
+    ys = [p[0] * u[0] + p[1] * u[1] + p[2] * u[2] for p in all_xy]
+    minx, maxx, miny, maxy = min(xs), max(xs), min(ys), max(ys)
+    bx, by, bw, bh = box
+    s = min(bw / max(1e-6, maxx - minx), bh / max(1e-6, maxy - miny))
+    ox = bx + (bw - (maxx - minx) * s) / 2.0 - minx * s
+    oy = by + (bh - (maxy - miny) * s) / 2.0 + maxy * s
+
+    def proj(p):
+        X = p[0] * r[0] + p[1] * r[1] + p[2] * r[2]
+        Y = p[0] * u[0] + p[1] * u[1] + p[2] * u[2]
+        return [ox + X * s, oy - Y * s]
+
+    out = []
+    faces.sort(key=lambda f: f["depth"])
+    for f in faces:
+        pp = [proj(p) for p in f["wp"]]
+        dpath = _path(pp, True)
+        for h in f["holes"]:
+            dpath += " " + _path([proj(p) for p in h], True)
+        col = (int(base[0] * f["sh"]), int(base[1] * f["sh"]), int(base[2] * f["sh"]))
+        out.append('<path d="%s" fill="rgb(%d,%d,%d)" fill-rule="evenodd" stroke="%s" stroke-width="0.45" stroke-linejoin="round"/>'
+                   % (dpath, col[0], col[1], col[2], INK))
+        for ln in f["perf"]:
+            lp = [proj(p) for p in ln]
+            out.append('<path d="%s" fill="none" stroke="%s" stroke-width="0.6" stroke-dasharray="2.2 1.4"/>' % (_path(lp, False), PERF))
+    return "\n".join(out)
+
+
+@functools.lru_cache(maxsize=64)
+def thumb_svg(slug: str) -> str:
+    """Return a complete standalone mini SVG (flat dieline + folded 3D box) for one structure."""
+    meta = geo.STRUCTURES[slug]
+    d0 = meta["default"]
+    doc = geo.build_dieline(slug, d0["L"], d0["W"], d0["H"], units="mm", mode="inner",
+                            board=meta["board"], bleed=0.0)
+    parts = []
+    parts.append('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" role="img" aria-label="%s dieline thumbnail">'
+                 % (VB_W, VB_H, escape(meta["name"])))
+    parts.append('<rect x="0.5" y="0.5" width="%d" height="%d" rx="10" fill="%s" stroke="#e6dcc9"/>' % (VB_W - 1, VB_H - 1, PAPER))
+
+    # ---- left: flat 2D dieline silhouette
+    flat_box = (10, 30, 140, 128)
+    all_pts = []
+    for layer in ("cut", "holes", "fold", "perf"):
+        for lp in doc["layers"].get(layer, []):
+            for p in lp["points"]:
+                all_pts.append(tuple(p))
+    fx, fy = _fit(all_pts, flat_box)
+    parts.append('<g fill="none" stroke-linejoin="round" stroke-linecap="round">')
+    for lp in doc["layers"].get("fold", []):
+        closed = bool(lp.get("closed"))
+        pts = [(fx(p[0]), fy(p[1])) for p in lp["points"]]
+        parts.append('<path d="%s" stroke="%s" stroke-width="0.55" stroke-dasharray="2.2 1.5"/>' % (_path(pts, False), FOLD))
+    for lp in doc["layers"].get("perf", []):
+        pts = [(fx(p[0]), fy(p[1])) for p in lp["points"]]
+        parts.append('<path d="%s" stroke="%s" stroke-width="0.7" stroke-dasharray="2.4 1.3"/>' % (_path(pts, False), PERF))
+    for lp in doc["layers"].get("bleed", []):
+        pass
+    for lp in doc["layers"].get("cut", []) + doc["layers"].get("holes", []):
+        pts = [(fx(p[0]), fy(p[1])) for p in lp["points"]]
+        sw = 0.6 if lp.get("kind") in ("handle", "window", "hang") else 0.95
+        parts.append('<path d="%s" stroke="%s" stroke-width="%s"/>' % (_path(pts, True), CUT, _fmt(sw, 2)))
+    parts.append("</g>")
+
+    # ---- right: folded 3D box silhouette
+    parts.append(_folded_svg(doc, (158, 30, 96, 128)))
+
+    # ---- captions
+    parts.append('<g font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="7.4" '
+                 'font-weight="700" letter-spacing="0.9" fill="#8a7a63">')
+    parts.append('<text x="12" y="20">2D DIELINE</text>')
+    parts.append('<text x="158" y="20">3D FOLDED</text>')
+    parts.append("</g>")
+    parts.append("</svg>")
+    return "\n".join(parts)

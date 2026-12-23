@@ -16,10 +16,12 @@ from reportlab.pdfgen import canvas as rl_canvas
 CUT_COLOR = "#E11D48"
 FOLD_COLOR = "#2563EB"
 BLEED_COLOR = "#10B981"
+PERF_COLOR = "#7C3AED"
 ANN_COLOR = "#334155"
 
 FOLD_DASH_MM = (3.0, 1.5)
 BLEED_DASH_MM = (1.2, 1.6)
+PERF_DASH_MM = (4.0, 1.5)
 
 DISCLAIMER = (
     "Tolerance note: cut a physical sample (white dummy) before ordering dies or a production run. "
@@ -65,7 +67,7 @@ def to_svg(doc) -> bytes:
     out.append("  <title>%s</title>" % escape(title))
     desc = (
         "ParcelDie dieline. Sheet %.1f × %.1f mm. Board %.2f mm. Bleed %.1f mm. "
-        "Layers: cut, fold, bleed, annotations." % (
+        "Layers: cut, fold, bleed, perf (perforation), annotations." % (
             doc["sheet"]["w"], doc["sheet"]["h"], doc["params"]["t"], doc["params"]["bleed"])
     )
     out.append("  <desc>%s</desc>" % escape(desc))
@@ -89,6 +91,16 @@ def to_svg(doc) -> bytes:
             d += " Z"
         out.append('    <path d="%s"/>' % d)
     out.append("  </g>")
+
+    # perforation / tear strip layer
+    perf_lines = doc["layers"].get("perf", [])
+    if perf_lines:
+        out.append('  <g id="perf" fill="none" stroke="%s" stroke-width="0.28" stroke-dasharray="4 1.5" stroke-linecap="butt">' % PERF_COLOR)
+        for lp in perf_lines:
+            pts = lp["points"]
+            d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts)
+            out.append('    <path d="%s"/>' % d)
+        out.append("  </g>")
 
     # cut layer (outline + holes)
     out.append('  <g id="cut" fill="none" stroke="%s" stroke-width="0.3" stroke-linejoin="round" stroke-linecap="round">' % CUT_COLOR)
@@ -181,6 +193,23 @@ def _pdf_draw_geometry(c, doc):
         c.drawPath(p, stroke=1, fill=0)
     c.restoreState()
 
+    # perforation / tear strip
+    perf_lines = doc["layers"].get("perf", [])
+    if perf_lines:
+        c.saveState()
+        r, g, b = _hex_rgb(PERF_COLOR)
+        c.setStrokeColorRGB(r, g, b)
+        c.setLineWidth(0.7)
+        c.setDash([PERF_DASH_MM[0] * RL_MM, PERF_DASH_MM[1] * RL_MM])
+        for lp in perf_lines:
+            p = c.beginPath()
+            pts = lp["points"]
+            p.moveTo(*P(*pts[0]))
+            for q in pts[1:]:
+                p.lineTo(*P(*q))
+            c.drawPath(p, stroke=1, fill=0)
+        c.restoreState()
+
     # cut
     c.saveState()
     r, g, b = _hex_rgb(CUT_COLOR)
@@ -263,6 +292,7 @@ def _pdf_spec_page(c, doc):
         ("Board area (net)", "%.4f m² · %.1f sq in" % (doc["stats"]["net_area_m2"], doc["stats"]["net_area_sqin"])),
         ("Blank bounding area", "%.4f m²" % doc["stats"]["blank_area_m2"]),
         ("Panels / parts", "%d panels · %d part(s)" % (doc["stats"]["face_count"], doc["stats"]["parts"])),
+        ("Options", ", ".join("%s=%s" % (k, v) for k, v in (doc.get("options") or {}).items()) or "default"),
         ("Signature", doc["signature"]),
     ]
     y = A4H - 44 * RL_MM
@@ -281,7 +311,8 @@ def _pdf_spec_page(c, doc):
     c.setFont("Helvetica-Bold", 11)
     c.drawString(18 * RL_MM, y, "Layers / line key")
     y -= 6.5 * RL_MM
-    legend = [(CUT_COLOR, "Cut — solid", "0"), (FOLD_COLOR, "Fold / crease — dashed", "3 1.5"), (BLEED_COLOR, "Bleed — dotted", "1.2 1.6")]
+    legend = [(CUT_COLOR, "Cut — solid", "0"), (FOLD_COLOR, "Fold / crease — dashed", "3 1.5"),
+              (BLEED_COLOR, "Bleed — dotted", "1.2 1.6"), (PERF_COLOR, "Perforation / tear strip — dashed", "4 1.5")]
     for col, label, dash in legend:
         r, g, b = _hex_rgb(col)
         c.setStrokeColorRGB(r, g, b)
@@ -356,16 +387,17 @@ def to_dxf(doc) -> bytes:
     out.append("0\nENDSEC\n")
     # TABLES: LTYPE + LAYER
     out.append("0\nSECTION\n2\nTABLES\n")
-    out.append("0\nTABLE\n2\nLTYPE\n70\n3\n")
-    for name, desc, pattern in (("CONTINUOUS", "Solid line", []), ("DASHED", "Crease __ __ __", [4.0, -2.0]), ("DOTTED", "Bleed . . . .", [1.0, -1.5])):
+    out.append("0\nTABLE\n2\nLTYPE\n70\n4\n")
+    for name, desc, pattern in (("CONTINUOUS", "Solid line", []), ("DASHED", "Crease __ __ __", [4.0, -2.0]), ("DOTTED", "Bleed . . . .", [1.0, -1.5]), ("PERFO", "Perforation ___ ___", [4.0, -1.5])):
         out.append("0\nLTYPE\n2\n%s\n70\n0\n3\n%s\n72\n65\n73\n%d\n40\n%s\n" % (
             name, desc, len(pattern), _fmt(abs(pattern[0]) if pattern else 0.0, 2)))
         for p in pattern:
             out.append(_dxf_pair(49, _fmt(p, 2)))
         out.append(_dxf_pair(73, 0))
     out.append("0\nENDTAB\n")
-    out.append("0\nTABLE\n2\nLAYER\n70\n4\n")
-    for name, color, ltype in (("CUT", 1, "CONTINUOUS"), ("FOLD", 5, "DASHED"), ("BLEED", 3, "DOTTED"), ("ANNOTATIONS", 8, "CONTINUOUS")):
+    out.append("0\nTABLE\n2\nLAYER\n70\n5\n")
+    for name, color, ltype in (("CUT", 1, "CONTINUOUS"), ("FOLD", 5, "DASHED"), ("BLEED", 3, "DOTTED"),
+                               ("PERF", 6, "PERFO"), ("ANNOTATIONS", 8, "CONTINUOUS")):
         out.append("0\nLAYER\n2\n%s\n70\n0\n62\n%d\n6\n%s\n" % (name, color, ltype))
     out.append("0\nENDTAB\n")
     out.append("0\nTABLE\n2\nSTYLE\n70\n1\n0\nSTYLE\n2\nSTANDARD\n70\n0\n40\n0\n41\n1\n50\n0\n71\n0\n42\n2.5\n3\ntxt\n4\n\n0\nENDTAB\n")
@@ -398,6 +430,11 @@ def to_dxf(doc) -> bytes:
         for i in rng:
             a = pts[i]; b = pts[(i + 1) % len(pts)]
             seg("FOLD", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
+    for lp in doc["layers"].get("perf", []):
+        pts = lp["points"]
+        for i in range(len(pts) - 1):
+            a = pts[i]; b = pts[i + 1]
+            seg("PERF", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
     for lp in doc["layers"]["cut"] + doc["layers"].get("holes", []):
         pts = lp["points"]
         for i in range(len(pts)):
@@ -505,6 +542,9 @@ def to_preview_png(doc, max_px=1400) -> bytes:
         if lp.get("closed"):
             pts.append(pts[0])
         _dash_line(d, pts, (37, 99, 235), 1, dash=(7, 4))
+    for lp in doc["layers"].get("perf", []):
+        pts = [P(px, py) for px, py in lp["points"]]
+        _dash_line(d, pts, (124, 58, 237), 2, dash=(9, 5))
     for lp in doc["layers"]["cut"] + doc["layers"].get("holes", []):
         pts = [P(px, py) for px, py in lp["points"]]
         d.line(pts + [pts[0]], fill=(225, 29, 72), width=2, joint="curve")
