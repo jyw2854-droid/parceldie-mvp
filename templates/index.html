@@ -164,6 +164,6 @@
 </script>
 {% endblock %}
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/calculator.js') }}"></script>
-<script src="{{ url_for('static', filename='js/catalog.js') }}"></script>
+<script src="{{ url_for('static', filename='js/calculator.js') }}?v={{ asset_v }}"></script>
+<script src="{{ url_for('static', filename='js/catalog.js') }}?v={{ asset_v }}"></script>
 {% endblock %}

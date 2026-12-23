@@ -25,6 +25,10 @@
     options: defaultOptions(),
     art: { img: null, url: null, name: '', opacity: 0.85, scale: 1, ox: 0, oy: 0, flip: false, mode: '2d' }
   };
+  if (PAGE.pre.t != null && PAGE.pre.t !== '') {
+    var preT = parseFloat(PAGE.pre.t);
+    if (isFinite(preT) && preT >= 0.1 && preT <= 12) { state.t = preT; state.board = 'custom'; }
+  }
   var els = {
     form: $('genForm'), structure: $('structureSelect'),
     L: $('inputL'), W: $('inputW'), H: $('inputH'), wrapW: $('wrapW'), dimsInputs: $('dimsInputs'),
@@ -69,7 +73,11 @@
   }
 
   function boardParam() {
-    if (state.board === 'custom') return 't=' + encodeURIComponent(state.t);
+    if (state.board === 'custom') {
+      var t = parseFloat(state.t);
+      if (!isFinite(t) || t < 0.1 || t > 12) t = parseFloat(els.customT.value) || 1.5;
+      return 't=' + encodeURIComponent(t);
+    }
     return 'board=' + encodeURIComponent(state.board);
   }
 
@@ -292,6 +300,7 @@
     var cx = (sh.minx + sh.maxx) / 2, cy = (sh.miny + sh.maxy) / 2;
     var sx = a.scale * (a.flip ? -1 : 1), sy = a.scale;
     imgEl.setAttribute('href', a.url);
+    try { imgEl.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', a.url); } catch (e) { /* older Safari */ }
     imgEl.setAttribute('opacity', String(a.opacity));
     imgEl.setAttribute('transform', 'translate(' + (cx + a.ox) + ' ' + (cy + a.oy) + ') scale(' + sx.toFixed(4) + ' ' + sy.toFixed(4) + ') translate(' + (-cx) + ' ' + (-cy) + ')');
     if (layerEls.art) layerEls.art.style.display = '';
@@ -795,12 +804,14 @@
     // reflect initial state in the controls
     document.querySelectorAll('.seg-btn[data-unit]').forEach(function (x) { x.classList.toggle('is-active', x.dataset.unit === state.units); });
     document.querySelectorAll('.seg-btn[data-mode]').forEach(function (x) { x.classList.toggle('is-active', x.dataset.mode === state.mode); });
-    if (PAGE.boards.some(function (b) { return b.key === state.board; })) {
+    if (state.board !== 'custom' && PAGE.boards.some(function (b) { return b.key === state.board; })) {
       els.board.value = state.board;
     } else {
       els.board.value = 'custom';
       state.board = 'custom';
       els.customTWrap.hidden = false;
+      if (state.t == null) state.t = parseFloat(els.customT.value) || 1.5;
+      els.customT.value = state.t;
     }
     els.bleed.value = String(state.bleed);
     refreshLabels();
@@ -812,7 +823,13 @@
     bindCamera();
     updateArtwork();
     bind();
-    fetchDoc();
+    // First paint comes from the document the server already embedded (no API round trip).
+    if (PAGE.doc && PAGE.doc.sheet && PAGE.doc.layers) {
+      doc = PAGE.doc;
+      renderAll();
+    } else {
+      fetchDoc();
+    }
   }
 
   if (window.PD) window.PD.onPassChange(function () { /* badge updated in main.js */ });

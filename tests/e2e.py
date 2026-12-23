@@ -419,9 +419,13 @@ def run():
         ptxt = page.inner_text("main")
         for s in ("Single Dieline Pass", "5-Dieline Pack", "30-Day Unlimited Pass", "Never", "$7", "$19", "$29"):
             check(s.lower() in ptxt.lower(), "pricing page mentions %s" % s)
-        # buy via the pricing page button (sandbox) → badge updates
+        # buy via the pricing page button (sandbox) → badge updates; exactly ONE checkout request per click
+        buy_posts = []
+        page.on("request", lambda r: buy_posts.append(r.url) if "/api/checkout" in r.url else None)
         page.click('.js-buy[data-tier="pack5"]')
         page.wait_for_selector("#sandboxPanel:not([hidden])", timeout=6000)
+        page.wait_for_timeout(250)
+        check(len(buy_posts) == 1, "pricing: one .js-buy click sends exactly one /api/checkout POST (got %d)" % len(buy_posts))
         page.click("#sandboxConfirm")
         page.wait_for_timeout(1200)
         badge = page.inner_text("#passBadge")
@@ -694,6 +698,38 @@ def run():
         mctx2 = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
         mpage = mctx2.new_page()
         mrec = Recorder(mpage)
+        # mobile layout fixes: live preview above settings, nav row visible, 16px inputs (no iOS auto-zoom)
+        mreqs = []
+        mpage.on("request", lambda r: mreqs.append(r.url) if "/api/dieline" in r.url else None)
+        mpage.goto(BASE + "/dieline/mailer-box", wait_until="load")
+        wait_dieline(mpage)
+        mob = mpage.evaluate("""() => ({
+            stageTop: Math.round(document.querySelector('.gen-stage').getBoundingClientRect().top + scrollY),
+            navVisible: (() => { const n = document.querySelector('.site-nav'); const r = n.getBoundingClientRect(); return getComputedStyle(n).display !== 'none' && r.width > 0 && r.height > 0; })(),
+            inputFont: getComputedStyle(document.getElementById('inputL')).fontSize,
+            headerPos: getComputedStyle(document.querySelector('.site-header')).position,
+            toastY: parseFloat(getComputedStyle(document.getElementById('toast')).top || '0')
+        })""")
+        check(mob["stageTop"] < 700, "mobile: dieline preview sits above the settings form (stageTop=%s)" % mob["stageTop"])
+        check(mob["navVisible"], "mobile: header navigation (DIM Calculator / Dielines / Pricing) is visible")
+        check(mob["inputFont"] == "16px", "mobile: form inputs use 16px so iOS Safari never auto-zooms (%s)" % mob["inputFont"])
+        check(mob["headerPos"] == "static", "mobile: header scrolls away instead of covering half the screen (%s)" % mob["headerPos"])
+        check(mob["toastY"] < 100, "mobile: toast is anchored at the top and no longer covers the stats row (top=%s px)" % mob["toastY"])
+        check(len(mreqs) == 0, "mobile: first dieline paint uses the embedded document (no /api/dieline call), got %s" % mreqs[:2])
+        no_horizontal_overflow(mpage, "mobile mailer after layout fix")
+        screenshot(mpage, "v3-mobile-390-generator-top.png", full=False)
+
+        # iPad-ish 375×812 also keeps the preview on the first screen
+        sctx = browser.new_context(viewport={"width": 375, "height": 812}, device_scale_factor=2, is_mobile=True, has_touch=True)
+        spage = sctx.new_page()
+        spage.goto(BASE + "/dieline/gable-box", wait_until="load")
+        wait_dieline(spage)
+        no_horizontal_overflow(spage, "generator 375")
+        st375 = spage.evaluate("() => Math.round(document.querySelector('.gen-stage').getBoundingClientRect().top + scrollY)")
+        check(st375 < 700, "375×812: dieline preview above the fold area (stageTop=%s)" % st375)
+        screenshot(spage, "v3-mobile-375-generator-top.png", full=False)
+        sctx.close()
+
         mpage.goto(BASE + "/dielines", wait_until="networkidle")
         load_lazy_thumbs(mpage)
         mpage.wait_for_function("() => Array.from(document.querySelectorAll('img.thumb-img')).every(i => i.complete && i.naturalWidth > 0)", timeout=15000)

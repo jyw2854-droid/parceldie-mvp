@@ -1,6 +1,7 @@
 """ParcelDie — Flask app: SEO pages, dieline JSON API, DIM optimizer API, exports and checkout."""
 from __future__ import annotations
 
+import hashlib
 import io
 import json
 import math
@@ -28,6 +29,29 @@ TAGLINE = "Right-sized boxes, folded in your browser, owned for $7 once."
 app = Flask(__name__, template_folder="templates", static_folder="static")
 app.config["MAX_CONTENT_LENGTH"] = 256 * 1024
 app.config["JSON_SORT_KEYS"] = False
+# Static files are requested with a content version (?v=...) so the browser can cache them
+# for a week without ever serving stale CSS/JS after a deploy.
+app.config["SEND_FILE_MAX_AGE_DEFAULT"] = 7 * 24 * 3600
+
+
+def _asset_version() -> str:
+    """Short fingerprint of everything under static/ (file names + sizes + mtimes)."""
+    h = hashlib.md5()
+    root_dir = os.path.join(BASE_DIR, "static")
+    for root, _dirs, files in os.walk(root_dir):
+        for fn in sorted(files):
+            p = os.path.join(root, fn)
+            try:
+                s = os.stat(p)
+                h.update(os.path.relpath(p, root_dir).encode("utf-8"))
+                h.update(str(int(s.st_mtime)).encode("ascii"))
+                h.update(str(s.st_size).encode("ascii"))
+            except OSError:
+                continue
+    return h.hexdigest()[:8]
+
+
+ASSET_V = _asset_version()
 
 SUPPORT_EMAIL = os.environ.get("PARCELDIE_SUPPORT_EMAIL", "support@example.com").strip()
 SITE_URL = os.environ.get("PARCELDIE_SITE_URL", "").strip().rstrip("/")
@@ -160,6 +184,7 @@ def inject_globals():
         "year": datetime.now(timezone.utc).year,
         "pass_info": STORE.pass_info(tok),
         "canonical_base": SITE_URL or "",
+        "asset_v": ASSET_V,
     }
 
 
@@ -203,21 +228,90 @@ def catalog():
                            meta_desc="Browse 12 parametric box dielines: mailer, RSC shipping box, tuck end, sleeve, two-piece lid & base, auto-lock bottom, snap-lock 1-2-3 bottom, pillow, gable, display tray and hexagon gift box.")
 
 
+OPTION_KEYS = ("handle_style", "window_style", "window_size", "thumb_notch", "hang_tab", "tear_strip")
+
+
+def _num_text(v, default):
+    """Keep a positive finite number from the query string, otherwise use the default."""
+    if v is None or v == "":
+        return default
+    try:
+        f = float(v)
+    except (TypeError, ValueError):
+        return default
+    if not math.isfinite(f) or f <= 0:
+        return default
+    return v
+
+
+def _clean_pre(slug, q):
+    """Sanitise generator URL/prefs so a bad or partial link never breaks the page."""
+    m = geo.STRUCTURES[slug]
+    d0 = m["default"]
+    units = (q.get("units") or "mm").lower()
+    if units not in ("mm", "cm", "in"):
+        units = "mm"
+    mode = (q.get("mode") or "inner").lower()
+    if mode not in ("inner", "outer"):
+        mode = "inner"
+    bleed_raw = q.get("bleed", "3")
+    try:
+        bv = float(bleed_raw)
+        if not math.isfinite(bv) or bv < 0 or bv > 20:
+            bleed_raw = "3"
+    except (TypeError, ValueError):
+        bleed_raw = "3"
+    pre = {
+        "L": _num_text(q.get("L"), d0["L"]), "W": _num_text(q.get("W"), d0["W"]), "H": _num_text(q.get("H"), d0["H"]),
+        "units": units, "mode": mode, "board": q.get("board") or m["board"], "bleed": bleed_raw,
+    }
+    # custom board thickness link: ?t=2.5 (with or without board=)
+    t_raw = q.get("t")
+    if t_raw not in (None, ""):
+        try:
+            tv = float(t_raw)
+            if math.isfinite(tv) and 0.1 <= tv <= 12:
+                pre["board"] = "custom"
+                pre["t"] = "%g" % tv
+        except (TypeError, ValueError):
+            pass
+    if pre["board"] != "custom" and pre["board"] not in geo.BOARD_BY_KEY:
+        pre["board"] = m["board"]
+    return pre
+
+
+def _initial_doc(slug, pre, options=None):
+    """Build the first dieline on the server so the preview paints without a round trip.
+
+    Returns None when the values cannot make a box; the browser then requests the API
+    and shows the normal validation message.
+    """
+    try:
+        t = float(pre["t"]) if pre.get("t") else None
+        board = None if pre.get("board") == "custom" else pre.get("board")
+        return geo.build_dieline(slug, pre["L"], pre["W"], pre["H"], units=pre.get("units", "mm"),
+                                 mode=pre.get("mode", "inner"), t=t, board=board,
+                                 bleed=pre.get("bleed", "3"), options=options)
+    except Exception:
+        return None
+
+
 @app.route("/dieline/<slug>")
 def dieline_page(slug):
     if slug not in geo.STRUCTURES:
         abort(404)
     m = _structure_meta(slug)
     q = request.args
-    pre = {"L": q.get("L", m["default"]["L"]), "W": q.get("W", m["default"]["W"]), "H": q.get("H", m["default"]["H"]),
-           "units": q.get("units", "mm"), "mode": q.get("mode", "inner"), "board": q.get("board", m["board"]),
-           "bleed": q.get("bleed", "3")}
+    pre = _clean_pre(slug, q)
+    opt_spec = geo.structure_options(slug)
+    options = {k: q.get(k) for k in OPTION_KEYS if q.get(k) in (opt_spec.get(k) or {}).get("values", [])}
     canonical = "%s/dieline/%s" % (SITE_URL or "", slug)
     title = "%s Dieline Generator (%s) — Free 3D Fold Preview & 1:1 Export | %s" % (m["name"], m["code"], BRAND)
     meta_desc = "%s Free parametric %s dieline at your exact L×W×H with board-thickness allowance, Cut/Fold/Bleed layers, live 3D fold preview and 1:1 SVG/PDF/DXF export." % (
         m["blurb"], m["name"].lower())
     return render_template("generator.html", page="generator", slug=slug, meta=m, pre=pre,
                            meta_json=_structure_meta(slug), title=title, meta_desc=meta_desc, canonical=canonical,
+                           initial_doc=_initial_doc(slug, pre, options or None),
                            related=[s for s in _structures_public() if s["slug"] != slug and s["category"] == m["category"]])
 
 
@@ -246,6 +340,7 @@ def _render_generator(slug, pre, canonical_path):
     return render_template("generator.html", page="generator", slug=slug, meta=m, pre=pre,
                            meta_json=m, title=title, meta_desc=meta_desc,
                            canonical="%s%s" % (SITE_URL or "", canonical_path),
+                           initial_doc=_initial_doc(slug, pre),
                            related=[s for s in _structures_public() if s["slug"] != slug and s["category"] == m["category"]])
 
 

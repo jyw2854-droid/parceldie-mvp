@@ -180,6 +180,8 @@
     var sb = document.getElementById('sandboxConfirm');
     if (sb) sb.addEventListener('click', completeSandbox);
     document.querySelectorAll('.js-buy').forEach(function (b) {
+      if (b.dataset.bound) return;   // catalog.js may already have bound this button
+      b.dataset.bound = '1';
       b.addEventListener('click', function () { PD.openDialog(b.dataset.tier); });
     });
     if (window.fetch) PD.refreshPass();
