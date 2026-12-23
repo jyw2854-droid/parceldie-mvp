@@ -1,0 +1,58 @@
+# Render Blueprint — ParcelDie (dieline + DIM weight SaaS MVP)
+# Dashboard → New → Blueprint → pick the repo and this file.
+services:
+  - type: web
+    name: parceldie
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn -c gunicorn.conf.py app:app
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.6
+      - key: PARCELDIE_BEHIND_PROXY
+        value: "1"
+      - key: PARCELDIE_COOKIE_SECURE
+        value: "1"
+      - key: PARCELDIE_DB
+        value: /var/data/parceldie.db
+      # Public base URL used in sitemap.xml, robots.txt and checkout return URLs, e.g. https://parceldie.com
+      # - key: PARCELDIE_SITE_URL
+      #   value: https://your-domain.example
+      # Support address shown on Terms / Privacy / Pricing (REQUIRED before going live — default is placeholder)
+      # - key: PARCELDIE_SUPPORT_EMAIL
+      #   value: support@your-domain.example
+      # Sandbox checkout for review. Set to "0" once a live payment provider is connected.
+      - key: PARCELDIE_DEMO_CHECKOUT
+        value: "1"
+      # ---- Option A: Paddle Billing (one-time transactions, no subscription) ----
+      # - key: PADDLE_API_KEY
+      #   sync: false
+      # - key: PADDLE_ENVIRONMENT
+      #   value: sandbox        # or live
+      # - key: PADDLE_CLIENT_TOKEN
+      #   sync: false
+      # - key: PADDLE_PRICE_SINGLE
+      #   value: pri_...
+      # - key: PADDLE_PRICE_PACK5
+      #   value: pri_...
+      # - key: PADDLE_PRICE_DAY30
+      #   value: pri_...
+      # - key: PADDLE_WEBHOOK_SECRET
+      #   sync: false
+      # ---- Option B: Stripe Checkout (mode=payment) ----
+      # - key: STRIPE_SECRET_KEY
+      #   sync: false
+      # - key: STRIPE_PRICE_SINGLE
+      #   value: price_...
+      # - key: STRIPE_PRICE_PACK5
+      #   value: price_...
+      # - key: STRIPE_PRICE_DAY30
+      #   value: price_...
+      # - key: STRIPE_WEBHOOK_SECRET
+      #   sync: false
+    disk:
+      name: parceldie-data
+      mountPath: /var/data
+      sizeGB: 1

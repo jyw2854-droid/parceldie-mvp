@@ -1,0 +1,572 @@
+"""ParcelDie export engine: true-scale SVG, vector PDF (ReportLab), DXF (R12 ASCII) and a
+watermarked low-resolution PNG preview.
+
+All exporters read the same geometry document produced by geometry.build_dieline() and place
+the flat blank on a page of (flat sheet + 2 × margin) at 1:1 in millimetres.
+"""
+from __future__ import annotations
+
+import io
+import math
+from xml.sax.saxutils import escape
+
+from reportlab.lib.units import mm as RL_MM
+from reportlab.pdfgen import canvas as rl_canvas
+
+CUT_COLOR = "#E11D48"
+FOLD_COLOR = "#2563EB"
+BLEED_COLOR = "#10B981"
+ANN_COLOR = "#334155"
+
+FOLD_DASH_MM = (3.0, 1.5)
+BLEED_DASH_MM = (1.2, 1.6)
+
+DISCLAIMER = (
+    "Tolerance note: cut a physical sample (white dummy) before ordering dies or a production run. "
+    "Flute compression, crease take-up and board caliper vary by mill and grain direction. "
+    "All dimensions are in millimetres at 1:1 scale."
+)
+
+
+def _tx(doc):
+    sh = doc["sheet"]
+    m = sh["margin"]
+    minx, miny = sh["minx"], sh["miny"]
+    page_w, page_h = sh["page_w"], sh["page_h"]
+
+    def x(px):
+        return m + (px - minx)
+
+    def y(py):
+        return m + (py - miny)
+
+    return x, y, page_w, page_h
+
+
+def _fmt(v, nd=3):
+    s = ("%." + str(nd) + "f") % float(v)
+    if "." in s:
+        s = s.rstrip("0").rstrip(".")
+    return "0" if s in ("-0", "") else s
+
+
+# --------------------------------------------------------------------------- SVG
+
+
+def to_svg(doc) -> bytes:
+    x, y, pw, ph = _tx(doc)
+    out = []
+    out.append('<?xml version="1.0" encoding="UTF-8"?>')
+    out.append(
+        '<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="%smm" height="%smm" '
+        'viewBox="0 0 %s %s">' % (_fmt(pw, 2), _fmt(ph, 2), _fmt(pw, 2), _fmt(ph, 2))
+    )
+    title = "%s (%s) — %s" % (doc["name"], doc["code"], "dieline 1:1 mm")
+    out.append("  <title>%s</title>" % escape(title))
+    desc = (
+        "ParcelDie dieline. Sheet %.1f × %.1f mm. Board %.2f mm. Bleed %.1f mm. "
+        "Layers: cut, fold, bleed, annotations." % (
+            doc["sheet"]["w"], doc["sheet"]["h"], doc["params"]["t"], doc["params"]["bleed"])
+    )
+    out.append("  <desc>%s</desc>" % escape(desc))
+    out.append("  <metadata>%s</metadata>" % escape(
+        "ParcelDie dieline signature %s — one-time pass, commercial use allowed" % doc["signature"]))
+
+    # bleed layer
+    out.append('  <g id="bleed" fill="none" stroke="%s" stroke-width="0.25" stroke-dasharray="1.2 1.6" stroke-linecap="butt">' % BLEED_COLOR)
+    for lp in doc["layers"]["bleed"]:
+        pts = lp["points"]
+        d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts) + " Z"
+        out.append('    <path d="%s"/>' % d)
+    out.append("  </g>")
+
+    # fold layer
+    out.append('  <g id="fold" fill="none" stroke="%s" stroke-width="0.25" stroke-dasharray="3 1.5" stroke-linecap="butt" stroke-linejoin="round">' % FOLD_COLOR)
+    for lp in doc["layers"]["fold"]:
+        pts = lp["points"]
+        d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts)
+        if lp.get("closed"):
+            d += " Z"
+        out.append('    <path d="%s"/>' % d)
+    out.append("  </g>")
+
+    # cut layer (outline + holes)
+    out.append('  <g id="cut" fill="none" stroke="%s" stroke-width="0.3" stroke-linejoin="round" stroke-linecap="round">' % CUT_COLOR)
+    for lp in doc["layers"]["cut"] + doc["layers"].get("holes", []):
+        pts = lp["points"]
+        d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts) + " Z"
+        out.append('    <path d="%s"/>' % d)
+    out.append("  </g>")
+
+    # annotations layer
+    out.append('  <g id="annotations" fill="%s" stroke="none" font-family="Helvetica, Arial, sans-serif">' % ANN_COLOR)
+    for a in doc["layers"]["annotations"]:
+        if a["kind"] == "title":
+            out.append('    <text x="%s" y="%s" font-size="3" font-weight="bold">%s</text>' % (
+                _fmt(x(a["x"]), 2), _fmt(y(a["y"]), 2), escape(a["text"])))
+        elif a["kind"] == "text":
+            size = a.get("size", 3.0)
+            out.append('    <text x="%s" y="%s" font-size="%s" text-anchor="middle" font-weight="bold">%s</text>' % (
+                _fmt(x(a["x"]), 2), _fmt(y(a["y"]), 2), _fmt(size * 0.82, 2), escape(a["text"])))
+            if a.get("sub"):
+                out.append('    <text x="%s" y="%s" font-size="%s" text-anchor="middle" fill-opacity="0.8">%s</text>' % (
+                    _fmt(x(a["x"]), 2), _fmt(y(a["y"] + size * 0.9), 2), _fmt(size * 0.6, 2), escape(a["sub"])))
+        elif a["kind"] == "dim":
+            x1, y1, x2, y2 = x(a["x1"]), y(a["y1"]), x(a["x2"]), y(a["y2"])
+            out.append('    <line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="0.18"/>' % (
+                _fmt(x1, 2), _fmt(y1, 2), _fmt(x2, 2), _fmt(y2, 2), ANN_COLOR))
+            if a.get("vertical"):
+                for yy in (y1, y2):
+                    out.append('    <line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="0.18"/>' % (
+                        _fmt(x1 - 1.5, 2), _fmt(yy, 2), _fmt(x1 + 1.5, 2), _fmt(yy, 2), ANN_COLOR))
+                mx, my = x1, (y1 + y2) / 2.0
+                out.append('    <text x="%s" y="%s" font-size="2.6" text-anchor="middle" transform="rotate(-90 %s %s)">%s</text>' % (
+                    _fmt(mx, 2), _fmt(my, 2), _fmt(mx, 2), _fmt(my, 2), escape(a["text"])))
+            else:
+                for xx in (x1, x2):
+                    out.append('    <line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="0.18"/>' % (
+                        _fmt(xx, 2), _fmt(y1 - 1.5, 2), _fmt(xx, 2), _fmt(y1 + 1.5, 2), ANN_COLOR))
+                out.append('    <text x="%s" y="%s" font-size="2.6" text-anchor="middle" stroke="#FFFFFF" stroke-width="0.8" paint-order="stroke">%s</text>' % (
+                    _fmt((x1 + x2) / 2.0, 2), _fmt(y1 - 1.0, 2), escape(a["text"])))
+    out.append("  </g>")
+    out.append("</svg>")
+    return ("\n".join(out) + "\n").encode("utf-8")
+
+
+# --------------------------------------------------------------------------- PDF
+
+
+def _hex_rgb(hexstr):
+    h = hexstr.lstrip("#")
+    return tuple(int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+
+
+def _pdf_draw_geometry(c, doc):
+    x, y, pw, ph = _tx(doc)
+    ph_pt = ph * RL_MM
+
+    def P(px, py):
+        return x(px) * RL_MM, ph_pt - y(py) * RL_MM
+
+    # bleed
+    c.saveState()
+    r, g, b = _hex_rgb(BLEED_COLOR)
+    c.setStrokeColorRGB(r, g, b)
+    c.setLineWidth(0.7)
+    c.setDash([BLEED_DASH_MM[0] * RL_MM, BLEED_DASH_MM[1] * RL_MM])
+    for lp in doc["layers"]["bleed"]:
+        p = c.beginPath()
+        pts = lp["points"]
+        p.moveTo(*P(*pts[0]))
+        for q in pts[1:]:
+            p.lineTo(*P(*q))
+        p.close()
+        c.drawPath(p, stroke=1, fill=0)
+    c.restoreState()
+
+    # fold
+    c.saveState()
+    r, g, b = _hex_rgb(FOLD_COLOR)
+    c.setStrokeColorRGB(r, g, b)
+    c.setLineWidth(0.7)
+    c.setDash([FOLD_DASH_MM[0] * RL_MM, FOLD_DASH_MM[1] * RL_MM])
+    for lp in doc["layers"]["fold"]:
+        p = c.beginPath()
+        pts = lp["points"]
+        p.moveTo(*P(*pts[0]))
+        for q in pts[1:]:
+            p.lineTo(*P(*q))
+        if lp.get("closed"):
+            p.close()
+        c.drawPath(p, stroke=1, fill=0)
+    c.restoreState()
+
+    # cut
+    c.saveState()
+    r, g, b = _hex_rgb(CUT_COLOR)
+    c.setStrokeColorRGB(r, g, b)
+    c.setLineWidth(0.85)
+    c.setLineJoin(1)
+    c.setLineCap(1)
+    for lp in doc["layers"]["cut"] + doc["layers"].get("holes", []):
+        p = c.beginPath()
+        pts = lp["points"]
+        p.moveTo(*P(*pts[0]))
+        for q in pts[1:]:
+            p.lineTo(*P(*q))
+        p.close()
+        c.drawPath(p, stroke=1, fill=0)
+    c.restoreState()
+
+    # annotations
+    c.saveState()
+    r, g, b = _hex_rgb(ANN_COLOR)
+    c.setFillColorRGB(r, g, b)
+    c.setStrokeColorRGB(r, g, b)
+    for a in doc["layers"]["annotations"]:
+        if a["kind"] == "title":
+            c.setFont("Helvetica-Bold", 7.5)
+            px, py = P(a["x"], a["y"])
+            c.drawString(px, py, a["text"])
+        elif a["kind"] == "text":
+            size = a.get("size", 3.0)
+            c.setFont("Helvetica-Bold", max(4.0, size * 0.82 * RL_MM))
+            px, py = P(a["x"], a["y"])
+            c.drawCentredString(px, py, a["text"])
+            if a.get("sub"):
+                c.setFont("Helvetica", max(3.5, size * 0.6 * RL_MM))
+                px2, py2 = P(a["x"], a["y"] + size * 0.9)
+                c.drawCentredString(px2, py2, a["sub"])
+        elif a["kind"] == "dim":
+            c.setLineWidth(0.5)
+            px1, py1 = P(a["x1"], a["y1"])
+            px2, py2 = P(a["x2"], a["y2"])
+            c.line(px1, py1, px2, py2)
+            if a.get("vertical"):
+                for yy in (py1, py2):
+                    c.line(px1 - 1.5 * RL_MM, yy, px1 + 1.5 * RL_MM, yy)
+                c.saveState()
+                c.setFont("Helvetica", 7.0)
+                c.translate(px1, (py1 + py2) / 2.0)
+                c.rotate(90)
+                c.drawCentredString(0, 1.0, a["text"])
+                c.restoreState()
+            else:
+                for xx in (px1, px2):
+                    c.line(xx, py1 - 1.5 * RL_MM, xx, py1 + 1.5 * RL_MM)
+                c.setFont("Helvetica", 7.0)
+                c.drawCentredString((px1 + px2) / 2.0, py1 - 2.8 * RL_MM - 2, a["text"])
+    c.restoreState()
+
+
+def _pdf_spec_page(c, doc):
+    """Page 2: dimensions & spec sheet (A4 portrait)."""
+    A4W, A4H = 210 * RL_MM, 297 * RL_MM
+    c.setPageSize((A4W, A4H))
+    c.setFillColorRGB(0.12, 0.16, 0.2)
+    c.setFont("Helvetica-Bold", 16)
+    c.drawString(18 * RL_MM, A4H - 24 * RL_MM, "ParcelDie — Dieline specification sheet")
+    c.setFont("Helvetica", 9)
+    c.drawString(18 * RL_MM, A4H - 31 * RL_MM, "Generated by ParcelDie · one-time pass export · commercial use allowed")
+    rows = [
+        ("Structure", "%s (%s)" % (doc["name"], doc["code"])),
+        ("Board", "%s · t = %.2f mm" % (doc.get("board", {}).get("label") or "custom", doc["params"]["t"])),
+        ("Dimension mode", doc["params"]["mode"] + " (input unit: %s)" % doc["params"]["units"]),
+        ("Inside L × W × H", "%.1f × %.1f × %.1f mm" % (doc["dims"]["inner"]["L"], doc["dims"]["inner"]["W"], doc["dims"]["inner"]["H"])),
+        ("Crease-to-crease", "%.1f × %.1f × %.1f mm" % (doc["dims"]["mfg"]["L"], doc["dims"]["mfg"]["W"], doc["dims"]["mfg"]["H"])),
+        ("Outside L × W × H", "%.1f × %.1f × %.1f mm" % (doc["dims"]["outer"]["L"], doc["dims"]["outer"]["W"], doc["dims"]["outer"]["H"])),
+        ("Flat sheet (cut extent)", "%.1f × %.1f mm" % (doc["sheet"]["w"], doc["sheet"]["h"])),
+        ("Print page (with margin)", "%.1f × %.1f mm (margin %.1f mm)" % (doc["sheet"]["page_w"], doc["sheet"]["page_h"], doc["sheet"]["margin"])),
+        ("Bleed", "%.1f mm" % doc["params"]["bleed"]),
+        ("Cut line length", "%.1f mm" % doc["stats"]["cut_length"]),
+        ("Crease line length", "%.1f mm" % doc["stats"]["fold_length"]),
+        ("Board area (net)", "%.4f m² · %.1f sq in" % (doc["stats"]["net_area_m2"], doc["stats"]["net_area_sqin"])),
+        ("Blank bounding area", "%.4f m²" % doc["stats"]["blank_area_m2"]),
+        ("Panels / parts", "%d panels · %d part(s)" % (doc["stats"]["face_count"], doc["stats"]["parts"])),
+        ("Signature", doc["signature"]),
+    ]
+    y = A4H - 44 * RL_MM
+    c.setFont("Helvetica", 9.5)
+    for k, v in rows:
+        c.setFont("Helvetica-Bold", 9.5)
+        c.drawString(18 * RL_MM, y, k)
+        c.setFont("Helvetica", 9.5)
+        c.drawString(70 * RL_MM, y, str(v))
+        c.setStrokeColorRGB(0.85, 0.85, 0.82)
+        c.setLineWidth(0.4)
+        c.line(18 * RL_MM, y - 2.2 * RL_MM, 192 * RL_MM, y - 2.2 * RL_MM)
+        y -= 7.0 * RL_MM
+
+    y -= 4 * RL_MM
+    c.setFont("Helvetica-Bold", 11)
+    c.drawString(18 * RL_MM, y, "Layers / line key")
+    y -= 6.5 * RL_MM
+    legend = [(CUT_COLOR, "Cut — solid", "0"), (FOLD_COLOR, "Fold / crease — dashed", "3 1.5"), (BLEED_COLOR, "Bleed — dotted", "1.2 1.6")]
+    for col, label, dash in legend:
+        r, g, b = _hex_rgb(col)
+        c.setStrokeColorRGB(r, g, b)
+        c.setLineWidth(1.2)
+        dvals = [float(x) for x in dash.split()]
+        c.setDash([dvals[0] * RL_MM, dvals[1] * RL_MM] if len(dvals) > 1 else [])
+        c.line(18 * RL_MM, y + 1.0 * RL_MM, 34 * RL_MM, y + 1.0 * RL_MM)
+        c.setDash([])
+        c.setFillColorRGB(0.12, 0.16, 0.2)
+        c.setFont("Helvetica", 9)
+        c.drawString(38 * RL_MM, y, label)
+        y -= 5.5 * RL_MM
+
+    y -= 5 * RL_MM
+    c.setFont("Helvetica-Bold", 11)
+    c.drawString(18 * RL_MM, y, "Before you cut")
+    y -= 6.0 * RL_MM
+    c.setFont("Helvetica", 8.8)
+    lines = [
+        "1. Print / open at 100% scale. Check the FLAT dimension arrows on page 1 against a ruler.",
+        "2. Cut a physical white dummy on the production board and test-fold it with the real product.",
+        "3. Crease direction, flute compression and board caliper vary by mill — confirm tolerances with your printer.",
+        "4. For mass production, ask the die maker to confirm knife heights (cut) and crease rule heights.",
+        "5. Snap-lock and auto-lock bottoms should be sample-folded before a run; 3D previews are kinematic guides.",
+        DISCLAIMER,
+    ]
+    import textwrap
+    for ln in lines:
+        for part in (textwrap.wrap(ln, 104) or [""]):
+            c.drawString(18 * RL_MM, y, part)
+            y -= 5.2 * RL_MM
+        y -= 1.2 * RL_MM
+    c.showPage()
+
+
+def to_pdf(doc) -> bytes:
+    x, y, pw, ph = _tx(doc)
+    buf = io.BytesIO()
+    c = rl_canvas.Canvas(buf, pagesize=(pw * RL_MM, ph * RL_MM), pageCompression=0)
+    c.setTitle("%s (%s) — ParcelDie 1:1 dieline" % (doc["name"], doc["code"]))
+    c.setAuthor("ParcelDie")
+    c.setSubject("True-scale vector dieline, mm, %.1f × %.1f mm page" % (pw, ph))
+    c.setCreator("ParcelDie export engine")
+    c.setKeywords("dieline,%s,%s" % (doc["structure"], doc["signature"]))
+    _pdf_draw_geometry(c, doc)
+    c.showPage()
+    _pdf_spec_page(c, doc)
+    c.save()
+    return buf.getvalue()
+
+
+# --------------------------------------------------------------------------- DXF (R12 ASCII)
+
+
+def _dxf_pair(code, value):
+    return "%s\n%s\n" % (str(code), value)
+
+
+def to_dxf(doc) -> bytes:
+    x, y, pw, ph = _tx(doc)
+    out = []
+    out.append(_dxf_pair(999, "ParcelDie dieline — %s (%s) — units: mm — 1:1" % (doc["name"], doc["code"])))
+    # HEADER
+    out.append("0\nSECTION\n2\nHEADER\n")
+    out.append(_dxf_pair(9, "$ACADVER") + _dxf_pair(1, "AC1009"))
+    out.append(_dxf_pair(9, "$INSUNITS") + _dxf_pair(70, 4))
+    out.append(_dxf_pair(9, "$MEASUREMENT") + _dxf_pair(70, 1))
+    out.append(_dxf_pair(9, "$EXTMIN") + _dxf_pair(10, _fmt(0, 3)) + _dxf_pair(20, _fmt(0, 3)) + _dxf_pair(30, "0"))
+    out.append(_dxf_pair(9, "$EXTMAX") + _dxf_pair(10, _fmt(pw, 3)) + _dxf_pair(20, _fmt(ph, 3)) + _dxf_pair(30, "0"))
+    out.append(_dxf_pair(9, "$LIMMIN") + _dxf_pair(10, "0") + _dxf_pair(20, "0"))
+    out.append(_dxf_pair(9, "$LIMMAX") + _dxf_pair(10, _fmt(pw, 3)) + _dxf_pair(20, _fmt(ph, 3)))
+    out.append("0\nENDSEC\n")
+    # TABLES: LTYPE + LAYER
+    out.append("0\nSECTION\n2\nTABLES\n")
+    out.append("0\nTABLE\n2\nLTYPE\n70\n3\n")
+    for name, desc, pattern in (("CONTINUOUS", "Solid line", []), ("DASHED", "Crease __ __ __", [4.0, -2.0]), ("DOTTED", "Bleed . . . .", [1.0, -1.5])):
+        out.append("0\nLTYPE\n2\n%s\n70\n0\n3\n%s\n72\n65\n73\n%d\n40\n%s\n" % (
+            name, desc, len(pattern), _fmt(abs(pattern[0]) if pattern else 0.0, 2)))
+        for p in pattern:
+            out.append(_dxf_pair(49, _fmt(p, 2)))
+        out.append(_dxf_pair(73, 0))
+    out.append("0\nENDTAB\n")
+    out.append("0\nTABLE\n2\nLAYER\n70\n4\n")
+    for name, color, ltype in (("CUT", 1, "CONTINUOUS"), ("FOLD", 5, "DASHED"), ("BLEED", 3, "DOTTED"), ("ANNOTATIONS", 8, "CONTINUOUS")):
+        out.append("0\nLAYER\n2\n%s\n70\n0\n62\n%d\n6\n%s\n" % (name, color, ltype))
+    out.append("0\nENDTAB\n")
+    out.append("0\nTABLE\n2\nSTYLE\n70\n1\n0\nSTYLE\n2\nSTANDARD\n70\n0\n40\n0\n41\n1\n50\n0\n71\n0\n42\n2.5\n3\ntxt\n4\n\n0\nENDTAB\n")
+    out.append("0\nENDSEC\n")
+    out.append("0\nSECTION\n2\nBLOCKS\n0\nENDSEC\n")
+    # ENTITIES
+    out.append("0\nSECTION\n2\nENTITIES\n")
+    n = 0
+
+    def seg(layer, ax, ay, bx, by):
+        nonlocal n
+        out.append("0\nLINE\n8\n%s\n10\n%s\n20\n%s\n30\n0\n11\n%s\n21\n%s\n31\n0\n" % (
+            layer, _fmt(ax, 3), _fmt(ay, 3), _fmt(bx, 3), _fmt(by, 3)))
+        n += 1
+
+    def dx(px):
+        return x(px)
+
+    def dy(py):
+        return ph - y(py)
+
+    for lp in doc["layers"]["bleed"]:
+        pts = lp["points"]
+        for i in range(len(pts)):
+            a = pts[i]; b = pts[(i + 1) % len(pts)]
+            seg("BLEED", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
+    for lp in doc["layers"]["fold"]:
+        pts = lp["points"]
+        rng = range(len(pts) - 1) if not lp.get("closed") else range(len(pts))
+        for i in rng:
+            a = pts[i]; b = pts[(i + 1) % len(pts)]
+            seg("FOLD", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
+    for lp in doc["layers"]["cut"] + doc["layers"].get("holes", []):
+        pts = lp["points"]
+        for i in range(len(pts)):
+            a = pts[i]; b = pts[(i + 1) % len(pts)]
+            seg("CUT", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
+
+    def text(tx, ty, height, s):
+        nonlocal n
+        out.append("0\nTEXT\n8\nANNOTATIONS\n10\n%s\n20\n%s\n30\n0\n40\n%s\n1\n%s\n50\n0\n7\nSTANDARD\n" % (
+            _fmt(tx, 2), _fmt(ty, 2), _fmt(height, 2), str(s).replace("\n", " ")))
+        n += 1
+
+    for a in doc["layers"]["annotations"]:
+        if a["kind"] == "title":
+            text(dx(a["x"]), dy(a["y"]), 2.4, a["text"])
+        elif a["kind"] == "text":
+            text(dx(a["x"]) - 1.5, dy(a["y"]), max(1.8, a.get("size", 3.0) * 0.8), a["text"])
+            if a.get("sub"):
+                text(dx(a["x"]) - 1.5, dy(a["y"] + a.get("size", 3.0) * 0.9), 1.6, a["sub"])
+        elif a["kind"] == "dim":
+            seg("ANNOTATIONS", dx(a["x1"]), dy(a["y1"]), dx(a["x2"]), dy(a["y2"]))
+            text((dx(a["x1"]) + dx(a["x2"])) / 2.0 - 8, dy(a["y1"]) + 1.5, 2.2, a["text"])
+    out.append("0\nENDSEC\n")
+    out.append("0\nEOF\n")
+    return "".join(out).encode("ascii", "replace")
+
+
+# --------------------------------------------------------------------------- watermarked PNG preview
+
+
+_FONT_CANDIDATES = [
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf",
+    "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    "/usr/share/fonts/pickle-hwp/NotoSansCJKkr-Regular.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSans-Regular.ttf",
+    "/System/Library/Fonts/Supplemental/Arial.ttf",
+    "C:/Windows/Fonts/arial.ttf",
+]
+
+
+def _font(size):
+    from PIL import ImageFont
+    for path in _FONT_CANDIDATES:
+        try:
+            return ImageFont.truetype(path, int(size))
+        except Exception:
+            continue
+    try:
+        return ImageFont.load_default()
+    except Exception:
+        return None
+
+
+def _dash_line(draw, pts, fill, width, dash=None):
+    if not dash:
+        draw.line(pts, fill=fill, width=width, joint="curve")
+        return
+    on, off = dash
+    carry = 0.0
+    drawing = True
+    for i in range(len(pts) - 1):
+        x1, y1 = pts[i]
+        x2, y2 = pts[i + 1]
+        seg_len = math.hypot(x2 - x1, y2 - y1)
+        if seg_len < 1e-9:
+            continue
+        pos = 0.0
+        while pos < seg_len:
+            step = (on if drawing else off) - carry
+            if pos + step >= seg_len:
+                if drawing:
+                    a = (x1 + (x2 - x1) * pos / seg_len, y1 + (y2 - y1) * pos / seg_len)
+                    b = (x2, y2)
+                    draw.line([a, b], fill=fill, width=width)
+                carry += seg_len - pos
+                break
+            a = (x1 + (x2 - x1) * pos / seg_len, y1 + (y2 - y1) * pos / seg_len)
+            e = pos + step
+            b = (x1 + (x2 - x1) * e / seg_len, y1 + (y2 - y1) * e / seg_len)
+            if drawing:
+                draw.line([a, b], fill=fill, width=width)
+            pos = e
+            if drawing == (carry + 0 >= 0):
+                pass
+            drawing = not drawing
+            carry = 0.0
+
+
+def to_preview_png(doc, max_px=1400) -> bytes:
+    from PIL import Image, ImageDraw
+    x, y, pw, ph = _tx(doc)
+    scale = min(max_px / pw, max_px / ph)
+    W, H = max(200, int(pw * scale)), max(200, int(ph * scale))
+    img = Image.new("RGB", (W, H), (255, 255, 255))
+    d = ImageDraw.Draw(img)
+
+    def P(px, py):
+        return (x(px) * scale, y(py) * scale)
+
+    for lp in doc["layers"]["bleed"]:
+        pts = [P(px, py) for px, py in lp["points"]]
+        _dash_line(d, pts + [pts[0]], (16, 185, 129), 1, dash=(3, 4))
+    for lp in doc["layers"]["fold"]:
+        pts = [P(px, py) for px, py in lp["points"]]
+        if lp.get("closed"):
+            pts.append(pts[0])
+        _dash_line(d, pts, (37, 99, 235), 1, dash=(7, 4))
+    for lp in doc["layers"]["cut"] + doc["layers"].get("holes", []):
+        pts = [P(px, py) for px, py in lp["points"]]
+        d.line(pts + [pts[0]], fill=(225, 29, 72), width=2, joint="curve")
+
+    f_title = _font(max(11, min(22, W / 55)))
+    f_small = _font(max(9, min(15, W / 80)))
+    for a in doc["layers"]["annotations"]:
+        if a["kind"] == "title":
+            d.text(P(a["x"], a["y"] - 3.5), a["text"], fill=(51, 65, 85), font=f_small)
+        elif a["kind"] == "text":
+            f = _font(max(9, a.get("size", 3.0) * scale * 0.85))
+            px, py = P(a["x"], a["y"])
+            tw = d.textlength(a["text"], font=f) if f else 0
+            d.text((px - tw / 2, py - 8), a["text"], fill=(71, 85, 105), font=f)
+            if a.get("sub") and f_small:
+                tw2 = d.textlength(a["sub"], font=f_small)
+                d.text((px - tw2 / 2, py + 4), a["sub"], fill=(120, 130, 145), font=f_small)
+        elif a["kind"] == "dim":
+            d.line([P(a["x1"], a["y1"]), P(a["x2"], a["y2"])], fill=(100, 116, 139), width=1)
+
+    # ---- watermark: diagonal repeated text + bottom banner
+    wm = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    wd = ImageDraw.Draw(wm)
+    f_wm = _font(max(14, min(30, W / 34)))
+    text = "PARCELDIE FREE PREVIEW · NOT FOR PRODUCTION"
+    for row in range(-1, int(H / 220) + 3):
+        for col in range(-1, int(W / 760) + 3):
+            x0 = col * 760 + (row % 2) * 380
+            y0 = row * 220
+            try:
+                wd.text((x0, y0), text, fill=(15, 23, 42, 26), font=f_wm)
+            except Exception:
+                pass
+    try:
+        wm = wm.rotate(-27, resample=Image.BICUBIC)
+    except Exception:
+        pass
+    # crop centre back to size
+    cx0 = (wm.width - W) // 2
+    cy0 = (wm.height - H) // 2
+    wm = wm.crop((cx0, cy0, cx0 + W, cy0 + H))
+    img = Image.alpha_composite(img.convert("RGBA"), wm)
+    # append the banner BELOW the drawing so the dieline is never covered
+    banner_h = int(max(34, H * 0.055))
+    full = Image.new("RGB", (W, H + banner_h), (255, 255, 255))
+    full.paste(img.convert("RGB"), (0, 0))
+    d = ImageDraw.Draw(full)
+    d.rectangle([0, H, W, H + banner_h], fill=(31, 41, 55))
+    msg = "FREE PREVIEW (watermarked, low-res) · Clean 1:1 SVG + Vector PDF + DXF = $7 one-time pass · no subscription"
+    f_b = _font(max(11, min(16, W / 70)))
+    try:
+        tw = d.textlength(msg, font=f_b)
+        d.text(((W - tw) / 2, H + (banner_h - 16) / 2), msg, fill=(248, 250, 252), font=f_b)
+    except Exception:
+        pass
+    stamp = "parceldie · watermarked preview"
+    try:
+        tw = d.textlength(stamp, font=f_small)
+    except Exception:
+        tw = 140
+    d.rectangle([W - tw - 18, 0, W, 24], fill=(31, 41, 55))
+    d.text((W - tw - 9, 5), stamp, fill=(248, 250, 252), font=f_small)
+    buf = io.BytesIO()
+    full.save(buf, format="PNG", optimize=True)
+    return buf.getvalue()

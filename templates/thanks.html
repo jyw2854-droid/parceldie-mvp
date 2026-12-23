@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div class="wrap narrow-left">
+    <p class="eyebrow">Checkout</p>
+    <h1 id="thanksTitle">Checking your pass…</h1>
+    <p class="lede" id="thanksBody">If your payment just completed, your pass activates here automatically. You can close this tab or go back to your dieline.</p>
+    <p class="hero-cta"><a class="btn btn-ink" href="/dielines">Back to dielines</a> <a class="btn btn-ghost" href="/pricing">Pricing</a></p>
+    <p class="fine" id="thanksOrder" data-order="{{ order }}">Order: {{ order or '—' }}</p>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script>
+(function(){
+  var el = document.getElementById('thanksTitle');
+  var body = document.getElementById('thanksBody');
+  function refresh(){
+    fetch('/api/pass', {credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){
+      if (d.pass && d.pass.active){
+        el.textContent = 'Your pass is active.';
+        body.textContent = (d.pass.tier_name || 'Pass') + ' · ' + (d.pass.unlimited ? 'unlimited' : (d.pass.credits_remaining + ' credit(s) left')) + '. Open any dieline and press SVG, PDF or DXF to download.';
+      } else {
+        el.textContent = 'No active pass found yet.';
+        body.textContent = 'If you just paid, wait a few seconds and reload. In demo mode, use the Sandbox checkout buttons on the Pricing page.';
+      }
+    }).catch(function(){ el.textContent = 'Could not check your pass.'; });
+  }
+  refresh();
+})();
+</script>
+{% endblock %}

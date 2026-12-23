@@ -1,0 +1,229 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="gen-head">
+  <div class="wrap gen-head-inner">
+    <div>
+      <p class="crumbs"><a href="/dielines">Dielines</a> <span>/</span> {{ meta.name }}</p>
+      <h1>{{ meta.name }} <span class="h1-code">{{ meta.code }}</span></h1>
+      <p class="gen-sub">{{ meta.blurb }}</p>
+    </div>
+    <div class="gen-head-badges">
+      <span class="pill">{{ meta.sub }}</span>
+      <span class="pill pill-green">Free preview · no account</span>
+    </div>
+  </div>
+</section>
+
+<section class="wrap gen-layout">
+  <aside class="gen-controls" aria-label="Dieline settings">
+    <form id="genForm" novalidate>
+      <div class="ctrl-group">
+        <label class="ctrl-label" for="structureSelect">Structure</label>
+        <select id="structureSelect" class="ctrl-input">
+          {% for cat in categories if cat.id != 'all' %}
+          <optgroup label="{{ cat.label }}">
+            {% for s in structures if s.category == cat.id %}
+            <option value="{{ s.slug }}" {{ 'selected' if s.slug == slug }}>{{ s.name }} · {{ s.code }}</option>
+            {% endfor %}
+          </optgroup>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-row">
+          <span class="ctrl-label">Dimensions</span>
+          <div class="seg" role="group" aria-label="Input units">
+            <button type="button" class="seg-btn" data-unit="mm">mm</button>
+            <button type="button" class="seg-btn" data-unit="cm">cm</button>
+            <button type="button" class="seg-btn" data-unit="in">in</button>
+          </div>
+        </div>
+        <div class="dims-inputs" id="dimsInputs">
+          <label class="dim-input"><span>L <small id="lblL">{{ meta.labels.L }}</small></span>
+            <input id="inputL" type="number" inputmode="decimal" step="any" min="0.1" value="{{ pre.L }}" required></label>
+          <label class="dim-input" id="wrapW"><span>W <small id="lblW">{{ meta.labels.W }}</small></span>
+            <input id="inputW" type="number" inputmode="decimal" step="any" min="0.1" value="{{ pre.W }}"></label>
+          <label class="dim-input"><span>H <small id="lblH">{{ meta.labels.H }}</small></span>
+            <input id="inputH" type="number" inputmode="decimal" step="any" min="0.1" value="{{ pre.H }}" required></label>
+        </div>
+        <p class="ctrl-note" id="hexNote" hidden>Hexagon: W is derived — across flats = √3/2 × across corners.</p>
+        <div class="seg seg-full" role="group" aria-label="Dimension mode">
+          <button type="button" class="seg-btn" data-mode="inner">Inner size</button>
+          <button type="button" class="seg-btn" data-mode="outer">Outer size</button>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-row">
+          <label class="ctrl-label" for="boardSelect">Board</label>
+          <span class="ctrl-value" id="thickValue">t = 1.5 mm</span>
+        </div>
+        <select id="boardSelect" class="ctrl-input">
+          {% for b in boards %}
+          <option value="{{ b.key }}" data-t="{{ b.t }}">{{ b.label }} — {{ b.t }} mm</option>
+          {% endfor %}
+          <option value="custom">Custom thickness…</option>
+        </select>
+        <div class="custom-t" id="customTWrap" hidden>
+          <input id="customT" type="number" step="0.1" min="0.1" max="12" value="1.5" aria-label="Custom board thickness in millimetres">
+          <span>mm</span>
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <div class="ctrl-row">
+          <label class="ctrl-label" for="bleedInput">Bleed</label>
+          <span class="ctrl-value" id="bleedValue">3 mm</span>
+        </div>
+        <input id="bleedInput" type="range" min="0" max="10" step="0.5" value="{{ pre.bleed }}">
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">Presets</span>
+        <div class="chip-row" id="presetChips">
+          {% for p in meta.presets %}
+          <button type="button" class="chip chip-btn" data-preset="{{ p[0] }},{{ p[1] }},{{ p[2] }}">{{ p[0] }}×{{ p[1] }}×{{ p[2] }}</button>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">3D finish</span>
+        <div class="swatch-row" role="group" aria-label="Material finish">
+          <button type="button" class="swatch is-active" data-material="kraft"><span style="background:#b98a5b"></span>Kraft</button>
+          <button type="button" class="swatch" data-material="white"><span style="background:#f1ede2"></span>White</button>
+          <button type="button" class="swatch" data-material="charcoal"><span style="background:#2c3238"></span>Charcoal</button>
+        </div>
+        <div class="accent-row">
+          <label class="accent-label" for="accentColor">Print tint</label>
+          <input id="accentColor" type="color" value="#2f6f5e" aria-label="Print tint colour">
+          <button type="button" class="link-btn" id="accentClear">Clear</button>
+        </div>
+        <label class="upload-label" for="labelUpload">Label artwork on top face (optional)
+          <input id="labelUpload" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml">
+        </label>
+      </div>
+
+      <div class="ctrl-group">
+        <span class="ctrl-label">Layers</span>
+        <div class="layer-toggles">
+          <label><input type="checkbox" data-layer="cut" checked> <span class="dot dot-cut"></span>Cut</label>
+          <label><input type="checkbox" data-layer="fold" checked> <span class="dot dot-fold"></span>Fold</label>
+          <label><input type="checkbox" data-layer="bleed" checked> <span class="dot dot-bleed"></span>Bleed</label>
+          <label><input type="checkbox" data-layer="annotations" checked> Dimensions</label>
+        </div>
+      </div>
+    </form>
+  </aside>
+
+  <div class="gen-stage">
+    <div class="stage-tabs" role="tablist" aria-label="Preview mode">
+      <button type="button" role="tab" class="stage-tab is-active" data-view="2d" aria-selected="true">2D Dieline</button>
+      <button type="button" role="tab" class="stage-tab" data-view="3d" aria-selected="false">3D Fold Preview</button>
+      <div class="stage-legend" aria-hidden="true">
+        <span><i class="lg lg-cut"></i>Cut</span>
+        <span><i class="lg lg-fold"></i>Fold</span>
+        <span><i class="lg lg-bleed"></i>Bleed</span>
+      </div>
+    </div>
+
+    <div class="stage-body">
+      <div id="view2d" class="view view-2d">
+        <div id="dielineSvg" class="svg-wrap" role="img" aria-label="2D dieline preview"></div>
+      </div>
+      <div id="view3d" class="view view-3d" hidden>
+        <canvas id="fold3d" aria-label="3D fold preview"></canvas>
+        <div class="fold-bar">
+          <input id="foldSlider" type="range" min="0" max="100" value="100" aria-label="Fold amount: 0 percent flat, 100 percent closed box">
+          <div class="fold-actions">
+            <button type="button" data-fold="0">Flat 0%</button>
+            <button type="button" data-fold="50">Half 50%</button>
+            <button type="button" data-fold="100">Closed 100%</button>
+            <span class="fold-pct" id="foldPct">100%</span>
+          </div>
+        </div>
+        <p class="canvas-hint">Drag to orbit · scroll / pinch to zoom</p>
+      </div>
+      <div id="genError" class="gen-error" role="alert" hidden></div>
+    </div>
+
+    <div class="stats-row" id="statsRow" aria-live="polite"></div>
+
+    <div class="export-bar">
+      <div class="export-copy">
+        <p><strong>Free preview is unlimited.</strong> Clean 1:1 files — SVG + vector PDF + DXF with Cut / Fold / Bleed layers — are <strong>$7 one-time</strong>. Commercial use included. No auto-renewal, ever.</p>
+        <p class="export-pass" id="exportPass">
+          {% if pass_info.active %}
+            Pass active{% if pass_info.unlimited %} · unlimited{% else %} · {{ pass_info.credits_remaining }} credit{{ '' if pass_info.credits_remaining == 1 else 's' }} left{% endif %}
+          {% else %}
+            Free preview · no pass yet
+          {% endif %}
+        </p>
+      </div>
+      <div class="export-actions">
+        <button type="button" class="btn btn-ghost" id="btnPreviewPng">Watermarked PNG · free</button>
+        <button type="button" class="btn btn-kraft" data-export="svg">SVG <small>$7 pass</small></button>
+        <button type="button" class="btn btn-kraft" data-export="pdf">PDF <small>$7 pass</small></button>
+        <button type="button" class="btn btn-kraft" data-export="dxf">DXF <small>$7 pass</small></button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section alt gen-info">
+  <div class="wrap grid-2">
+    <div>
+      <h2 class="section-title">About this structure</h2>
+      <p>{{ meta.blurb }}</p>
+      <p class="fine">Typical uses: {{ meta.uses }}</p>
+      <h3 class="sub-h">Parametric panel formulas</h3>
+      <p class="fine">L, W, H are the inside dimensions (or outside in outer mode); t = board thickness. Every panel below recalculates live from your numbers.</p>
+      <div class="table-scroll">
+        <table class="div-table">
+          <thead><tr><th>Panel / feature</th><th>Formula</th></tr></thead>
+          <tbody>
+            {% for k, v in meta.formulas %}
+            <tr><td><strong>{{ k }}</strong></td><td class="mono">{{ v }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div>
+      <h2 class="section-title">Popular sizes</h2>
+      <div class="chip-row">
+        {% for p in meta.presets %}
+        <a class="chip chip-link" href="/dieline/{{ slug }}/{{ p[0] }}x{{ p[1] }}x{{ p[2] }}mm">{{ meta.name }} {{ p[0] }}×{{ p[1] }}×{{ p[2] }} mm</a>
+        {% endfor %}
+      </div>
+      <h3 class="sub-h">Free preview vs Dieline Pass</h3>
+      <div class="table-scroll">
+        <table class="div-table compare">
+          <thead><tr><th>Feature</th><th>Free</th><th>$7 once</th></tr></thead>
+          <tbody>
+            <tr><td>DIM calculator &amp; box optimizer</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Full 2D dieline with all layers</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Interactive 3D fold preview</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Watermarked PNG preview</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Clean 1:1 SVG + vector PDF + DXF</td><td>—</td><td>✓</td></tr>
+            <tr><td>Separate CUT / FOLD / BLEED layers</td><td>—</td><td>✓</td></tr>
+            <tr><td>Dimensions &amp; spec sheet</td><td>—</td><td>✓</td></tr>
+            <tr><td>Commercial use</td><td>—</td><td>✓</td></tr>
+            <tr><td>Auto-renewal</td><td>—</td><td>Never</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="disclaimer-box">
+        <strong>Before you cut:</strong> always cut a physical sample/dummy on the real board before ordering dies or a production run. Flute compression, crease take-up and caliper vary by mill and grain direction. 3D previews are kinematic guides.
+      </div>
+    </div>
+  </div>
+</section>
+
+<script id="pageData" type="application/json">{{ {"slug": slug, "meta": meta_json, "pre": pre, "boards": boards, "demoMode": demo_mode, "paymentLabel": payment_label, "passActive": pass_info.active}|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/three-lite.js') }}"></script>
+<script src="{{ url_for('static', filename='js/generator.js') }}"></script>
+{% endblock %}

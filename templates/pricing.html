@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div class="wrap narrow-left">
+    <p class="eyebrow">Pricing · the whole list</p>
+    <h1>Pay once for the file you need. <span class="hl">Never a subscription.</span></h1>
+    <p class="lede">Preview, calculate and fold in 3D for free — forever, without an account. When you need clean print-ready files, buy a one-time pass. No auto-renewal, no card vault, no “commercial use” upsell.</p>
+    {% if demo_mode %}
+    <p class="demo-inline"><strong>DEMO / SANDBOX CHECKOUT</strong> — payment keys are not connected on this deployment. Checkout is simulated for review; no card is charged and no real payment is taken.</p>
+    {% endif %}
+  </div>
+</section>
+
+<section class="wrap pricing-wrap">
+  <div class="tier-grid tier-grid-4">
+    <div class="tier-card">
+      <h3>Free preview</h3>
+      <p class="tier-price">$0 <small>forever</small></p>
+      <p class="tier-note">No account required</p>
+      <ul>
+        <li>Full DIM weight &amp; box-size optimizer</li>
+        <li>2D dieline preview — Cut, Fold, Bleed, dimensions</li>
+        <li>Interactive 3D fold preview · 12 structures</li>
+        <li>Watermarked low-res PNG preview</li>
+      </ul>
+      <a class="btn btn-ink" href="/dielines">Open a generator</a>
+    </div>
+    {% for t in tiers %}
+    <div class="tier-card{{ ' is-featured' if t.id == 'single' }}" id="{{ t.id }}">
+      {% if t.id == 'single' %}<span class="tier-flag">Best value to start</span>{% endif %}
+      <h3>{{ t.name }}</h3>
+      <p class="tier-price">{{ t.price }} <small>one-time</small></p>
+      <p class="tier-note">{{ t.per }}</p>
+      <ul>
+        {% if t.id == 'single' %}
+        <li><strong>1 dieline</strong> — clean 1:1 SVG + vector PDF + DXF</li>
+        <li>Separate CUT / FOLD / BLEED layers (DXF layers included)</li>
+        <li>Dimensions &amp; specification sheet page</li>
+        <li>Commercial use licence included</li>
+        {% elif t.id == 'pack5' %}
+        <li><strong>5 dieline credits</strong> — $3.80 per box</li>
+        <li>Each credit unlocks all three formats for one design</li>
+        <li>Credits never expire</li>
+        <li>Commercial use licence included</li>
+        {% else %}
+        <li><strong>Unlimited dielines for 30 days</strong></li>
+        <li>All 12 structures, all formats</li>
+        <li>One payment — <strong>does NOT auto-renew</strong></li>
+        <li>Commercial use licence included</li>
+        {% endif %}
+      </ul>
+      <button type="button" class="btn {{ 'btn-kraft' if t.id == 'single' else 'btn-ink' }} js-buy" data-tier="{{ t.id }}">
+        {{ 'Buy for ' + t.price if not demo_mode else 'Sandbox checkout · ' + t.price }}
+      </button>
+      <p class="tier-fine">{{ t.note }}</p>
+    </div>
+    {% endfor %}
+  </div>
+
+  <div class="table-scroll pricing-compare">
+    <table class="div-table compare">
+      <thead>
+        <tr><th>What you get</th><th>Free</th><th>Single $7</th><th>5-Pack $19</th><th>30-Day $29</th></tr>
+      </thead>
+      <tbody>
+        <tr><td>DIM calculator &amp; box optimizer</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>2D dieline + 3D fold preview</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>Watermarked PNG preview</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>Clean SVG + vector PDF + DXF (1:1 mm)</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
+        <tr><td>Per-dieline price</td><td>—</td><td>$7.00</td><td>$3.80</td><td>—</td></tr>
+        <tr><td>Credits expire?</td><td>—</td><td>Used on download</td><td>Never</td><td>Pass ends after 30 days</td></tr>
+        <tr><td>Commercial use</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>Auto-renewal</td><td>—</td><td><strong>No</strong></td><td><strong>No</strong></td><td><strong>No</strong></td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="wrap grid-2">
+    <div>
+      <h2 class="section-title">Why “no subscription”?</h2>
+      <p>Most packaging tools hide the price until after a login, then lock downloads inside a monthly plan with auto-renewal — and charge extra for commercial use. We think a box dieline is a small, one-off piece of work, so we priced it that way.</p>
+      <p>You see the full dieline, the 3D fold and every number before paying anything. When you download, the clean files are yours to print, send to your die maker and sell products made from them.</p>
+    </div>
+    <div>
+      <h2 class="section-title">Simple, fair rules</h2>
+      <ul class="tick-list">
+        <li><strong>One payment = one pass.</strong> No stored card, no recurring charge.</li>
+        <li><strong>All three formats per dieline.</strong> SVG, PDF and DXF for the same design share one credit.</li>
+        <li><strong>Commercial use included</strong> for products you design, make and sell.</li>
+        <li><strong>Tolerance check is on you.</strong> Always cut a physical dummy first — see <a href="/terms">Terms</a>.</li>
+        <li><strong>We keep a hash, not your design.</strong> Only a one-way signature is stored — see <a href="/privacy">Privacy</a>.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section class="section faq">
+  <div class="wrap narrow">
+    <p class="eyebrow">FAQ</p>
+    <h2 class="section-title">Billing questions</h2>
+    <details><summary>Will I be charged again next month?</summary><p>No. Every pass is a single payment. The 30-Day Unlimited Pass simply stops at the end of 30 days; nothing renews and no card is kept.</p></details>
+    <details><summary>What counts as one dieline?</summary><p>One structure at one size and board setting. Changing the size creates a new design; downloading SVG, PDF and DXF for the same design spends only one credit.</p></details>
+    <details><summary>Can I use the files commercially?</summary><p>Yes. Purchased exports come with a commercial-use licence for packaging you design, manufacture and sell. You may not resell the dieline files themselves as a template library.</p></details>
+    <details><summary>How do I get my files back on another device?</summary><p>Your pass is kept in an HttpOnly cookie on this browser. Contact <a href="mailto:{{ support_email }}">{{ support_email }}</a> with your order ID if you need it moved.{% if demo_mode %} (Demo mode: orders are simulated and only exist on this server.){% endif %}</p></details>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/catalog.js') }}"></script>
+{% endblock %}

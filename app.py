@@ -1,0 +1,508 @@
+"""ParcelDie — Flask app: SEO pages, dieline JSON API, DIM optimizer API, exports and checkout."""
+from __future__ import annotations
+
+import io
+import json
+import math
+import os
+import re
+import threading
+import time
+from datetime import datetime, timezone
+
+from flask import (Flask, Response, abort, g, jsonify, make_response, redirect, render_template,
+                   request, url_for)
+
+from dieline import dimweight as dw
+from dieline import exporters as ex
+from dieline import geometry as geo
+from dieline import payments as pay
+from dieline import store as st
+
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+
+BRAND = "ParcelDie"
+TAGLINE = "Right-sized boxes, folded in your browser, owned for $7 once."
+
+app = Flask(__name__, template_folder="templates", static_folder="static")
+app.config["MAX_CONTENT_LENGTH"] = 256 * 1024
+app.config["JSON_SORT_KEYS"] = False
+
+SUPPORT_EMAIL = os.environ.get("PARCELDIE_SUPPORT_EMAIL", "support@example.com").strip()
+SITE_URL = os.environ.get("PARCELDIE_SITE_URL", "").strip().rstrip("/")
+DB_PATH = os.environ.get("PARCELDIE_DB", os.path.join(BASE_DIR, "instance", "parceldie.db"))
+COOKIE_SECURE = os.environ.get("PARCELDIE_COOKIE_SECURE", "0") == "1"
+BEHIND_PROXY = os.environ.get("PARCELDIE_BEHIND_PROXY", "0") == "1"
+COOKIE_NAME = "pd_pass"
+
+STORE = st.Store(DB_PATH)
+STORE.init()
+app.config["_PARCELDIE_STORE"] = STORE
+CFG = pay.PaymentConfig()
+
+
+# --------------------------------------------------------------------------- helpers
+
+def _base_url() -> str:
+    if SITE_URL:
+        return SITE_URL
+    return request.url_root.rstrip("/")
+
+
+def _pass_token() -> str | None:
+    tok = request.cookies.get(COOKIE_NAME)
+    if not tok:
+        tok = request.headers.get("X-Pass-Token")
+    if not tok:
+        tok = request.args.get("pass")
+    return tok
+
+
+def _client_ip() -> str:
+    if BEHIND_PROXY:
+        fwd = request.headers.get("X-Forwarded-For", "")
+        if fwd:
+            return fwd.split(",")[0].strip()
+    return request.remote_addr or "unknown"
+
+
+_rl_lock = threading.Lock()
+_rl_hits: dict = {}
+
+
+def _rate_limit(bucket: str, limit: int, window_s: int) -> bool:
+    now = time.time()
+    key = (bucket, _client_ip())
+    with _rl_lock:
+        arr = _rl_hits.setdefault(key, [])
+        arr[:] = [t for t in arr if now - t < window_s]
+        if len(arr) >= limit:
+            return False
+        arr.append(now)
+        return True
+
+
+def _structures_public():
+    out = []
+    for slug in geo.STRUCTURE_ORDER:
+        m = geo.STRUCTURES[slug]
+        out.append({
+            "slug": slug, "name": m["name"], "code": m["code"], "category": m["category"], "sub": m["sub"],
+            "blurb": m["blurb"], "uses": m["uses"], "default": m["default"], "board": m["board"],
+            "fields": m.get("fields", ["L", "W", "H"]), "labels": m["labels"], "presets": m["presets"],
+            "formulas": m["formulas"],
+        })
+    return out
+
+
+def _structure_meta(slug):
+    m = geo.STRUCTURES[slug]
+    return {
+        "slug": slug, "name": m["name"], "code": m["code"], "category": m["category"], "sub": m["sub"],
+        "blurb": m["blurb"], "uses": m["uses"], "default": m["default"], "board": m["board"],
+        "fields": m.get("fields", ["L", "W", "H"]), "labels": m["labels"], "presets": m["presets"],
+        "formulas": m["formulas"], "w_derived": m.get("w_derived"),
+    }
+
+
+def _gen_params_from_request():
+    args = request.args
+    slug = args.get("structure")
+    return {
+        "L": args.get("L"), "W": args.get("W"), "H": args.get("H"),
+        "units": args.get("units", "mm"), "mode": args.get("mode", "inner"),
+        "board": args.get("board"), "t": args.get("t"), "bleed": args.get("bleed", "3"),
+    }
+
+
+def _doc_from_query(slug: str):
+    args = request.args
+    board = args.get("board") or None
+    t = args.get("t")
+    if t not in (None, ""):
+        try:
+            t = float(t)
+        except ValueError:
+            raise geo.GeometryError("bad_thickness", "Board thickness must be a number.")
+        if board not in geo.BOARD_BY_KEY:
+            board = None
+    else:
+        t = None
+    bleed = args.get("bleed", "3")
+    doc = geo.build_dieline(
+        slug, args.get("L"), args.get("W"), args.get("H"),
+        units=args.get("units", "mm"), mode=args.get("mode", "inner"),
+        t=t, board=board, bleed=bleed,
+    )
+    return doc
+
+
+@app.context_processor
+def inject_globals():
+    tok = None
+    try:
+        tok = request.cookies.get(COOKIE_NAME)
+    except Exception:
+        pass
+    return {
+        "brand": BRAND,
+        "tagline": TAGLINE,
+        "support_email": SUPPORT_EMAIL,
+        "demo_mode": (CFG.provider is None and CFG.demo),
+        "payment_provider": CFG.provider,
+        "payment_label": CFG.mode_label,
+        "tiers": [st.TIERS[k] for k in st.TIER_ORDER],
+        "categories": geo.CATEGORIES,
+        "structures": _structures_public(),
+        "boards": geo.BOARDS,
+        "year": datetime.now(timezone.utc).year,
+        "pass_info": STORE.pass_info(tok),
+        "canonical_base": SITE_URL or "",
+    }
+
+
+@app.after_request
+def security_headers(resp):
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    resp.headers.setdefault(
+        "Content-Security-Policy",
+        "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
+        "script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'",
+    )
+    if request.path.startswith("/api/"):
+        resp.headers.setdefault("Cache-Control", "no-store")
+    return resp
+
+
+# --------------------------------------------------------------------------- pages
+
+
+@app.route("/")
+def home():
+    return render_template("index.html", page="home", title="%s — Free DIM Weight Calculator + Parametric Box Dieline Generator" % BRAND,
+                           meta_desc="Right-size your box for free: DIM weight calculator + 12 parametric box dielines with 3D fold preview. Print-ready SVG, vector PDF & DXF for a $7 one-time pass — no subscription, no auto-renewal.",
+                           preselect_cat=request.args.get("category", "all"))
+
+
+@app.route("/dim-weight-calculator")
+def calculator_page():
+    return render_template("calculator.html", page="calculator",
+                           title="Dimensional Weight Calculator 2026 — UPS, FedEx, USPS, DHL & Amazon FBA | %s" % BRAND,
+                           meta_desc="Free 2026 DIM weight calculator with verified carrier divisors (UPS 139/166, FedEx 139, USPS 139, DHL 5000, Amazon FBA 139). Find the smallest box that cuts your billable weight and generate its dieline in one click.",
+                           divisors=dw.divisors_table(), standard_boxes=dw.STANDARD_BOXES)
+
+
+@app.route("/dielines")
+def catalog():
+    return render_template("catalog.html", page="dielines", preselect_cat=request.args.get("category", "all"),
+                           title="Box Dieline Templates — 12 Parametric Structures with 3D Preview | %s" % BRAND,
+                           meta_desc="Browse 12 parametric box dielines: mailer, RSC shipping box, tuck end, sleeve, two-piece lid & base, auto-lock bottom, snap-lock 1-2-3 bottom, pillow, gable, display tray and hexagon gift box.")
+
+
+@app.route("/dieline/<slug>")
+def dieline_page(slug):
+    if slug not in geo.STRUCTURES:
+        abort(404)
+    m = _structure_meta(slug)
+    q = request.args
+    pre = {"L": q.get("L", m["default"]["L"]), "W": q.get("W", m["default"]["W"]), "H": q.get("H", m["default"]["H"]),
+           "units": q.get("units", "mm"), "mode": q.get("mode", "inner"), "board": q.get("board", m["board"]),
+           "bleed": q.get("bleed", "3")}
+    canonical = "%s/dieline/%s" % (SITE_URL or "", slug)
+    title = "%s Dieline Generator (%s) — Free 3D Fold Preview & 1:1 Export | %s" % (m["name"], m["code"], BRAND)
+    meta_desc = "%s Free parametric %s dieline at your exact L×W×H with board-thickness allowance, Cut/Fold/Bleed layers, live 3D fold preview and 1:1 SVG/PDF/DXF export." % (
+        m["blurb"], m["name"].lower())
+    return render_template("generator.html", page="generator", slug=slug, meta=m, pre=pre,
+                           meta_json=_structure_meta(slug), title=title, meta_desc=meta_desc, canonical=canonical)
+
+
+_SIZE_RE = re.compile(r"^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)(?:-?(mm|cm|in))?$", re.I)
+
+
+@app.route("/dieline/<slug>/<size>")
+def dieline_size_page(slug, size):
+    if slug not in geo.STRUCTURES:
+        abort(404)
+    m = _SIZE_RE.match(size)
+    if not m:
+        abort(404)
+    L, W, H, unit = m.group(1), m.group(2), m.group(3), (m.group(4) or "mm").lower()
+    args = {"L": L, "W": W, "H": H, "units": unit, "mode": "inner", "board": geo.STRUCTURES[slug]["board"], "bleed": "3"}
+    # PROGMAMMATIC SEO view: same generator, pre-populated + canonical size URL
+    return _render_generator(slug, args, canonical_path="/dieline/%s/%s" % (slug, size.lower()))
+
+
+def _render_generator(slug, pre, canonical_path):
+    m = _structure_meta(slug)
+    title = "%s %s×%s×%s %s Dieline — Free 3D Preview (%s) | %s" % (
+        m["name"], pre["L"], pre["W"], pre["H"], pre["units"], m["code"], BRAND)
+    meta_desc = "Generate the %s dieline for a %s × %s × %s %s box: parametric panels, board allowance, Cut/Fold/Bleed layers and 3D fold preview. Clean 1:1 SVG, PDF and DXF with a $7 one-time pass." % (
+        m["name"].lower(), pre["L"], pre["W"], pre["H"], pre["units"])
+    return render_template("generator.html", page="generator", slug=slug, meta=m, pre=pre,
+                           meta_json=m, title=title, meta_desc=meta_desc,
+                           canonical="%s%s" % (SITE_URL or "", canonical_path))
+
+
+@app.route("/pricing")
+def pricing_page():
+    return render_template("pricing.html", page="pricing",
+                           title="Pricing — $7 One-Time Dieline Pass, No Subscription | %s" % BRAND,
+                           meta_desc="Free preview forever. $7 one-time for a print-ready dieline (SVG + vector PDF + DXF, commercial use). $19 five-pack, $29 30-day pass. No auto-renewal, ever.")
+
+
+@app.route("/terms")
+def terms_page():
+    return render_template("terms.html", page="terms", title="Terms of Use | %s" % BRAND,
+                           meta_desc="ParcelDie terms: one-time payments with no auto-renewal, commercial-use licence for purchased exports, tolerance disclaimer and limitation of liability.")
+
+
+@app.route("/privacy")
+def privacy_page():
+    return render_template("privacy.html", page="privacy", title="Privacy Policy | %s" % BRAND,
+                           meta_desc="ParcelDie privacy: no tracking cookies, no third-party analytics. Only an essential pass cookie and a one-way design signature hash are stored.")
+
+
+@app.route("/thanks")
+def thanks_page():
+    return render_template("thanks.html", page="thanks", title="Thank you | %s" % BRAND,
+                           meta_desc="Your ParcelDie pass.", order=request.args.get("order", ""))
+
+
+@app.route("/robots.txt")
+def robots():
+    lines = ["User-agent: *", "Allow: /", "Disallow: /api/", "Disallow: /thanks", "", "Sitemap: %s/sitemap.xml" % _base_url()]
+    return Response("\n".join(lines) + "\n", mimetype="text/plain")
+
+
+@app.route("/sitemap.xml")
+def sitemap():
+    base = _base_url()
+    urls = [("/", "1.0"), ("/dim-weight-calculator", "0.9"), ("/dielines", "0.9"), ("/pricing", "0.8"),
+            ("/terms", "0.3"), ("/privacy", "0.3")]
+    for slug in geo.STRUCTURE_ORDER:
+        urls.append(("/dieline/%s" % slug, "0.9"))
+        for (L, W, H) in geo.STRUCTURES[slug]["presets"][:3]:
+            urls.append(("/dieline/%s/%sx%sx%smm" % (slug, L, W, H), "0.7"))
+    parts = ['<?xml version="1.0" encoding="UTF-8"?>',
+             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    for path, prio in urls:
+        parts.append("  <url><loc>%s%s</loc><lastmod>%s</lastmod><priority>%s</priority></url>" % (base, path, today, prio))
+    parts.append("</urlset>")
+    return Response("\n".join(parts) + "\n", mimetype="application/xml")
+
+
+# --------------------------------------------------------------------------- API: dieline
+
+
+@app.errorhandler(geo.GeometryError)
+def handle_geometry_error(e):
+    if request.path.startswith("/api/"):
+        return jsonify({"ok": False, "error": e.code, "message": e.message}), 400
+    return e.message, 400
+
+
+@app.route("/api/dieline/<slug>")
+def api_dieline(slug):
+    if slug not in geo.STRUCTURES:
+        return jsonify({"ok": False, "error": "unknown_structure", "message": "Unknown box structure."}), 404
+    doc = _doc_from_query(slug)
+    return jsonify(doc)
+
+
+@app.route("/api/preview/<slug>.png")
+def api_preview_png(slug):
+    if slug not in geo.STRUCTURES:
+        return jsonify({"ok": False, "error": "unknown_structure", "message": "Unknown box structure."}), 404
+    doc = _doc_from_query(slug)
+    png = ex.to_preview_png(doc)
+    resp = Response(png, mimetype="image/png")
+    resp.headers["Content-Disposition"] = 'inline; filename="parceldie-preview-%s.png"' % slug
+    resp.headers["X-ParcelDie-Preview"] = "watermarked-low-res"
+    return resp
+
+
+_EXPORT_FORMATS = {
+    "svg": ("image/svg+xml", "svg", ex.to_svg),
+    "pdf": ("application/pdf", "pdf", ex.to_pdf),
+    "dxf": ("application/dxf", "dxf", ex.to_dxf),
+}
+
+
+@app.route("/api/export/<slug>/<fmt>")
+def api_export(slug, fmt):
+    if slug not in geo.STRUCTURES:
+        return jsonify({"ok": False, "error": "unknown_structure", "message": "Unknown box structure."}), 404
+    fmt = fmt.lower()
+    if fmt not in _EXPORT_FORMATS:
+        return jsonify({"ok": False, "error": "bad_format", "message": "Format must be svg, pdf or dxf."}), 400
+    doc = _doc_from_query(slug)  # validation first; bad inputs -> 400
+    token = _pass_token()
+    ok, code, info = STORE.authorize_export(token, doc["signature"])
+    if not ok:
+        status = 402
+        if code in ("pass_expired",):
+            status = 402
+        return jsonify({
+            "ok": False, "error": code,
+            "message": "A one-time Dieline Pass is required to download clean 1:1 files. Free preview stays free.",
+            "pricing_url": "/pricing", "tiers": [st.TIERS[k] for k in st.TIER_ORDER],
+            "pass": info,
+        }), status
+    ctype, ext, fn = _EXPORT_FORMATS[fmt]
+    data = fn(doc)
+    inner = doc["dims"]["inner"]
+    fname = "parceldie-%s-%gx%gx%gmm-t%g.%s" % (slug, inner["L"], inner["W"], inner["H"], doc["params"]["t"], ext)
+    resp = Response(data, mimetype=ctype)
+    resp.headers["Content-Disposition"] = 'attachment; filename="%s"' % fname
+    resp.headers["X-ParcelDie-Pass"] = code
+    resp.headers["X-ParcelDie-Signature"] = doc["signature"]
+    if info and info.get("credits_remaining") is not None:
+        resp.headers["X-ParcelDie-Credits"] = str(info["credits_remaining"])
+    return resp
+
+
+# --------------------------------------------------------------------------- API: DIM calculator
+
+
+@app.route("/api/dim/calculate", methods=["POST"])
+def api_dim_calc():
+    if not _rate_limit("dim", 240, 600):
+        return jsonify({"ok": False, "error": "rate_limited", "message": "Too many requests — try again in a minute."}), 429
+    payload = request.get_json(silent=True) or {}
+    try:
+        res = dw.calculate(payload)
+    except dw.DimError as e:
+        return jsonify({"ok": False, "error": e.code, "message": e.message}), 400
+    return jsonify(res)
+
+
+@app.route("/api/dim/divisors")
+def api_divisors():
+    return jsonify({"ok": True, "divisors": dw.divisors_table()})
+
+
+# --------------------------------------------------------------------------- API: pass & checkout
+
+
+@app.route("/api/pass")
+def api_pass():
+    token = _pass_token()
+    return jsonify({"ok": True, "pass": STORE.pass_info(token), "payment": CFG.public_config()})
+
+
+@app.route("/api/pricing")
+def api_pricing():
+    return jsonify({"ok": True, "tiers": [st.TIERS[k] for k in st.TIER_ORDER], "payment": CFG.public_config()})
+
+
+@app.route("/api/checkout", methods=["POST"])
+def api_checkout():
+    if not _rate_limit("checkout", 30, 600):
+        return jsonify({"ok": False, "error": "rate_limited", "message": "Too many checkout attempts — try again shortly."}), 429
+    body = request.get_json(silent=True) or {}
+    tier = body.get("tier")
+    sandbox_flag = body.get("sandbox") is True
+    try:
+        res = pay.start_checkout(CFG, STORE, tier, _base_url(), sandbox_flag)
+    except pay.CheckoutError as e:
+        return jsonify({"ok": False, "error": e.code, "message": e.message}), e.status
+    res["ok"] = True
+    return jsonify(res)
+
+
+@app.route("/api/checkout/sandbox-complete", methods=["POST"])
+def api_checkout_sandbox_complete():
+    if not _rate_limit("sandbox_complete", 40, 600):
+        return jsonify({"ok": False, "error": "rate_limited", "message": "Too many attempts — try again shortly."}), 429
+    body = request.get_json(silent=True) or {}
+    try:
+        res = pay.complete_sandbox(CFG, STORE, body.get("order_id", ""))
+    except pay.CheckoutError as e:
+        return jsonify({"ok": False, "error": e.code, "message": e.message}), e.status
+    resp = make_response(jsonify(res))
+    if res.get("pass_token"):
+        resp.set_cookie(COOKIE_NAME, res["pass_token"], max_age=60 * 60 * 24 * 365, httponly=True,
+                        samesite="Lax", secure=COOKIE_SECURE)
+    return resp
+
+
+@app.route("/api/pass/clear", methods=["POST"])
+def api_pass_clear():
+    resp = make_response(jsonify({"ok": True}))
+    resp.delete_cookie(COOKIE_NAME)
+    return resp
+
+
+# --------------------------------------------------------------------------- webhooks
+
+
+@app.route("/webhooks/paddle", methods=["POST"])
+def webhook_paddle():
+    raw = request.get_data()
+    sig = request.headers.get("Paddle-Signature", "")
+    if not CFG.paddle_webhook_secret:
+        return jsonify({"ok": False, "error": "webhook_not_configured"}), 503
+    if not pay.verify_paddle_signature(CFG.paddle_webhook_secret, sig, raw):
+        return jsonify({"ok": False, "error": "bad_signature"}), 400
+    try:
+        event = json.loads(raw.decode("utf-8"))
+    except Exception:
+        return jsonify({"ok": False, "error": "bad_json"}), 400
+    pay.handle_paddle_event(STORE, event)
+    return jsonify({"ok": True})
+
+
+@app.route("/webhooks/stripe", methods=["POST"])
+def webhook_stripe():
+    raw = request.get_data()
+    sig = request.headers.get("Stripe-Signature", "")
+    if not CFG.stripe_webhook_secret:
+        return jsonify({"ok": False, "error": "webhook_not_configured"}), 503
+    if not pay.verify_stripe_signature(CFG.stripe_webhook_secret, sig, raw):
+        return jsonify({"ok": False, "error": "bad_signature"}), 400
+    try:
+        event = json.loads(raw.decode("utf-8"))
+    except Exception:
+        return jsonify({"ok": False, "error": "bad_json"}), 400
+    pay.handle_stripe_event(STORE, event)
+    return jsonify({"ok": True})
+
+
+@app.route("/api/health")
+def api_health():
+    return jsonify({"ok": True, "service": "parceldie", "structures": len(geo.STRUCTURES),
+                    "payment_provider": CFG.provider, "demo_mode": CFG.demo and CFG.provider is None})
+
+
+# --------------------------------------------------------------------------- errors
+
+
+@app.errorhandler(404)
+def not_found(e):
+    if request.path.startswith("/api/") or request.path.startswith("/webhooks/"):
+        return jsonify({"ok": False, "error": "not_found", "message": "Not found."}), 404
+    return render_template("404.html", page="404", title="Page not found | %s" % BRAND,
+                           meta_desc="This page does not exist."), 404
+
+
+@app.errorhandler(405)
+def method_not_allowed(e):
+    if request.path.startswith("/api/"):
+        return jsonify({"ok": False, "error": "method_not_allowed"}), 405
+    return "Method not allowed", 405
+
+
+@app.errorhandler(500)
+def server_error(e):
+    if request.path.startswith("/api/") or request.path.startswith("/webhooks/"):
+        return jsonify({"ok": False, "error": "server_error", "message": "Something went wrong."}), 500
+    return render_template("404.html", page="500", title="Something went wrong | %s" % BRAND,
+                           meta_desc="Server error."), 500
+
+
+if __name__ == "__main__":
+    port = int(os.environ.get("PORT", "5000"))
+    app.run(host="127.0.0.1", port=port, debug=os.environ.get("PARCELDIE_DEBUG", "0") == "1")

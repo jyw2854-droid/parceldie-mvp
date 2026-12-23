@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div class="wrap narrow-left">
+    <p class="eyebrow">Legal</p>
+    <h1>Terms of use</h1>
+    <p class="lede">Plain-language terms for using {{ brand }}. Last updated: December 2026.</p>
+  </div>
+</section>
+<section class="section legal">
+  <div class="wrap narrow">
+    <h2>1. The service</h2>
+    <p>{{ brand }} provides a free dimensional-weight calculator, parametric box dieline previews (2D and 3D) and paid, one-time downloads of print-ready dieline files (SVG, Vector PDF and DXF) for the structure, dimensions and board you enter.</p>
+
+    <h2>2. One-time payments — no auto-renewal</h2>
+    <p>Every paid pass is a <strong>single, one-time payment</strong>: Single Dieline Pass ($7), 5-Dieline Pack ($19) or 30-Day Unlimited Pass ($29). <strong>Nothing renews automatically</strong> and we do not store your card. The 30-Day Unlimited Pass expires 30 days after purchase and simply stops; it never turns into a recurring charge. 5-Pack credits never expire. Prices are in US dollars; taxes may apply at checkout depending on your location.</p>
+
+    <h2>3. What a pass includes</h2>
+    <ul>
+      <li><strong>Single Dieline Pass:</strong> one design (one structure at one set of dimensions, board thickness and bleed) unlocked in SVG, vector PDF and DXF, including a dimensions/specification sheet.</li>
+      <li><strong>5-Dieline Pack:</strong> five design unlocks; one is used per new design and all three formats of that design are included.</li>
+      <li><strong>30-Day Unlimited Pass:</strong> unlimited design unlocks during 30 days from purchase.</li>
+    </ul>
+    <p>The free preview — calculator, 2D dieline preview, 3D fold preview and a watermarked PNG — stays free and requires no account.</p>
+
+    <h2>4. Commercial-use licence</h2>
+    <p>When you purchase an export, you receive a worldwide, royalty-free, perpetual licence to use that dieline to design, order, manufacture, print and sell physical packaging made from it, including commercially. You may send the files to your printer or die maker for that purpose. You may not sell, sublicense or redistribute the dieline files themselves as templates, nor claim authorship of the structure.</p>
+
+    <h2>5. Accuracy and tolerance disclaimer</h2>
+    <p>Dielines are generated from mathematical formulas using the dimensions and board thickness you enter. <strong>Always cut a physical sample (white dummy) on the production board and test-fold it with your product before ordering dies or a production run.</strong> Flute compression, crease take-up, caliper and grain direction vary between mills and batches; your die maker may apply their own allowances. 3D previews and lock-bottom animations are kinematic guides, not quality approval. {{ brand }} makes no warranty that a generated dieline fits a specific press, die or product, and is not liable for material waste, production loss or rework.</p>
+
+    <h2>6. DIM weight estimates</h2>
+    <p>Dimensional-weight figures use published carrier list-rate formulas at the time of writing (UPS, FedEx, USPS, DHL Express, Amazon FBA). Contract rates, retail vs daily rates, actual carrier scans and fuel or accessorial charges can differ. Estimates are informational and not shipping advice.</p>
+
+    <h2>7. Acceptable use</h2>
+    <p>Do not misuse the service: no automated scraping that degrades it, no attempting to bypass the paid download gate, no illegal contents. We may rate-limit requests to protect the service.</p>
+
+    <h2>8. Refunds</h2>
+    <p>If a downloaded file is corrupted or does not match the size and structure shown in your preview, contact <a href="mailto:{{ support_email }}">{{ support_email }}</a> with the order ID within 30 days — we will fix or re-issue the file, or refund the pass. Because files are delivered digitally and instantly, other refunds are at our discretion.</p>
+
+    <h2>9. Limitation of liability</h2>
+    <p>To the maximum extent permitted by law, {{ brand }}'s total liability for any claim relating to the service is limited to the amount you paid for the pass concerned. The service is provided “as is” without other warranties, express or implied, including fitness for a particular purpose.</p>
+
+    <h2>10. Changes and contact</h2>
+    <p>We may update these terms as the service evolves; the “last updated” date will change. Questions: <a href="mailto:{{ support_email }}">{{ support_email }}</a>.</p>
+    <p class="fine">This page is a plain-language summary drafted for an early-stage product and is not legal advice. Also read our <a href="/privacy">Privacy Policy</a>.</p>
+  </div>
+</section>
+{% endblock %}

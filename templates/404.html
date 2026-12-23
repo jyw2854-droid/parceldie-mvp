@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div class="wrap narrow-left">
+    <p class="eyebrow">{{ 'Server error' if page == '500' else '404' }}</p>
+    <h1>{{ 'Something went wrong on our side.' if page == '500' else 'That page is not in the box.' }}</h1>
+    <p class="lede">Try the dieline library or the DIM weight calculator instead.</p>
+    <p class="hero-cta"><a class="btn btn-ink" href="/dielines">Browse dielines</a> <a class="btn btn-ghost" href="/dim-weight-calculator">DIM calculator</a></p>
+  </div>
+</section>
+{% endblock %}

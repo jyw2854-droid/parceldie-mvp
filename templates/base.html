@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }}</title>
+  <meta name="description" content="{{ meta_desc }}">
+  {% if canonical %}<link rel="canonical" href="{{ canonical }}">{% endif %}
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ meta_desc }}">
+  <meta property="og:type" content="website">
+  <meta name="theme-color" content="#f6f2e9">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231b2a33'/%3E%3Cpath d='M7 11l9-4 9 4v10l-9 4-9-4z' fill='none' stroke='%23f6f2e9' stroke-width='1.8'/%3E%3Cpath d='M7 11l9 4 9-4M16 15v10' fill='none' stroke='%23e11d48' stroke-width='1.6' stroke-dasharray='2.2 2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+</head>
+<body class="page-{{ page }}{% if demo_mode %} is-demo{% endif %}">
+<a class="skip-link" href="#main">Skip to content</a>
+{% if demo_mode %}
+<div class="demo-banner" role="status">
+  <div class="wrap"><strong>DEMO / SANDBOX CHECKOUT</strong> — payment keys are not connected on this deployment. Checkout is simulated and <u>no card is charged</u>.</div>
+</div>
+{% endif %}
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/" aria-label="{{ brand }} home">
+      <svg class="brand-mark" viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+        <rect x="1" y="1" width="34" height="34" rx="8" fill="#1b2a33"/>
+        <path d="M8 12.5l10-4.5 10 4.5v11l-10 4.5-10-4.5z" fill="none" stroke="#f6f2e9" stroke-width="2"/>
+        <path d="M8 12.5l10 4.5 10-4.5M18 17v11" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-dasharray="2.6 2.2"/>
+      </svg>
+      <span class="brand-name">Parcel<em>Die</em></span>
+    </a>
+    <nav class="site-nav" aria-label="Main navigation">
+      <a href="/dim-weight-calculator" class="{{ 'is-active' if page == 'calculator' }}">DIM Calculator</a>
+      <a href="/dielines" class="{{ 'is-active' if page in ('dielines', 'generator') }}">Dielines</a>
+      <a href="/pricing" class="{{ 'is-active' if page == 'pricing' }}">Pricing</a>
+    </nav>
+    <div class="header-right">
+      <span id="passBadge" class="pass-badge {{ 'is-active' if pass_info.active }}" data-tier="{{ pass_info.tier or '' }}">
+        {% if pass_info.active %}
+          {% if pass_info.unlimited %}Unlimited pass active{% else %}{{ pass_info.credits_remaining }} credit{{ '' if pass_info.credits_remaining == 1 else 's' }} left{% endif %}
+        {% else %}Free preview{% endif %}
+      </span>
+      <a class="btn btn-sm btn-ink" href="/dielines">Start a dieline</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="site-footer">
+  <div class="wrap footer-grid">
+    <div class="footer-brand">
+      <div class="brand-name footer-logo">Parcel<em>Die</em></div>
+      <p>Fit the parcel. Get the die. Free DIM weight calculator, 12 parametric dielines and a live 3D fold preview — clean print-ready files for a one-time pass, never a subscription.</p>
+      <p class="fine">Support: <a href="mailto:{{ support_email }}">{{ support_email }}</a>{% if demo_mode %} · Demo mode: simulated checkout, no live payments yet{% endif %}</p>
+    </div>
+    <div>
+      <h4>Dielines — E-commerce</h4>
+      <ul class="footer-links">
+        {% for s in structures if s.category == 'ecommerce' %}<li><a href="/dieline/{{ s.slug }}">{{ s.name }}</a></li>{% endfor %}
+      </ul>
+      <h4>Retail &amp; Cosmetics</h4>
+      <ul class="footer-links">
+        {% for s in structures if s.category == 'retail' %}<li><a href="/dieline/{{ s.slug }}">{{ s.name }}</a></li>{% endfor %}
+      </ul>
+    </div>
+    <div>
+      <h4>Gift &amp; Bakery</h4>
+      <ul class="footer-links">
+        {% for s in structures if s.category == 'gift' %}<li><a href="/dieline/{{ s.slug }}">{{ s.name }}</a></li>{% endfor %}
+      </ul>
+      <h4>Tools &amp; Legal</h4>
+      <ul class="footer-links">
+        <li><a href="/dim-weight-calculator">DIM weight calculator</a></li>
+        <li><a href="/pricing">Pricing</a></li>
+        <li><a href="/terms">Terms of use</a></li>
+        <li><a href="/privacy">Privacy</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="wrap footer-bottom">
+    <p class="tolerance">Tolerance disclaimer: always cut a physical sample/dummy before ordering dies or a production run. Flute compression and crease take-up vary by mill and grain direction. Estimates use published carrier list-rate formulas — your contract can differ.</p>
+    <p>© {{ year }} {{ brand }}. No auto-renewal. No tracking cookies.</p>
+  </div>
+</footer>
+
+<dialog id="payDialog" class="pay-dialog" aria-labelledby="payTitle">
+  <div class="pay-dialog-inner">
+    <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+    <p class="eyebrow">One-time payment · no auto-renewal</p>
+    <h3 id="payTitle">Unlock clean 1:1 files</h3>
+    <p class="pay-sub">Every paid pass includes SVG + vector PDF + DXF with separate Cut / Fold / Bleed layers, the dimensions sheet and a <strong>commercial-use licence</strong>. Nothing renews. Nothing is stored about your design except a one-way hash.</p>
+    <div class="pay-tiers" role="group" aria-label="Pass options">
+      {% for t in tiers %}
+      <button type="button" class="pay-tier {{ 'is-featured' if t.id == 'single' }}" data-tier="{{ t.id }}">
+        <span class="pay-tier-name">{{ t.name }}</span>
+        <span class="pay-tier-price">{{ t.price }} <small>once</small></span>
+        <span class="pay-tier-tag">{{ t.tagline }}</span>
+      </button>
+      {% endfor %}
+    </div>
+    <div id="sandboxPanel" class="sandbox-panel" hidden>
+      <p class="sandbox-flag"><strong>DEMO / SANDBOX CHECKOUT</strong> — no real payment is processed and no card is charged.</p>
+      <p id="sandboxDetail" class="sandbox-detail"></p>
+      <div class="sandbox-actions">
+        <button type="button" id="sandboxConfirm" class="btn btn-kraft">Simulate successful sandbox payment</button>
+        <button type="button" class="btn btn-ghost" data-close-dialog>Cancel</button>
+      </div>
+    </div>
+    <p id="payMessage" class="pay-message" role="alert"></p>
+    <p class="pay-fine">Card processor: {{ payment_label }} · Free preview (watermarked) stays free forever · Questions: <a href="mailto:{{ support_email }}">{{ support_email }}</a></p>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+<script src="{{ url_for('static', filename='js/main.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

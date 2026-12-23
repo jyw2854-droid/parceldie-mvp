@@ -1,0 +1,98 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div class="wrap narrow-left">
+    <p class="eyebrow">Free tool · 2026 carrier rules</p>
+    <h1>Dimensional weight calculator &amp; box size optimizer</h1>
+    <p class="lede">Shipping a box that is bigger than your product costs money for air. Enter the product, we compute actual vs DIM vs billable weight for UPS, FedEx, USPS, DHL Express and Amazon FBA — then show the box size that actually protects it.</p>
+  </div>
+</section>
+
+<section class="wrap calc-layout">
+  <div class="calc-card">
+    {% include "_calculator.html" %}
+  </div>
+  <aside class="calc-aside">
+    <h3>What happens under the hood</h3>
+    <ol class="aside-list">
+      <li><strong>Snug inner box</strong> = product + padding on both sides + 1 mm clearance per side (rounded up to 1 mm).</li>
+      <li><strong>Outer size</strong> = inner + 2 × board thickness, because carriers measure the outside.</li>
+      <li><strong>DIM weight</strong> = rounded box volume ÷ the carrier's divisor.</li>
+      <li><strong>Billable weight</strong> = the greater of actual weight and DIM weight.</li>
+      <li><strong>Comparison</strong> = the same math for the next stock box size up.</li>
+    </ol>
+    <p class="aside-note">Estimates only. Contract rates, retail vs daily rates and carrier scans can differ — the carrier's own rate guide always wins.</p>
+  </aside>
+</section>
+
+<section class="section">
+  <div class="wrap">
+    <p class="eyebrow">Reference table</p>
+    <h2 class="section-title">DIM weight divisors verified for 2026</h2>
+    <div class="table-scroll">
+      <table class="div-table">
+        <thead>
+          <tr><th>Carrier / service</th><th>Imperial</th><th>Metric</th><th>Rules &amp; notes</th></tr>
+        </thead>
+        <tbody>
+          {% for d in divisors %}
+          <tr>
+            <td><strong>{{ d.name }}</strong></td>
+            <td class="mono">{{ d.imperial }}</td>
+            <td class="mono">{{ d.metric }}</td>
+            <td>{{ d.notes }}</td>
+          </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">Checked against 2026 carrier guide summaries (UPS 2026 Rate &amp; Service Guide — Daily &amp; Retail, FedEx Service Guide 2026, USPS DMM 223 / Postal Bulletin 22705 effective 12 Jul 2026, DHL Express US Service &amp; Rate Guide 2026, Amazon Seller Central product size tiers). Retail, regional and economy services can use other divisors.</p>
+    <p class="fine">Primary sources: <a href="https://www.ups.com/us/en/support/shipping-support/shipping-costs-rates/shipping-dimensions-weight.page" rel="nofollow noopener" target="_blank">UPS — package dimensions &amp; weight</a> · <a href="https://www.fedex.com/en-us/shipping/packaging/what-is-dimensional-weight.html" rel="nofollow noopener" target="_blank">FedEx — what is dimensional weight</a> · <a href="https://pe.usps.com/text/dmm300/123.htm" rel="nofollow noopener" target="_blank">USPS DMM 123 (retail Priority Mail DIM)</a> · <a href="https://www.dhl.com/discover/en-gb/ship-with-dhl/products-and-services/weight-and-dimensions" rel="nofollow noopener" target="_blank">DHL Express — weight &amp; dimensions</a> · <a href="https://sellercentral.amazon.com/help/hub/reference/G53Z9R753GDCS7MS" rel="nofollow noopener" target="_blank">Amazon Seller Central — product size tiers</a>.</p>
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="wrap grid-2">
+    <div>
+      <h2 class="section-title">Why right-sizing matters more than ever</h2>
+      <p>Since USPS moved to a 139 divisor on 12 July 2026, every carrier now punishes empty space the same way: the box volume sets a minimum billable weight. Shrinking 3–5 cm off each side of a typical e-commerce parcel often removes 30–50 % of its DIM weight — and saves cardboard, void fill and tape.</p>
+      <p>Once you know the inner size you need, jump straight into the dieline generator: the button below opens the structure with your exact numbers filled in.</p>
+    </div>
+    <div>
+      <h2 class="section-title">Stock box sizes we compare against</h2>
+      <p class="fine">Inner dimensions in inches — the next size up that fits your snug box is used as the "oversized" comparison, unless you pass your own box.</p>
+      <div class="chip-row">
+        {% for b in standard_boxes %}
+        <span class="chip">{{ b.label }}</span>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section faq">
+  <div class="wrap narrow">
+    <p class="eyebrow">FAQ</p>
+    <h2 class="section-title">DIM weight questions, answered</h2>
+    <details>
+      <summary>Why is my DIM weight different from the carrier's invoice?</summary>
+      <p>Carriers round each measured side up, scan packages automatically and may apply your negotiated divisor (often 139 or a custom factor). Our number is the published list-rate formula — a reliable estimate, not an invoice.</p>
+    </details>
+    <details>
+      <summary>What is the USPS 1 cubic foot rule?</summary>
+      <p>USPS applies DIM weight only to parcels larger than 1,728 in³ (1 ft³) for Priority Mail, Priority Mail Express, Ground Advantage and Parcel Select. Below that threshold you pay actual weight. Priority Mail Cubic prices by volume tier (0.1–0.5 ft³) instead of a divisor — we show the tier when it applies.</p>
+    </details>
+    <details>
+      <summary>How does Amazon FBA treat dimensional weight?</summary>
+      <p>Small standard items (≤ 15 × 12 × 0.75 in and ≤ 16 oz) use unit weight only. Larger tiers use the greater of unit weight and DIM weight at 139, and bulky/oversize tiers measure at least 2 in for width and height.</p>
+    </details>
+    <details>
+      <summary>How much padding should I enter?</summary>
+      <p>0 mm for a bare box, 2–5 mm for tissue or a poly mailer, 5–10 mm for bubble wrap or paper void fill, and 25–50 mm for foam inserts or fragile glassware. Padding is per side — the calculator adds it to both sides of every axis.</p>
+    </details>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/calculator.js') }}"></script>
+{% endblock %}

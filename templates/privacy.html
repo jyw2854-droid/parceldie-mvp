@@ -1,0 +1,39 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div class="wrap narrow-left">
+    <p class="eyebrow">Legal</p>
+    <h1>Privacy policy</h1>
+    <p class="lede">Short version: no tracking cookies, no third-party analytics, no account, and we don't keep your box design. Last updated: December 2026.</p>
+  </div>
+</section>
+<section class="section legal">
+  <div class="wrap narrow">
+    <h2>What you send us</h2>
+    <p>When you use the dieline generator or the DIM calculator, the dimensions, board thickness, bleed, carrier choice and weight you type are sent to our server so the geometry or estimate can be computed. <strong>They are not stored or logged with your identity.</strong> When you download a paid file, we store a one-way SHA-256 hash (a “design signature”) so the same design can be re-downloaded in its other formats without spending another credit — the hash cannot be turned back into your dimensions.</p>
+
+    <h2>What we store</h2>
+    <ul>
+      <li><strong>Pass cookie:</strong> one essential, HttpOnly cookie (<code>pd_pass</code>) that holds your pass token so paid downloads work. No advertising or analytics cookies are set.</li>
+      <li><strong>Orders and passes:</strong> plan, amount, currency, timestamps, payment provider reference and status — kept so we can honour passes and handle refunds.</li>
+      <li><strong>Unlock hashes:</strong> pass ID + design signature hash + timestamp.</li>
+      <li><strong>Server logs:</strong> standard request logs (IP, path, user agent) kept briefly for security and rate limiting.</li>
+    </ul>
+
+    <h2>What we do not do</h2>
+    <p>No third-party analytics or tracking pixels. No selling or sharing of data. No advertising profiles. No account creation and no password. Uploaded label artwork stays in your browser only — it is used to draw the 3D preview and is never uploaded to our server.</p>
+
+    <h2>Payments</h2>
+    <p>Payments are processed by our payment provider (Paddle or Stripe when connected). We never see or store your card number; the provider shares only the order reference and status with us.{% if demo_mode %} This deployment is in <strong>demo / sandbox mode</strong>: checkout is simulated and no real payment details are collected.{% endif %}</p>
+
+    <h2>Data retention &amp; your rights</h2>
+    <p>Orders and passes are kept while the service operates so passes remain valid. You can ask us to delete your pass records and unlocks at any time by writing to <a href="mailto:{{ support_email }}">{{ support_email }}</a>; we will respond within 30 days and will honour deletion requests where we are not required to keep a record (for example a tax receipt).</p>
+
+    <h2>Security</h2>
+    <p>Traffic is served over HTTPS in production. The pass cookie is HttpOnly and SameSite=Lax. Pass tokens are stored only as SHA-256 hashes.</p>
+
+    <h2>Contact</h2>
+    <p>{{ brand }} · <a href="mailto:{{ support_email }}">{{ support_email }}</a></p>
+  </div>
+</section>
+{% endblock %}

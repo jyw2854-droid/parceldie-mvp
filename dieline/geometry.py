@@ -1,0 +1,1577 @@
+"""ParcelDie parametric dieline geometry engine.
+
+All dimensions are millimetres. 2D sheet coordinates use y pointing DOWN (SVG natural).
+The 3D model handed to the browser uses y pointing UP (y_up = -y_down) with z up.
+
+Every structure is built from a tree of flat panel "faces": each face is a polygon in the
+flat sheet plus an optional hinge (crease segment shared with its parent) and a final fold
+angle (degrees, positive = lifts toward the local +z of the parent's frame). The cut
+outline is not typed by hand: it is the exact boundary of the union of all face polygons,
+so the cut layer and the panels can never drift apart.
+
+Structures (12):
+  mailer-box        FEFCO 0427  roll-end front tuck mailer
+  rsc-shipping-box  FEFCO 0201  regular slotted carton
+  tuck-end-carton   ECMA A20.20.03.01 reverse tuck end
+  straight-tuck-end ECMA A20.20.03.03 straight tuck end
+  sleeve-box        open-ended slipcase / sleeve
+  two-piece-box     lid & base tray (telescope)
+  auto-lock-bottom  ECMA A60.20  crash-lock / auto-lock bottom carton
+  snap-lock-bottom  ECMA A55.20  1-2-3 snap-lock bottom carton
+  pillow-box        ECMA F10.10  curved pillow box
+  gable-box         gable / handle carry box with 1-2-3 bottom
+  display-tray      open-top counter display tray (sloped sides)
+  hexagon-box       hexagonal gift box, lid & base
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+from typing import Optional
+
+# --------------------------------------------------------------------------- constants
+
+BOARDS = [
+    {"key": "fc300", "label": "Folding carton 300 gsm", "short": "300 gsm board", "t": 0.4, "family": "folding"},
+    {"key": "fc350", "label": "Folding carton 350 gsm", "short": "350 gsm board", "t": 0.5, "family": "folding"},
+    {"key": "eflute", "label": "E-Flute corrugated", "short": "E-Flute", "t": 1.5, "family": "corrugated"},
+    {"key": "bflute", "label": "B-Flute corrugated", "short": "B-Flute", "t": 3.0, "family": "corrugated"},
+    {"key": "cflute", "label": "C-Flute corrugated", "short": "C-Flute", "t": 4.0, "family": "corrugated"},
+]
+BOARD_BY_KEY = {b["key"]: b for b in BOARDS}
+
+CATEGORIES = [
+    {"id": "all", "label": "All"},
+    {"id": "ecommerce", "label": "E-commerce & Shipping"},
+    {"id": "retail", "label": "Retail & Cosmetics"},
+    {"id": "gift", "label": "Gift & Bakery"},
+]
+
+UNITS = {"mm": 1.0, "cm": 10.0, "in": 25.4}
+
+STRUCTURES = {
+    "mailer-box": {
+        "name": "Mailer Box",
+        "code": "FEFCO 0427",
+        "category": "ecommerce",
+        "sub": "Roll-end front tuck · unboxing favourite",
+        "blurb": "One-piece, glue-free e-commerce mailer with double rolled side walls, hinged lid and a front tuck flap with lock ears.",
+        "default": {"L": 200, "W": 150, "H": 50},
+        "board": "eflute",
+        "labels": {"L": "Length (left–right)", "W": "Width (front–back)", "H": "Height (wall)"},
+        "presets": [(200, 150, 50), (250, 200, 80), (300, 220, 80), (150, 120, 40)],
+        "formulas": [
+            ("Base", "(L + t) × (W + t)"),
+            ("Back wall", "(L + t) × (H + t)"),
+            ("Front wall", "(L + t) × (H + t/2)"),
+            ("Lid", "(L + t) × (W + t/2)"),
+            ("Front tuck", "(L − 2t − 3) × (H − 2t − 2), rounded corners, slides inside front wall"),
+            ("Side wing", "outer wall H + roll (3t + 0.5) + inner wall (H − t)"),
+            ("Corner ear ×4", "H outward × (H − 2t) along the wall edge"),
+            ("Lid ear ×2", "(H − t) × (W + t/2 − 3t)"),
+        ],
+        "uses": "D2C brands, subscription kits, candles, apparel, corporate gifting.",
+    },
+    "rsc-shipping-box": {
+        "name": "RSC Shipping Box",
+        "code": "FEFCO 0201",
+        "category": "ecommerce",
+        "sub": "Regular slotted carton · the world's shipping box",
+        "blurb": "Standard slotted carton: four panels, glue tab and four top / bottom flaps from one corrugated blank.",
+        "default": {"L": 300, "W": 200, "H": 150},
+        "board": "bflute",
+        "labels": {"L": "Length", "W": "Width", "H": "Height"},
+        "presets": [(300, 200, 150), (400, 300, 250), (250, 180, 120), (600, 400, 400)],
+        "formulas": [
+            ("Panels ×4", "(L + t), (W + t), (L + t), (W + t)"),
+            ("Body height", "H + t"),
+            ("Major top / bottom flaps (on length panels)", "(W − 3) / 2 each"),
+            ("Minor flaps (on width panels)", "(L − 3) / 2 each"),
+            ("Glue tab", "clamp(0.35·(W + t), 18, 35)"),
+        ],
+        "uses": "Outbound shipping, subscription boxes, warehouse cartons, Amazon FBA sends.",
+    },
+    "tuck-end-carton": {
+        "name": "Reverse Tuck End Carton",
+        "code": "ECMA A20.20.03.01",
+        "category": "retail",
+        "sub": "Top tuck on the front, bottom tuck on the back",
+        "blurb": "The everyday retail carton: four pinstripe panels, tapered glue flap, dust flaps and tuck closures on opposite panels so blanks nest head-to-tail.",
+        "default": {"L": 60, "W": 40, "H": 120},
+        "board": "fc350",
+        "labels": {"L": "Length (front face)", "W": "Width (side face)", "H": "Height"},
+        "presets": [(60, 40, 120), (90, 60, 150), (100, 45, 160), (120, 70, 180)],
+        "formulas": [
+            ("Panels ×4", "(L + t), (W + t), (L + t), (W + t)"),
+            ("Glue flap", "clamp(0.18·(W + t), 10, 16) with 4 mm taper"),
+            ("Closure panel", "(L + t) × W"),
+            ("Tuck flap", "(L − 2t − 1.5) × clamp(0.25·H, 8, 15)"),
+            ("Dust flap ×4", "(W + t) × 0.6·W with tapered tip"),
+        ],
+        "uses": "Cosmetics, supplements, serums, tea, pharmaceuticals, small electronics.",
+    },
+    "straight-tuck-end": {
+        "name": "Straight Tuck End Carton",
+        "code": "ECMA A20.20.03.03",
+        "category": "retail",
+        "sub": "Both tucks from the front · clean uninterrupted display face",
+        "blurb": "Same glued tube as a reverse tuck but both closure panels hinge on the front panel, leaving the back face clean at top and bottom for retail.",
+        "default": {"L": 70, "W": 50, "H": 130},
+        "board": "fc350",
+        "labels": {"L": "Length (front face)", "W": "Width (side face)", "H": "Height"},
+        "presets": [(70, 50, 130), (90, 60, 150), (110, 50, 170), (80, 80, 80)],
+        "formulas": [
+            ("Panels ×4", "(L + t), (W + t), (L + t), (W + t)"),
+            ("Closures ×2 (both on front)", "(L + t) × W"),
+            ("Tuck flap ×2", "(L − 2t − 1.5) × clamp(0.25·H, 8, 15)"),
+            ("Dust flap ×4", "(W + t) × 0.6·W with tapered tip"),
+        ],
+        "uses": "Premium retail cartons, skincare, boutique candles, gift set boxes.",
+    },
+    "sleeve-box": {
+        "name": "Sleeve / Slipcase Box",
+        "code": "Tube sleeve",
+        "category": "ecommerce",
+        "sub": "Open-ended wrap with glue seam",
+        "blurb": "Four-panel open-ended sleeve that slides over a tray or product. One glue seam, no flaps.",
+        "default": {"L": 160, "W": 100, "H": 40},
+        "board": "fc350",
+        "labels": {"L": "Length (tube length)", "W": "Inner width", "H": "Inner height"},
+        "presets": [(160, 100, 40), (220, 140, 60), (120, 80, 30), (300, 200, 80)],
+        "formulas": [
+            ("Panels ×4 (around the cross-section)", "(W + t), (H + t), (W + t), (H + t)"),
+            ("Panel length", "L + t"),
+            ("Glue flap", "clamp(0.12·(L + t), 10, 16)"),
+        ],
+        "uses": "Soap sleeves, pastry and bakery sleeves, tech accessories, sliding tray covers.",
+    },
+    "two-piece-box": {
+        "name": "Two-Piece Lid & Base Box",
+        "code": "Telescope box",
+        "category": "gift",
+        "sub": "Separate tray and lid · gift, candle, apparel",
+        "blurb": "A glued-corner tray and a matching lid with a calculated clearance, exported as two dielines on one sheet.",
+        "default": {"L": 180, "W": 120, "H": 60},
+        "board": "fc350",
+        "labels": {"L": "Inner length (base)", "W": "Inner width (base)", "H": "Inner height (base)"},
+        "presets": [(180, 120, 60), (220, 160, 80), (120, 90, 40), (300, 220, 100)],
+        "formulas": [
+            ("Base tray", "(L + t) × (W + t), wall height H + t"),
+            ("Lid clearance", "lid inner = base outer + 0.8 mm"),
+            ("Lid inner", "(L + 2t + 0.8) × (W + 2t + 0.8)"),
+            ("Lid skirt depth", "clamp(0.5·H, 8, 60)"),
+            ("Corner glue tabs", "clamp(0.4·wall height, 8, 22) wide on all 4 wall ends"),
+        ],
+        "uses": "Candles, gift sets, apparel, cosmetics sets, bakery boxes.",
+    },
+    "auto-lock-bottom": {
+        "name": "Auto-Lock Bottom Box",
+        "code": "ECMA A60.20",
+        "category": "retail",
+        "sub": "Crash-lock / auto bottom · tuck top",
+        "blurb": "Fast-assembly retail carton: pre-glued crash-lock bottom springs open in one movement, with a tuck top and dust flaps.",
+        "default": {"L": 90, "W": 70, "H": 120},
+        "board": "fc350",
+        "labels": {"L": "Length (front face)", "W": "Width (side face)", "H": "Height"},
+        "presets": [(90, 70, 120), (100, 60, 150), (110, 80, 60), (120, 90, 180)],
+        "formulas": [
+            ("Panels ×4", "(L + t), (W + t), (L + t), (W + t)"),
+            ("Top closure + tuck", "(L + t) × W, tuck 0.25·H"),
+            ("Side lock flaps ×2", "(W + t) × 0.5·(W + t) with 45° glue-web crease"),
+            ("Major lock flaps ×2", "(L + t) × (0.5·(W + t) + overlap), overlap = clamp(0.16·(W + t), 8, 18)"),
+            ("Lock tongue / notch", "semicircle tongue on front flap Ø = notch Ø + 4 mm on back flap"),
+        ],
+        "uses": "Heavy jars, bottles, supplements, cosmetics, electronics filled from the top.",
+    },
+    "snap-lock-bottom": {
+        "name": "Snap-Lock / 1-2-3 Bottom Box",
+        "code": "ECMA A55.20",
+        "category": "retail",
+        "sub": "Economical sturdy no-glue locking base",
+        "blurb": "1-2-3 bottom: two tapered side flaps, a notched back flap and a front flap with a lock tongue that snaps under it. Tuck top.",
+        "default": {"L": 70, "W": 70, "H": 90},
+        "board": "fc350",
+        "labels": {"L": "Length (front face)", "W": "Width (side face)", "H": "Height"},
+        "presets": [(70, 70, 90), (100, 70, 140), (120, 60, 160), (89, 89, 102)],
+        "formulas": [
+            ("Panels ×4", "(L + t), (W + t), (L + t), (W + t)"),
+            ("Side flaps (step 1) ×2", "(W + t) × 0.5·(W + t), tapered"),
+            ("Back flap (step 2)", "(L + t) × 2/3·(W + t), half-moon notch"),
+            ("Front flap (step 3)", "(L + t) × (2/3·(W + t) + overlap) with lock tongue"),
+            ("Lock tongue", "width clamp(0.3·L, 16, 44), protrusion overlap + 3 mm"),
+        ],
+        "uses": "Candles, small electronics, cosmetics, supplements, kits — stronger than a tuck bottom.",
+    },
+    "pillow-box": {
+        "name": "Pillow Box",
+        "code": "ECMA F10.10",
+        "category": "gift",
+        "sub": "Curved folds · jewellery, scarves, party favours",
+        "blurb": "Two arc-length panels joined along a ridge with mirrored circular end scores, an end flap tuck and a glue seam along the top ridge.",
+        "default": {"L": 150, "W": 80, "H": 35},
+        "board": "fc350",
+        "labels": {"L": "Finished length (end to end)", "W": "Finished face width", "H": "Thickness at centre"},
+        "presets": [(150, 80, 35), (200, 100, 50), (100, 50, 25), (250, 100, 50)],
+        "formulas": [
+            ("Panel flat width P", "arc length of chord W, rise H/2, + t"),
+            ("End extension E (each side)", "H/2 + 2 mm (crease bow E/2, cut bow E/2)"),
+            ("Blank", "(L + 2E) × (2P + 10)"),
+            ("Glue seam", "10 mm strip on the back panel top ridge"),
+        ],
+        "uses": "Jewellery, scarves, socks, party favours, small gifts, samples.",
+    },
+    "gable-box": {
+        "name": "Gable Box",
+        "code": "Gable carry box",
+        "category": "gift",
+        "sub": "Built-in handle · bakery, takeaway, gift sets",
+        "blurb": "Carry box with pitched roof panels, a finger-hole handle formed by two back-to-back handle panels and triangular gable ends, on a locking 1-2-3 bottom.",
+        "default": {"L": 160, "W": 90, "H": 100},
+        "board": "fc350",
+        "labels": {"L": "Length", "W": "Width", "H": "Body wall height"},
+        "presets": [(160, 90, 100), (200, 120, 90), (110, 60, 80), (180, 90, 90)],
+        "formulas": [
+            ("Panels ×4", "(L + t), (W + t), (L + t), (W + t), wall height H + t"),
+            ("Roof rise", "0.5·W above the walls"),
+            ("Roof panel", "(L + t) × √(rise² + ((W + t)/2)²), folded 90° − roof pitch"),
+            ("Handle panel ×2", "(L + t) × clamp(0.55·(W + t), 25, 60), reverse crease"),
+            ("Finger hole ×2", "stadium slot, length min(L + t − 25, 120), height 20"),
+            ("Gable end ×2", "triangle, base W + t, height rise"),
+            ("Bottom", "1-2-3 snap-lock (same geometry as the snap-lock carton)"),
+        ],
+        "uses": "Bakery and cupcake boxes, takeaway meals, party favours, gift sets, meal kits.",
+    },
+    "display-tray": {
+        "name": "Open-Top Display Tray",
+        "code": "Counter tray",
+        "category": "retail",
+        "sub": "Sloped sides, low front lip, glued corners",
+        "blurb": "Open-top retail counter tray: full-height back wall, low front lip and sloped side walls that fall from back to front, with four glued corner tabs.",
+        "default": {"L": 200, "W": 150, "H": 90},
+        "board": "eflute",
+        "labels": {"L": "Base length", "W": "Base width", "H": "Back wall height"},
+        "presets": [(200, 150, 90), (300, 200, 120), (250, 200, 60), (150, 100, 70)],
+        "formulas": [
+            ("Base", "(L + t) × (W + t)"),
+            ("Back wall", "(L + t) × (H + t)"),
+            ("Front lip", "(L + t) × (min(0.45·H, H − 2) + t)"),
+            ("Side walls ×2", "sloped trapezoid from H + t at the back to front lip at the front"),
+            ("Corner tabs ×4", "clamp(0.5·(H + t), 6, 25) wide on each side-wall end"),
+        ],
+        "uses": "Countertop retail display, bakery and pastry trays, drawer inserts, market stalls.",
+    },
+    "hexagon-box": {
+        "name": "Hexagon Gift Box",
+        "code": "Hex tray + lid",
+        "category": "gift",
+        "sub": "Six-sided lid & base · premium gifting",
+        "blurb": "Regular hexagonal tray and lid: six walls each, glue tabs on all six edges, lid clearance calculated. One diameter and one height — the across-flats size is derived.",
+        "default": {"L": 150, "W": 130, "H": 70},
+        "board": "fc350",
+        "fields": ["L", "H"],
+        "w_derived": "hex_flats",
+        "labels": {"L": "Across corners (inner diameter)", "W": "Across flats (derived)", "H": "Inner height"},
+        "presets": [(150, 130, 70), (200, 173, 80), (120, 104, 50), (250, 217, 100)],
+        "formulas": [
+            ("Side length", "across corners / 2 (+ t/2 at the crease line)"),
+            ("Across flats", "√3 / 2 × across corners"),
+            ("Base tray", "regular hexagon side L/2, six walls of height H + t"),
+            ("Glue tabs ×6", "parallelogram in the 60° wedge beside each wall, fold 60°"),
+            ("Lid clearances", "lid across corners = L + 2t + 0.8, skirt depth clamp(0.5·H, 8, 50)"),
+        ],
+        "uses": "Premium gift sets, candles, confectionery, wedding favours, tea gifts.",
+    },
+}
+
+STRUCTURE_ORDER = list(STRUCTURES.keys())
+
+# Tube-folded structures whose box "height" runs along the flat sheet's y axis: the 3D viewer
+# rotates these 90° so the box stands upright on screen (its lid/tuck/handle at the top).
+_TUBE_STRUCTURES = {
+    "mailer-box", "rsc-shipping-box", "tuck-end-carton", "straight-tuck-end", "sleeve-box",
+    "auto-lock-bottom", "snap-lock-bottom", "gable-box",
+}
+
+
+class GeometryError(ValueError):
+    def __init__(self, code: str, message: str):
+        super().__init__(message)
+        self.code = code
+        self.message = message
+
+
+# --------------------------------------------------------------------------- small vector helpers
+
+
+def r3(v: float) -> float:
+    return round(float(v) + 0.0, 3)
+
+
+def rect(x0, y0, x1, y1):
+    if x1 < x0:
+        x0, x1 = x1, x0
+    if y1 < y0:
+        y0, y1 = y1, y0
+    return [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+
+
+def poly_area(poly):
+    s = 0.0
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        s += x1 * y2 - x2 * y1
+    return s / 2.0
+
+
+def poly_centroid(poly):
+    a = poly_area(poly)
+    if abs(a) < 1e-12:
+        xs = [p[0] for p in poly]
+        ys = [p[1] for p in poly]
+        return (sum(xs) / len(xs), sum(ys) / len(ys))
+    cx = cy = 0.0
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        cr = x1 * y2 - x2 * y1
+        cx += (x1 + x2) * cr
+        cy += (y1 + y2) * cr
+    return (cx / (6 * a), cy / (6 * a))
+
+
+def poly_bbox(poly):
+    xs = [p[0] for p in poly]
+    ys = [p[1] for p in poly]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _pt_on_seg(p, a, b, eps=1e-6):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    l2 = dx * dx + dy * dy
+    if l2 < 1e-18:
+        return (p[0] - a[0]) ** 2 + (p[1] - a[1]) ** 2 <= eps * eps
+    t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2
+    if t < -1e-9 or t > 1 + 1e-9:
+        return False
+    px, py = a[0] + t * dx, a[1] + t * dy
+    return (px - p[0]) ** 2 + (py - p[1]) ** 2 <= eps * eps
+
+
+def point_in_poly(p, poly):
+    """Strict-ish ray casting (boundary counts separately via _pt_on_seg)."""
+    x, y = p
+    inside = False
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        if (y1 > y) != (y2 > y):
+            xi = x1 + (y - y1) * (x2 - x1) / (y2 - y1)
+            if xi > x:
+                inside = not inside
+    return inside
+
+
+def _param_on_seg(p, a, b):
+    dx, dy = b[0] - a[0], b[1] - a[1]
+    l2 = dx * dx + dy * dy
+    if l2 < 1e-18:
+        return None
+    t = ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / l2
+    if t <= 1e-9 or t >= 1 - 1e-9:
+        return None
+    px, py = a[0] + t * dx, a[1] + t * dy
+    if (px - p[0]) ** 2 + (py - p[1]) ** 2 <= 1e-6:
+        return t
+    return None
+
+
+def _proper_intersection(a, b, c, d):
+    r = (b[0] - a[0], b[1] - a[1])
+    s = (d[0] - c[0], d[1] - c[1])
+    den = r[0] * s[1] - r[1] * s[0]
+    if abs(den) < 1e-12:
+        return None
+    qp = (c[0] - a[0], c[1] - a[1])
+    t = (qp[0] * s[1] - qp[1] * s[0]) / den
+    u = (qp[0] * r[1] - qp[1] * r[0]) / den
+    if 1e-9 < t < 1 - 1e-9 and 1e-9 < u < 1 - 1e-9:
+        return t, u
+    return None
+
+
+def union_outline(polys):
+    """Boundary of the union of polygons (list of closed loops, each a list of (x, y)).
+
+    Works for polygons that touch / share edges, as our panels do. Returns loops oriented
+    with positive signed area (same convention as rect()).
+    """
+    loop_areas = []
+    segs = []  # [poly_idx, a, b] oriented positive
+    for pi, poly in enumerate(polys):
+        n = len(poly)
+        if n < 3:
+            continue
+        a_signed = poly_area(poly)
+        loop_areas.append(a_signed)
+        for i in range(n):
+            a = poly[i]
+            b = poly[(i + 1) % n]
+            if abs(a[0] - b[0]) < 1e-9 and abs(a[1] - b[1]) < 1e-9:
+                continue
+            if a_signed < 0:
+                a, b = b, a
+            segs.append((pi, a, b))
+    n = len(segs)
+    splits = [[0.0, 1.0] for _ in range(n)]
+    for i in range(n):
+        _, ai, bi = segs[i]
+        for j in range(i + 1, n):
+            _, aj, bj = segs[j]
+            for p in (aj, bj):
+                t = _param_on_seg(p, ai, bi)
+                if t is not None:
+                    splits[i].append(t)
+            for p in (ai, bi):
+                t = _param_on_seg(p, aj, bj)
+                if t is not None:
+                    splits[j].append(t)
+            hit = _proper_intersection(ai, bi, aj, bj)
+            if hit is not None:
+                splits[i].append(hit[0])
+                splits[j].append(hit[1])
+    subs = []
+    for i in range(n):
+        pi, a, b = segs[i]
+        ts = sorted(set(round(t, 9) for t in splits[i] if 0.0 <= t <= 1.0))
+        for k in range(len(ts) - 1):
+            t0, t1 = ts[k], ts[k + 1]
+            if t1 - t0 < 1e-9:
+                continue
+            p = a if t0 <= 1e-9 else (a[0] + (b[0] - a[0]) * t0, a[1] + (b[1] - a[1]) * t0)
+            q = b if t1 >= 1 - 1e-9 else (a[0] + (b[0] - a[0]) * t1, a[1] + (b[1] - a[1]) * t1)
+            m = ((p[0] + q[0]) / 2.0, (p[1] + q[1]) / 2.0)
+            keep = True
+            for pj, poly in enumerate(polys):
+                if pj == pi:
+                    continue
+                # boundary of another polygon? handled later by duplicate / cancel logic
+                on_b = False
+                nn = len(poly)
+                for u in range(nn):
+                    if _pt_on_seg(m, poly[u], poly[(u + 1) % nn]):
+                        on_b = True
+                        break
+                if on_b:
+                    continue
+                if point_in_poly(m, poly):
+                    keep = False
+                    break
+            if keep:
+                subs.append((p, q))
+    # coincident sub-segments: same direction = duplicate boundary (keep one),
+    # opposite direction = shared internal edge (drop both)
+    def _key(pt):
+        return (round(pt[0], 3), round(pt[1], 3))
+
+    groups = {}
+    for idx, (p, q) in enumerate(subs):
+        kp, kq = _key(p), _key(q)
+        gk = (kp, kq) if kp <= kq else (kq, kp)
+        groups.setdefault(gk, []).append(idx)
+    keep_flags = [True] * len(subs)
+    for gk, idxs in groups.items():
+        if len(idxs) < 2:
+            continue
+        fwd = [i for i in idxs if _key(subs[i][0]) == gk[0]]
+        rev = [i for i in idxs if _key(subs[i][0]) != gk[0]]
+        cancel = min(len(fwd), len(rev))
+        for i in fwd[:cancel]:
+            keep_flags[i] = False
+        for i in rev[:cancel]:
+            keep_flags[i] = False
+        for i in fwd[cancel:][1:]:
+            keep_flags[i] = False
+        for i in rev[cancel:][1:]:
+            keep_flags[i] = False
+    subs = [s for s, kf in zip(subs, keep_flags) if kf]
+    # chain sub-segments into loops (endpoint clustering so tiny float differences never break a chain)
+    raw_pts = []
+    for p, q in subs:
+        raw_pts.append(p)
+        raw_pts.append(q)
+    ids = _cluster_points(raw_pts, tol=0.002)
+    starts = {}
+    ends = {}
+    for idx in range(len(subs)):
+        starts.setdefault(ids[2 * idx], []).append(idx)
+        ends.setdefault(ids[2 * idx + 1], []).append(idx)
+    used = [False] * len(subs)
+    loops = []
+    for idx in range(len(subs)):
+        if used[idx]:
+            continue
+        cur = idx
+        pts = []
+        guard = 0
+        while cur is not None and not used[cur] and guard < len(subs) + 5:
+            used[cur] = True
+            p, q = subs[cur]
+            pts.append(p)
+            guard += 1
+            nxt = None
+            cands = [c for c in starts.get(ids[2 * cur + 1], ()) if not used[c]]
+            if len(cands) == 1:
+                nxt = cands[0]
+            elif len(cands) > 1:
+                # pinch vertex: continue as straight as possible
+                dx, dy = q[0] - p[0], q[1] - p[1]
+                dl = math.hypot(dx, dy) or 1.0
+                best = -2.0
+                for c in cands:
+                    cp, cq = subs[c]
+                    ex_, ey_ = cq[0] - cp[0], cq[1] - cp[1]
+                    el = math.hypot(ex_, ey_) or 1.0
+                    score = (dx * ex_ + dy * ey_) / (dl * el)
+                    if score > best:
+                        best = score
+                        nxt = c
+            if nxt is None:
+                break
+            cur = nxt
+        if len(pts) >= 3:
+            loops.append(pts)
+    return loops
+
+
+def _cluster_points(points, tol=0.002):
+    cell = tol * 2.0
+    grid = {}
+    reps = []
+    out = []
+    for (x, y) in points:
+        gx, gy = int(math.floor(x / cell)), int(math.floor(y / cell))
+        found = None
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                for cid in grid.get((gx + dx, gy + dy), ()):
+                    rx, ry = reps[cid]
+                    if (rx - x) ** 2 + (ry - y) ** 2 <= tol * tol:
+                        found = cid
+                        break
+                if found is not None:
+                    break
+            if found is not None:
+                break
+        if found is None:
+            found = len(reps)
+            reps.append((x, y))
+            grid.setdefault((gx, gy), []).append(found)
+        out.append(found)
+    return out
+
+
+# --------------------------------------------------------------------------- arcs
+
+
+def arc_points(p1, p2, sag, side=1, n=16):
+    """Circular arc from p1 to p2 bowing by `sag` toward the left of p1->p2 (side=+1) or right (-1)."""
+    x1, y1 = p1
+    x2, y2 = p2
+    dx, dy = x2 - x1, y2 - y1
+    c = math.hypot(dx, dy)
+    if abs(sag) < 1e-9 or c < 1e-9:
+        return [p1, p2]
+    sag = min(abs(sag), c / 2.0 - 1e-6) if abs(sag) >= c / 2.0 else sag
+    nx, ny = -dy / c, dx / c
+    mx, my = (x1 + x2) / 2.0, (y1 + y2) / 2.0
+    R = (c * c / 4.0 + sag * sag) / (2.0 * abs(sag))
+    sgn = 1.0 if sag > 0 else -1.0
+    # center lies on the opposite side of the bulge
+    cx = mx - nx * side * sgn * (R - abs(sag))
+    cy = my - ny * side * sgn * (R - abs(sag))
+    a1 = math.atan2(y1 - cy, x1 - cx)
+    a2 = math.atan2(y2 - cy, x2 - cx)
+    da = a2 - a1
+    while da > math.pi:
+        da -= 2 * math.pi
+    while da < -math.pi:
+        da += 2 * math.pi
+    pts = []
+    for i in range(n + 1):
+        a = a1 + da * i / n
+        pts.append((cx + R * math.cos(a), cy + R * math.sin(a)))
+    return pts
+
+
+def ridge_arc(p1, p2, sag, side, n=14):
+    """Arc whose bulge points to the chosen side; flip arc direction if needed."""
+    pts = arc_points(p1, p2, abs(sag), side=side, n=n)
+    # verify the bulge is toward `side`; if not, reverse input order and retry
+    m = pts[len(pts) // 2]
+    mx, my = (p1[0] + p2[0]) / 2.0, (p1[1] + p2[1]) / 2.0
+    dx, dy = p2[0] - p1[0], p2[1] - p1[1]
+    c = math.hypot(dx, dy) or 1.0
+    nx, ny = -dy / c, dx / c
+    proj = (m[0] - mx) * nx + (m[1] - my) * ny
+    if proj * side < 0:
+        rev = arc_points(p2, p1, abs(sag), side=-side, n=n)
+        return rev[::-1]
+    return pts
+
+
+def rounded_rect(x0, y0, x1, y1, r, n=6):
+    """Rounded rectangle polygon (clockwise from the top edge, y-down)."""
+    r = max(0.0, min(r, (x1 - x0) / 2.0, (y1 - y0) / 2.0))
+    if r < 1e-6:
+        return rect(x0, y0, x1, y1)
+    pts = []
+    corners = [(x1 - r, y0 + r, -90, 0), (x1 - r, y1 - r, 0, 90), (x0 + r, y1 - r, 90, 180), (x0 + r, y0 + r, 180, 270)]
+    for cx, cy, a0, a1 in corners:
+        for k in range(n + 1):
+            a = math.radians(a0 + (a1 - a0) * k / n)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return pts
+
+
+def stadium_loop(cx, cy, w, h, n=8):
+    """Stadium (rounded slot) outline, horizontal, width w height h."""
+    r = min(h / 2.0, w / 2.0)
+    pts = []
+    # right cap
+    for i in range(n + 1):
+        a = -math.pi / 2 + math.pi * i / n
+        pts.append((cx + (w / 2 - r) + r * math.cos(a), cy + r * math.sin(a)))
+    for i in range(n + 1):
+        a = math.pi / 2 + math.pi * i / n
+        pts.append((cx - (w / 2 - r) + r * math.cos(a), cy + r * math.sin(a)))
+    return pts
+
+
+# --------------------------------------------------------------------------- builders
+
+
+def _f(fid, label, poly, parent=None, hinge=None, angle=90.0, part="main", **kw):
+    d = {
+        "id": fid,
+        "label": label,
+        "poly": [(float(x), float(y)) for x, y in poly],
+        "parent": parent,
+        "hinge": hinge,
+        "angle": float(angle),
+        "part": part,
+        "print": False,
+        "lift": 0.0,
+        "small": False,
+    }
+    d.update(kw)
+    return d
+
+
+def _mirror_faces(faces, cx, prefix_from, prefix_to):
+    out = []
+    for f in faces:
+        g = dict(f)
+        g["id"] = prefix_to + f["id"][len(prefix_from):] if f["id"].startswith(prefix_from) else prefix_to + f["id"]
+        if f["parent"] and f["parent"].startswith(prefix_from):
+            g["parent"] = prefix_to + f["parent"][len(prefix_from):]
+        g["poly"] = [(2 * cx - x, y) for x, y in f["poly"]]
+        if f["hinge"]:
+            (ax, ay), (bx, by) = f["hinge"]
+            g["hinge"] = ((2 * cx - ax, ay), (2 * cx - bx, by))
+        out.append(g)
+    return out
+
+
+def _build_rsc(L, W, H, t):
+    Lm, Wm, Hm = L + t, W + t, H + t
+    g = min(35.0, max(18.0, 0.35 * Wm))
+    tl = max(3.0, W / 2.0 - 1.5)   # flaps on length panels (cover W)
+    tw = max(3.0, L / 2.0 - 1.5)   # flaps on width panels (cover L)
+    x = [0.0, Lm, Lm + Wm, 2 * Lm + Wm, 2 * Lm + 2 * Wm]
+    x5 = x[4] + g
+    ch = min(6.0, g * 0.3, Hm * 0.1)
+    ids = ["p1", "p2", "p3", "p4"]
+    labels = ["FRONT (L)", "SIDE (W)", "BACK (L)", "SIDE (W)"]
+    faces = []
+    for i in range(4):
+        faces.append(_f(ids[i], labels[i], rect(x[i], 0, x[i + 1], Hm), parent=ids[i - 1] if i else None,
+                        hinge=((x[i], 0), (x[i], Hm)) if i else None, angle=90.0))
+    faces.append(_f("glue", "GLUE", [(x[4], 0), (x5, ch), (x5, Hm - ch), (x[4], Hm)],
+                    parent="p4", hinge=((x[4], 0), (x[4], Hm)), angle=90.0, small=True))
+    for i in range(4):
+        fl = tl if i % 2 == 0 else tw
+        faces.append(_f("tf%d" % (i + 1), "TOP FLAP", rect(x[i], -fl, x[i + 1], 0), parent=ids[i],
+                        hinge=((x[i], 0), (x[i + 1], 0)), angle=90.0, small=True))
+        faces.append(_f("bf%d" % (i + 1), "BOTTOM FLAP", rect(x[i], Hm, x[i + 1], Hm + fl), parent=ids[i],
+                        hinge=((x[i], Hm), (x[i + 1], Hm)), angle=90.0, small=True))
+    faces[0]["print"] = True
+    return {"faces": faces, "holes": [], "extra_folds": []}
+
+
+def _tuck_body(L, W, H, t, top_on_front=True):
+    """Shared 4-panel glued tube with dust flaps + tuck closure on the front panel top."""
+    Lm, Wm, Hm = L + t, W + t, H + t
+    g = min(16.0, max(10.0, 0.18 * Wm))
+    closure_d = W
+    tuck_d = min(15.0, max(8.0, 0.25 * H))
+    tuck_w = max(12.0, Lm - 2 * t - 1.5)
+    dust_d = 0.6 * closure_d
+    x = [0.0, Lm, Lm + Wm, 2 * Lm + Wm, 2 * Lm + 2 * Wm]
+    x5 = x[4] + g
+    ids = ["front", "side_l", "back", "side_r"]
+    labels = ["FRONT", "SIDE", "BACK", "SIDE"]
+    faces = []
+    for i in range(4):
+        faces.append(_f(ids[i], labels[i], rect(x[i], 0, x[i + 1], Hm), parent=ids[i - 1] if i else None,
+                        hinge=((x[i], 0), (x[i], Hm)) if i else None, angle=90.0))
+    tp = min(4.0, Hm * 0.1)
+    faces.append(_f("glue", "GLUE", [(x[4], 0), (x5, tp), (x5 - 3.0, Hm - tp), (x[4], Hm)],
+                    parent="side_r", hinge=((x[4], 0), (x[4], Hm)), angle=90.0, small=True))
+    # top closure on front panel
+    faces.append(_f("top_closure", "TOP", rect(x[0], -closure_d, x[1], 0), parent="front",
+                    hinge=((x[0], 0), (x[1], 0)), angle=90.0))
+    tcx0 = x[0] + (Lm - tuck_w) / 2.0
+    faces.append(_f("top_tuck", "TUCK", rect(tcx0, -closure_d - tuck_d, tcx0 + tuck_w, -closure_d),
+                    parent="top_closure", hinge=((tcx0, -closure_d), (tcx0 + tuck_w, -closure_d)), angle=90.0, small=True))
+    # dust flaps on the side panels, top and bottom
+    for pid, xa, xb in (("side_l", x[1], x[2]), ("side_r", x[3], x[4])):
+        c = min(dust_d * 0.3, 0.2 * (xb - xa))
+        poly = [(xa, 0), (xa, -(dust_d - c)), (xa + c, -dust_d), (xb - c, -dust_d), (xb, -(dust_d - c)), (xb, 0)]
+        faces.append(_f("top_dust_" + pid, "DUST", poly, parent=pid, hinge=((xa, 0), (xb, 0)), angle=90.0, small=True))
+    faces[0]["print"] = True
+    return {"faces": faces, "holes": [], "extra_folds": [], "x": x, "x5": x5, "Lm": Lm, "Wm": Wm, "Hm": Hm,
+            "closure_d": closure_d, "tuck_d": tuck_d, "tuck_w": tuck_w, "dust_d": dust_d, "g": g}
+
+
+def _add_bottom_dust(faces, Wm, Hm, dust_d, x1, x2, x3, x4):
+    for pid, xa, xb in (("side_l", x1, x2), ("side_r", x3, x4)):
+        c = min(dust_d * 0.3, 0.2 * (xb - xa))
+        poly = [(xa, Hm), (xa, Hm + dust_d - c), (xa + c, Hm + dust_d), (xb - c, Hm + dust_d), (xb, Hm + dust_d - c), (xb, Hm)]
+        faces.append(_f("bot_dust_" + pid, "DUST", poly, parent=pid, hinge=((xa, Hm), (xb, Hm)), angle=90.0, small=True))
+
+
+def _notch_poly(xa, xb, y0, depth, rn, chm, y_edge):
+    """Major flap with a half-moon notch cut into its outer edge."""
+    cx = (xa + xb) / 2.0
+    pts = [(xa, y0), (xa, y_edge - chm), (xa + chm, y_edge)]
+    for k in range(1, 9):
+        a = math.pi - math.pi * k / 9.0 * 1.0
+        # from left (180deg) to right (0deg) through the top (90deg): y decreases
+        pts.append((cx + rn * math.cos(a), y_edge - rn * math.sin(a)))
+    pts += [(xb - chm, y_edge), (xb, y_edge - chm), (xb, y0)]
+    return pts
+
+
+def _tongue_poly(xa, xb, y0, depth, cx, tw, th, r, y_edge):
+    """Major flap with a rounded locking tongue protruding from its outer edge."""
+    t0 = cx - tw / 2.0
+    t1 = cx + tw / 2.0
+    pts = [(xa, y0), (xa, y_edge - min(4.0, depth * 0.12)), (xa + min(4.0, depth * 0.12), y_edge)]
+    pts += [(t0, y_edge), (t0, y_edge + th - r)]
+    for k in range(1, 5):
+        a = math.pi + (math.pi / 2.0) * k / 4.0
+        pts.append((t0 + r + r * math.cos(a), y_edge + th - r + r * math.sin(a)))
+    for k in range(0, 5):
+        a = -math.pi / 2.0 + (math.pi / 2.0) * k / 4.0
+        pts.append((t1 - r + r * math.cos(a), y_edge + th - r + r * math.sin(a)))
+    pts += [(t1, y_edge), (xb - min(4.0, depth * 0.12), y_edge), (xb, y_edge - min(4.0, depth * 0.12)), (xb, y0)]
+    return pts
+
+
+def _build_tuck(L, W, H, t, reverse=True):
+    b = _tuck_body(L, W, H, t)
+    faces = b["faces"]
+    x, Hm, Lm, Wm, closure_d, tuck_d, tuck_w = b["x"], b["Hm"], b["Lm"], b["Wm"], b["closure_d"], b["tuck_d"], b["tuck_w"]
+    dust_d = b["dust_d"]
+    # bottom closure: reverse -> on back panel, straight -> on front panel
+    if reverse:
+        bpid, bxa = "back", x[2]
+    else:
+        bpid, bxa = "front", x[0]
+    faces.append(_f("bot_closure", "BOTTOM", rect(bxa, Hm, bxa + Lm, Hm + closure_d), parent=bpid,
+                    hinge=((bxa, Hm), (bxa + Lm, Hm)), angle=90.0))
+    btx0 = bxa + (Lm - tuck_w) / 2.0
+    faces.append(_f("bot_tuck", "TUCK", rect(btx0, Hm + closure_d, btx0 + tuck_w, Hm + closure_d + tuck_d),
+                    parent="bot_closure", hinge=((btx0, Hm + closure_d), (btx0 + tuck_w, Hm + closure_d)), angle=90.0, small=True))
+    _add_bottom_dust(faces, Wm, Hm, dust_d, x[1], x[2], x[3], x[4])
+    return {"faces": faces, "holes": [], "extra_folds": []}
+
+
+def _add_snap_bottom(faces, x, Hm, Lm, Wm, t, lift_base=0.0):
+    """1-2-3 snap-lock bottom: tapered side flaps, notched back flap, tongued front flap."""
+    ds = 0.5 * Wm
+    taper = min(0.18 * Wm, ds * 0.5)
+    overlap = min(16.0, max(8.0, 0.15 * Wm))
+    d2 = (2.0 / 3.0) * Wm
+    d3 = (2.0 / 3.0) * Wm + overlap
+    rn = min(12.0, max(5.0, 0.12 * Lm))
+    chm = min(4.0, 0.1 * Wm)
+    cx_f = (x[0] + x[1]) / 2.0
+    cx_b = (x[2] + x[3]) / 2.0
+    # side flaps (step 1)
+    for pid, xa, xb in (("side_l", x[1], x[2]), ("side_r", x[3], x[4])):
+        poly = [(xa, Hm), (xa + taper, Hm + ds), (xb - taper, Hm + ds), (xb, Hm)]
+        faces.append(_f("bot_side_" + pid, "1", poly, parent=pid, hinge=((xa, Hm), (xb, Hm)), angle=90.0,
+                        small=True, lift=lift_base + 0.3))
+    # back flap (step 2)
+    bpoly = _notch_poly(x[2], x[3], Hm, d2, rn, chm, Hm + d2)
+    faces.append(_f("bot_back", "2", bpoly, parent="back", hinge=((x[2], Hm), (x[3], Hm)), angle=90.0, lift=lift_base + 0.6))
+    # front flap (step 3)
+    tw = min(44.0, max(16.0, 0.3 * Lm))
+    th = overlap + 3.0
+    r = min(th, tw / 2.0) * 0.5
+    fpoly = _tongue_poly(x[0], x[1], Hm, d3, cx_f, tw, th, r, Hm + d3)
+    faces.append(_f("bot_front", "3", fpoly, parent="front", hinge=((x[0], Hm), (x[1], Hm)), angle=90.0, lift=lift_base + 0.9))
+
+
+def _build_snap_lock(L, W, H, t):
+    b = _tuck_body(L, W, H, t)
+    faces = b["faces"]
+    _add_snap_bottom(faces, b["x"], b["Hm"], b["Lm"], b["Wm"], t)
+    return {"faces": faces, "holes": [], "extra_folds": []}
+
+
+def _build_auto_lock(L, W, H, t):
+    b = _tuck_body(L, W, H, t)
+    faces = b["faces"]
+    x, Hm, Lm, Wm = b["x"], b["Hm"], b["Lm"], b["Wm"]
+    ds = 0.5 * Wm
+    overlap = min(18.0, max(8.0, 0.16 * Wm))
+    dm = ds + overlap
+    chm = min(4.0, dm * 0.12)
+    rn = min(12.0, max(5.0, 0.14 * Lm))
+    rt = rn + 2.0
+    extra_folds = []
+    # side lock flaps with 45-degree glue-web crease
+    for pid, xa, xb, corner in (("side_l", x[1], x[2], x[1]), ("side_r", x[3], x[4], x[3])):
+        faces.append(_f("bot_side_" + pid, "SIDE LOCK", rect(xa, Hm, xb, Hm + ds), parent=pid,
+                        hinge=((xa, Hm), (xb, Hm)), angle=90.0, small=True, lift=0.3))
+        extra_folds.append({"points": [[corner, Hm], [corner + ds, Hm + ds]], "kind": "diagonal"})
+    # back major lock flap with half-moon notch
+    bpoly = _notch_poly(x[2], x[3], Hm, dm, rn, chm, Hm + dm)
+    faces.append(_f("bot_back", "LOCK (BACK)", bpoly, parent="back", hinge=((x[2], Hm), (x[3], Hm)), angle=90.0, lift=0.6))
+    # front major lock flap with semicircular tongue
+    cx = (x[0] + x[1]) / 2.0
+    yedge = Hm + dm
+    fpoly = [(x[0], Hm), (x[0], yedge - chm), (x[0] + chm, yedge)]
+    for k in range(1, 12):
+        a = math.pi - math.pi * k / 12.0
+        fpoly.append((cx + rt * math.cos(a), yedge + rt * math.sin(a)))
+    fpoly += [(x[1] - chm, yedge), (x[1], yedge - chm), (x[1], Hm)]
+    faces.append(_f("bot_front", "LOCK (FRONT)", fpoly, parent="front", hinge=((x[0], Hm), (x[1], Hm)), angle=90.0, lift=0.9))
+    return {"faces": faces, "holes": [], "extra_folds": extra_folds}
+
+
+def _build_sleeve(L, W, H, t):
+    Wm, Hm, Lm = W + t, H + t, L + t
+    g = min(16.0, max(10.0, 0.12 * Lm))
+    x = [0.0, Wm, Wm + Hm, 2 * Wm + Hm, 2 * Wm + 2 * Hm]
+    x5 = x[4] + g
+    ids = ["bottom", "side_a", "top", "side_b"]
+    labels = ["BOTTOM", "SIDE", "TOP", "SIDE"]
+    faces = []
+    for i in range(4):
+        faces.append(_f(ids[i], labels[i], rect(x[i], 0, x[i + 1], Lm), parent=ids[i - 1] if i else None,
+                        hinge=((x[i], 0), (x[i], Lm)) if i else None, angle=90.0))
+    tp = min(4.0, Lm * 0.06)
+    faces.append(_f("glue", "GLUE", [(x[4], 0), (x5, tp), (x5 - 3.0, Lm - tp), (x[4], Lm)],
+                    parent="side_b", hinge=((x[4], 0), (x[4], Lm)), angle=90.0, small=True))
+    faces[2]["print"] = True
+    return {"faces": faces, "holes": [], "extra_folds": []}
+
+
+def _tray_faces(x0, y0, Li, Wi, h_in, t, part, sign, prefix):
+    Lm, Wm, wall_h = Li + t, Wi + t, h_in + t
+    faces = []
+    base_id = prefix + "base"
+    faces.append(_f(base_id, "BASE PANEL", rect(x0, y0, x0 + Lm, y0 + Wm), part=part, angle=sign))
+    faces.append(_f(prefix + "back", "BACK WALL", rect(x0, y0 - wall_h, x0 + Lm, y0), parent=base_id, part=part,
+                    hinge=((x0, y0), (x0 + Lm, y0)), angle=sign))
+    faces.append(_f(prefix + "front", "FRONT WALL", rect(x0, y0 + Wm, x0 + Lm, y0 + Wm + wall_h), parent=base_id,
+                    part=part, hinge=((x0, y0 + Wm), (x0 + Lm, y0 + Wm)), angle=sign))
+    faces.append(_f(prefix + "left", "SIDE WALL", rect(x0 - wall_h, y0, x0, y0 + Wm), parent=base_id, part=part,
+                    hinge=((x0, y0), (x0, y0 + Wm)), angle=sign))
+    faces.append(_f(prefix + "right", "SIDE WALL", rect(x0 + Lm, y0, x0 + Lm + wall_h, y0 + Wm), parent=base_id,
+                    part=part, hinge=((x0 + Lm, y0), (x0 + Lm, y0 + Wm)), angle=sign))
+    tw = min(22.0, max(8.0, 0.4 * wall_h))
+    ch = min(4.0, tw * 0.3)
+    # tabs on left wall top/bottom ends
+    faces.append(_f(prefix + "tab_lt", "TAB", [(x0 - wall_h, y0), (x0 - wall_h, y0 - tw + ch), (x0 - wall_h + ch, y0 - tw),
+                                                 (x0 - ch, y0 - tw), (x0, y0)], parent=prefix + "left", part=part,
+                    hinge=((x0 - wall_h, y0), (x0, y0)), angle=sign, small=True))
+    faces.append(_f(prefix + "tab_lb", "TAB", [(x0 - wall_h, y0 + Wm), (x0 - wall_h, y0 + Wm + tw - ch),
+                                                 (x0 - wall_h + ch, y0 + Wm + tw), (x0 - ch, y0 + Wm + tw), (x0, y0 + Wm)],
+                    parent=prefix + "left", part=part, hinge=((x0 - wall_h, y0 + Wm), (x0, y0 + Wm)), angle=sign, small=True))
+    faces.append(_f(prefix + "tab_rt", "TAB", [(x0 + Lm + wall_h, y0), (x0 + Lm + wall_h, y0 - tw + ch),
+                                                 (x0 + Lm + wall_h - ch, y0 - tw), (x0 + Lm + ch, y0 - tw), (x0 + Lm, y0)],
+                    parent=prefix + "right", part=part, hinge=((x0 + Lm, y0), (x0 + Lm + wall_h, y0)), angle=sign, small=True))
+    faces.append(_f(prefix + "tab_rb", "TAB", [(x0 + Lm + wall_h, y0 + Wm), (x0 + Lm + wall_h, y0 + Wm + tw - ch),
+                                                 (x0 + Lm + wall_h - ch, y0 + Wm + tw), (x0 + Lm + ch, y0 + Wm + tw), (x0 + Lm, y0 + Wm)],
+                    parent=prefix + "right", part=part, hinge=((x0 + Lm, y0 + Wm), (x0 + Lm + wall_h, y0 + Wm)), angle=sign, small=True))
+    return faces, (x0, y0, Lm, Wm, wall_h)
+
+
+def _build_two_piece(L, W, H, t):
+    clr = 0.8
+    Hl = round(max(8.0, min(H * 0.5, 60.0)), 1)
+    # base tray in local coords (x0 = wall_h so minx = 0)
+    wb = H + t
+    bfaces, bgeo = _tray_faces(wb, wb, L, W, H, t, "base", 90.0, "b_")
+    bminx, bminy, bmaxx, bmaxy = _faces_bbox(bfaces)
+    # lid
+    Li = L + 2 * t + clr
+    Wi = W + 2 * t + clr
+    wl = Hl + t
+    lfaces, lgeo = _tray_faces(wl, wl, Li, Wi, Hl, t, "lid", -90.0, "l_")
+    lminx, lminy, lmaxx, lmaxy = _faces_bbox(lfaces)
+    dx = (bmaxx - bminx) + 15.0 - lminx
+    dy = bminy - lminy
+    for f in lfaces:
+        f["poly"] = [(x + dx, y + dy) for x, y in f["poly"]]
+        if f["hinge"]:
+            (ax, ay), (bx, by) = f["hinge"]
+            f["hinge"] = ((ax + dx, ay + dy), (bx + dx, by + dy))
+    for f in lfaces:
+        if f["id"] == "l_base":
+            f["print"] = True
+    for f in bfaces:
+        if f["id"] == "b_front":
+            f["print"] = True
+    faces = bfaces + lfaces
+    meta = {
+        "parts": [
+            {"id": "base", "root": "b_base", "assembled": [0.0, 0.0, 0.0]},
+            {"id": "lid", "root": "l_base", "assembled": None, "z_lift": H + t + 0.8},
+        ]
+    }
+    return {"faces": faces, "holes": [], "extra_folds": [], "model_parts": meta["parts"]}
+
+
+def _faces_bbox(faces):
+    xs = []
+    ys = []
+    for f in faces:
+        for x, y in f["poly"]:
+            xs.append(x)
+            ys.append(y)
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def _build_display_tray(L, W, H, t):
+    Lm, Wm = L + t, W + t
+    hb = H + t
+    hf_in = max(6.0, min(0.45 * H, H - 2.0))
+    hf = hf_in + t
+    faces = []
+    base_id = "base"
+    faces.append(_f(base_id, "BASE PANEL", rect(0, 0, Lm, Wm)))
+    faces.append(_f("back", "BACK WALL", rect(0, -hb, Lm, 0), parent=base_id, hinge=((0, 0), (Lm, 0)), angle=90.0))
+    faces.append(_f("front", "FRONT LIP", rect(0, Wm, Lm, Wm + hf), parent=base_id, hinge=((0, Wm), (Lm, Wm)), angle=90.0))
+    faces.append(_f("left", "SIDE WALL", [(0, 0), (-hb, 0), (-hf, Wm), (0, Wm)], parent=base_id,
+                    hinge=((0, 0), (0, Wm)), angle=90.0))
+    faces.append(_f("right", "SIDE WALL", [(Lm, 0), (Lm + hb, 0), (Lm + hf, Wm), (Lm, Wm)], parent=base_id,
+                    hinge=((Lm, 0), (Lm, Wm)), angle=90.0))
+    tw = min(25.0, max(8.0, 0.3 * hf + 6))
+    ch = min(4.0, tw * 0.3)
+    # left wall tabs (back edge & front edge)
+    faces.append(_f("tab_lb", "TAB", [(-hb, 0), (-hb, -tw + ch), (-hb + ch, -tw), (-ch, -tw), (0, 0)], parent="left",
+                    hinge=((-hb, 0), (0, 0)), angle=90.0, small=True))
+    faces.append(_f("tab_lf", "TAB", [(-hf, Wm), (-hf, Wm + tw - ch), (-hf + ch, Wm + tw), (-ch, Wm + tw), (0, Wm)],
+                    parent="left", hinge=((-hf, Wm), (0, Wm)), angle=90.0, small=True))
+    faces.append(_f("tab_rb", "TAB", [(Lm + hb, 0), (Lm + hb, -tw + ch), (Lm + hb - ch, -tw), (Lm + ch, -tw), (Lm, 0)],
+                    parent="right", hinge=((Lm, 0), (Lm + hb, 0)), angle=90.0, small=True))
+    faces.append(_f("tab_rf", "TAB", [(Lm + hf, Wm), (Lm + hf, Wm + tw - ch), (Lm + hf - ch, Wm + tw), (Lm + ch, Wm + tw), (Lm, Wm)],
+                    parent="right", hinge=((Lm, Wm), (Lm + hf, Wm)), angle=90.0, small=True))
+    faces[2]["print"] = True
+    return {"faces": faces, "holes": [], "extra_folds": []}
+
+
+def _build_gable(L, W, H, t):
+    b = _tuck_body(L, W, H, t)  # reuse body (we will strip its top closure/tuck/dust and rebuild the gable top)
+    x, Hm, Lm, Wm, g = b["x"], b["Hm"], b["Lm"], b["Wm"], b["g"]
+    faces = [f for f in b["faces"] if f["id"] in ("front", "side_l", "back", "side_r", "glue")]
+    holes = []
+    extra_folds = []
+    rise = max(18.0, 0.5 * W)
+    half = Wm / 2.0
+    alpha = math.atan2(rise, half)
+    roof_len = math.hypot(rise, half)
+    handle_h = min(60.0, max(25.0, 0.55 * Wm))
+    roof_ang = 90.0 - math.degrees(alpha)
+    hole_w = max(24.0, min(Lm - 25.0, 120.0))
+    hole_h = 20.0
+    for pid, xa, xb in (("front", x[0], x[1]), ("back", x[2], x[3])):
+        rid = "roof_" + pid
+        faces.append(_f(rid, "ROOF", rect(xa, -roof_len, xb, 0), parent=pid, hinge=((xa, 0), (xb, 0)), angle=roof_ang))
+        hid = "handle_" + pid
+        faces.append(_f(hid, "HANDLE", rect(xa, -roof_len - handle_h, xb, -roof_len), parent=rid,
+                        hinge=((xa, -roof_len), (xb, -roof_len)), angle=-roof_ang, lift=0.5))
+        cx = (xa + xb) / 2.0
+        cy = -roof_len - handle_h / 2.0
+        holes.append(stadium_loop(cx, cy, hole_w, hole_h, n=10))
+    # gable end triangles on the side panels (coplanar with the wall — they rise with it)
+    for pid, xa, xb in (("side_l", x[1], x[2]), ("side_r", x[3], x[4])):
+        apex = ((xa + xb) / 2.0, -rise)
+        faces.append(_f("gable_end_" + pid, "GABLE END", [(xa, 0), apex, (xb, 0)], parent=pid,
+                        hinge=((xa, 0), (xb, 0)), angle=0.0))
+    # 1-2-3 bottom
+    _add_snap_bottom(faces, x, Hm, Lm, Wm, t)
+    return {"faces": faces, "holes": holes, "extra_folds": extra_folds}
+
+
+def _build_pillow(L, W, H, t):
+    sag = H / 2.0
+    # arc length for chord W, sagitta H/2
+    c = W
+    R = (c * c / 4.0 + sag * sag) / (2.0 * sag) if sag > 1e-9 else float("inf")
+    theta = math.asin(min(1.0, (c / 2.0) / R)) if sag > 1e-9 else 0.0
+    arc_len = 2.0 * R * theta if sag > 1e-9 else c
+    P = arc_len + t
+    g = 10.0
+    E = H / 2.0 + 2.0
+    s = E / 2.0
+    xL, xR = E, E + L
+    n = 16
+    # front panel: top edge y=0, bottom ridge y=P
+    right_arc_f = ridge_arc((xR, 0), (xR, P), s, side=-1, n=n)      # bulge to +x
+    left_arc_f = ridge_arc((xL, P), (xL, 0), s, side=+1, n=n)        # bulge to -x (right side of P->top direction)
+    front_poly = [(xL, 0), (xR, 0)] + right_arc_f[1:-1] + [(xL, P)] + left_arc_f[1:-1]
+    # back panel shifted by P
+    right_arc_b = ridge_arc((xR, P), (xR, 2 * P), s, side=-1, n=n)
+    left_arc_b = ridge_arc((xL, 2 * P), (xL, P), s, side=+1, n=n)
+    back_poly = [(xL, P), (xR, P)] + right_arc_b[1:-1] + [(xL, 2 * P)] + left_arc_b[1:-1]
+    faces = []
+    faces.append(_f("front", "FRONT PANEL", front_poly, angle=0))
+    faces.append(_f("back", "BACK PANEL", back_poly, parent="front", hinge=((xL, P), (xR, P)), angle=180.0, lift=0.8))
+    faces.append(_f("glue", "GLUE SEAM", [(xL, 2 * P), (xR, 2 * P), (xR - 3.0, 2 * P + g), (xL + 3.0, 2 * P + g)],
+                    parent="back", hinge=((xL, 2 * P), (xR, 2 * P)), angle=180.0, small=True, lift=1.6))
+    faces[0]["print"] = True
+    # crease arcs (fold layer)
+    extra_folds = [
+        {"points": [[px, py] for px, py in ridge_arc((xL, 0), (xL, P), s, side=-1, n=n)], "kind": "curve"},
+        {"points": [[px, py] for px, py in ridge_arc((xR, 0), (xR, P), s, side=+1, n=n)], "kind": "curve"},
+        {"points": [[px, py] for px, py in ridge_arc((xL, P), (xL, 2 * P), s, side=-1, n=n)], "kind": "curve"},
+        {"points": [[px, py] for px, py in ridge_arc((xR, P), (xR, 2 * P), s, side=+1, n=n)], "kind": "curve"},
+    ]
+    pillow = {"type": "pillow", "L": L, "W": W, "H": H, "P": P, "E": E, "glue": g}
+    return {"faces": faces, "holes": [], "extra_folds": extra_folds, "pillow": pillow}
+
+
+def _hex_vertices(cx, cy, R):
+    v = []
+    for k in range(6):
+        a = math.radians(60 * k)
+        v.append((cx + R * math.cos(a), cy - R * math.sin(a)))
+    return v
+
+
+def _hex_normals():
+    out = []
+    for k in range(6):
+        a = math.radians(60 * k + 30)
+        out.append((math.cos(a), -math.sin(a)))
+    return out
+
+
+def _hex_part(cx, cy, R, h, t, sign, tab_sign, part, prefix):
+    v = _hex_vertices(cx, cy, R)
+    nrm = _hex_normals()
+    faces = []
+    faces.append(_f(prefix + "base", "LID BASE" if part == "lid" else "HEX BASE", v, part=part, angle=sign))
+    tw = min(14.0, max(5.0, 0.3 * R))
+    h_t = max(h * 0.5, h - 0.7 * tw)
+    for k in range(6):
+        a = v[k]
+        b = v[(k + 1) % 6]
+        n = nrm[k]
+        n2 = nrm[(k + 1) % 6]
+        wall_id = prefix + "wall%d" % k
+        poly = [a, b, (b[0] + n[0] * h, b[1] + n[1] * h), (a[0] + n[0] * h, a[1] + n[1] * h)]
+        faces.append(_f(wall_id, "WALL %d" % (k + 1), poly, parent=prefix + "base", part=part,
+                        hinge=(a, b), angle=sign))
+        # glue tab in the 60 degree wedge on the right side edge of this wall
+        hinge_a = b
+        hinge_b = (b[0] + n[0] * h_t, b[1] + n[1] * h_t)
+        tab_poly = [b, (b[0] + n2[0] * tw, b[1] + n2[1] * tw),
+                    (b[0] + n2[0] * tw + n[0] * h_t, b[1] + n2[1] * tw + n[1] * h_t), hinge_b]
+        faces.append(_f(prefix + "tab%d" % k, "TAB", tab_poly, parent=wall_id, part=part,
+                        hinge=(hinge_a, hinge_b), angle=tab_sign, small=True))
+    return faces
+
+
+def _build_hexagon(L, W, H, t):
+    clr = 0.8
+    Rm = (L + t) / 2.0
+    h_b = H + t
+    Hl = round(max(8.0, min(H * 0.5, 50.0)), 1)
+    Ll = L + 2 * t + clr
+    Rm_l = (Ll + t) / 2.0
+    h_l = Hl + t
+    # base centred at origin, lid to the right after measuring
+    bfaces = _hex_part(0.0, 0.0, Rm, h_b, t, 90.0, 60.0, "base", "b_")
+    lfaces = _hex_part(0.0, 0.0, Rm_l, h_l, t, -90.0, -60.0, "lid", "l_")
+    bminx, bminy, bmaxx, bmaxy = _faces_bbox(bfaces)
+    lminx, lminy, lmaxx, lmaxy = _faces_bbox(lfaces)
+    dx = (bmaxx - bminx) + 15.0 - lminx
+    dy = bminy - lminy
+    for f in lfaces:
+        f["poly"] = [(x + dx, y + dy) for x, y in f["poly"]]
+        if f["hinge"]:
+            (ax, ay), (bx, by) = f["hinge"]
+            f["hinge"] = ((ax + dx, ay + dy), (bx + dx, by + dy))
+    for f in lfaces:
+        if f["id"] == "l_base":
+            f["print"] = True
+    parts_meta = [
+        {"id": "base", "root": "b_base", "assembled": [0.0, 0.0, 0.0]},
+        {"id": "lid", "root": "l_base", "assembled": None, "z_lift": h_b + 0.8},
+    ]
+    return {"faces": bfaces + lfaces, "holes": [], "extra_folds": [], "model_parts": parts_meta,
+            "derived": {"across_flats": L * math.sqrt(3) / 2.0}}
+
+
+_BUILDERS = {
+    "mailer-box": None,  # assigned below
+}
+
+
+def _build_mailer(L, W, H, t):
+    Lm, Wm, Hm = L + t, W + t, H + t
+    Hf = H + t / 2.0
+    Hb = Hm
+    lid_d = W + t / 2.0
+    tuck_w = max(20.0, Lm - 2 * t - 3.0)
+    tuck_d = max(8.0, min(H - 2 * t - 2.0, lid_d - 8.0))
+    ear_w = min(tuck_d, 0.35 * tuck_w)
+    outer_w = max(10.0, H)
+    roll_w = max(2.5, 2.5 * t)
+    inner_w = max(8.0, H - t)
+    inner_len = max(10.0, W - t)
+    wing = outer_w + roll_w + inner_w
+    bx0 = wing
+    bx1 = bx0 + Lm
+    y_tuck_top = 0.0
+    y_lid_top = tuck_d
+    y_lid_bot = y_lid_top + lid_d
+    by0 = y_lid_bot + Hb
+    y_base_bot = by0 + Wm
+    faces = []
+    faces.append(_f("base", "BASE", rect(bx0, by0, bx1, y_base_bot)))
+    faces.append(_f("back", "BACK WALL", rect(bx0, by0 - Hb, bx1, by0), parent="base",
+                    hinge=((bx0, by0), (bx1, by0)), angle=90.0))
+    faces.append(_f("lid", "LID", rect(bx0, y_lid_top, bx1, y_lid_bot), parent="back",
+                    hinge=((bx0, y_lid_bot), (bx1, y_lid_bot)), angle=90.0, print=True))
+    # tuck flap (slides inside the front wall) with rounded outer corners
+    tx0 = bx0 + (Lm - tuck_w) / 2.0
+    tx1 = tx0 + tuck_w
+    tr = min(9.0, tuck_w * 0.2, tuck_d * 0.45)
+    pts = rounded_rect(tx0, y_tuck_top, tx1, y_lid_top, tr, n=6)
+    faces.append(_f("tuck", "TUCK FLAP", pts, parent="lid", hinge=((tx0 + tr, y_lid_top), (tx1 - tr, y_lid_top)), angle=90.0))
+    # lid dust ears
+    lel = max(10.0, lid_d - 3 * t)
+    lew = max(8.0, H - t)
+    ch = min(8.0, lew * 0.3, lel * 0.2)
+    ya = y_lid_top + (lid_d - lel) / 2.0
+    yb = ya + lel
+    faces.append(_f("lid_ear_l", "LID EAR", [(bx0, ya), (bx0 - lew, ya + ch), (bx0 - lew, yb - ch), (bx0, yb)],
+                    parent="lid", hinge=((bx0, ya), (bx0, yb)), angle=90.0, small=True))
+    faces.append(_f("lid_ear_r", "LID EAR", [(bx1, ya), (bx1 + lew, ya + ch), (bx1 + lew, yb - ch), (bx1, yb)],
+                    parent="lid", hinge=((bx1, ya), (bx1, yb)), angle=90.0, small=True))
+    # front wall
+    faces.append(_f("front", "FRONT WALL", rect(bx0, y_base_bot, bx1, y_base_bot + Hf), parent="base",
+                    hinge=((bx0, y_base_bot), (bx1, y_base_bot)), angle=90.0))
+    ear_len = max(6.0, H - 2 * t)
+    ear_out = max(6.0, H)
+    ech = min(ear_out * 0.22, ear_len * 0.25)
+    ya = y_base_bot + (Hf - ear_len) / 2.0
+    yb = ya + ear_len
+    faces.append(_f("front_ear_l", "CORNER EAR", [(bx0, ya), (bx0 - ear_out, ya + ech), (bx0 - ear_out, yb - ech), (bx0, yb)],
+                    parent="front", hinge=((bx0, ya), (bx0, yb)), angle=90.0, small=True))
+    faces.append(_f("front_ear_r", "CORNER EAR", [(bx1, ya), (bx1 + ear_out, ya + ech), (bx1 + ear_out, yb - ech), (bx1, yb)],
+                    parent="front", hinge=((bx1, ya), (bx1, yb)), angle=90.0, small=True))
+    ya = (by0 - Hb) + (Hb - ear_len) / 2.0
+    yb = ya + ear_len
+    faces.append(_f("back_ear_l", "CORNER EAR", [(bx0, ya), (bx0 - ear_out, ya + ech), (bx0 - ear_out, yb - ech), (bx0, yb)],
+                    parent="back", hinge=((bx0, ya), (bx0, yb)), angle=90.0, small=True))
+    faces.append(_f("back_ear_r", "CORNER EAR", [(bx1, ya), (bx1 + ear_out, ya + ech), (bx1 + ear_out, yb - ech), (bx1, yb)],
+                    parent="back", hinge=((bx1, ya), (bx1, yb)), angle=90.0, small=True))
+    # left wing: outer wall + roll + inner wall with locking tabs
+    yc0 = by0 + (Wm - inner_len) / 2.0
+    lw = []
+    lw.append(_f("wl_outer", "SIDE WALL", rect(bx0 - outer_w, by0, bx0, by0 + Wm), parent="base",
+                 hinge=((bx0, by0), (bx0, by0 + Wm)), angle=90.0))
+    lw.append(_f("wl_roll", "ROLL", rect(bx0 - outer_w - roll_w, yc0, bx0 - outer_w, yc0 + inner_len), parent="wl_outer",
+                 hinge=((bx0 - outer_w, yc0), (bx0 - outer_w, yc0 + inner_len)), angle=90.0, small=True))
+    xr = bx0 - outer_w - roll_w
+    xf = xr - inner_w
+    tab_w = min(22.0, max(8.0, 0.16 * inner_len))
+    tab_l = min(5.0, 0.5 * inner_w)
+    t1 = yc0 + 0.25 * inner_len
+    t2 = yc0 + 0.75 * inner_len
+    poly = [(xf, yc0), (xr, yc0), (xr, yc0 + inner_len), (xf, yc0 + inner_len),
+            (xf, t2 + tab_w / 2.0), (xf - tab_l, t2 + tab_w / 2.0), (xf - tab_l, t2 - tab_w / 2.0), (xf, t2 - tab_w / 2.0),
+            (xf, t1 + tab_w / 2.0), (xf - tab_l, t1 + tab_w / 2.0), (xf - tab_l, t1 - tab_w / 2.0), (xf, t1 - tab_w / 2.0)]
+    lw.append(_f("wl_inner", "INNER WALL", poly, parent="wl_roll", hinge=((xr, yc0), (xr, yc0 + inner_len)), angle=90.0))
+    faces += lw
+    faces += _mirror_faces(lw, bx0 + Lm / 2.0, "wl_", "wr_")
+    # base lock slots
+    holes = []
+    sw = tab_w + 1.0
+    sd = 2.5
+    for ty in (t1, t2):
+        holes.append(rect(bx0 + 1.2, ty - sw / 2.0, bx0 + 1.2 + sd, ty + sw / 2.0))
+        holes.append(rect(bx1 - 1.2 - sd, ty - sw / 2.0, bx1 - 1.2, ty + sw / 2.0))
+    return {"faces": faces, "holes": holes, "extra_folds": []}
+
+
+_BUILDERS = {
+    "mailer-box": _build_mailer,
+    "rsc-shipping-box": _build_rsc,
+    "tuck-end-carton": lambda L, W, H, t: _build_tuck(L, W, H, t, reverse=True),
+    "straight-tuck-end": lambda L, W, H, t: _build_tuck(L, W, H, t, reverse=False),
+    "sleeve-box": _build_sleeve,
+    "two-piece-box": _build_two_piece,
+    "auto-lock-bottom": _build_auto_lock,
+    "snap-lock-bottom": _build_snap_lock,
+    "pillow-box": _build_pillow,
+    "gable-box": _build_gable,
+    "display-tray": _build_display_tray,
+    "hexagon-box": _build_hexagon,
+}
+
+
+# --------------------------------------------------------------------------- 3D fold helpers
+
+
+def rot_about_axis(p, a, b, theta):
+    """Rodrigues rotation of 3D point p about the line through a,b (a,b in the xy plane, z=0)."""
+    ux, uy = b[0] - a[0], b[1] - a[1]
+    L = math.hypot(ux, uy)
+    if L < 1e-12:
+        return p
+    ux /= L
+    uy /= L
+    rx, ry, rz = p[0] - a[0], p[1] - a[1], p[2] - a[2]
+    cx = uy * rz
+    cy = -ux * rz
+    cz = ux * ry - uy * rx
+    dot = ux * rx + uy * ry
+    c, s = math.cos(theta), math.sin(theta)
+    return (
+        a[0] + rx * c + cx * s + ux * dot * (1 - c),
+        a[1] + ry * c + cy * s + uy * dot * (1 - c),
+        a[2] + rz * c + cz * s,
+    )
+
+
+def _orient_hinge(poly_yup, a, b):
+    """Return hinge endpoints ordered so the child (poly) lies on the left of a->b."""
+    c = poly_centroid(poly_yup)
+    cross = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+    if cross < 0:
+        return (b, a)
+    return (a, b)
+
+
+def fold_transforms(model_faces, s=1.0):
+    """Compute folded 3D vertices for every face of a model3d face list (y-up coords)."""
+    by_id = {f["id"]: f for f in model_faces}
+
+    def tf(fid, pt):
+        f = by_id[fid]
+        p = (pt[0], pt[1], 0.0)
+        cur = f
+        guard = 0
+        while cur is not None and cur.get("hinge") and cur.get("parent") and guard < 64:
+            h = cur["hinge"]
+            p = rot_about_axis(p, (h["a"][0], h["a"][1], 0.0), (h["b"][0], h["b"][1], 0.0), math.radians(h["angle"]) * s)
+            cur = by_id.get(cur["parent"])
+            guard += 1
+        return p
+
+    out = {}
+    for f in model_faces:
+        out[f["id"]] = [tf(f["id"], (x, y)) for x, y in f["poly"]]
+    return out
+
+
+# --------------------------------------------------------------------------- main entry
+
+
+def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=None, bleed=3.0):
+    if structure not in STRUCTURES:
+        raise GeometryError("unknown_structure", "Unknown box structure.")
+    meta = STRUCTURES[structure]
+    units = (units or "mm").lower()
+    if units not in UNITS:
+        raise GeometryError("bad_unit", "Unit must be mm, cm or in.")
+    mode = (mode or "inner").lower()
+    if mode not in ("inner", "outer"):
+        raise GeometryError("bad_mode", "Dimension mode must be inner or outer.")
+    try:
+        L = float(L); W = float(W); H = float(H)
+        bleed = float(bleed if bleed is not None else 3.0)
+    except (TypeError, ValueError):
+        raise GeometryError("bad_number", "Dimensions must be numbers.")
+    for v in (L, W, H):
+        if not math.isfinite(v) or v <= 0:
+            raise GeometryError("bad_dimension", "Dimensions must be positive, finite numbers.")
+    if t is None:
+        t = BOARD_BY_KEY[board]["t"] if board in BOARD_BY_KEY else BOARD_BY_KEY[meta["board"]]["t"]
+        board_key = board if board in BOARD_BY_KEY else meta["board"]
+    else:
+        try:
+            t = float(t)
+        except (TypeError, ValueError):
+            raise GeometryError("bad_thickness", "Board thickness must be a number.")
+        board_key = board if board in BOARD_BY_KEY else None
+    if not math.isfinite(t) or t < 0.1 or t > 12.0:
+        raise GeometryError("bad_thickness", "Board thickness must be between 0.1 and 12 mm.")
+    if not math.isfinite(bleed) or bleed < 0 or bleed > 20:
+        raise GeometryError("bad_bleed", "Bleed must be between 0 and 20 mm.")
+
+    f = UNITS[units]
+    Lv, Wv, Hv = L * f, W * f, H * f
+    if mode == "outer":
+        Lin, Win, Hin = Lv - 2 * t, Wv - 2 * t, Hv - 2 * t
+    else:
+        Lin, Win, Hin = Lv, Wv, Hv
+    hex_derived = None
+    if structure == "hexagon-box":
+        Win = Lin * math.sqrt(3) / 2.0
+        hex_derived = {"across_flats": Win}
+    if min(Lin, Win, Hin) < 6.0:
+        raise GeometryError("too_small", "Box is too small for this board thickness (minimum inside dimension 6 mm).")
+    if max(Lin, Win, Hin) > 2500.0:
+        raise GeometryError("too_large", "Box is too large for this generator (maximum 2500 mm).")
+
+    res = _BUILDERS[structure](Lin, Win, Hin, t)
+    faces = res["faces"]
+    holes = res.get("holes", [])
+    extra_folds = res.get("extra_folds", [])
+
+    # ---- cut outline per part = boundary of union of the part's face polygons
+    parts = []
+    seen = set()
+    for fc in faces:
+        if fc["part"] not in seen:
+            seen.add(fc["part"])
+            parts.append(fc["part"])
+    cut_lines = []
+    bleed_lines = []
+    fold_lines = []
+    for part in parts:
+        pf = [fc for fc in faces if fc["part"] == part]
+        loops = union_outline([fc["poly"] for fc in pf])
+        for lp in loops:
+            cut_lines.append({"points": [[r3(x), r3(y)] for x, y in lp], "closed": True, "part": part})
+        if bleed > 0:
+            exp = []
+            for fc in pf:
+                x0, y0, x1, y1 = poly_bbox(fc["poly"])
+                exp.append(rect(x0 - bleed, y0 - bleed, x1 + bleed, y1 + bleed))
+            for lp in union_outline(exp):
+                bleed_lines.append({"points": [[r3(x), r3(y)] for x, y in lp], "closed": True, "part": part})
+    for fc in faces:
+        if fc.get("hinge"):
+            (ax, ay), (bx, by) = fc["hinge"]
+            fold_lines.append({"points": [[r3(ax), r3(ay)], [r3(bx), r3(by)]], "part": fc["part"]})
+    for ef in extra_folds:
+        fold_lines.append({"points": [[r3(x), r3(y)] for x, y in ef["points"]], "part": "main", "kind": ef.get("kind", "crease")})
+    hole_lines = [{"points": [[r3(x), r3(y)] for x, y in lp], "closed": True, "hole": True, "part": "main"} for lp in holes]
+
+    # ---- bounds & stats
+    all_pts = [pt for lp in cut_lines for pt in lp["points"]]
+    xs = [p[0] for p in all_pts]
+    ys = [p[1] for p in all_pts]
+    minx, maxx, miny, maxy = min(xs), max(xs), min(ys), max(ys)
+    flat_w = maxx - minx
+    flat_h = maxy - miny
+
+    def _line_len(points, closed):
+        tot = 0.0
+        n = len(points)
+        rng = range(n) if closed else range(n - 1)
+        for i in rng:
+            x1, y1 = points[i]
+            x2, y2 = points[(i + 1) % n]
+            tot += math.hypot(x2 - x1, y2 - y1)
+        return tot
+
+    cut_len = sum(_line_len(lp["points"], True) for lp in cut_lines) + sum(_line_len(lp["points"], True) for lp in hole_lines)
+    fold_len = sum(_line_len(lp["points"], lp.get("closed", False) and len(lp["points"]) > 2 and lp.get("kind") == "curve") for lp in fold_lines)
+    net_area = sum(abs(poly_area(fc["poly"])) for fc in faces)
+
+    margin = max(10.0, bleed + 7.0)
+    page_w = flat_w + 2 * margin
+    page_h = flat_h + 2 * margin
+
+    # ---- annotations
+    ann = []
+    title = "%s · %s · INSIDE %.1f × %.1f × %.1f mm · t=%.2f mm · %s · 1:1 mm · bleed %.1f mm" % (
+        meta["name"], meta["code"], Lin, (Win if structure != "hexagon-box" else L * 1.0), Hin, t,
+        BOARD_BY_KEY[board_key]["short"] if board_key else ("%.2f mm board" % t), bleed)
+    if structure == "hexagon-box":
+        title = "%s · %s · ACROSS CORNERS %.1f mm · H %.1f mm · t=%.2f mm · %s · 1:1 mm · bleed %.1f mm" % (
+            meta["name"], meta["code"], Lin, Hin, t,
+            BOARD_BY_KEY[board_key]["short"] if board_key else ("%.2f mm board" % t), bleed)
+    ann.append({"kind": "title", "x": r3(minx), "y": r3(miny - margin + 4.0), "text": title})
+    for fc in faces:
+        if fc.get("small"):
+            continue
+        x0, y0, x1, y1 = poly_bbox(fc["poly"])
+        w, h = x1 - x0, y1 - y0
+        if min(w, h) < 12.0:
+            continue
+        cx, cy = poly_centroid(fc["poly"])
+        size = max(2.0, min(4.2, min(w, h) * 0.12))
+        ann.append({"kind": "text", "x": r3(cx), "y": r3(cy - size * 0.15), "text": fc["label"],
+                    "sub": "%.1f × %.1f" % (w, h), "size": r3(size)})
+    ann.append({"kind": "dim", "x1": r3(minx), "y1": r3(maxy + margin * 0.55), "x2": r3(maxx), "y2": r3(maxy + margin * 0.55),
+                "text": "FLAT %.1f mm" % flat_w})
+    ann.append({"kind": "dim", "x1": r3(maxx + margin * 0.55), "y1": r3(miny), "x2": r3(maxx + margin * 0.55), "y2": r3(maxy),
+                "text": "FLAT %.1f mm" % flat_h, "vertical": True})
+
+    # ---- 3D model
+    pillow = res.get("pillow")
+    model = None
+    center = [0.0, 0.0, 0.0]
+    if pillow:
+        model = {"type": "pillow", "L": r3(Lin), "W": r3(Win), "H": r3(Hin), "P": r3(pillow["P"]), "E": r3(pillow["E"])}
+        center = [r3(Lin / 2.0 + pillow["E"]), r3(-pillow["P"]), r3(Hin / 4.0)]
+    else:
+        mfaces = []
+        for fc in faces:
+            poly_yu = [(r3(x), r3(-y)) for x, y in fc["poly"]]
+            hinge = None
+            if fc.get("hinge"):
+                a = (r3(fc["hinge"][0][0]), r3(-fc["hinge"][0][1]))
+                b = (r3(fc["hinge"][1][0]), r3(-fc["hinge"][1][1]))
+                a, b = _orient_hinge(fc["poly"] and [(x, -y) for x, y in fc["poly"]] or poly_yu, a, b)
+                hinge = {"a": [a[0], a[1]], "b": [b[0], b[1]], "angle": r3(fc["angle"])}
+            mfaces.append({
+                "id": fc["id"], "label": fc["label"], "poly": [[p[0], p[1]] for p in poly_yu],
+                "parent": fc["parent"], "hinge": hinge, "part": fc["part"], "print": bool(fc.get("print")),
+                "lift": r3(fc.get("lift", 0.0)),
+                "hinge2d": fc["hinge"],
+            })
+        # strip helper field
+        for mf in mfaces:
+            mf.pop("hinge2d", None)
+        parts_meta = res.get("model_parts") or [{"id": parts[0], "root": None, "assembled": [0.0, 0.0, 0.0]}]
+        mf_by_id = {m["id"]: m for m in mfaces}
+        offs = {}
+        root_of = {p["id"]: p.get("root") for p in parts_meta}
+        for p in parts_meta:
+            if p.get("assembled") is not None:
+                offs[p["id"]] = tuple(p["assembled"])
+        # compute assembled offsets for lid-style parts relative to base root centroid (y-up)
+        base_part = parts_meta[0]["id"]
+        base_root = root_of.get(base_part)
+        if not base_root:
+            for m in mfaces:
+                if m["part"] == base_part and m["parent"] is None:
+                    base_root = m["id"]; break
+        bx, by = poly_centroid([tuple(pt) for pt in mf_by_id[base_root]["poly"]])
+        for p in parts_meta:
+            if p.get("assembled") is None:
+                lid_root = p.get("root")
+                if not lid_root:
+                    for m in mfaces:
+                        if m["part"] == p["id"] and m["parent"] is None:
+                            lid_root = m["id"]; break
+                lx, ly = poly_centroid([tuple(pt) for pt in mf_by_id[lid_root]["poly"]])
+                offs[p["id"]] = (bx - lx, by - ly, p.get("z_lift", 0.0))
+        # folded bbox center at s=1
+        folded = fold_transforms(mfaces, 1.0)
+        fxs, fys, fzs = [], [], []
+        for m in mfaces:
+            ox, oy, oz = offs.get(m["part"], (0.0, 0.0, 0.0))
+            for (x, y, z) in folded[m["id"]]:
+                fxs.append(x + ox); fys.append(y + oy); fzs.append(z + oz)
+        center = [(min(fxs) + max(fxs)) / 2.0, (min(fys) + max(fys)) / 2.0, (min(fzs) + max(fzs)) / 2.0]
+        model = {
+            "type": "rig",
+            "faces": mfaces,
+            "parts": [{"id": pid, "offset": [r3(offs.get(pid, (0, 0, 0))[0]), r3(offs.get(pid, (0, 0, 0))[1]), r3(offs.get(pid, (0, 0, 0))[2])]} for pid in parts],
+            "center": [r3(center[0]), r3(center[1]), r3(center[2])],
+            "upAxis": "y" if structure in _TUBE_STRUCTURES else "z",
+        }
+
+    # ---- signature (stable across formats; drives export unlocks)
+    sig_src = json.dumps({
+        "v": 1, "s": structure, "L": round(Lin, 2), "W": round(Win, 2), "H": round(Hin, 2),
+        "m": mode, "t": round(t, 3), "b": round(bleed, 2),
+    }, sort_keys=True)
+    signature = hashlib.sha256(sig_src.encode("utf-8")).hexdigest()[:32]
+
+    doc = {
+        "ok": True,
+        "structure": structure,
+        "name": meta["name"],
+        "code": meta["code"],
+        "category": meta["category"],
+        "params": {
+            "L_in": r3(L), "W_in": r3(W), "H_in": r3(H), "units": units, "mode": mode,
+            "t": r3(t), "board": board_key, "bleed": r3(bleed),
+        },
+        "dims": {
+            "inner": {"L": r3(Lin), "W": r3(Win), "H": r3(Hin)},
+            "mfg": {"L": r3(Lin + t), "W": r3(Win + t), "H": r3(Hin + t)},
+            "outer": {"L": r3(Lin + 2 * t), "W": r3(Win + 2 * t), "H": r3(Hin + 2 * t)},
+            "across_flats": r3(Win) if structure == "hexagon-box" else None,
+        },
+        "sheet": {
+            "w": r3(flat_w), "h": r3(flat_h), "minx": r3(minx), "miny": r3(miny), "maxx": r3(maxx), "maxy": r3(maxy),
+            "margin": r3(margin), "page_w": r3(page_w), "page_h": r3(page_h),
+        },
+        "layers": {
+            "cut": cut_lines,
+            "holes": hole_lines,
+            "fold": fold_lines,
+            "bleed": bleed_lines,
+            "annotations": ann,
+        },
+        "face_labels": [
+            {"id": fc["id"], "label": fc["label"], "part": fc["part"],
+             "cx": r3(poly_centroid(fc["poly"])[0]), "cy": r3(poly_centroid(fc["poly"])[1])}
+            for fc in faces if not fc.get("small")
+        ],
+        "stats": {
+            "flat_w": r3(flat_w), "flat_h": r3(flat_h),
+            "cut_length": r3(cut_len), "fold_length": r3(fold_len),
+            "net_area_mm2": round(net_area, 1),
+            "net_area_m2": round(net_area / 1e6, 5), "net_area_sqin": round(net_area / 645.16, 1),
+            "blank_area_m2": round(flat_w * flat_h / 1e6, 4),
+            "face_count": len(faces), "parts": len(parts),
+        },
+        "model": model,
+        "signature": signature,
+        "board": {"key": board_key, "label": BOARD_BY_KEY[board_key]["label"] if board_key else None,
+                  "short": BOARD_BY_KEY[board_key]["short"] if board_key else None, "t": r3(t)},
+    }
+    return doc
+
+
+def build_dieline_model(layer_doc):
+    """Return a fresh geometry doc for the given layer document (used by exporters)."""
+    return layer_doc
+
+
+def fold_check(doc, s=1.0):
+    """Return per-face folded 3D vertices and the overall z range (y-up model coords)."""
+    model = doc["model"]
+    if model["type"] != "rig":
+        return None
+    folded = fold_transforms(model["faces"], s)
+    offs = {p["id"]: p["offset"] for p in model["parts"]}
+    out = {}
+    for f in model["faces"]:
+        ox, oy, oz = offs.get(f["part"], (0.0, 0.0, 0.0))
+        out[f["id"]] = [(x + ox, y + oy, z + oz) for x, y, z in folded[f["id"]]]
+    return out

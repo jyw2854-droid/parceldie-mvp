@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div class="wrap hero-grid">
+    <div class="hero-copy">
+      <p class="eyebrow">Packaging toolkit · no subscription, ever</p>
+      <h1>Your product shouldn't pay for <span class="hl">empty air</span>.</h1>
+      <p class="lede">Free DIM weight calculator finds the smallest box that protects your product and cuts your billable weight. Then see the dieline flat and fold it in 3D — and own the print-ready files for <strong>$7 once</strong>.</p>
+      <ul class="hero-points">
+        <li>Free calculator, 2D dieline &amp; 3D fold preview — <strong>no account</strong></li>
+        <li>12 parametric structures with real board-thickness allowance</li>
+        <li>1:1 SVG + vector PDF + DXF · Cut / Fold / Bleed layers · commercial use</li>
+        <li><strong>No auto-renewal. No login wall.</strong> Pay per dieline when you actually need the file.</li>
+      </ul>
+      <div class="hero-cta">
+        <a class="btn btn-ink btn-lg" href="#dim-calculator">Calculate my box — free</a>
+        <a class="btn btn-ghost btn-lg" href="#structures">Browse 12 dielines</a>
+      </div>
+      <p class="hero-proof"><span class="dot dot-cut"></span>Cut <span class="dot dot-fold"></span>Fold <span class="dot dot-bleed"></span>Bleed — the same engineering layers your die maker expects.</p>
+    </div>
+
+    <div class="hero-card" id="dim-calculator">
+      <div class="hero-card-head">
+        <div>
+          <h2>DIM weight &amp; box size optimizer</h2>
+          <p>2026 carrier divisors built in · free forever</p>
+        </div>
+        <span class="pill pill-green">No login</span>
+      </div>
+      {% include "_calculator.html" %}
+    </div>
+  </div>
+</section>
+
+<section class="trust-strip">
+  <div class="wrap trust-grid">
+    <div><strong>139 in³/lb</strong><span>UPS Daily · FedEx · DHL · USPS (2026)</span></div>
+    <div><strong>166 in³/lb</strong><span>UPS Retail (US domestic)</span></div>
+    <div><strong>5,000 cm³/kg</strong><span>Metric divisor · DHL · FBA</span></div>
+    <div><strong>$0</strong><span>Preview &amp; calculator, forever</span></div>
+    <div><strong>$7 once</strong><span>Print-ready dieline · no renewal</span></div>
+  </div>
+</section>
+
+<section class="section how">
+  <div class="wrap">
+    <p class="eyebrow">How it works</p>
+    <h2 class="section-title">From product size to print-ready dieline in three steps</h2>
+    <div class="steps-grid">
+      <div class="step">
+        <span class="step-num">01</span>
+        <h3>Right-size the box</h3>
+        <p>Type product L×W×H, weight and padding. We compare your snug box with the next stock size up — actual vs DIM vs billable weight, Amazon size tier and USPS cubic tier included.</p>
+      </div>
+      <div class="step">
+        <span class="step-num">02</span>
+        <h3>Preview the dieline &amp; fold it in 3D</h3>
+        <p>Pick one of 12 structures. Every cut, crease, flap, tuck, glue tab and board allowance is recalculated from your numbers. Drag the fold slider from flat to closed box — no signup.</p>
+      </div>
+      <div class="step">
+        <span class="step-num">03</span>
+        <h3>Own the files for $7 once</h3>
+        <p>When the fit is right, a one-time pass unlocks true-scale SVG, vector PDF and DXF with separate Cut / Fold / Bleed layers, a spec sheet and commercial use. It never renews.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section catalog-section" id="structures">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <p class="eyebrow">Dieline library</p>
+        <h2 class="section-title">12 parametric box structures</h2>
+        <p class="section-sub">Filter by what you sell. Every structure has full geometry, board allowance, 3D fold preview and SVG / PDF / DXF export.</p>
+      </div>
+      <a class="btn btn-ghost" href="/dielines">Open the full catalog →</a>
+    </div>
+    {% include "_catalog.html" %}
+  </div>
+</section>
+
+<section class="section pricing-teaser">
+  <div class="wrap">
+    <p class="eyebrow">Transparent pricing</p>
+    <h2 class="section-title">Pay once. Never a subscription.</h2>
+    <p class="section-sub">We built ParcelDie because packaging tools love to lock a $29/month subscription behind a login. Here is the whole price list.</p>
+    <div class="tier-grid">
+      <div class="tier-card">
+        <h3>Free preview</h3>
+        <p class="tier-price">$0 <small>forever</small></p>
+        <ul>
+          <li>Full DIM weight calculator</li>
+          <li>2D dieline preview with all layers</li>
+          <li>Interactive 3D fold preview</li>
+          <li>Watermarked low-res PNG preview</li>
+        </ul>
+        <a class="btn btn-ghost" href="#dim-calculator">Use free tools</a>
+      </div>
+      {% for t in tiers %}
+      <div class="tier-card{{ ' is-featured' if t.id == 'single' }}">
+        {% if t.id == 'single' %}<span class="tier-flag">Most popular</span>{% endif %}
+        <h3>{{ t.name }}</h3>
+        <p class="tier-price">{{ t.price }} <small>one-time</small></p>
+        <ul>
+          {% if t.id == 'single' %}
+          <li>1 dieline · SVG + vector PDF + DXF</li>
+          <li>Cut / Fold / Bleed layers, 1:1 mm</li>
+          <li>Dimensions &amp; spec sheet</li>
+          <li>Commercial use allowed</li>
+          {% elif t.id == 'pack5' %}
+          <li>5 dieline credits · $3.80 each</li>
+          <li>All three formats per dieline</li>
+          <li>Credits never expire</li>
+          <li>Commercial use allowed</li>
+          {% else %}
+          <li>Unlimited dielines for 30 days</li>
+          <li>All 12 structures + all formats</li>
+          <li>One payment · does NOT auto-renew</li>
+          <li>Commercial use allowed</li>
+          {% endif %}
+        </ul>
+        <a class="btn {{ 'btn-kraft' if t.id == 'single' else 'btn-ghost' }}" href="/pricing#{{ t.id }}">{{ t.price }} · one-time</a>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="teaser-more"><a href="/pricing">Compare every pass in detail →</a></p>
+  </div>
+</section>
+
+<section class="section faq">
+  <div class="wrap narrow">
+    <p class="eyebrow">Questions</p>
+    <h2 class="section-title">Straight answers</h2>
+    <details>
+      <summary>Is the free preview really free?</summary>
+      <p>Yes. The DIM calculator, the full 2D dieline view (cut, fold, bleed, dimensions), the 3D fold preview and a watermarked PNG preview need no account and no payment.</p>
+    </details>
+    <details>
+      <summary>What do I get for $7?</summary>
+      <p>A one-time Single Dieline Pass unlocks the clean 1:1 files for one box design: true-scale SVG, vector PDF (with a specification sheet page) and DXF with separate CUT, FOLD and BLEED layers, in millimetres. Commercial use is included. It does not renew.</p>
+    </details>
+    <details>
+      <summary>Is the dieline accurate enough to order a die?</summary>
+      <p>Every line is computed from your L×W×H and board caliper — panels, flaps, tucks, dust flaps, glue tabs, slots and thickness allowance. It is a production-intent drawing, but always cut a physical white dummy on the real board first: flute compression and crease take-up vary by mill and grain direction.</p>
+    </details>
+    <details>
+      <summary>What are the 2026 dimensional weight divisors?</summary>
+      <p>UPS Daily Rates, FedEx and DHL Express use 139 in³/lb (5,000 cm³/kg). UPS Retail Rates use 166 in³/lb (6,000 cm³/kg). USPS moved to 139 in³/lb on 12 July 2026 and only applies DIM weight above 1 ft³ (1,728 in³). Amazon FBA uses 139 with size-tier rules — <a href="/dim-weight-calculator">see the full table and sources</a>.</p>
+    </details>
+  </div>
+</section>
+
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {"@type": "Question", "name": "Is the free preview really free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. The DIM calculator, full 2D dieline view, 3D fold preview and a watermarked PNG preview need no account and no payment."}},
+    {"@type": "Question", "name": "What do I get for $7?", "acceptedAnswer": {"@type": "Answer", "text": "A one-time Single Dieline Pass unlocks clean 1:1 SVG, vector PDF and DXF with separate CUT, FOLD and BLEED layers in millimetres, plus a spec sheet and commercial use. It does not renew."}},
+    {"@type": "Question", "name": "What are the 2026 dimensional weight divisors?", "acceptedAnswer": {"@type": "Answer", "text": "UPS Daily Rates, FedEx and DHL Express use 139 in³/lb (5,000 cm³/kg). UPS Retail uses 166 in³/lb. USPS uses 139 in³/lb since 12 July 2026 only above 1,728 in³. Amazon FBA uses 139 with size-tier rules."}}
+  ]
+}
+</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/calculator.js') }}"></script>
+<script src="{{ url_for('static', filename='js/catalog.js') }}"></script>
+{% endblock %}

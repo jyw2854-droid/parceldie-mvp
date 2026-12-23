@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div class="wrap narrow-left">
+    <p class="eyebrow">Dieline library · 12 structures</p>
+    <h1>Box dieline templates — parametric, 3D, print-ready</h1>
+    <p class="lede">Every structure is generated from your exact L×W×H and board caliper: panels, flaps, tucks, glue tabs, slots and thickness allowance. Preview flat and folded in 3D for free; export 1:1 SVG, vector PDF and DXF for $7 once.</p>
+  </div>
+</section>
+<section class="section catalog-section">
+  <div class="wrap">
+    {% include "_catalog.html" %}
+  </div>
+</section>
+<section class="section alt">
+  <div class="wrap grid-3">
+    <div>
+      <h3>Pick by product</h3>
+      <p><strong>E-commerce &amp; shipping:</strong> mailer box for unboxing, RSC for freight, sleeve for trays and soap.</p>
+      <p><strong>Retail &amp; cosmetics:</strong> tuck-end cartons, auto-lock and 1-2-3 snap-lock for jars, candles and bottles, plus counter display trays.</p>
+      <p><strong>Gift &amp; bakery:</strong> two-piece lid &amp; base, pillow, gable carry box and hexagon gift box.</p>
+    </div>
+    <div>
+      <h3>What every structure includes</h3>
+      <ul class="tick-list">
+        <li>Real parametric geometry, not a scaled image</li>
+        <li>Board-thickness allowance (0.4 – 4.0 mm presets or custom)</li>
+        <li>Inner or outer dimension mode · mm / cm / inch</li>
+        <li>Separate Cut, Fold, Bleed and annotation layers</li>
+        <li>Live 3D fold preview (0 % flat → 100 % closed)</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Not sure which box?</h3>
+      <p>Start with the <a href="/dim-weight-calculator">DIM weight calculator</a>: it recommends the inner size, then hands your numbers straight to the right generator.</p>
+      <p>Buying one box at a time is <a href="/pricing">$7 once</a> — no subscription, no auto-renewal, commercial use included.</p>
+    </div>
+  </div>
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/catalog.js') }}"></script>
+{% endblock %}
