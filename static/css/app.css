@@ -355,17 +355,23 @@ input, select, button { min-width: 0; max-width: 100%; }
 .cam-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; padding: 8px 10px 4px; }
 .cam-presets { display: flex; gap: 5px; flex-wrap: wrap; }
 .zoom-group { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
-.cam-btn { font: inherit; font-size: .78rem; font-weight: 700; border: 1px solid var(--line-2); background: #fff; border-radius: 8px; padding: 6px 10px; cursor: pointer; color: var(--ink-2); min-height: 34px; touch-action: manipulation; }
+.cam-btn { font: inherit; font-size: .78rem; font-weight: 700; border: 1px solid var(--line-2); background: #fff; border-radius: 8px; padding: 6px 10px; cursor: pointer; color: var(--ink-2); min-height: 34px; touch-action: manipulation; display: inline-flex; align-items: center; justify-content: center; gap: 4px; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
 .cam-btn:hover { border-color: var(--kraft); background: var(--kraft-soft); }
 .cam-btn.is-active { background: var(--ink); color: #fff; border-color: var(--ink); }
+.cam-auto-ico { font-size: .92em; line-height: 1; }
+.cam-auto.is-active .cam-auto-ico { animation: pd-spin 2.2s linear infinite; }
+@media (prefers-reduced-motion: reduce) { .cam-auto.is-active .cam-auto-ico { animation: none; } }
 .cam-zoom { font-size: 1rem; line-height: 1; padding: 6px 11px; min-width: 36px; }
 .zoom-pct { font-family: var(--mono); font-size: .76rem; color: var(--ink); min-width: 44px; text-align: center; }
 #fold3d { display: block; width: 100%; height: 470px; touch-action: none; overscroll-behavior: contain; cursor: grab; -webkit-user-select: none; user-select: none; -webkit-tap-highlight-color: transparent; }
-#fold3d:active { cursor: grabbing; }
+#fold3d.is-dragging, #fold3d:active { cursor: grabbing; }
+#fold3d:focus-visible { outline: 2px solid var(--kraft); outline-offset: -2px; }
 .fold-bar { display: flex; align-items: center; gap: 14px; padding: 8px 16px 10px; flex-wrap: wrap; }
-.fold-bar input[type="range"] { flex: 1; min-width: 140px; accent-color: var(--kraft); }
+.fold-bar input[type="range"] { flex: 1; min-width: 140px; accent-color: var(--kraft); height: 28px; }
 .fold-actions { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-.fold-actions button { font: inherit; font-size: .78rem; font-weight: 650; border: 1px solid var(--line-2); background: #fff; border-radius: 8px; padding: 5px 9px; cursor: pointer; color: var(--ink-2); }
+.fold-actions button { font: inherit; font-size: .78rem; font-weight: 650; border: 1px solid var(--line-2); background: #fff; border-radius: 8px; padding: 5px 9px; cursor: pointer; color: var(--ink-2); min-height: 34px; touch-action: manipulation; -webkit-tap-highlight-color: transparent; }
+.fold-actions button:hover { border-color: var(--kraft); background: var(--kraft-soft); }
+.fold-actions button.is-active { background: var(--ink); color: #fff; border-color: var(--ink); }
 .fold-pct { font-family: var(--mono); font-size: .82rem; color: var(--ink); min-width: 42px; text-align: right; }
 .canvas-hint { position: absolute; right: 14px; top: 54px; font-size: .72rem; color: var(--muted); margin: 0; pointer-events: none; background: rgba(255, 253, 248, .72); padding: 2px 6px; border-radius: 6px; }
 @media (max-width: 900px) { .canvas-hint { display: none; } }
@@ -473,10 +479,20 @@ dialog.pay-dialog::backdrop { background: rgba(17, 28, 35, .55); backdrop-filter
   .stage-legend { display: none; }
   .stage-tab { padding: 9px 12px; font-size: .84rem; }
   .svg-wrap { height: 350px; padding: 4px; }
-  #fold3d { height: 320px; }
-  .cam-bar { padding: 8px 8px 2px; }
-  .cam-presets { gap: 4px; }
-  .cam-btn { padding: 6px 8px; font-size: .74rem; min-height: 36px; }
+  /* Phone 3D viewer: canvas on top, thumb controls underneath — all of it fits one 390×844 screen. */
+  .view-3d { display: flex; flex-direction: column; }
+  #fold3d { order: 1; height: 312px; height: clamp(250px, calc(100vh - 532px), 360px); height: clamp(250px, calc(100dvh - 532px), 360px); }
+  .fold-bar { order: 2; flex-direction: column; align-items: stretch; gap: 4px; padding: 4px 10px 8px; flex-wrap: nowrap; }
+  .fold-bar input[type="range"] { width: 100%; min-width: 0; height: 30px; margin: 0; }
+  .fold-actions { width: 100%; flex-wrap: nowrap; gap: 5px; }
+  .fold-actions button { flex: 1 1 0; min-height: 44px; padding: 0 4px; font-size: .76rem; white-space: nowrap; }
+  .fold-actions .fold-pct { flex: 0 0 auto; min-width: 34px; font-size: .74rem; }
+  .cam-bar { order: 3; padding: 6px 8px 8px; flex-wrap: wrap; gap: 6px; }
+  .cam-presets { width: 100%; gap: 4px; flex-wrap: nowrap; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+  .cam-presets::-webkit-scrollbar { display: none; }
+  .cam-presets .cam-btn { flex: 1 1 auto; min-height: 44px; min-width: 42px; padding: 0 6px; font-size: .76rem; }
+  .cam-zoom { min-height: 40px; min-width: 44px; padding: 0 11px; }
+  .zoom-pct { min-width: 40px; }
   .canvas-hint { display: none; }
   .related-grid { grid-template-columns: 1fr; }
   .stats-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }

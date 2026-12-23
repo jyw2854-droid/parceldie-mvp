@@ -218,6 +218,7 @@
       <div id="view3d" class="view view-3d" hidden>
         <div class="cam-bar" role="group" aria-label="3D camera views">
           <div class="cam-presets">
+            <button type="button" class="cam-btn cam-auto" id="autoSpinBtn" aria-pressed="false" title="Slowly rotate the box 360° — tap again or touch the box to stop"><span class="cam-auto-ico" aria-hidden="true">⟳</span> Auto</button>
             <button type="button" class="cam-btn" data-cam="iso">Iso</button>
             <button type="button" class="cam-btn" data-cam="front">Front</button>
             <button type="button" class="cam-btn" data-cam="back">Back</button>
@@ -231,17 +232,17 @@
             <button type="button" class="cam-btn cam-zoom" id="zoomIn" aria-label="Zoom in">+</button>
           </div>
         </div>
-        <canvas id="fold3d" aria-label="3D fold preview"></canvas>
+        <canvas id="fold3d" tabindex="0" aria-label="3D fold preview — drag to orbit, pinch or plus/minus to zoom"></canvas>
         <div class="fold-bar">
           <input id="foldSlider" type="range" min="0" max="100" value="100" aria-label="Fold amount: 0 percent flat, 100 percent closed box">
           <div class="fold-actions">
             <button type="button" data-fold="0">Flat 0%</button>
             <button type="button" data-fold="50">Half 50%</button>
-            <button type="button" data-fold="100">Closed 100%</button>
+            <button type="button" data-fold="100" class="is-active">Closed 100%</button>
             <span class="fold-pct" id="foldPct">100%</span>
           </div>
         </div>
-        <p class="canvas-hint">1 finger drag = orbit · 2-finger pinch or − / + = zoom</p>
+        <p class="canvas-hint">Drag to spin · pinch or − / + to zoom · ⟳ Auto rotates 360°</p>
       </div>
       <div id="genError" class="gen-error" role="alert" hidden></div>
       <noscript><p class="gen-error">The live 2D dieline and 3D fold preview need JavaScript. Turn it on and reload — the DIM weight calculator works without it.</p></noscript>

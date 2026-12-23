@@ -22,6 +22,13 @@
   };
 
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
+  function nowMs() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
+
+  var PITCH_MIN = 0.06, PITCH_MAX = 1.52;
+  var MAX_YAW_V = 3.2;      // rad/s — cap on flick velocity (~55° max glide)
+  var MAX_PITCH_V = 1.6;    // rad/s
+  var INERTIA_TAU = 0.30;   // s — exponential glide decay
+  var AUTOSPIN_SPEED = 0.62; // rad/s (~10 s per full turn)
 
   function rotHinge(p, a, b, th) {
     var ux = b[0] - a[0], uy = b[1] - a[1];
@@ -77,7 +84,17 @@
     this.radius = 100;
     this.center = [0, 0, 0];
     this._anim = null;
+    this._drawRaf = 0;
+    this._dirty = false;
+    this._motionRaf = 0;
+    this._lastTick = 0;
+    this._inertia = null;
+    this._foldAnim = 0;
+    this.autoSpin = false;
+    this.autoSpinSpeed = AUTOSPIN_SPEED;
     this.onZoom = null;
+    this.onAutoSpinChange = null;
+    this.onOrbit = null;
     this._bind();
   }
 
@@ -87,11 +104,32 @@
     }
   };
 
+  // Coalesce high-frequency input (drag, inertia, auto-spin) into one draw per animation frame.
+  FoldView.prototype._requestDraw = function () {
+    var self = this;
+    this._dirty = true;
+    if (this._drawRaf) return;
+    this._drawRaf = requestAnimationFrame(function () {
+      self._drawRaf = 0;
+      if (self._dirty) { self._dirty = false; self.draw(); }
+    });
+  };
+
+  // Drag sensitivity scales with canvas size so the same thumb swipe feels the same on every phone.
+  FoldView.prototype._orbitSensitivity = function () {
+    var w = this._w || this.canvas.clientWidth || 356;
+    var h = this._h || this.canvas.clientHeight || 320;
+    var yawPerPx = (Math.PI * 1.6) / clamp(w, 300, 720);        // ~60% width swipe = 180°
+    var pitchPerPx = (PITCH_MAX - PITCH_MIN) / Math.max(180, h * 0.78);
+    return { yaw: yawPerPx, pitch: pitchPerPx };
+  };
+
   FoldView.prototype._bind = function () {
     var self = this;
     var pointers = {};
     var pointerCount = 0;
     var lastPinch = 0;
+    var drag = { id: null, t: 0, moved: false, vyaw: 0, vpitch: 0, x: 0, y: 0 };
 
     function pinchDist() {
       var ids = Object.keys(pointers);
@@ -100,31 +138,67 @@
       return Math.sqrt((a.x - b.x) * (a.x - b.x) + (a.y - b.y) * (a.y - b.y));
     }
 
-    this.canvas.addEventListener('pointerdown', function (e) {
+    function stopForTouch() {
       self._stopAnim();
+      self._inertia = null;
+      if (self.autoSpin) self.setAutoSpin(false);
+    }
+
+    this.canvas.addEventListener('pointerdown', function (e) {
+      stopForTouch();
+      if (e.pointerType === 'mouse' && e.button != null && e.button !== 0) return;
       pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
       pointerCount = Object.keys(pointers).length;
       try { self.canvas.setPointerCapture(e.pointerId); } catch (err) { /* ignore */ }
-      if (pointerCount === 2) lastPinch = pinchDist();
+      if (pointerCount === 1) {
+        drag.id = e.pointerId;
+        drag.x = e.clientX; drag.y = e.clientY;
+        drag.t = nowMs(); drag.moved = false;
+        drag.vyaw = 0; drag.vpitch = 0;
+        self.canvas.classList.add('is-dragging');
+      } else if (pointerCount === 2) {
+        drag.id = null;           // second finger switches to pinch zoom
+        drag.moved = false;
+        lastPinch = pinchDist();
+      }
     });
 
     this.canvas.addEventListener('pointermove', function (e) {
       var prev = pointers[e.pointerId];
       if (!prev) return;
+      var dx = e.clientX - prev.x, dy = e.clientY - prev.y;
       pointers[e.pointerId] = { x: e.clientX, y: e.clientY };
       pointerCount = Object.keys(pointers).length;
-      if (pointerCount === 1) {
-        // single finger / mouse: orbit
-        self.yaw += (e.clientX - prev.x) * 0.008;
-        self.pitch = clamp(self.pitch - (e.clientY - prev.y) * 0.008, 0.06, 1.52);
-        self.draw();
+      if (pointerCount === 1 && drag.id === e.pointerId) {
+        // Single finger / mouse: the box follows the finger (natural "grab" direction).
+        var s = self._orbitSensitivity();
+        var dYaw = -dx * s.yaw;
+        var dPitch = dy * s.pitch;
+        self.yaw += dYaw;
+        var np = self.pitch + dPitch;
+        if (np < PITCH_MIN || np > PITCH_MAX) {
+          np = clamp(np, PITCH_MIN, PITCH_MAX);
+          dPitch = 0;               // hit the horizon / top limit: no vertical fling
+        }
+        self.pitch = np;
+        // Remember a smoothed flick velocity for the release glide.
+        var now = nowMs();
+        var dt = clamp(now - drag.t, 8, 80) / 1000;
+        drag.vyaw = drag.vyaw * 0.55 + (dYaw / dt) * 0.45;
+        drag.vpitch = drag.vpitch * 0.55 + (dPitch / dt) * 0.45;
+        drag.t = now;
+        if (Math.abs(dx) + Math.abs(dy) > 0.4) drag.moved = true;
+        self._requestDraw();
+        if (drag.moved && typeof self.onOrbit === 'function') {
+          try { self.onOrbit(); } catch (err) { /* ignore */ }
+        }
       } else if (pointerCount >= 2) {
-        // two fingers: pinch zoom
+        // Two fingers: pinch zoom
         var d = pinchDist();
         if (lastPinch > 0 && d > 0) {
           self.zoom = clamp(self.zoom * (d / lastPinch), 0.4, 3.5);
           self._emitZoom();
-          self.draw();
+          self._requestDraw();
         }
         lastPinch = d;
       }
@@ -136,22 +210,130 @@
         pointerCount = Object.keys(pointers).length;
         if (pointerCount < 2) lastPinch = 0;
       }
+      if (drag.id === e.pointerId) {
+        var moved = drag.moved;
+        var vy = drag.vyaw, vp = drag.vpitch;
+        var fresh = (nowMs() - drag.t) < 90;   // finger was still moving when lifted
+        drag.id = null;
+        self.canvas.classList.remove('is-dragging');
+        if (e.type === 'pointerup' && moved && fresh && !self.autoSpin) {
+          vy = clamp(vy, -MAX_YAW_V, MAX_YAW_V);
+          vp = clamp(vp, -MAX_PITCH_V, MAX_PITCH_V);
+          if (Math.abs(vy) > 0.25 || Math.abs(vp) > 0.25) {
+            self._inertia = { vyaw: vy, vpitch: vp };
+            self._startMotion();
+          }
+        }
+      }
     }
     this.canvas.addEventListener('pointerup', endPointer);
     this.canvas.addEventListener('pointercancel', endPointer);
 
     // Belt & braces for iOS Safari: never let a drag on the 3D canvas scroll the page.
-    this.canvas.addEventListener('touchstart', function (e) { self._stopAnim(); }, { passive: true });
+    this.canvas.addEventListener('touchstart', function (e) { stopForTouch(); }, { passive: true });
     this.canvas.addEventListener('touchmove', function (e) {
       if (e.cancelable) e.preventDefault();
     }, { passive: false });
 
     this.canvas.addEventListener('wheel', function (e) {
       e.preventDefault();
+      self._stopAnim();
       self.zoom = clamp(self.zoom * (e.deltaY < 0 ? 1.1 : 0.9), 0.4, 3.5);
       self._emitZoom();
-      self.draw();
+      self._requestDraw();
     }, { passive: false });
+
+    // Keyboard orbit for accessibility (arrows = orbit, +/- = zoom, space = auto-spin).
+    this.canvas.addEventListener('keydown', function (e) {
+      var k = e.key;
+      if (k === 'ArrowLeft' || k === 'ArrowRight') {
+        stopForTouch();
+        self.yaw += (k === 'ArrowLeft' ? 1 : -1) * 0.2 * (e.shiftKey ? 3 : 1);
+        self._requestDraw(); e.preventDefault();
+      } else if (k === 'ArrowUp' || k === 'ArrowDown') {
+        stopForTouch();
+        self.pitch = clamp(self.pitch + (k === 'ArrowUp' ? 1 : -1) * 0.12 * (e.shiftKey ? 2 : 1), PITCH_MIN, PITCH_MAX);
+        self._requestDraw(); e.preventDefault();
+      } else if (k === '+' || k === '=' || k === '-' || k === '_') {
+        self.zoomBy(k === '+' || k === '=' ? 1.15 : 1 / 1.15);
+        e.preventDefault();
+      } else if (k === ' ' || k === 'Spacebar') {
+        self.toggleAutoSpin(); e.preventDefault();
+      }
+    });
+  };
+
+  // One continuous rAF loop for inertia glide + auto-spin; draws once per frame.
+  FoldView.prototype._startMotion = function () {
+    if (this._motionRaf) return;
+    var self = this;
+    this._lastTick = 0;
+    function tick(now) {
+      self._motionRaf = 0;
+      var dt = self._lastTick ? Math.min(0.05, Math.max(0.001, (now - self._lastTick) / 1000)) : 1 / 60;
+      self._lastTick = now;
+      if (self._inertia) {
+        var ix = self._inertia;
+        self.yaw += ix.vyaw * dt;
+        if (ix.vpitch) {
+          var np = self.pitch + ix.vpitch * dt;
+          if (np <= PITCH_MIN || np >= PITCH_MAX) { np = clamp(np, PITCH_MIN, PITCH_MAX); ix.vpitch = 0; }
+          self.pitch = np;
+        }
+        var decay = Math.exp(-dt / INERTIA_TAU);
+        ix.vyaw *= decay; ix.vpitch *= decay;
+        if (Math.abs(ix.vyaw) < 0.025 && Math.abs(ix.vpitch) < 0.025) self._inertia = null;
+      }
+      if (self.autoSpin) self.yaw += self.autoSpinSpeed * dt;
+      if (self._inertia || self.autoSpin) {
+        self.draw();
+        self._motionRaf = requestAnimationFrame(tick);
+      } else {
+        self._lastTick = 0;
+      }
+    }
+    this._motionRaf = requestAnimationFrame(tick);
+  };
+
+  FoldView.prototype._stopMotion = function () {
+    this._inertia = null;
+    this._lastTick = 0;
+    if (this._motionRaf) { cancelAnimationFrame(this._motionRaf); this._motionRaf = 0; }
+  };
+
+  FoldView.prototype.setAutoSpin = function (on) {
+    on = !!on;
+    if (this.autoSpin === on) return;
+    this.autoSpin = on;
+    if (on) {
+      this._stopAnim();
+      this._inertia = null;
+      this._lastTick = 0;
+      this._startMotion();
+    } else {
+      this._stopMotion();
+    }
+    if (typeof this.onAutoSpinChange === 'function') {
+      try { this.onAutoSpinChange(on); } catch (e) { /* ignore */ }
+    }
+  };
+  FoldView.prototype.toggleAutoSpin = function () { this.setAutoSpin(!this.autoSpin); };
+
+  // Smoothly animate the fold amount (used by the Flat / Half / Closed buttons).
+  FoldView.prototype.animateFold = function (v, dur) {
+    var target = clamp(v, 0, 1);
+    if (this._foldAnim) { cancelAnimationFrame(this._foldAnim); this._foldAnim = 0; }
+    if (Math.abs(target - this.fold) < 1e-4) { this.fold = target; this.draw(); return; }
+    var self = this, f0 = this.fold, t0 = nowMs(), d = dur || 200;
+    function step(now) {
+      var k = Math.min(1, Math.max(0, (now - t0) / d));
+      var e = 1 - Math.pow(1 - k, 3);
+      self.fold = f0 + (target - f0) * e;
+      self.draw();
+      if (k < 1) { self._foldAnim = requestAnimationFrame(step); }
+      else { self._foldAnim = 0; self.fold = target; self.draw(); }
+    }
+    this._foldAnim = requestAnimationFrame(step);
   };
 
   FoldView.prototype.setModel = function (model) {
@@ -238,7 +420,10 @@
     this.draw();
   };
 
-  FoldView.prototype.setFold = function (v) { this.fold = Math.max(0, Math.min(1, v)); this.draw(); };
+  FoldView.prototype.setFold = function (v) {
+    if (this._foldAnim) { cancelAnimationFrame(this._foldAnim); this._foldAnim = 0; }
+    this.fold = Math.max(0, Math.min(1, v)); this.draw();
+  };
   FoldView.prototype.setMaterial = function (m) { this.material = m; this.draw(); };
   FoldView.prototype.setAccent = function (hex) { this.accent = hex; this.draw(); };
   FoldView.prototype.setLabel = function (img) { this.labelImg = img; this.draw(); };
@@ -262,6 +447,8 @@
   FoldView.prototype.setPreset = function (name, animate) {
     var p = CAM_PRESETS[name] || CAM_PRESETS.iso;
     var tz = p.zoom != null ? p.zoom : this.zoom;
+    this._stopMotion();
+    if (this.autoSpin) this.setAutoSpin(false);
     if (animate === false) {
       this._stopAnim();
       this.yaw = p.yaw; this.pitch = p.pitch; this.zoom = tz;
@@ -273,6 +460,8 @@
 
   FoldView.prototype.setCamera = function (yaw, pitch, zoom, dur) {
     this._stopAnim();
+    this._stopMotion();
+    if (this.autoSpin) this.setAutoSpin(false);
     var self = this;
     var y0 = this.yaw, p0 = this.pitch, z0 = this.zoom;
     // take the shortest way around for yaw
@@ -484,6 +673,7 @@
   };
 
   FoldView.prototype.draw = function () {
+    this._dirty = false;
     var ctx = this.ctx, w = this._w || 800, h = this._h || 440;
     ctx.clearRect(0, 0, w, h);
     if (!this.model) return;

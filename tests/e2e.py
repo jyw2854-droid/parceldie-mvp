@@ -22,6 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKSPACE = os.path.dirname(os.path.dirname(ROOT))
 VERIFY_DIR = os.path.join(WORKSPACE, "downloads", "dieline-mvp-verify")
 SAMPLES_DIR = os.path.join(WORKSPACE, "downloads", "dieline-mvp-samples")
+UX_DIR = os.path.join(WORKSPACE, "downloads", "parceldie-3d-ux-2026-12-23")
 
 _TMP = tempfile.mkdtemp(prefix="parceldie-e2e-")
 os.environ["PARCELDIE_DB"] = os.path.join(_TMP, "e2e.db")
@@ -830,6 +831,174 @@ def run():
         check(not mrec.failed_requests, "v2 mobile: zero failed requests")
         mrec.console_errors.clear()
         mctx2.close()
+
+        # ------------------------------------------------------------------ 14. v3 3D UX: one-thumb mobile orbiting, inertia, auto-spin
+        os.makedirs(UX_DIR, exist_ok=True)
+        uctx = browser.new_context(viewport={"width": 390, "height": 844}, device_scale_factor=2, is_mobile=True, has_touch=True)
+        upage = uctx.new_page()
+        urec = Recorder(upage)
+        upage.goto(BASE + "/dieline/mailer-box", wait_until="networkidle")
+        wait_dieline(upage)
+        upage.click('.stage-tab[data-view="3d"]')
+        upage.wait_for_timeout(400)
+        no_horizontal_overflow(upage, "3D UX mobile 390")
+        lay = upage.evaluate("""() => {
+            const r = s => { const b = document.querySelector(s).getBoundingClientRect(); return {top: b.top, bottom: b.bottom, h: b.height, w: b.width}; };
+            const cams = [...document.querySelectorAll('.cam-presets .cam-btn')].map(e => { const b = e.getBoundingClientRect(); return {h: b.height, w: b.width, top: Math.round(b.top)}; });
+            const folds = [...document.querySelectorAll('.fold-actions button')].map(e => e.getBoundingClientRect().height);
+            const zooms = [...document.querySelectorAll('.zoom-group .cam-btn')].map(e => e.getBoundingClientRect().height);
+            return { vh: window.innerHeight, view: r('#view3d'), canvas: r('#fold3d'), cam: r('.cam-bar'), fold: r('.fold-bar'), cams, folds, zooms };
+        }""")
+        check(lay["view"]["bottom"] <= lay["vh"] + 1, "3D UX mobile: header + tabs + 3D + controls all fit one 390×844 screen (bottom %.0f <= %d)" % (lay["view"]["bottom"], lay["vh"]))
+        check(lay["canvas"]["h"] >= 280, "3D UX mobile: canvas stays generously tall (%.0fpx)" % lay["canvas"]["h"])
+        check(len({c["top"] for c in lay["cams"]}) == 1, "3D UX mobile: all 7 camera buttons sit on one row: %s" % [c["top"] for c in lay["cams"]])
+        check(all(c["h"] >= 44 for c in lay["cams"]), "3D UX mobile: camera buttons are 44px+ tall (%s)" % [round(c["h"]) for c in lay["cams"]])
+        check(all(c["w"] >= 41 for c in lay["cams"]), "3D UX mobile: camera buttons are 42px+ wide (%s)" % [round(c["w"]) for c in lay["cams"]])
+        check(all(h >= 44 for h in lay["folds"]), "3D UX mobile: fold buttons are 44px+ tall (%s)" % [round(h) for h in lay["folds"]])
+        check(all(h >= 40 for h in lay["zooms"]), "3D UX mobile: zoom buttons are 40px+ tall (%s)" % [round(h) for h in lay["zooms"]])
+        check(lay["cam"]["top"] >= lay["fold"]["top"] >= lay["canvas"]["bottom"] - 1, "3D UX mobile: fold + camera controls sit below the canvas, under the thumb")
+        upage.screenshot(path=os.path.join(UX_DIR, "mobile-390-3d-controls.png"))
+
+        # natural drag: box follows the finger, and a ~220px swipe turns ~180°
+        upage.click('.cam-btn[data-cam="reset"]')
+        upage.wait_for_timeout(420)
+        y0 = upage.evaluate("() => ({yaw: PDFoldView.yaw, pitch: PDFoldView.pitch})")
+        upage.evaluate("""() => {
+            const c = document.getElementById('fold3d'); const r = c.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+            const fire = (t, id, x, y) => c.dispatchEvent(new PointerEvent(t, {pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: 'touch', isPrimary: true}));
+            fire('pointerdown', 51, cx, cy);
+            fire('pointermove', 51, cx + 220, cy);
+        }""")
+        y_move = upage.evaluate("() => ({yaw: PDFoldView.yaw, pitch: PDFoldView.pitch})")
+        d_yaw = y_move["yaw"] - y0["yaw"]
+        check(d_yaw < 0, "3D UX mobile: swiping right turns the box right (follows the finger; yaw %.2f -> %.2f)" % (y0["yaw"], y_move["yaw"]))
+        check(2.3 < abs(d_yaw) < 3.8, "3D UX mobile: one ~220px thumb swipe turns ~180° (%.0f°)" % math.degrees(abs(d_yaw)))
+        upage.evaluate("""() => {
+            const c = document.getElementById('fold3d'); const r = c.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+            c.dispatchEvent(new PointerEvent('pointerup', {pointerId: 51, clientX: cx + 220, clientY: cy, bubbles: true, pointerType: 'touch', isPrimary: true}));
+        }""")
+        y_up = upage.evaluate("() => PDFoldView.yaw")
+        upage.wait_for_timeout(350)
+        y_glide = upage.evaluate("() => PDFoldView.yaw")
+        check((y_glide - y_up) < -0.05, "3D UX mobile: releasing a flick lets it glide on with inertia (%.2f -> %.2f)" % (y_up, y_glide))
+        check(abs(y_glide - y_up) < 1.2, "3D UX mobile: inertia is a gentle coast, not a wild spin (%.2f rad in 350ms)" % abs(y_glide - y_up))
+        upage.wait_for_timeout(1700)
+        check(upage.evaluate("() => PDFoldView._inertia === null"), "3D UX mobile: inertia settles to a full stop within 2s")
+
+        # vertical drag: dragging down tilts toward the top (follows the finger), never flips
+        upage.click('.cam-btn[data-cam="reset"]')
+        upage.wait_for_timeout(420)
+        p0 = upage.evaluate("() => PDFoldView.pitch")
+        upage.evaluate("""() => {
+            const c = document.getElementById('fold3d'); const r = c.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+            const fire = (t, id, x, y) => c.dispatchEvent(new PointerEvent(t, {pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: 'touch', isPrimary: true}));
+            fire('pointerdown', 52, cx, cy); fire('pointermove', 52, cx, cy + 60); fire('pointerup', 52, cx, cy + 60);
+        }""")
+        upage.wait_for_timeout(80)
+        p1 = upage.evaluate("() => PDFoldView.pitch")
+        check(p1 > p0 + 0.2, "3D UX mobile: dragging down tilts toward the top (pitch %.2f -> %.2f)" % (p0, p1))
+        # pitch is clamped so the box can never flip upside down
+        upage.evaluate("""() => {
+            const c = document.getElementById('fold3d'); const r = c.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+            const fire = (t, id, x, y) => c.dispatchEvent(new PointerEvent(t, {pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: 'touch', isPrimary: true}));
+            fire('pointerdown', 53, cx, cy); fire('pointermove', 53, cx, cy + 600); fire('pointermove', 53, cx, cy + 1200); fire('pointerup', 53, cx, cy + 1200);
+        }""")
+        p2 = upage.evaluate("() => PDFoldView.pitch")
+        check(p2 <= 1.521, "3D UX mobile: pitch clamps at the top limit (no upside-down flip, pitch %.2f)" % p2)
+
+        # many pointermoves inside one frame are coalesced into a single canvas draw
+        upage.click('.cam-btn[data-cam="reset"]')
+        upage.wait_for_timeout(420)
+        draws = upage.evaluate("""async () => {
+            const v = PDFoldView; let n = 0; const orig = v.draw.bind(v);
+            v.draw = function () { n++; return orig(); };
+            const c = document.getElementById('fold3d'); const r = c.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+            const fire = (t, id, x, y) => c.dispatchEvent(new PointerEvent(t, {pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: 'touch', isPrimary: true}));
+            fire('pointerdown', 61, cx, cy);
+            for (let i = 1; i <= 20; i++) fire('pointermove', 61, cx + i * 3, cy);
+            await new Promise(res => requestAnimationFrame(() => requestAnimationFrame(res)));
+            const out = n;
+            delete v.draw;
+            fire('pointerup', 61, cx + 60, cy);
+            return out;
+        }""")
+        check(1 <= draws <= 2, "3D UX mobile: 20 pointermoves in one frame coalesce into %d canvas draw(s)" % draws)
+
+        # auto-spin: one tap rotates 360°, touching the box stops it, button state follows
+        upage.click('.cam-btn[data-cam="reset"]')
+        upage.wait_for_timeout(500)
+        check(upage.evaluate("() => PDFoldView._inertia === null"), "3D UX mobile: reset stops any leftover glide")
+        upage.click("#autoSpinBtn")
+        upage.wait_for_timeout(120)
+        ast = upage.evaluate("() => ({on: PDFoldView.autoSpin, pressed: document.getElementById('autoSpinBtn').getAttribute('aria-pressed'), cls: document.getElementById('autoSpinBtn').classList.contains('is-active')})")
+        check(ast["on"] and ast["pressed"] == "true" and ast["cls"], "3D UX mobile: Auto button starts auto-spin and shows pressed state: %s" % ast)
+        yaw_a = upage.evaluate("() => PDFoldView.yaw")
+        upage.wait_for_timeout(1000)
+        yaw_b = upage.evaluate("() => PDFoldView.yaw")
+        check(0.35 < abs(yaw_b - yaw_a) < 1.0, "3D UX mobile: auto-spin turns slowly (~0.6 rad in 1s, got %.2f)" % abs(yaw_b - yaw_a))
+        upage.screenshot(path=os.path.join(UX_DIR, "mobile-390-3d-autospin.png"))
+        # a touch on the canvas stops auto-spin
+        upage.evaluate("""() => {
+            const c = document.getElementById('fold3d'); const r = c.getBoundingClientRect(); const cx = r.left + r.width / 2, cy = r.top + r.height / 2;
+            const fire = (t, id, x, y) => c.dispatchEvent(new PointerEvent(t, {pointerId: id, clientX: x, clientY: y, bubbles: true, pointerType: 'touch', isPrimary: true}));
+            fire('pointerdown', 71, cx, cy); fire('pointerup', 71, cx, cy);
+        }""")
+        upage.wait_for_timeout(120)
+        st_stop = upage.evaluate("() => ({on: PDFoldView.autoSpin, pressed: document.getElementById('autoSpinBtn').getAttribute('aria-pressed')})")
+        y_s1 = upage.evaluate("() => PDFoldView.yaw")
+        upage.wait_for_timeout(300)
+        y_s2 = upage.evaluate("() => PDFoldView.yaw")
+        check((not st_stop["on"]) and st_stop["pressed"] == "false" and abs(y_s2 - y_s1) < 0.01, "3D UX mobile: touching the box stops auto-spin and resets the button: %s" % st_stop)
+        # a camera preset also stops auto-spin; switching tab stops it too
+        upage.click("#autoSpinBtn")
+        upage.wait_for_timeout(200)
+        upage.click('.cam-btn[data-cam="front"]')
+        upage.wait_for_timeout(420)
+        front_off = ((upage.evaluate("() => PDFoldView.yaw") + math.pi / 2 + math.pi) % (2 * math.pi)) - math.pi
+        check((not upage.evaluate("() => PDFoldView.autoSpin")) and abs(front_off) < 0.05, "3D UX mobile: Front preset stops auto-spin and lands on the front view (off by %.3f rad)" % front_off)
+        upage.screenshot(path=os.path.join(UX_DIR, "mobile-390-3d-front.png"))
+        upage.click("#autoSpinBtn")
+        upage.wait_for_timeout(200)
+        upage.click('.stage-tab[data-view="2d"]')
+        upage.wait_for_timeout(150)
+        check(not upage.evaluate("() => PDFoldView.autoSpin"), "3D UX mobile: switching to the 2D tab stops auto-spin")
+        upage.click('.stage-tab[data-view="3d"]')
+        upage.wait_for_timeout(250)
+        upage.click('.fold-actions button[data-fold="50"]')
+        upage.wait_for_timeout(320)
+        check(abs(upage.evaluate("() => PDFoldView.fold") - 0.5) < 0.02 and "is-active" in upage.get_attribute('.fold-actions button[data-fold="50"]', "class"), "3D UX mobile: Half 50% animates to 50% and highlights the active button")
+        upage.screenshot(path=os.path.join(UX_DIR, "mobile-390-3d-half.png"))
+        check(not urec.unexpected_console(), "3D UX mobile: zero console errors %s" % urec.unexpected_console()[:2])
+        check(not urec.page_errors, "3D UX mobile: zero page errors %s" % urec.page_errors[:2])
+        check(not urec.failed_requests, "3D UX mobile: zero failed requests")
+        uctx.close()
+
+        # desktop: auto button + keyboard orbit + tidy one-row camera bar
+        rec.console_errors.clear(); rec.page_errors.clear(); rec.failed_requests.clear(); rec.bad_responses.clear()
+        page.goto(BASE + "/dieline/mailer-box", wait_until="networkidle")
+        wait_dieline(page)
+        page.click('.stage-tab[data-view="3d"]')
+        page.wait_for_timeout(350)
+        check(page.is_visible("#autoSpinBtn"), "3D UX desktop: Auto-spin button visible")
+        dlay = page.evaluate("() => { const b = document.querySelector('.cam-bar').getBoundingClientRect(); const rows = new Set([...document.querySelectorAll('.cam-btn')].map(e => Math.round(e.getBoundingClientRect().top))); return {h: b.height, rows: rows.size}; }")
+        check(dlay["rows"] == 1, "3D UX desktop: camera presets + zoom share one compact row (%s)" % dlay)
+        page.focus("#fold3d")
+        ky0 = page.evaluate("() => PDFoldView.yaw")
+        page.keyboard.press("ArrowRight")
+        page.wait_for_timeout(120)
+        ky1 = page.evaluate("() => PDFoldView.yaw")
+        check(ky1 < ky0 - 0.1, "3D UX desktop: ArrowRight orbits via keyboard (%.2f -> %.2f)" % (ky0, ky1))
+        page.keyboard.press("Space")
+        page.wait_for_timeout(120)
+        check(page.evaluate("() => PDFoldView.autoSpin"), "3D UX desktop: Space toggles auto-spin")
+        page.wait_for_timeout(500)
+        page.screenshot(path=os.path.join(UX_DIR, "desktop-1280-3d-autospin.png"))
+        page.click('.cam-btn[data-cam="reset"]')
+        page.wait_for_timeout(420)
+        check(not page.evaluate("() => PDFoldView.autoSpin"), "3D UX desktop: Reset stops auto-spin")
+        check(not rec.unexpected_console(), "3D UX desktop: zero console errors %s" % rec.unexpected_console()[:2])
+        check(not rec.page_errors, "3D UX desktop: zero page errors %s" % rec.page_errors[:2])
+        check(not rec.unexpected_http(), "3D UX desktop: zero unexpected HTTP errors %s" % rec.unexpected_http()[:2])
 
         # ------------------------------------------------------------------ 9. save a watermarked preview + spec for the sample pack
         import requests  # noqa: E402

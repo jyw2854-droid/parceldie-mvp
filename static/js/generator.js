@@ -49,7 +49,8 @@
     artOffX: $('artOffX'), artOffY: $('artOffY'),
     artFit: $('artFit'), artFlip: $('artFlip'), artClear: $('artClear'),
     layerPerfToggle: $('layerPerfToggle'), legendPerf: $('legendPerf'),
-    zoomPct: $('zoomPct'), zoomIn: $('zoomIn'), zoomOut: $('zoomOut')
+    zoomPct: $('zoomPct'), zoomIn: $('zoomIn'), zoomOut: $('zoomOut'),
+    autoSpinBtn: $('autoSpinBtn')
   };
 
   var doc = null, seq = 0, timer = null;
@@ -59,6 +60,16 @@
     window.PDFoldView = foldView;  // handy for debugging and automated checks
     foldView.onZoom = function (z) {
       if (els.zoomPct) els.zoomPct.textContent = Math.round(z * 100) + '%';
+    };
+    foldView.onAutoSpinChange = function (on) {
+      if (els.autoSpinBtn) {
+        els.autoSpinBtn.classList.toggle('is-active', on);
+        els.autoSpinBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
+      }
+    };
+    foldView.onOrbit = function () {
+      // A manual drag leaves the preset highlight behind.
+      document.querySelectorAll('.cam-btn[data-cam]').forEach(function (x) { x.classList.remove('is-active'); });
     };
   }
 
@@ -636,6 +647,9 @@
 
   function bindCamera() {
     if (!foldView) return;
+    if (els.autoSpinBtn) {
+      els.autoSpinBtn.addEventListener('click', function () { foldView.toggleAutoSpin(); });
+    }
     document.querySelectorAll('.cam-btn[data-cam]').forEach(function (b) {
       b.addEventListener('click', function () {
         document.querySelectorAll('.cam-btn[data-cam]').forEach(function (x) { x.classList.toggle('is-active', x === b); });
@@ -657,6 +671,7 @@
       t.classList.toggle('is-active', on);
       t.setAttribute('aria-selected', on ? 'true' : 'false');
     });
+    if (foldView && v !== '3d') foldView.setAutoSpin(false);
     if (v === '3d' && foldView) {
       foldView.resize();
       foldView.setFold(state.fold);
@@ -777,10 +792,16 @@
     document.querySelectorAll('.stage-tab').forEach(function (t) {
       t.addEventListener('click', function () { switchView(t.dataset.view); });
     });
+    function markFoldBtn(v) {
+      document.querySelectorAll('[data-fold]').forEach(function (x) {
+        x.classList.toggle('is-active', String(v) === x.dataset.fold);
+      });
+    }
     if (els.foldSlider) {
       els.foldSlider.addEventListener('input', function () {
         state.fold = parseFloat(els.foldSlider.value) / 100;
         if (els.foldPct) els.foldPct.textContent = Math.round(state.fold * 100) + '%';
+        markFoldBtn(Math.round(state.fold * 100));
         if (foldView) foldView.setFold(state.fold);
       });
     }
@@ -790,7 +811,8 @@
         state.fold = v / 100;
         if (els.foldSlider) els.foldSlider.value = String(v);
         if (els.foldPct) els.foldPct.textContent = v + '%';
-        if (foldView) foldView.setFold(state.fold);
+        markFoldBtn(v);
+        if (foldView) foldView.animateFold(state.fold, 200);
       });
     });
     document.querySelectorAll('[data-export]').forEach(function (b) {
@@ -798,6 +820,11 @@
     });
     if (els.previewPng) els.previewPng.addEventListener('click', downloadPreviewPng);
     window.addEventListener('resize', function () { if (state.view === '3d' && foldView) foldView.resize(); });
+    // Mobile browser bars / rotation change the canvas height without always firing window.resize.
+    if (window.ResizeObserver && els.canvas3d && foldView) {
+      var ro = new ResizeObserver(function () { if (state.view === '3d' && foldView) foldView.resize(); });
+      ro.observe(els.canvas3d);
+    }
   }
 
   function init() {

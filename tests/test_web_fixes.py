@@ -154,5 +154,51 @@ class StaticAssetTests(unittest.TestCase):
         self.assertIn(".svg-loading", css)
 
 
+class OrbitUxTests(unittest.TestCase):
+    """2026-12-23: one-thumb mobile 3D controls (inertia, auto-spin, big touch targets)."""
+
+    def setUp(self):
+        self.c = APP.test_client()
+        self.html = self.c.get("/dieline/mailer-box").data.decode()
+        self.js = self.c.get("/static/js/three-lite.js").data.decode()
+        self.gen = self.c.get("/static/js/generator.js").data.decode()
+        self.css = self.c.get("/static/css/app.css").data.decode()
+
+    def test_auto_spin_button_and_keyboard_canvas_markup(self):
+        self.assertIn('id="autoSpinBtn"', self.html)
+        self.assertIn('aria-pressed="false"', self.html)
+        self.assertRegex(self.html, r'<canvas id="fold3d" tabindex="0"')
+        for cam in ("iso", "front", "back", "top", "side", "reset"):
+            self.assertIn('data-cam="%s"' % cam, self.html)
+        for fold in ("0", "50", "100"):
+            self.assertIn('data-fold="%s"' % fold, self.html)
+
+    def test_three_lite_has_natural_orbit_inertia_and_autospin(self):
+        self.assertIn("var dYaw = -dx * s.yaw;", self.js)
+        self.assertIn("var dPitch = dy * s.pitch;", self.js)
+        self.assertIn("FoldView.prototype._orbitSensitivity", self.js)
+        self.assertIn("FoldView.prototype._requestDraw", self.js)
+        self.assertIn("FoldView.prototype.setAutoSpin", self.js)
+        self.assertIn("FoldView.prototype.toggleAutoSpin", self.js)
+        self.assertIn("FoldView.prototype.animateFold", self.js)
+        self.assertIn("INERTIA_TAU", self.js)
+        self.assertIn("PITCH_MAX = 1.52", self.js)
+
+    def test_generator_wires_auto_spin_and_fold_highlight(self):
+        self.assertIn("els.autoSpinBtn.addEventListener('click', function () { foldView.toggleAutoSpin(); })", self.gen)
+        self.assertIn("foldView.onAutoSpinChange", self.gen)
+        self.assertIn("foldView.animateFold(state.fold, 200)", self.gen)
+        self.assertIn("ResizeObserver", self.gen)
+
+    def test_mobile_3d_css_one_hand_controls(self):
+        self.assertIn(".fold-actions button { flex: 1 1 0; min-height: 44px;", self.css)
+        self.assertIn(".cam-presets .cam-btn { flex: 1 1 auto; min-height: 44px;", self.css)
+        self.assertIn(".cam-bar { order: 3;", self.css)
+        self.assertIn(".fold-bar { order: 2;", self.css)
+        self.assertIn("#fold3d { order: 1;", self.css)
+        self.assertIn("touch-action: none;", self.css)
+
+
 if __name__ == "__main__":
+    unittest.main()
     unittest.main()
