@@ -348,6 +348,7 @@
     if (!model) { this.chains = null; return; }
     if (model.type === 'pillow') {
       var L = model.L, W = model.W, H = model.H, P = model.P;
+      this.tube = false;
       this.T = function (p) { return p; };
       this.center = [0, 0, 0];
       this.centerFlat = [0, 0, 0];
@@ -357,9 +358,11 @@
       this.floorZ = -H / 2;
       this.chains = null;
     } else {
-      this.T = model.upAxis === 'y'
-        ? function (p) { return [p[0], -p[2], p[1]]; }   // tube structures: box height (flat y) becomes screen up
-        : function (p) { return p; };
+      // upAxis 'y': the box height runs along the flat sheet's y axis (panels strung along x),
+      // so _toWorld turns the blank upright while it closes. 'z' models already fold with their
+      // base on the floor and lid/top facing up.
+      this.tube = model.upAxis === 'y';
+      this.T = function (p) { return p; };
       var byId = {};
       model.faces.forEach(function (f) { byId[f.id] = f; });
       this.chains = model.faces.map(function (f) {
@@ -500,20 +503,65 @@
     this.draw();
   };
 
-  // Fold a point given in a face's flat (y-up) coordinates into world space at the current fold state.
-  FoldView.prototype._faceProjector = function (fi) {
+  // Fold a point given in a face's flat (y-up) coordinates into raw world space
+  // (hinge chain rotated by the current fold, part offset applied).
+  FoldView.prototype._rawPoint = function (fi, pt) {
     var f = this.model.faces[fi];
     var chain = this.chains[fi];
     var off = (this.byPart && this.byPart[f.part]) || [0, 0, 0];
-    var s = this.fold, T = this.T;
+    var s = this.fold;
+    var p = [pt[0], pt[1], 0];
+    for (var i = 0; i < chain.length; i++) {
+      var hg = chain[i];
+      p = rotHinge(p, hg.a, hg.b, hg.angle * s);
+    }
+    p[0] += off[0] * s; p[1] += off[1] * s; p[2] += off[2] * s;
+    return p;
+  };
+
+  // Presentation transform: base on the floor (z = 0), lid/top facing up (+z) and the printed
+  // FRONT panel toward -y (the Front camera). Flat-ready models pass through untouched.
+  // Tube models (upAxis 'y') are laid out with the box height along the flat sheet's y axis:
+  // the blank lies flat at 0%, stands upright as soon as folding starts (first 6% of the
+  // slider), and then folds like a real box with its lid / top flaps opening upward.
+  FoldView.prototype._toWorld = function (p) {
+    if (!this.tube) return p;
+    var s = this.fold;
+    var u = Math.min(1, Math.max(0, s / 0.06));
+    var e = u * u * (3 - 2 * u);
+    var th = (Math.PI / 2) * e;
+    var c = Math.cos(th), sn = Math.sin(th);
+    var y1 = p[1] * c - p[2] * sn;
+    var z1 = p[1] * sn + p[2] * c;
+    return [-p[0], -y1, z1];
+  };
+
+  // Board-direction offsets of a face at the current fold: lift along its own normal plus the
+  // model's `nudge` (tiny layer gap that keeps double walls / flap stacks from z-fighting).
+  FoldView.prototype._faceOffsets = function (fi) {
+    var f = this.model.faces[fi];
+    var s = this.fold;
+    var out = [0, 0, 0];
+    if (f.lift) {
+      var self = this;
+      var pts = f.poly.map(function (pt) { return self._rawPoint(fi, pt); });
+      var n = newellNormal(pts);
+      out[0] += n[0] * f.lift * s; out[1] += n[1] * f.lift * s; out[2] += n[2] * f.lift * s;
+    }
+    if (f.nudge) {
+      out[0] += f.nudge[0] * s; out[1] += f.nudge[1] * s; out[2] += f.nudge[2] * s;
+    }
+    return out;
+  };
+
+  // Fold a point given in a face's flat (y-up) coordinates into world space at the current fold state.
+  FoldView.prototype._faceProjector = function (fi) {
+    var self = this;
+    var o = this._faceOffsets(fi);
     return function (pt) {
-      var p = [pt[0], pt[1], 0];
-      for (var i = 0; i < chain.length; i++) {
-        var hg = chain[i];
-        p = rotHinge(p, hg.a, hg.b, hg.angle * s);
-      }
-      p[0] += off[0] * s; p[1] += off[1] * s; p[2] += off[2] * s;
-      return T(p);
+      var p = self._rawPoint(fi, pt);
+      p[0] += o[0]; p[1] += o[1]; p[2] += o[2];
+      return self._toWorld(p);
     };
   };
 
@@ -526,26 +574,22 @@
       return out;
     }
     var model = this.model;
-    var offs = this.byPart || {};
     model.faces.forEach(function (f, fi) {
-      var chain = self.chains[fi];
-      var off = offs[f.part] || [0, 0, 0];
-      var pts = f.poly.map(function (pt) {
-        var p = [pt[0], pt[1], 0];
-        for (var i = 0; i < chain.length; i++) {
-          var hg = chain[i];
-          p = rotHinge(p, hg.a, hg.b, hg.angle * s);
-        }
-        p[0] += off[0] * s; p[1] += off[1] * s; p[2] += off[2] * s;
-        return self.T(p);
-      });
+      var pts = f.poly.map(function (pt) { return self._rawPoint(fi, pt); });
       var n = newellNormal(pts);
       if (f.lift) {
         for (var k = 0; k < pts.length; k++) {
           pts[k] = [pts[k][0] + n[0] * f.lift * s, pts[k][1] + n[1] * f.lift * s, pts[k][2] + n[2] * f.lift * s];
         }
       }
-      out.push({ pts: pts, normal: n, face: f, part: f.part, fi: fi });
+      if (f.nudge) {
+        var nx = f.nudge[0] * s, ny = f.nudge[1] * s, nz = f.nudge[2] * s;
+        for (var kn = 0; kn < pts.length; kn++) {
+          pts[kn] = [pts[kn][0] + nx, pts[kn][1] + ny, pts[kn][2] + nz];
+        }
+      }
+      var wpts = pts.map(function (p) { return self._toWorld(p); });
+      out.push({ pts: wpts, normal: newellNormal(wpts), face: f, part: f.part, fi: fi });
     });
     return out;
   };
@@ -605,7 +649,8 @@
         var k = f / Math.max(1, D - (Z - cz));
         return [w / 2 + (X - cx) * k, h / 2 - (Y - cyy) * k, Z];
       },
-      d: d, D: D, f: f, w: w, h: h, R: R, cx: cx, cy: cyy, cz: cz, verts: verts
+      d: d, D: D, f: f, w: w, h: h, R: R, cx: cx, cy: cyy, cz: cz, verts: verts,
+      eye: [cx * r[0] + cyy * u[0] + (cz + D) * d[0], cx * r[1] + cyy * u[1] + (cz + D) * d[1], cx * r[2] + cyy * u[2] + (cz + D) * d[2]]
     };
   };
 
@@ -672,6 +717,84 @@
     ctx.restore();
   };
 
+  // Painter's order (far -> near) from pairwise plane tests instead of centroid depth alone.
+  // Centroid sorting flips long panels and layered flap stacks (double walls, dust flaps under a
+  // closure, major/minor flaps) that overlap on screen but sit a fraction of a millimetre apart,
+  // so build a "must be drawn before" graph and topologically sort it.
+  FoldView.prototype._sortDrawList = function (list, cam) {
+    var n = list.length;
+    if (n < 2) return list;
+    // dense smooth meshes (pillow) are a single curved surface: centroid depth is enough there
+    if (n > 160) { list.sort(function (a, b) { return a.depth - b.depth; }); return list; }
+    var i, j;
+    for (i = 0; i < n; i++) {
+      var p = list[i].proj, minx = Infinity, maxx = -Infinity, miny = Infinity, maxy = -Infinity;
+      for (j = 0; j < p.length; j++) {
+        if (p[j][0] < minx) minx = p[j][0];
+        if (p[j][0] > maxx) maxx = p[j][0];
+        if (p[j][1] < miny) miny = p[j][1];
+        if (p[j][1] > maxy) maxy = p[j][1];
+      }
+      list[i]._bb = [minx, maxx, miny, maxy];
+    }
+    var d = cam.d;
+    // true pinhole eye point (camera centre): grazing planes must be sided against it, not "+d x big"
+    var camP = cam.eye || [cam.cx + d[0] * 1e7, cam.cy + d[1] * 1e7, cam.cz + d[2] * 1e7];
+
+    function inFront(A, B) {
+      // +1: B lies completely on the camera side of A's plane (B is in front of A)
+      // -1: B lies completely behind A's plane | 0: straddling or edge-on
+      var na = A.pn;
+      var vd = na[0] * d[0] + na[1] * d[1] + na[2] * d[2];
+      if (Math.abs(vd) < 0.03) return 0;
+      var a0 = A.wp[0];
+      var sc = (camP[0] - a0[0]) * na[0] + (camP[1] - a0[1]) * na[1] + (camP[2] - a0[2]) * na[2];
+      var pos = 0, neg = 0, eps = 1e-4;
+      var pts = B.wp;
+      for (var k = 0; k < pts.length; k++) {
+        var s = (pts[k][0] - a0[0]) * na[0] + (pts[k][1] - a0[1]) * na[1] + (pts[k][2] - a0[2]) * na[2];
+        if (s > eps) pos++; else if (s < -eps) neg++;
+      }
+      if (pos > 0 && neg > 0) return 0;
+      if (pos === 0 && neg === 0) return 0;
+      var camSign = sc > 0 ? 1 : -1;
+      var bSign = pos > 0 ? 1 : -1;
+      return bSign === camSign ? 1 : -1;
+    }
+
+    var adj = new Array(n), inDeg = new Array(n);
+    for (i = 0; i < n; i++) { adj[i] = []; inDeg[i] = 0; }
+    for (i = 0; i < n; i++) {
+      for (j = i + 1; j < n; j++) {
+        var A = list[i], B = list[j];
+        if (A._bb[1] < B._bb[0] || B._bb[1] < A._bb[0] || A._bb[3] < B._bb[2] || B._bb[3] < A._bb[2]) continue;
+        var r = inFront(A, B);
+        if (r === 0) r = -inFront(B, A);
+        if (r === 0) r = (B.depth - A.depth) > 0 ? 1 : -1;   // fallback: nearer centroid in front
+        if (r > 0) { adj[i].push(j); inDeg[j]++; }
+        else { adj[j].push(i); inDeg[i]++; }
+      }
+    }
+    var out = [], done = new Array(n);
+    for (var step = 0; step < n; step++) {
+      var pick = -1;
+      for (i = 0; i < n; i++) {
+        if (done[i] || inDeg[i] > 0) continue;
+        if (pick < 0 || list[i].depth < list[pick].depth) pick = i;
+      }
+      if (pick < 0) {        // cycle: break it with the farthest remaining polygon
+        for (i = 0; i < n; i++) {
+          if (done[i]) continue;
+          if (pick < 0 || list[i].depth < list[pick].depth) pick = i;
+        }
+      }
+      done[pick] = true;
+      out.push(list[pick]);
+      for (j = 0; j < adj[pick].length; j++) inDeg[adj[pick][j]]--;
+    }
+    return out;
+  };
+
   FoldView.prototype.draw = function () {
     this._dirty = false;
     var ctx = this.ctx, w = this._w || 800, h = this._h || 440;
@@ -718,10 +841,11 @@
       }
       return {
         proj: proj, holes: holes, perf: perf, depth: zsum / proj.length,
+        wp: pl.pts, pn: pl.normal,
         rgb: [col[0] * sh, col[1] * sh, col[2] * sh], shade: sh, face: pl.face, part: pl.part, fi: pl.fi
       };
     });
-    drawList.sort(function (a, b) { return a.depth - b.depth; });
+    drawList = this._sortDrawList(drawList, cam);
 
     // ground shadow directly under the box's footprint
     var minWorldZ = Infinity, maxWorldZ = -Infinity;
@@ -786,13 +910,18 @@
         ctx.restore();
       }
 
-      // face + cut-hole outlines
+      // face + cut-hole outlines (pillow mesh quads only seal seams: no grid lines)
       ctx.beginPath();
       tracePoly(ctx, p);
       for (var hk = 0; hk < d.holes.length; hk++) tracePoly(ctx, d.holes[hk].pts);
       ctx.lineWidth = 1;
-      ctx.strokeStyle = 'rgba(20,26,30,0.22)';
-      ctx.stroke();
+      if (d.face) {
+        ctx.strokeStyle = 'rgba(20,26,30,0.22)';
+        ctx.stroke();
+      } else {
+        ctx.strokeStyle = ctx.fillStyle;
+        ctx.stroke();
+      }
 
       // translucent window panes
       for (var hw = 0; hw < d.holes.length; hw++) {

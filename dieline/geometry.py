@@ -286,12 +286,24 @@ STRUCTURES = {
 
 STRUCTURE_ORDER = list(STRUCTURES.keys())
 
-# Tube-folded structures whose box "height" runs along the flat sheet's y axis: the 3D viewer
-# rotates these 90° so the box stands upright on screen (its lid/tuck/handle at the top).
+# Tube-folded structures whose panels are strung along the flat sheet's x axis, so the box
+# HEIGHT runs along the flat sheet's y axis: the 3D viewer rotates these 90° as they close so the
+# box stands upright (its lid/tuck/handle at the top, base on the floor).
+# mailer-box and sleeve-box fold on hinges parallel to the flat x axis: their folded z is already
+# the box height (base/bottom at z=0, lid/top above), so they need no extra rotation.
 _TUBE_STRUCTURES = {
-    "mailer-box", "rsc-shipping-box", "tuck-end-carton", "straight-tuck-end", "sleeve-box",
+    "rsc-shipping-box", "tuck-end-carton", "straight-tuck-end",
     "auto-lock-bottom", "snap-lock-bottom", "gable-box",
 }
+
+
+def _layer_gap(t):
+    """Tiny board-direction separation (mm) so coplanar overlapping panels never z-fight.
+
+    Kept at half the board thickness (floored at 0.15 mm, capped at 1.2 mm) so it always stays
+    clearly below the 1 x t natural offsets (tuck flaps sit 1 x t inside the wall).
+    """
+    return max(0.15, min(1.2, 0.5 * float(t)))
 
 
 class GeometryError(ValueError):
@@ -1016,6 +1028,9 @@ def _mirror_faces(faces, cx, prefix_from, prefix_to):
         if f["hinge"]:
             (ax, ay), (bx, by) = f["hinge"]
             g["hinge"] = ((2 * cx - ax, ay), (2 * cx - bx, by))
+        if f.get("nudge"):
+            n = f["nudge"]
+            g["nudge"] = (-n[0], n[1], n[2])
         out.append(g)
     return out
 
@@ -1035,13 +1050,19 @@ def _build_rsc(L, W, H, t):
         faces.append(_f(ids[i], labels[i], rect(x[i], 0, x[i + 1], Hm), parent=ids[i - 1] if i else None,
                         hinge=((x[i], 0), (x[i], Hm)) if i else None, angle=90.0))
     faces.append(_f("glue", "GLUE", [(x[4], 0), (x5, ch), (x5, Hm - ch), (x[4], Hm)],
-                    parent="p4", hinge=((x[4], 0), (x[4], Hm)), angle=90.0, small=True))
+                    parent="p4", hinge=((x[4], 0), (x[4], Hm)), angle=90.0, small=True,
+                    nudge=(0.0, 0.0, _layer_gap(t))))
+    gap = _layer_gap(t)
     for i in range(4):
         fl = tl if i % 2 == 0 else tw
+        # major flaps (front/back) fold over the minor side flaps: layer them 2 x gap apart
+        side_flap = (i % 2 == 1)
         faces.append(_f("tf%d" % (i + 1), "TOP FLAP", rect(x[i], -fl, x[i + 1], 0), parent=ids[i],
-                        hinge=((x[i], 0), (x[i + 1], 0)), angle=90.0, small=True))
+                        hinge=((x[i], 0), (x[i + 1], 0)), angle=90.0, small=True,
+                        nudge=(0.0, -gap if side_flap else gap, 0.0)))
         faces.append(_f("bf%d" % (i + 1), "BOTTOM FLAP", rect(x[i], Hm, x[i + 1], Hm + fl), parent=ids[i],
-                        hinge=((x[i], Hm), (x[i + 1], Hm)), angle=90.0, small=True))
+                        hinge=((x[i], Hm), (x[i + 1], Hm)), angle=90.0, small=True,
+                        nudge=(0.0, gap if side_flap else -gap, 0.0)))
     faces[0]["print"] = True
     return {"faces": faces, "holes": [], "extra_folds": []}
 
@@ -1064,28 +1085,32 @@ def _tuck_body(L, W, H, t, top_on_front=True):
                         hinge=((x[i], 0), (x[i], Hm)) if i else None, angle=90.0))
     tp = min(4.0, Hm * 0.1)
     faces.append(_f("glue", "GLUE", [(x[4], 0), (x5, tp), (x5 - 3.0, Hm - tp), (x[4], Hm)],
-                    parent="side_r", hinge=((x[4], 0), (x[4], Hm)), angle=90.0, small=True))
+                    parent="side_r", hinge=((x[4], 0), (x[4], Hm)), angle=90.0, small=True,
+                    nudge=(0.0, 0.0, _layer_gap(t))))
     # top closure on front panel
     faces.append(_f("top_closure", "TOP", rect(x[0], -closure_d, x[1], 0), parent="front",
                     hinge=((x[0], 0), (x[1], 0)), angle=90.0))
     tcx0 = x[0] + (Lm - tuck_w) / 2.0
     faces.append(_f("top_tuck", "TUCK", rect(tcx0, -closure_d - tuck_d, tcx0 + tuck_w, -closure_d),
                     parent="top_closure", hinge=((tcx0, -closure_d), (tcx0 + tuck_w, -closure_d)), angle=90.0, small=True))
-    # dust flaps on the side panels, top and bottom
+    # dust flaps on the side panels, top and bottom (tuck just under the top closure)
+    gap = _layer_gap(t)
     for pid, xa, xb in (("side_l", x[1], x[2]), ("side_r", x[3], x[4])):
         c = min(dust_d * 0.3, 0.2 * (xb - xa))
         poly = [(xa, 0), (xa, -(dust_d - c)), (xa + c, -dust_d), (xb - c, -dust_d), (xb, -(dust_d - c)), (xb, 0)]
-        faces.append(_f("top_dust_" + pid, "DUST", poly, parent=pid, hinge=((xa, 0), (xb, 0)), angle=90.0, small=True))
+        faces.append(_f("top_dust_" + pid, "DUST", poly, parent=pid, hinge=((xa, 0), (xb, 0)), angle=90.0, small=True,
+                        nudge=(0.0, -gap, 0.0)))
     faces[0]["print"] = True
     return {"faces": faces, "holes": [], "extra_folds": [], "x": x, "x5": x5, "Lm": Lm, "Wm": Wm, "Hm": Hm,
             "closure_d": closure_d, "tuck_d": tuck_d, "tuck_w": tuck_w, "dust_d": dust_d, "g": g}
 
 
-def _add_bottom_dust(faces, Wm, Hm, dust_d, x1, x2, x3, x4):
+def _add_bottom_dust(faces, Wm, Hm, dust_d, x1, x2, x3, x4, gap=0.4):
     for pid, xa, xb in (("side_l", x1, x2), ("side_r", x3, x4)):
         c = min(dust_d * 0.3, 0.2 * (xb - xa))
         poly = [(xa, Hm), (xa, Hm + dust_d - c), (xa + c, Hm + dust_d), (xb - c, Hm + dust_d), (xb, Hm + dust_d - c), (xb, Hm)]
-        faces.append(_f("bot_dust_" + pid, "DUST", poly, parent=pid, hinge=((xa, Hm), (xb, Hm)), angle=90.0, small=True))
+        faces.append(_f("bot_dust_" + pid, "DUST", poly, parent=pid, hinge=((xa, Hm), (xb, Hm)), angle=90.0, small=True,
+                        nudge=(0.0, gap, 0.0)))
 
 
 def _notch_poly(xa, xb, y0, depth, rn, chm, y_edge):
@@ -1131,7 +1156,7 @@ def _build_tuck(L, W, H, t, reverse=True):
     btx0 = bxa + (Lm - tuck_w) / 2.0
     faces.append(_f("bot_tuck", "TUCK", rect(btx0, Hm + closure_d, btx0 + tuck_w, Hm + closure_d + tuck_d),
                     parent="bot_closure", hinge=((btx0, Hm + closure_d), (btx0 + tuck_w, Hm + closure_d)), angle=90.0, small=True))
-    _add_bottom_dust(faces, Wm, Hm, dust_d, x[1], x[2], x[3], x[4])
+    _add_bottom_dust(faces, Wm, Hm, dust_d, x[1], x[2], x[3], x[4], gap=_layer_gap(t))
     return {"faces": faces, "holes": [], "extra_folds": []}
 
 
@@ -1213,7 +1238,8 @@ def _build_sleeve(L, W, H, t):
                         hinge=((x[i], 0), (x[i], Lm)) if i else None, angle=90.0))
     tp = min(4.0, Lm * 0.06)
     faces.append(_f("glue", "GLUE", [(x[4], 0), (x5, tp), (x5 - 3.0, Lm - tp), (x[4], Lm)],
-                    parent="side_b", hinge=((x[4], 0), (x[4], Lm)), angle=90.0, small=True))
+                    parent="side_b", hinge=((x[4], 0), (x[4], Lm)), angle=90.0, small=True,
+                    nudge=(0.0, 0.0, _layer_gap(t))))
     faces[2]["print"] = True
     return {"faces": faces, "holes": [], "extra_folds": []}
 
@@ -1233,19 +1259,23 @@ def _tray_faces(x0, y0, Li, Wi, h_in, t, part, sign, prefix):
                     part=part, hinge=((x0 + Lm, y0), (x0 + Lm, y0 + Wm)), angle=sign))
     tw = min(22.0, max(8.0, 0.4 * wall_h))
     ch = min(4.0, tw * 0.3)
-    # tabs on left wall top/bottom ends
+    gap = _layer_gap(t)
+    # tabs on left wall top/bottom ends (locked just inside the front/back walls)
     faces.append(_f(prefix + "tab_lt", "TAB", [(x0 - wall_h, y0), (x0 - wall_h, y0 - tw + ch), (x0 - wall_h + ch, y0 - tw),
                                                  (x0 - ch, y0 - tw), (x0, y0)], parent=prefix + "left", part=part,
-                    hinge=((x0 - wall_h, y0), (x0, y0)), angle=sign, small=True))
+                    hinge=((x0 - wall_h, y0), (x0, y0)), angle=sign, small=True, nudge=(0.0, -gap, 0.0)))
     faces.append(_f(prefix + "tab_lb", "TAB", [(x0 - wall_h, y0 + Wm), (x0 - wall_h, y0 + Wm + tw - ch),
                                                  (x0 - wall_h + ch, y0 + Wm + tw), (x0 - ch, y0 + Wm + tw), (x0, y0 + Wm)],
-                    parent=prefix + "left", part=part, hinge=((x0 - wall_h, y0 + Wm), (x0, y0 + Wm)), angle=sign, small=True))
+                    parent=prefix + "left", part=part, hinge=((x0 - wall_h, y0 + Wm), (x0, y0 + Wm)), angle=sign, small=True,
+                    nudge=(0.0, gap, 0.0)))
     faces.append(_f(prefix + "tab_rt", "TAB", [(x0 + Lm + wall_h, y0), (x0 + Lm + wall_h, y0 - tw + ch),
                                                  (x0 + Lm + wall_h - ch, y0 - tw), (x0 + Lm + ch, y0 - tw), (x0 + Lm, y0)],
-                    parent=prefix + "right", part=part, hinge=((x0 + Lm, y0), (x0 + Lm + wall_h, y0)), angle=sign, small=True))
+                    parent=prefix + "right", part=part, hinge=((x0 + Lm, y0), (x0 + Lm + wall_h, y0)), angle=sign, small=True,
+                    nudge=(0.0, -gap, 0.0)))
     faces.append(_f(prefix + "tab_rb", "TAB", [(x0 + Lm + wall_h, y0 + Wm), (x0 + Lm + wall_h, y0 + Wm + tw - ch),
                                                  (x0 + Lm + wall_h - ch, y0 + Wm + tw), (x0 + Lm + ch, y0 + Wm + tw), (x0 + Lm, y0 + Wm)],
-                    parent=prefix + "right", part=part, hinge=((x0 + Lm, y0 + Wm), (x0 + Lm + wall_h, y0 + Wm)), angle=sign, small=True))
+                    parent=prefix + "right", part=part, hinge=((x0 + Lm, y0 + Wm), (x0 + Lm + wall_h, y0 + Wm)), angle=sign, small=True,
+                    nudge=(0.0, gap, 0.0)))
     return faces, (x0, y0, Lm, Wm, wall_h)
 
 
@@ -1311,15 +1341,16 @@ def _build_display_tray(L, W, H, t):
                     hinge=((Lm, 0), (Lm, Wm)), angle=90.0))
     tw = min(25.0, max(8.0, 0.3 * hf + 6))
     ch = min(4.0, tw * 0.3)
-    # left wall tabs (back edge & front edge)
+    gap = _layer_gap(t)
+    # left wall tabs (back edge & front edge) fold just inside the back/front walls
     faces.append(_f("tab_lb", "TAB", [(-hb, 0), (-hb, -tw + ch), (-hb + ch, -tw), (-ch, -tw), (0, 0)], parent="left",
-                    hinge=((-hb, 0), (0, 0)), angle=90.0, small=True))
+                    hinge=((-hb, 0), (0, 0)), angle=90.0, small=True, nudge=(0.0, -gap, 0.0)))
     faces.append(_f("tab_lf", "TAB", [(-hf, Wm), (-hf, Wm + tw - ch), (-hf + ch, Wm + tw), (-ch, Wm + tw), (0, Wm)],
-                    parent="left", hinge=((-hf, Wm), (0, Wm)), angle=90.0, small=True))
+                    parent="left", hinge=((-hf, Wm), (0, Wm)), angle=90.0, small=True, nudge=(0.0, gap, 0.0)))
     faces.append(_f("tab_rb", "TAB", [(Lm + hb, 0), (Lm + hb, -tw + ch), (Lm + hb - ch, -tw), (Lm + ch, -tw), (Lm, 0)],
-                    parent="right", hinge=((Lm, 0), (Lm + hb, 0)), angle=90.0, small=True))
+                    parent="right", hinge=((Lm, 0), (Lm + hb, 0)), angle=90.0, small=True, nudge=(0.0, -gap, 0.0)))
     faces.append(_f("tab_rf", "TAB", [(Lm + hf, Wm), (Lm + hf, Wm + tw - ch), (Lm + hf - ch, Wm + tw), (Lm + ch, Wm + tw), (Lm, Wm)],
-                    parent="right", hinge=((Lm, Wm), (Lm + hf, Wm)), angle=90.0, small=True))
+                    parent="right", hinge=((Lm, Wm), (Lm + hf, Wm)), angle=90.0, small=True, nudge=(0.0, gap, 0.0)))
     faces[2]["print"] = True
     return {"faces": faces, "holes": [], "extra_folds": []}
 
@@ -1412,6 +1443,7 @@ def _hex_part(cx, cy, R, h, t, sign, tab_sign, part, prefix):
     v = _hex_vertices(cx, cy, R)
     nrm = _hex_normals()
     faces = []
+    gap = _layer_gap(t)
     faces.append(_f(prefix + "base", "LID BASE" if part == "lid" else "HEX BASE", v, part=part, angle=sign))
     tw = min(14.0, max(5.0, 0.3 * R))
     h_t = max(h * 0.5, h - 0.7 * tw)
@@ -1424,13 +1456,15 @@ def _hex_part(cx, cy, R, h, t, sign, tab_sign, part, prefix):
         poly = [a, b, (b[0] + n[0] * h, b[1] + n[1] * h), (a[0] + n[0] * h, a[1] + n[1] * h)]
         faces.append(_f(wall_id, "WALL %d" % (k + 1), poly, parent=prefix + "base", part=part,
                         hinge=(a, b), angle=sign))
-        # glue tab in the 60 degree wedge on the right side edge of this wall
+        # glue tab in the 60 degree wedge on the right side edge of this wall; it folds onto the
+        # NEXT wall's inside face, so nudge it toward the hexagon centre along that wall's normal
         hinge_a = b
         hinge_b = (b[0] + n[0] * h_t, b[1] + n[1] * h_t)
         tab_poly = [b, (b[0] + n2[0] * tw, b[1] + n2[1] * tw),
                     (b[0] + n2[0] * tw + n[0] * h_t, b[1] + n2[1] * tw + n[1] * h_t), hinge_b]
         faces.append(_f(prefix + "tab%d" % k, "TAB", tab_poly, parent=wall_id, part=part,
-                        hinge=(hinge_a, hinge_b), angle=tab_sign, small=True))
+                        hinge=(hinge_a, hinge_b), angle=tab_sign, small=True,
+                        nudge=(-n2[0] * gap, n2[1] * gap, 0.0)))
     return faces
 
 
@@ -1480,8 +1514,11 @@ def _build_mailer(L, W, H, t):
     ear_w = min(tuck_d, 0.35 * tuck_w)
     outer_w = max(10.0, H)
     roll_w = max(2.5, 2.5 * t)
-    inner_w = max(8.0, H - t)
     inner_len = max(10.0, W - t)
+    gap = _layer_gap(t)
+    # lock tabs are part of the inner wall: wall + tab end flush on the base plane (z = 0)
+    tab_l = min(5.0, max(1.0, 0.4 * (H - t)))
+    inner_w = max(2.0, outer_w - tab_l)
     wing = outer_w + roll_w + inner_w
     bx0 = wing
     bx1 = bx0 + Lm
@@ -1509,9 +1546,9 @@ def _build_mailer(L, W, H, t):
     ya = y_lid_top + (lid_d - lel) / 2.0
     yb = ya + lel
     faces.append(_f("lid_ear_l", "LID EAR", [(bx0, ya), (bx0 - lew, ya + ch), (bx0 - lew, yb - ch), (bx0, yb)],
-                    parent="lid", hinge=((bx0, ya), (bx0, yb)), angle=90.0, small=True))
+                    parent="lid", hinge=((bx0, ya), (bx0, yb)), angle=90.0, small=True, nudge=(gap, 0.0, 0.0)))
     faces.append(_f("lid_ear_r", "LID EAR", [(bx1, ya), (bx1 + lew, ya + ch), (bx1 + lew, yb - ch), (bx1, yb)],
-                    parent="lid", hinge=((bx1, ya), (bx1, yb)), angle=90.0, small=True))
+                    parent="lid", hinge=((bx1, ya), (bx1, yb)), angle=90.0, small=True, nudge=(-gap, 0.0, 0.0)))
     # front wall
     faces.append(_f("front", "FRONT WALL", rect(bx0, y_base_bot, bx1, y_base_bot + Hf), parent="base",
                     hinge=((bx0, y_base_bot), (bx1, y_base_bot)), angle=90.0))
@@ -1521,15 +1558,15 @@ def _build_mailer(L, W, H, t):
     ya = y_base_bot + (Hf - ear_len) / 2.0
     yb = ya + ear_len
     faces.append(_f("front_ear_l", "CORNER EAR", [(bx0, ya), (bx0 - ear_out, ya + ech), (bx0 - ear_out, yb - ech), (bx0, yb)],
-                    parent="front", hinge=((bx0, ya), (bx0, yb)), angle=90.0, small=True))
+                    parent="front", hinge=((bx0, ya), (bx0, yb)), angle=90.0, small=True, nudge=(2 * gap, 0.0, 0.0)))
     faces.append(_f("front_ear_r", "CORNER EAR", [(bx1, ya), (bx1 + ear_out, ya + ech), (bx1 + ear_out, yb - ech), (bx1, yb)],
-                    parent="front", hinge=((bx1, ya), (bx1, yb)), angle=90.0, small=True))
+                    parent="front", hinge=((bx1, ya), (bx1, yb)), angle=90.0, small=True, nudge=(-2 * gap, 0.0, 0.0)))
     ya = (by0 - Hb) + (Hb - ear_len) / 2.0
     yb = ya + ear_len
     faces.append(_f("back_ear_l", "CORNER EAR", [(bx0, ya), (bx0 - ear_out, ya + ech), (bx0 - ear_out, yb - ech), (bx0, yb)],
-                    parent="back", hinge=((bx0, ya), (bx0, yb)), angle=90.0, small=True))
+                    parent="back", hinge=((bx0, ya), (bx0, yb)), angle=90.0, small=True, nudge=(3 * gap, 0.0, 0.0)))
     faces.append(_f("back_ear_r", "CORNER EAR", [(bx1, ya), (bx1 + ear_out, ya + ech), (bx1 + ear_out, yb - ech), (bx1, yb)],
-                    parent="back", hinge=((bx1, ya), (bx1, yb)), angle=90.0, small=True))
+                    parent="back", hinge=((bx1, ya), (bx1, yb)), angle=90.0, small=True, nudge=(-3 * gap, 0.0, 0.0)))
     # left wing: outer wall + roll + inner wall with locking tabs
     yc0 = by0 + (Wm - inner_len) / 2.0
     lw = []
@@ -1540,7 +1577,6 @@ def _build_mailer(L, W, H, t):
     xr = bx0 - outer_w - roll_w
     xf = xr - inner_w
     tab_w = min(22.0, max(8.0, 0.16 * inner_len))
-    tab_l = min(5.0, 0.5 * inner_w)
     t1 = yc0 + 0.25 * inner_len
     t2 = yc0 + 0.75 * inner_len
     poly = [(xf, yc0), (xr, yc0), (xr, yc0 + inner_len), (xf, yc0 + inner_len),
@@ -1813,6 +1849,9 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
                 "lift": r3(fc.get("lift", 0.0)),
                 "hinge2d": fc["hinge"],
             }
+            if fc.get("nudge") and any(abs(v) > 1e-9 for v in fc["nudge"]):
+                nd = fc["nudge"]
+                mf["nudge"] = [r3(nd[0]), r3(nd[1]), r3(nd[2])]
             fh = face_holes.get(fc["id"])
             if fh:
                 mf["holes"] = [{"points": [[r3(x), r3(-y)] for x, y in h["points"]], "kind": h.get("kind", "")} for h in fh]

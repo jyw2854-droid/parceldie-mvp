@@ -69,16 +69,99 @@ def _fold_face_points(model, face, pts_yup):
         chain.append(cur["hinge"])
         cur = by_id.get(cur["parent"])
         guard += 1
-    out = []
     tube = model.get("upAxis") == "y"
-    for (x, y) in pts_yup:
-        p = (x, y, 0.0)
-        for h in chain:
-            p = geo.rot_about_axis(p, (h["a"][0], h["a"][1], 0.0), (h["b"][0], h["b"][1], 0.0), math.radians(h["angle"]))
-        p = (p[0] + ox, p[1] + oy, p[2] + oz)
-        if tube:  # same rotation the 3D viewer applies so tube boxes stand on the wall height
-            p = (p[0], -p[2], p[1])
-        out.append(p)
+
+    def fold(pts):
+        out = []
+        for (x, y) in pts:
+            p = (x, y, 0.0)
+            for h in chain:
+                p = geo.rot_about_axis(p, (h["a"][0], h["a"][1], 0.0), (h["b"][0], h["b"][1], 0.0), math.radians(h["angle"]))
+            out.append((p[0] + ox, p[1] + oy, p[2] + oz))
+        return out
+
+    base = fold([(pt[0], pt[1]) for pt in face["poly"]])
+    lift = face.get("lift") or 0.0
+    nd = face.get("nudge") or (0.0, 0.0, 0.0)
+    shift = (0.0, 0.0, 0.0)
+    if lift or any(abs(v) > 1e-9 for v in nd):
+        n = _newell(base)
+        shift = (n[0] * lift + nd[0], n[1] * lift + nd[1], n[2] * lift + nd[2])
+    out = [(q[0] + shift[0], q[1] + shift[1], q[2] + shift[2]) for q in fold(pts_yup)]
+    if tube:
+        # same upright turn the 3D viewer applies: box height (flat y) up, front panel facing -y
+        out = [(-q[0], q[2], q[1]) for q in out]
+    return out
+
+
+def _plane_order(faces, d, proj):
+    """Painter order far -> near from pairwise plane tests (same idea as three-lite.js)."""
+    n = len(faces)
+    if n < 2:
+        return list(faces)
+    normals = [_newell(f["wp"]) for f in faces]
+    boxes = []
+    for f in faces:
+        pts = [proj(p) for p in f["wp"]]
+        xs = [p[0] for p in pts]
+        ys = [p[1] for p in pts]
+        boxes.append((min(xs), max(xs), min(ys), max(ys)))
+    cam = (d[0] * 1e7, d[1] * 1e7, d[2] * 1e7)
+
+    def in_front(i, j):
+        na = normals[i]
+        if abs(na[0] * d[0] + na[1] * d[1] + na[2] * d[2]) < 0.03:
+            return 0
+        a0 = faces[i]["wp"][0]
+        sc = sum((cam[k] - a0[k]) * na[k] for k in range(3))
+        pos = neg = 0
+        for p in faces[j]["wp"]:
+            s = sum((p[k] - a0[k]) * na[k] for k in range(3))
+            if s > 1e-4:
+                pos += 1
+            elif s < -1e-4:
+                neg += 1
+        if (pos and neg) or (not pos and not neg):
+            return 0
+        return 1 if ((pos > 0) == (sc > 0)) else -1
+
+    adj = [[] for _ in range(n)]
+    indeg = [0] * n
+    for i in range(n):
+        for j in range(i + 1, n):
+            bi, bj = boxes[i], boxes[j]
+            if bi[1] < bj[0] or bj[1] < bi[0] or bi[3] < bj[2] or bj[3] < bi[2]:
+                continue
+            r = in_front(i, j)
+            if r == 0:
+                r = -in_front(j, i)
+            if r == 0:
+                r = 1 if (faces[j]["depth"] - faces[i]["depth"]) > 0 else -1
+            if r > 0:
+                adj[i].append(j)
+                indeg[j] += 1
+            else:
+                adj[j].append(i)
+                indeg[i] += 1
+    out = []
+    done = [False] * n
+    for _ in range(n):
+        pick = -1
+        for i in range(n):
+            if done[i] or indeg[i] > 0:
+                continue
+            if pick < 0 or faces[i]["depth"] < faces[pick]["depth"]:
+                pick = i
+        if pick < 0:
+            for i in range(n):
+                if done[i]:
+                    continue
+                if pick < 0 or faces[i]["depth"] < faces[pick]["depth"]:
+                    pick = i
+        done[pick] = True
+        out.append(faces[pick])
+        for j in adj[pick]:
+            indeg[j] -= 1
     return out
 
 
@@ -134,8 +217,8 @@ def _folded_svg(doc, box):
         return [ox + X * s, oy - Y * s]
 
     out = []
-    faces.sort(key=lambda f: f["depth"])
-    for f in faces:
+    order = _plane_order(faces, d, proj)
+    for f in order:
         pp = [proj(p) for p in f["wp"]]
         dpath = _path(pp, True)
         for h in f["holes"]:
