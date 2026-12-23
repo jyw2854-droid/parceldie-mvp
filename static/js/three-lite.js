@@ -80,6 +80,13 @@
     this.accent = null;
     this.labelImg = null;
     this.artwork = null;
+    // Outside / inside finish (hex -> rgb arrays) + surface gloss (0 matte .. 1 gloss)
+    this.outerColor = MATERIALS.kraft.slice();
+    this.innerColor = MATERIALS.kraft.slice();
+    this.gloss = 0;
+    // Per-panel design: { panels: { faceId: { outer: {bg, tex}, inner: {bg, tex} } } }
+    this.design = null;
+    this.faceOuterSign = {};
     this.sheet = null;
     this.radius = 100;
     this.center = [0, 0, 0];
@@ -349,6 +356,7 @@
     if (model.type === 'pillow') {
       var L = model.L, W = model.W, H = model.H, P = model.P;
       this.tube = false;
+      this.faceOuterSign = {};
       this.T = function (p) { return p; };
       this.center = [0, 0, 0];
       this.centerFlat = [0, 0, 0];
@@ -419,15 +427,152 @@
       this.radiusClosed = Math.max(10, rc);
       this.floorZ = Math.min(0, floorZ);
       this.radius = this.radiusClosed;
+
+      // Which side of each board face is its OUTER side? Decide it once at the closed state:
+      // the side whose normal points away from the box centre is the outside of the box.
+      // Also build each panel's "upright on the folded box" design basis: a 2×2 orthogonal matrix
+      // M (design right/down -> flat-sheet x/y) so text typed in the Panel Editor reads upright on
+      // the assembled box (and the 2D dieline shows how it sits on the flat sheet).
+      var prevFold = this.fold;
+      var signs = {};
+      var basis = {};
+      try {
+        this.fold = 1;
+        var closed = this._buildPolys();
+        var cminx = Infinity, cmaxx = -Infinity, cminy = Infinity, cmaxy = -Infinity, cminz = Infinity, cmaxz = -Infinity;
+        closed.forEach(function (pl) {
+          pl.pts.forEach(function (q) {
+            if (q[0] < cminx) cminx = q[0]; if (q[0] > cmaxx) cmaxx = q[0];
+            if (q[1] < cminy) cminy = q[1]; if (q[1] > cmaxy) cmaxy = q[1];
+            if (q[2] < cminz) cminz = q[2]; if (q[2] > cmaxz) cmaxz = q[2];
+          });
+        });
+        var cc = [(cminx + cmaxx) / 2, (cminy + cmaxy) / 2, (cminz + cmaxz) / 2];
+        closed.forEach(function (pl) {
+          if (!pl.face) return;
+          var c = [0, 0, 0];
+          pl.pts.forEach(function (q) { c[0] += q[0]; c[1] += q[1]; c[2] += q[2]; });
+          c[0] /= pl.pts.length; c[1] /= pl.pts.length; c[2] /= pl.pts.length;
+          var dot = pl.normal[0] * (c[0] - cc[0]) + pl.normal[1] * (c[1] - cc[1]) + pl.normal[2] * (c[2] - cc[2]);
+          signs[pl.fi] = dot >= 0 ? 1 : -1;
+          var b = self._buildPanelBasis(pl, c, signs[pl.fi]);
+          if (b) basis[pl.face.id] = b;
+        });
+      } catch (e) { /* keep empty signs */ }
+      this.fold = prevFold;
+      this.faceOuterSign = signs;
+      this.panelBasis = basis;
     }
     this.draw();
   };
+
+  // Panel design basis for one closed-state face: for both sides (outer / inner) compute the 2×2
+  // matrix M so that design (right, down) -> flat-sheet (x, y) and the design reads upright when
+  // that side is viewed in its natural pose (outside, box upright).
+  FoldView.prototype._buildPanelBasis = function (pl, centroid, osign) {
+    var f = pl.face;
+    if (!f || !f.poly || f.poly.length < 3) return null;
+    var fi = pl.fi;
+    var fp = this._faceProjector(fi);
+    var poly = f.poly;
+    // flat-sheet polygon (sheet y = -model y)
+    var sheet = poly.map(function (pt) { return [pt[0], -pt[1]]; });
+    var sref = [0, 0];
+    sheet.forEach(function (p) { sref[0] += p[0]; sref[1] += p[1]; });
+    sref[0] /= sheet.length; sref[1] /= sheet.length;
+    // sheet -> world axes from three non-collinear polygon vertices (affine face map)
+    var i1 = -1, i2 = -1;
+    for (var i = 1; i < poly.length; i++) {
+      if (Math.abs(poly[i][0] - poly[0][0]) + Math.abs(poly[i][1] - poly[0][1]) > 1e-6) { i1 = i; break; }
+    }
+    if (i1 < 0) return null;
+    for (var j = 1; j < poly.length; j++) {
+      if (j === i1) continue;
+      var detp = (poly[i1][0] - poly[0][0]) * (poly[j][1] - poly[0][1]) - (poly[i1][1] - poly[0][1]) * (poly[j][0] - poly[0][0]);
+      if (Math.abs(detp) > 1e-6) { i2 = j; break; }
+    }
+    if (i2 < 0) return null;
+    var W0 = fp(poly[0]), W1 = fp(poly[i1]), W2 = fp(poly[i2]);
+    var u0 = poly[i1][0] - poly[0][0], u1 = poly[i1][1] - poly[0][1];
+    var v0 = poly[i2][0] - poly[0][0], v1 = poly[i2][1] - poly[0][1];
+    var det = u0 * v1 - u1 * v0;
+    var eX = [], eYm = [];
+    for (var k = 0; k < 3; k++) {
+      var U = W1[k] - W0[k], V = W2[k] - W0[k];
+      eX.push((U * v1 - V * u1) / det);
+      eYm.push((V * u0 - U * v0) / det);
+    }
+    var eY = [-eYm[0], -eYm[1], -eYm[2]];  // sheet +y (down) direction in world at the closed state
+    var nOut = [pl.normal[0] * osign, pl.normal[1] * osign, pl.normal[2] * osign];
+    function cross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+    function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+    function norm(a) { var l = Math.sqrt(dot(a, a)) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+    var out = {};
+    var sides = ['outer', 'inner'];
+    for (var si = 0; si < 2; si++) {
+      var side = sides[si];
+      var right, up;
+      if (Math.abs(nOut[2]) < 0.75) {
+        // wall-like: box upright = +z; the viewer looks along -nOut (outer) or +nOut (inner)
+        var fwd = side === 'outer' ? [-nOut[0], -nOut[1], -nOut[2]] : [nOut[0], nOut[1], nOut[2]];
+        right = norm(cross(fwd, [0, 0, 1]));
+        up = norm(cross(right, fwd));
+      } else if (nOut[2] > 0) {
+        if (side === 'outer') { right = [1, 0, 0]; up = [0, 1, 0]; }
+        else {
+          // inside of the lid/top: design top points from the hinge toward the free edge, so it
+          // reads upright when the lid swings open toward the viewer.
+          up = [0, -1, 0];
+          if (f.hinge) {
+            var hm = [(f.hinge.a[0] + f.hinge.b[0]) / 2, (f.hinge.a[1] + f.hinge.b[1]) / 2];
+            var hw = fp(hm);
+            var dir = [centroid[0] - hw[0], centroid[1] - hw[1], 0];
+            var dl = Math.sqrt(dot(dir, dir));
+            if (dl > 1e-6) up = [dir[0] / dl, dir[1] / dl, 0];
+          }
+          right = norm(cross([0, 0, 1], up));
+        }
+      } else {
+        right = [1, 0, 0]; up = [0, 1, 0];
+      }
+      var down = [-up[0], -up[1], -up[2]];
+      var a1 = dot(eX, right), a2 = dot(eX, down), b1 = dot(eY, right), b2 = dot(eY, down);
+      // M (design -> sheet): sheet_x = a1*u + a2*v ; sheet_y = b1*u + b2*v
+      var M = [a1, a2, b1, b2];
+      // design bbox of this face polygon (design = M^T · (sheet - sref))
+      var u0d = Infinity, u1d = -Infinity, v0d = Infinity, v1d = -Infinity;
+      sheet.forEach(function (p) {
+        var rx = p[0] - sref[0], ry = p[1] - sref[1];
+        var du = a1 * rx + b1 * ry, dv = a2 * rx + b2 * ry;
+        if (du < u0d) u0d = du; if (du > u1d) u1d = du;
+        if (dv < v0d) v0d = dv; if (dv > v1d) v1d = dv;
+      });
+      out[side] = {
+        M: M, ref: sref, u0: u0d, v0: v0d,
+        dw: Math.max(1e-6, u1d - u0d), dh: Math.max(1e-6, v1d - v0d)
+      };
+    }
+    return out;
+  }; 
 
   FoldView.prototype.setFold = function (v) {
     if (this._foldAnim) { cancelAnimationFrame(this._foldAnim); this._foldAnim = 0; }
     this.fold = Math.max(0, Math.min(1, v)); this.draw();
   };
-  FoldView.prototype.setMaterial = function (m) { this.material = m; this.draw(); };
+  FoldView.prototype.setMaterial = function (m) {
+    this.material = m;
+    if (MATERIALS[m]) { this.outerColor = MATERIALS[m].slice(); this.innerColor = MATERIALS[m].slice(); }
+    this.draw();
+  };
+  // Outside / inside finish + gloss: { outer: '#hex', inner: '#hex', gloss: 0..1 }
+  FoldView.prototype.setFinish = function (f) {
+    if (!f) return;
+    if (f.outer) this.outerColor = hexToRgb(f.outer);
+    if (f.inner) this.innerColor = hexToRgb(f.inner);
+    if (f.gloss != null) this.gloss = clamp(f.gloss, 0, 1);
+    this.draw();
+  };
+  FoldView.prototype.setPanelDesign = function (d) { this.design = d || null; this.draw(); };
   FoldView.prototype.setAccent = function (hex) { this.accent = hex; this.draw(); };
   FoldView.prototype.setLabel = function (img) { this.labelImg = img; this.draw(); };
 
@@ -501,6 +646,45 @@
     this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     this._w = w; this._h = h;
     this.draw();
+  };
+
+  // Free 3D mockup PNG: re-render the current angle / fold / finish / panel design into a fresh 2×
+  // canvas with a clean paper background, then hand back a PNG blob. Nothing leaves the browser.
+  FoldView.prototype.exportPNG = function () {
+    var cw = Math.max(480, Math.round(this._w || this.canvas.clientWidth || 800));
+    var ch = Math.max(360, Math.round(this._h || this.canvas.clientHeight || 470));
+    var sc = 2;
+    var off = document.createElement('canvas');
+    off.width = Math.round(cw * sc);
+    off.height = Math.round(ch * sc);
+    var octx = off.getContext('2d');
+    var saveCtx = this.ctx, saveW = this._w, saveH = this._h;
+    octx.setTransform(sc, 0, 0, sc, 0, 0);
+    this.ctx = octx; this._w = cw; this._h = ch;
+    try {
+      this.draw();
+      octx.save();
+      octx.globalCompositeOperation = 'destination-over';
+      var g = octx.createLinearGradient(0, 0, 0, ch);
+      g.addColorStop(0, '#fffdf8');
+      g.addColorStop(1, '#efe8da');
+      octx.fillStyle = g;
+      octx.fillRect(0, 0, cw, ch);
+      octx.restore();
+      octx.save();
+      octx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+      octx.fillStyle = 'rgba(27,42,51,0.55)';
+      octx.textAlign = 'right';
+      octx.fillText('ParcelDie · 3D mockup', cw - 12, ch - 10);
+      octx.restore();
+    } finally {
+      this.ctx = saveCtx; this._w = saveW; this._h = saveH;
+    }
+    this.draw();
+    return new Promise(function (resolve) {
+      if (off.toBlob) off.toBlob(function (blob) { resolve(blob); }, 'image/png');
+      else resolve(null);
+    });
   };
 
   // Fold a point given in a face's flat (y-up) coordinates into raw world space
@@ -661,6 +845,83 @@
     ctx.closePath();
   }
 
+  // Map a per-panel texture (transparent canvas with the panel's text + logo, authored upright for
+  // the folded box) onto one rig face through the face's design basis, subdividing it into affine
+  // cells (same idea as the artwork wrap).
+  FoldView.prototype._drawPanelTexture = function (ctx, cam, d, tex) {
+    var f = d.face;
+    if (!f || !f.poly || f.poly.length < 3) return;
+    var fp = this._faceProjector(d.fi);
+    var iw = tex.width || 1, ih = tex.height || 1;
+    var basis = this.panelBasis && this.panelBasis[f.id] && this.panelBasis[f.id][d.sideKey];
+    function project(t, v) {
+      if (basis) {
+        var M = basis.M, u = basis.u0 + t * basis.dw, vv = basis.v0 + v * basis.dh;
+        var sx = basis.ref[0] + M[0] * u + M[1] * vv;
+        var sy = basis.ref[1] + M[2] * u + M[3] * vv;
+        return cam.project(fp([sx, -sy]));
+      }
+      // fallback (no basis): flat-sheet coordinates, mirrored when the sheet winding faces the camera
+      var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
+      for (var i = 0; i < f.poly.length; i++) {
+        var x = f.poly[i][0], y = -f.poly[i][1];
+        if (x < x0) x0 = x; if (x > x1) x1 = x;
+        if (y < y0) y0 = y; if (y > y1) y1 = y;
+      }
+      return cam.project(fp([x0 + t * (x1 - x0), -(y0 + v * (y1 - y0))]));
+    }
+    var nu = 3, nv = 3;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    for (var iu = 0; iu < nu; iu++) {
+      for (var iv = 0; iv < nv; iv++) {
+        var ta = iu / nu, tb = (iu + 1) / nu, va = iv / nv, vb = (iv + 1) / nv;
+        var PA = project(ta, va), PB = project(tb, va), PC = project(ta, vb);
+        var sx = ta * iw, sy = va * ih, sw = (tb - ta) * iw, sh = (vb - va) * ih;
+        if (sw <= 0.01 || sh <= 0.01) continue;
+        ctx.save();
+        ctx.transform(1, 0, 0, 1, PA[0], PA[1]);
+        ctx.transform((PB[0] - PA[0]) / sw, (PB[1] - PA[1]) / sw,
+                      (PC[0] - PA[0]) / sh, (PC[1] - PA[1]) / sh, 0, 0);
+        try { ctx.drawImage(tex, sx, sy, sw, sh, 0, 0, sw, sh); } catch (err) { /* ignore */ }
+        ctx.restore();
+      }
+    }
+    ctx.restore();
+  };
+
+  // Pillow boxes are a curved mesh of quads with no rigid faces: stretch the panel texture over each
+  // quad using its (p, q) grid coordinates.
+  FoldView.prototype._drawPillowTexture = function (ctx, cam, d, tex) {
+    var q = d.pillow;
+    if (!q || !d.proj || d.proj.length < 4) return;
+    var sign = q.sign;
+    var iw = tex.width || 1, ih = tex.height || 1;
+    // quad corners: C00(p0,q0), C10(p1,q0), C01(p0,q1), C11(p1,q1)
+    var C00, C10, C01, C11;
+    if (sign > 0) { C00 = d.proj[0]; C01 = d.proj[1]; C11 = d.proj[2]; C10 = d.proj[3]; }
+    else { C10 = d.proj[0]; C11 = d.proj[1]; C01 = d.proj[2]; C00 = d.proj[3]; }
+    function adet(A, B, C) { return (B[0] - A[0]) * (C[1] - A[1]) - (B[1] - A[1]) * (C[0] - A[0]); }
+    // candidate 1: texture left -> right runs p0 -> p1 ; candidate 2: mirrored (p1 -> p0)
+    var cands = [
+      { A: C00, B: C10, C: C01, flip: false },
+      { A: C10, B: C00, C: C11, flip: true }
+    ];
+    var pick = cands[0];
+    if (adet(cands[0].A, cands[0].B, cands[0].C) < 0) pick = cands[1];
+    var ta = q.p0, tb = q.p1;
+    var va = q.q0, vb = q.q1;
+    var sx = ta * iw, sy = va * ih, sw = (tb - ta) * iw, sh = (vb - va) * ih;
+    if (sw <= 0.01 || sh <= 0.01) return;
+    ctx.save();
+    ctx.imageSmoothingEnabled = true;
+    ctx.transform(1, 0, 0, 1, pick.A[0], pick.A[1]);
+    ctx.transform((pick.B[0] - pick.A[0]) / sw, (pick.B[1] - pick.A[1]) / sw,
+                  (pick.C[0] - pick.A[0]) / sh, (pick.C[1] - pick.A[1]) / sh, 0, 0);
+    try { ctx.drawImage(tex, sx, sy, sw, sh, 0, 0, sw, sh); } catch (err) { /* ignore */ }
+    ctx.restore();
+  };
+
   // Draw the uploaded artwork onto one face by mapping flat-sheet UV cells through the fold transform
   // (affine per cell -> fast, perspective-correct enough, pure Canvas 2D).
   FoldView.prototype._drawArtworkFace = function (ctx, cam, d) {
@@ -801,9 +1062,9 @@
     ctx.clearRect(0, 0, w, h);
     if (!this.model) return;
     var self = this;
-    var base = MATERIALS[this.material] || MATERIALS.kraft;
-    var col = base;
-    if (this.accent) col = mixRgb(base, hexToRgb(this.accent), 0.42);
+    var outerCol = this.outerColor || MATERIALS[this.material] || MATERIALS.kraft;
+    var innerCol = this.innerColor || MATERIALS[this.material] || MATERIALS.kraft;
+    var gloss = this.gloss || 0;
     var polys = this._buildPolys();
     var cam = this._camera(polys);
 
@@ -839,10 +1100,34 @@
           if (ln && ln.length >= 2) perf.push(ln.map(function (pt) { return cam.project(fpp(pt)); }));
         });
       }
+      // Outside / inside side of this face as seen from the camera
+      var isOuter = true;
+      if (pl.face) {
+        var osign = (self.faceOuterSign && self.faceOuterSign[pl.fi]) || 1;
+        isOuter = (facing * osign) > 0;
+      }
+      var sideKey = isOuter ? 'outer' : 'inner';
+      var faceId = pl.face ? pl.face.id : pl.panel;
+      var pdesign = (self.design && self.design.panels && faceId) ? self.design.panels[faceId] : null;
+      var pd = (pdesign && pdesign[sideKey]) || null;
+      var faceCol = pd && pd.bg ? hexToRgb(pd.bg) : (isOuter ? [outerCol[0], outerCol[1], outerCol[2]] : [innerCol[0], innerCol[1], innerCol[2]]);
+      if (self.accent) faceCol = mixRgb(faceCol, hexToRgb(self.accent), 0.42);
+      var spec = 0;
+      if (gloss > 0) {
+        var hx = light[0] + cam.d[0], hy = light[1] + cam.d[1], hz = light[2] + cam.d[2];
+        var hl = Math.sqrt(hx * hx + hy * hy + hz * hz) || 1;
+        var nh = Math.max(0, (shadeN[0] * hx + shadeN[1] * hy + shadeN[2] * hz) / hl);
+        // broad sheen + tight hot spot: gives a lacquered look on any face angle
+        spec = (Math.pow(nh, 5) * 0.5 + Math.pow(nh, 36) * 0.5) * gloss * 0.62;
+        sh = sh + (sh - 0.75) * 0.22 * gloss;
+        sh = Math.max(0.36, Math.min(1.12, sh));
+      }
       return {
         proj: proj, holes: holes, perf: perf, depth: zsum / proj.length,
         wp: pl.pts, pn: pl.normal,
-        rgb: [col[0] * sh, col[1] * sh, col[2] * sh], shade: sh, face: pl.face, part: pl.part, fi: pl.fi
+        rgb: [Math.min(255, faceCol[0] * sh + 235 * spec), Math.min(255, faceCol[1] * sh + 235 * spec), Math.min(255, faceCol[2] * sh + 235 * spec)],
+        shade: sh, spec: spec, face: pl.face, part: pl.part, fi: pl.fi, panel: pl.panel, pillow: pl.pillow,
+        isOuter: isOuter, sideKey: sideKey, pd: pd
       };
     });
     drawList = this._sortDrawList(drawList, cam);
@@ -891,6 +1176,30 @@
       for (var hi = 0; hi < d.holes.length; hi++) tracePoly(ctx, d.holes[hi].pts);
       ctx.fillStyle = 'rgb(' + Math.round(d.rgb[0]) + ',' + Math.round(d.rgb[1]) + ',' + Math.round(d.rgb[2]) + ')';
       try { ctx.fill('evenodd'); } catch (err) { ctx.fill(); }
+
+      // Per-panel text / logo texture (Panel Editor)
+      var ptex = d.pd && d.pd.tex;
+      if (ptex && (d.face || d.pillow)) {
+        ctx.save();
+        ctx.beginPath();
+        tracePoly(ctx, p);
+        for (var hk2 = 0; hk2 < d.holes.length; hk2++) tracePoly(ctx, d.holes[hk2].pts);
+        try { ctx.clip('evenodd'); } catch (err) { ctx.beginPath(); tracePoly(ctx, p); ctx.clip(); }
+        if (d.face) self._drawPanelTexture(ctx, cam, d, ptex);
+        else self._drawPillowTexture(ctx, cam, d, ptex);
+        if (d.shade < 1) {
+          ctx.fillStyle = 'rgba(14,18,22,' + ((1 - d.shade) * 0.85).toFixed(3) + ')';
+          ctx.fillRect(0, 0, w, h);
+        } else if (d.shade > 1) {
+          ctx.fillStyle = 'rgba(255,250,240,' + ((d.shade - 1) * 0.8).toFixed(3) + ')';
+          ctx.fillRect(0, 0, w, h);
+        }
+        if (d.spec > 0.015) {
+          ctx.fillStyle = 'rgba(255,255,255,' + Math.min(0.7, d.spec * 0.5).toFixed(3) + ')';
+          ctx.fillRect(0, 0, w, h);
+        }
+        ctx.restore();
+      }
 
       if (hasArt && d.face) {
         ctx.save();
@@ -996,7 +1305,11 @@
           var u0 = -1 + 2 * j / nU, u1 = -1 + 2 * (j + 1) / nU;
           var quad = [vert(u0, i, sign), vert(u1, i, sign), vert(u1, i + 1, sign), vert(u0, i + 1, sign)];
           if (sign < 0) quad.reverse();
-          out.push({ pts: quad, normal: newellNormal(quad), face: null, part: 'main' });
+          out.push({
+            pts: quad, normal: newellNormal(quad), face: null, part: 'main',
+            panel: sign > 0 ? 'front' : 'back',
+            pillow: { sign: sign, p0: i / nX, p1: (i + 1) / nX, q0: (u0 + 1) / 2, q1: (u1 + 1) / 2 }
+          });
         }
       }
     }

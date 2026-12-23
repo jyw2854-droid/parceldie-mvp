@@ -23,7 +23,11 @@
     board: PAGE.pre.board || PAGE.meta.board, t: null, bleed: parseFloat(PAGE.pre.bleed || 3),
     material: 'kraft', accent: null, labelImg: null, fold: 1, view: '2d',
     options: defaultOptions(),
-    art: { img: null, url: null, name: '', opacity: 0.85, scale: 1, ox: 0, oy: 0, flip: false, mode: '2d' }
+    art: { img: null, url: null, name: '', opacity: 0.85, scale: 1, ox: 0, oy: 0, flip: false, mode: '2d' },
+    // Outside / inside board finish (independent colours) + surface gloss (0 matte .. 1 gloss)
+    finish: { outer: '#ba8c62', outerKey: 'kraft', inner: '#ba8c62', innerKey: 'kraft', gloss: 0 },
+    // Panel-by-panel design: mode 'panel' (Panel Editor) or 'full' (Full Sheet artwork)
+    design: { mode: 'panel', editSide: 'outer', selectedFace: null, panels: {} }
   };
   if (PAGE.pre.t != null && PAGE.pre.t !== '') {
     var preT = parseFloat(PAGE.pre.t);
@@ -50,7 +54,23 @@
     artFit: $('artFit'), artFlip: $('artFlip'), artClear: $('artClear'),
     layerPerfToggle: $('layerPerfToggle'), legendPerf: $('legendPerf'),
     zoomPct: $('zoomPct'), zoomIn: $('zoomIn'), zoomOut: $('zoomOut'),
-    autoSpinBtn: $('autoSpinBtn')
+    autoSpinBtn: $('autoSpinBtn'), save3dPng: $('save3dPng'),
+    outerFinishRow: $('outerFinishRow'), innerFinishRow: $('innerFinishRow'),
+    outerColor: $('outerColor'), innerColor: $('innerColor'),
+    outerColorHex: $('outerColorHex'), innerColorHex: $('innerColorHex'),
+    glossSeg: $('glossSeg'), designModeSeg: $('designModeSeg'),
+    panelEditor: $('panelEditor'), fullSheetPanel: $('fullSheetPanel'),
+    editSideSeg: $('editSideSeg'), panelChips: $('panelChips'), panelEditHead: $('panelEditHead'),
+    panelForm: $('panelForm'),
+    ppBgCustom: $('ppBgCustom'), ppBgColor: $('ppBgColor'), ppBgSwatches: $('ppBgSwatches'),
+    ppInheritHint: $('ppInheritHint'),
+    ppText1: $('ppText1'), ppText2: $('ppText2'), ppTextColor: $('ppTextColor'),
+    ppBold: $('ppBold'), ppTextSize: $('ppTextSize'), ppTextSizeVal: $('ppTextSizeVal'),
+    ppAlignSeg: $('ppAlignSeg'), ppLogoUpload: $('ppLogoUpload'), ppLogoControls: $('ppLogoControls'),
+    ppLogoName: $('ppLogoName'), ppLogoScale: $('ppLogoScale'), ppLogoScaleVal: $('ppLogoScaleVal'),
+    ppLogoX: $('ppLogoX'), ppLogoXVal: $('ppLogoXVal'), ppLogoY: $('ppLogoY'), ppLogoYVal: $('ppLogoYVal'),
+    ppLogoRot: $('ppLogoRot'), ppLogoRotVal: $('ppLogoRotVal'),
+    ppLogoReset: $('ppLogoReset'), ppLogoRemove: $('ppLogoRemove'), ppResetPanel: $('ppResetPanel')
   };
 
   var doc = null, seq = 0, timer = null;
@@ -174,13 +194,24 @@
   }
 
   function renderAll() {
-    render2D(doc);
-    renderStats(doc);
+    // The 3D model comes first: it computes each panel's upright-on-box design basis that the
+    // 2D dieline and the panel textures both use.
     if (foldView) {
       foldView.setModel(doc.model);
-      foldView.setMaterial(state.material);
-      foldView.setAccent(state.accent);
+      applyFinish();
       foldView.setFold(state.fold);
+    }
+    render2D(doc);
+    renderStats(doc);
+    // Refresh the panel editor for this structure/size
+    var defs = panelsFor(doc);
+    if (!state.design.selectedFace || !defs.some(function (x) { return x.faceId === state.design.selectedFace; })) {
+      state.design.selectedFace = defaultPanelFace(defs);
+    }
+    renderPanelChips();
+    syncPanelForm();
+    if (foldView) {
+      syncDesignTo3D();
       syncArtworkTo3D();
       if (state.view === '3d') foldView.resize();
     }
@@ -212,6 +243,8 @@
 
     // sheet background
     svg.appendChild(svgEl('rect', { x: 0, y: 0, width: pageW, height: pageH, fill: '#fffdf8', stroke: '#e3dac9', 'stroke-width': u * 0.6 }));
+    var defsEl = svgEl('defs', { 'data-layer': 'panelDefs' });
+    svg.appendChild(defsEl);
     // geometry is in sheet coordinates -> page coordinates (same transform as the SVG/PDF exporters)
     var root = svgEl('g', { transform: 'translate(' + (margin - minx) + ' ' + (margin - miny) + ')' });
     svg.appendChild(root);
@@ -221,6 +254,11 @@
       gBleed.appendChild(svgEl('path', { d: pathD(lp.points, true) }));
     });
     root.appendChild(gBleed);
+
+    // Panel Editor fills: one clipped colour face per panel (outer or inside surface, per edit side)
+    var gPanels = svgEl('g', { 'data-layer': 'panels' });
+    root.appendChild(gPanels);
+    var gPanelSel = svgEl('g', { 'data-layer': 'panelSel', fill: 'none', stroke: '#b07a48', 'stroke-width': 1.6 * u, 'stroke-dasharray': (4 * u) + ' ' + (3 * u), 'stroke-linejoin': 'round' });
 
     var gPerf = svgEl('g', { 'data-layer': 'perf', fill: 'none', stroke: '#7c3aed', 'stroke-width': 0.6 * u, 'stroke-dasharray': (3.4 * u) + ' ' + (1.4 * u), 'stroke-linecap': 'butt' });
     (d.layers.perf || []).forEach(function (lp) {
@@ -283,17 +321,599 @@
       }
     });
     root.appendChild(gAnn);
+    root.appendChild(gPanelSel);
 
     host.appendChild(svg);
-    layerEls = { bleed: gBleed, perf: gPerf, art: gArt, artImg: artImg, fold: gFold, cut: gCut, annotations: gAnn };
+    layerEls = { defs: defsEl, bleed: gBleed, perf: gPerf, art: gArt, artImg: artImg, fold: gFold, cut: gCut, annotations: gAnn, panels: gPanels, panelSel: gPanelSel };
     var hasPerf = (d.layers.perf || []).length > 0;
     if (els.layerPerfToggle) els.layerPerfToggle.hidden = !hasPerf;
     if (els.legendPerf) els.legendPerf.hidden = !hasPerf;
     applyLayerVisibility();
+    renderPanels2D();
     applyArtwork2D();
     // keep the readable caption for screen readers / tests
     host.setAttribute('data-signature', d.signature);
     host.setAttribute('data-sheet', sh.w + 'x' + sh.h);
+  }
+
+  // ------------------------------------------------------------------ panel editor (per-panel design)
+
+  // Friendly English panel names keyed by the real face IDs from geometry.py.
+  var PANEL_NAMES = {
+    'mailer-box': { base: 'Bottom', back: 'Back', lid: 'Lid / Top', front: 'Front', wl_outer: 'Left', wr_outer: 'Right' },
+    'rsc-shipping-box': { p1: 'Front', p2: 'Right', p3: 'Back', p4: 'Left',
+      tf1: 'Top Flap 1', tf2: 'Top Flap 2', tf3: 'Top Flap 3', tf4: 'Top Flap 4',
+      bf1: 'Bottom Flap 1', bf2: 'Bottom Flap 2', bf3: 'Bottom Flap 3', bf4: 'Bottom Flap 4' },
+    'tuck-end-carton': { front: 'Front', side_l: 'Left', back: 'Back', side_r: 'Right', top_closure: 'Lid / Top', bot_closure: 'Bottom' },
+    'straight-tuck-end': { front: 'Front', side_l: 'Left', back: 'Back', side_r: 'Right', top_closure: 'Lid / Top', bot_closure: 'Bottom' },
+    'sleeve-box': { bottom: 'Bottom', side_a: 'Front', top: 'Lid / Top', side_b: 'Back' },
+    'two-piece-box': { b_base: 'Base Bottom', b_front: 'Base Front', b_back: 'Base Back', b_left: 'Base Left', b_right: 'Base Right',
+      l_base: 'Lid / Top', l_front: 'Lid Front', l_back: 'Lid Back', l_left: 'Lid Left', l_right: 'Lid Right' },
+    'auto-lock-bottom': { front: 'Front', side_l: 'Left', back: 'Back', side_r: 'Right', top_closure: 'Lid / Top',
+      bot_back: 'Bottom Lock (Back)', bot_front: 'Bottom Lock (Front)' },
+    'snap-lock-bottom': { front: 'Front', side_l: 'Left', back: 'Back', side_r: 'Right', top_closure: 'Lid / Top',
+      bot_side_side_l: 'Bottom Side L', bot_side_side_r: 'Bottom Side R', bot_back: 'Bottom Lock (Back)', bot_front: 'Bottom Lock (Front)' },
+    'gable-box': { front: 'Front', side_l: 'Left', back: 'Back', side_r: 'Right', roof_front: 'Roof Front', roof_back: 'Roof Back',
+      handle_front: 'Top / Handle Front', handle_back: 'Top / Handle Back',
+      gable_end_side_l: 'Gable End L', gable_end_side_r: 'Gable End R',
+      bot_side_side_l: 'Bottom Side L', bot_side_side_r: 'Bottom Side R', bot_back: 'Bottom Lock (Back)', bot_front: 'Bottom Lock (Front)' },
+    'display-tray': { base: 'Bottom', back: 'Back', front: 'Front', left: 'Left', right: 'Right' },
+    'hexagon-box': { b_base: 'Base Bottom', b_wall0: 'Base Wall 1', b_wall1: 'Base Wall 2', b_wall2: 'Base Wall 3',
+      b_wall3: 'Base Wall 4', b_wall4: 'Base Wall 5', b_wall5: 'Base Wall 6',
+      l_base: 'Lid / Top', l_wall0: 'Lid Wall 1', l_wall1: 'Lid Wall 2', l_wall2: 'Lid Wall 3',
+      l_wall3: 'Lid Wall 4', l_wall4: 'Lid Wall 5', l_wall5: 'Lid Wall 6' },
+    'pillow-box': { front: 'Front', back: 'Back' }
+  };
+
+  var PANEL_SWATCHES = ['#ffffff', '#f4e9d8', '#1b2a33', '#b07a48', '#2f6f5e', '#c93b4b', '#f5c542', '#3b82f6'];
+  var panelsCache = null;
+
+  function polyBBox(poly) {
+    var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    poly.forEach(function (pt) {
+      if (pt[0] < x0) x0 = pt[0]; if (pt[0] > x1) x1 = pt[0];
+      if (pt[1] < y0) y0 = pt[1]; if (pt[1] > y1) y1 = pt[1];
+    });
+    return { x0: x0, y0: y0, x1: x1, y1: y1 };
+  }
+
+  function fallbackPanelName(f) {
+    if (!f || !f.id) return '';
+    var id = String(f.id), lb = String(f.label || '').toUpperCase();
+    if (/tab|ear|dust|tuck|glue|roll/.test(id)) return '';
+    if (/^(TAB|GLUE|DUST|TUCK|ROLL|CORNER EAR|LID EAR)/.test(lb)) return '';
+    return (f.label || id).toLowerCase().replace(/\b\w/g, function (c) { return c.toUpperCase(); });
+  }
+
+  function buildPanelDefs(d) {
+    var out = [];
+    var slug = d.structure || state.slug;
+    var map = PANEL_NAMES[slug] || {};
+    var holesByFace = {};
+    (d.layers.holes || []).forEach(function (h) {
+      if (h && h.face) (holesByFace[h.face] = holesByFace[h.face] || []).push(h.points);
+    });
+    if (d.model && d.model.type === 'rig') {
+      var hasMap = Object.keys(map).length > 0;
+      d.model.faces.forEach(function (f) {
+        var name = map[f.id] || (hasMap ? '' : fallbackPanelName(f));
+        if (!name) return;
+        var poly = f.poly.map(function (pt) { return [pt[0], -pt[1]]; });
+        var bb = polyBBox(poly);
+        out.push({
+          faceId: f.id, name: name, poly: poly, holes: holesByFace[f.id] || [], bbox: bb,
+          w: Math.max(1e-3, bb.x1 - bb.x0), h: Math.max(1e-3, bb.y1 - bb.y0), isPrint: !!f.print
+        });
+      });
+    } else if (d.model && d.model.type === 'pillow') {
+      var loops = (d.layers.cut || []).filter(function (lp) { return lp.closed && lp.points && lp.points.length > 8; });
+      var midY = (d.sheet.miny + d.sheet.maxy) / 2;
+      var frontLoop = null, backLoop = null;
+      loops.forEach(function (lp) {
+        var cy = 0; lp.points.forEach(function (pt) { cy += pt[1]; }); cy /= lp.points.length;
+        if (cy < midY) frontLoop = lp; else backLoop = lp;
+      });
+      [['front', 'Front', frontLoop], ['back', 'Back', backLoop]].forEach(function (row) {
+        if (!row[2]) return;
+        var poly = row[2].points;
+        var bb = polyBBox(poly);
+        out.push({
+          faceId: row[0], name: row[1], poly: poly, holes: [], bbox: bb,
+          w: Math.max(1e-3, bb.x1 - bb.x0), h: Math.max(1e-3, bb.y1 - bb.y0), isPrint: row[0] === 'front'
+        });
+      });
+    }
+    return out;
+  }
+
+  function panelsFor(d) {
+    var sh = (d && d.sheet) || {};
+    var sig = [d && d.signature, d && d.structure, sh.w, sh.h].join('|');
+    if (panelsCache && panelsCache.sig === sig) return panelsCache.defs;
+    var defs = buildPanelDefs(d);
+    panelsCache = { sig: sig, defs: defs, extras: buildExtraFaces(d, defs) };
+    return defs;
+  }
+
+  // Non-editable faces (tabs, dust flaps, tuck, ears...) are still tinted with the finish colour so
+  // the 2D dieline reads as one sheet.
+  function buildExtraFaces(d, defs) {
+    var ids = {};
+    defs.forEach(function (x) { ids[x.faceId] = true; });
+    var out = [];
+    var holesByFace = {};
+    (d.layers.holes || []).forEach(function (h) {
+      if (h && h.face) (holesByFace[h.face] = holesByFace[h.face] || []).push(h.points);
+    });
+    if (d.model && d.model.type === 'rig') {
+      d.model.faces.forEach(function (f) {
+        if (ids[f.id]) return;
+        out.push({ poly: f.poly.map(function (pt) { return [pt[0], -pt[1]]; }), holes: holesByFace[f.id] || [] });
+      });
+    }
+    return out;
+  }
+
+  function fallbackBasis(def) {
+    return {
+      M: [1, 0, 0, 1],
+      ref: [(def.bbox.x0 + def.bbox.x1) / 2, (def.bbox.y0 + def.bbox.y1) / 2],
+      u0: -def.w / 2, v0: -def.h / 2, dw: def.w, dh: def.h
+    };
+  }
+
+  // Design frame ("upright on the folded box") -> flat sheet, computed in three-lite at the closed
+  // state. Falls back to the sheet frame for the curved pillow box.
+  function basisFor(def, side) {
+    var b = foldView && foldView.panelBasis && foldView.panelBasis[def.faceId] && foldView.panelBasis[def.faceId][side];
+    return b || fallbackBasis(def);
+  }
+
+  function defaultPanelFace(defs) {
+    var lid = defs.filter(function (x) { return /Lid \/ Top|Top \/ Handle/.test(x.name); })[0];
+    if (lid) return lid.faceId;
+    var pr = defs.filter(function (x) { return x.isPrint; })[0];
+    if (pr) return pr.faceId;
+    return defs.length ? defs[0].faceId : null;
+  }
+
+  function panelDisplayName(def, side) {
+    if (!def) return '';
+    if (side === 'outer') return def.name;
+    if (def.name === 'Lid / Top') return 'Inside Lid';
+    if (def.name === 'Top / Handle Front') return 'Inside Top Handle';
+    if (def.name === 'Top / Handle Back') return 'Inside Top Handle Back';
+    return 'Inside ' + def.name;
+  }
+
+  function newPanelState() {
+    return {
+      bg: null, text1: '', text2: '', textColor: '#1b2a33', size: 16, bold: true, align: 'center',
+      img: null, url: null, name: '', imgTok: 0, scale: 100, ox: 0, oy: 0, rot: 0
+    };
+  }
+
+  function getPanel(faceId, side) {
+    var f = state.design.panels[faceId] || (state.design.panels[faceId] = {});
+    if (!f[side]) f[side] = newPanelState();
+    return f[side];
+  }
+
+  function selectedDef() {
+    var defs = doc ? panelsFor(doc) : [];
+    var id = state.design.selectedFace;
+    for (var i = 0; i < defs.length; i++) if (defs[i].faceId === id) return defs[i];
+    return null;
+  }
+
+  // Render a panel's text + logo into a transparent canvas sized to the panel (mm -> px).
+  function panelTexture(p, wmm, hmm) {
+    if (!p || (!p.text1 && !p.text2 && !p.img)) return null;
+    var sig = [p.text1, p.text2, p.textColor, p.size, p.bold, p.align, p.imgTok, p.scale, p.ox, p.oy, p.rot,
+      wmm.toFixed(2), hmm.toFixed(2)].join('|');
+    if (p._tex && p._tex.sig === sig) return p._tex.canvas;
+    var pxPerMm = Math.max(2.5, Math.min(9, 720 / Math.max(wmm, hmm)));
+    var cw = Math.max(16, Math.round(wmm * pxPerMm));
+    var chh = Math.max(16, Math.round(hmm * pxPerMm));
+    var cv = document.createElement('canvas');
+    cv.width = cw; cv.height = chh;
+    var c = cv.getContext('2d');
+    c.scale(cw / wmm, chh / hmm);
+    c.imageSmoothingEnabled = true;
+    if (p.img) {
+      var iw = p.img.naturalWidth || p.img.width || 300;
+      var ih = p.img.naturalHeight || p.img.height || 300;
+      var fit = Math.min(wmm, hmm) * 0.6;
+      var dw, dh;
+      if (iw >= ih) { dw = fit; dh = fit * ih / iw; } else { dh = fit; dw = fit * iw / ih; }
+      var k = (p.scale || 100) / 100;
+      dw *= k; dh *= k;
+      c.save();
+      c.translate(wmm / 2 + (p.ox || 0) / 100 * wmm, hmm / 2 + (p.oy || 0) / 100 * hmm);
+      c.rotate((p.rot || 0) * Math.PI / 180);
+      try { c.drawImage(p.img, -dw / 2, -dh / 2, dw, dh); } catch (e) { /* ignore */ }
+      c.restore();
+    }
+    var lines = [p.text1, p.text2].filter(function (t) { return t && t.trim(); });
+    if (lines.length) {
+      var base = Math.max(4, Math.min(60, p.size || 16)) / 100 * hmm;
+      var maxW = wmm * 0.92;
+      var weight = p.bold ? '800 ' : '500 ';
+      var fam = '"Helvetica Neue", Helvetica, Arial, sans-serif';
+      c.font = weight + base + 'px ' + fam;
+      var widest = 0;
+      lines.forEach(function (t) { widest = Math.max(widest, c.measureText(t).width); });
+      if (widest > maxW && widest > 0) base = base * maxW / widest;
+      c.font = weight + base + 'px ' + fam;
+      c.fillStyle = p.textColor || '#1b2a33';
+      c.textBaseline = 'middle';
+      var align = p.align || 'center';
+      c.textAlign = align === 'left' ? 'left' : (align === 'right' ? 'right' : 'center');
+      var tx = align === 'left' ? wmm * 0.06 : (align === 'right' ? wmm * 0.94 : wmm / 2);
+      var lh = base * 1.14;
+      var y0 = hmm / 2 - (lines.length > 1 ? lh * 0.5 : 0);
+      lines.forEach(function (t, idx) {
+        c.fillText(t, tx, y0 + idx * lh + base * 0.04);
+      });
+    }
+    p._tex = { sig: sig, canvas: cv };
+    return cv;
+  }
+
+  function renderPanels2D() {
+    if (!doc || !layerEls.panels) return;
+    var g = layerEls.panels, sel = layerEls.panelSel, defsEl = layerEls.defs;
+    g.innerHTML = '';
+    sel.innerHTML = '';
+    if (defsEl) defsEl.innerHTML = '';
+    if (state.design.mode !== 'panel') { g.style.display = 'none'; sel.style.display = 'none'; return; }
+    g.style.display = ''; sel.style.display = '';
+    var defs = panelsFor(doc);
+    var side = state.design.editSide;
+    var sideCol = state.finish[side];
+    var u = doc.sheet.page_w / 560;
+    // Tint non-editable faces (tabs, dust flaps, tuck, ears) with the same finish colour
+    if (panelsCache && panelsCache.extras) {
+      panelsCache.extras.forEach(function (ex) {
+        var ed = pathD(ex.poly, true) + (ex.holes.length ? ' ' + ex.holes.map(function (hp) { return pathD(hp, true); }).join(' ') : '');
+        g.appendChild(svgEl('path', { d: ed, fill: sideCol, 'fill-rule': 'evenodd', stroke: 'none', 'pointer-events': 'none' }));
+      });
+    }
+    defs.forEach(function (def) {
+      var p = getPanel(def.faceId, side);
+      var bg = p.bg || sideCol;
+      var dStr = pathD(def.poly, true) + (def.holes.length ? ' ' + def.holes.map(function (hp) { return pathD(hp, true); }).join(' ') : '');
+      var pg = svgEl('path', {
+        d: dStr, fill: bg, 'fill-rule': 'evenodd', stroke: 'none',
+        'data-face-id': def.faceId, 'data-panel-side': side
+      });
+      pg.addEventListener('click', function (ev) { if (ev && ev.stopPropagation) ev.stopPropagation(); selectFace(def.faceId); });
+      g.appendChild(pg);
+      var basis = basisFor(def, side);
+      var tex = panelTexture(p, basis.dw, basis.dh);
+      if (tex) {
+        var cid = 'pdclip-' + def.faceId;
+        if (defsEl) {
+          var cp = svgEl('clipPath', { id: cid, clipPathUnits: 'userSpaceOnUse' });
+          cp.appendChild(svgEl('path', { d: dStr, 'clip-rule': 'evenodd' }));
+          defsEl.appendChild(cp);
+        }
+        var url = tex.toDataURL('image/png');
+        // Place the design texture through the panel basis. The dieline schematic never shows
+        // mirrored lettering and prefers upright text: of the rotation-only placements that fit
+        // the panel box, pick the one where the design's "down" points down the sheet.
+        var M = basis.M;
+        var detM = M[0] * M[3] - M[1] * M[2];
+        var cands = detM < 0
+          ? [[M[0], M[2], -M[1], -M[3]], [-M[0], -M[2], M[1], M[3]]]
+          : [[M[0], M[2], M[1], M[3]], [-M[0], -M[2], -M[1], -M[3]]];
+        var pick = cands[0];
+        for (var ci = 0; ci < cands.length; ci++) {
+          var ca = cands[ci];
+          if (ca[3] > 1e-6 || (Math.abs(ca[3]) <= 1e-6 && ca[0] > 0)) { pick = ca; break; }
+        }
+        var a = pick[0], b = pick[1], c = pick[2], d = pick[3];
+        var tx = basis.ref[0] + a * basis.u0 + c * basis.v0;
+        var ty = basis.ref[1] + b * basis.u0 + d * basis.v0;
+        var mat = [a, b, c, d, tx, ty].map(function (v) { return (+v.toFixed(5)); }).join(' ');
+        var wrap = svgEl('g', { 'clip-path': 'url(#' + cid + ')', 'pointer-events': 'none', 'data-panel-wrap': def.faceId });
+        var ig = svgEl('g', { transform: 'matrix(' + mat + ')' });
+        var im = svgEl('image', {
+          x: 0, y: 0, width: basis.dw, height: basis.dh,
+          href: url, preserveAspectRatio: 'none', 'data-panel-tex': def.faceId
+        });
+        try { im.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url); } catch (e) { /* older Safari */ }
+        ig.appendChild(im);
+        wrap.appendChild(ig);
+        g.appendChild(wrap);
+      }
+      if (def.faceId === state.design.selectedFace) {
+        sel.appendChild(svgEl('path', { d: dStr, 'fill-rule': 'evenodd', 'stroke-width': 1.6 * u }));
+      }
+    });
+  }
+
+  function selectFace(faceId) {
+    state.design.selectedFace = faceId;
+    renderPanelChips();
+    syncPanelForm();
+    renderPanels2D();
+  }
+
+  function renderPanelChips() {
+    if (!els.panelChips || !doc) return;
+    var defs = panelsFor(doc);
+    els.panelChips.innerHTML = '';
+    defs.forEach(function (def) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'panel-chip' + (def.faceId === state.design.selectedFace ? ' is-active' : '');
+      b.dataset.faceId = def.faceId;
+      b.textContent = def.name;
+      b.setAttribute('aria-pressed', def.faceId === state.design.selectedFace ? 'true' : 'false');
+      b.addEventListener('click', function () { selectFace(def.faceId); });
+      els.panelChips.appendChild(b);
+    });
+  }
+
+  function syncPanelForm() {
+    var def = selectedDef();
+    var side = state.design.editSide;
+    if (els.panelEditHead) {
+      els.panelEditHead.textContent = def ? (panelDisplayName(def, side) + ' · ' + (side === 'outer' ? 'Outside' : 'Inside')) : '';
+    }
+    var editable = !!def;
+    if (els.panelForm) els.panelForm.hidden = !editable;
+    if (!def) return;
+    var p = getPanel(def.faceId, side);
+    if (els.ppInheritHint) els.ppInheritHint.textContent = p.bg ? '' : ('(inherits ' + (side === 'outer' ? 'Outside' : 'Inside') + ' finish)');
+    if (els.ppBgCustom) els.ppBgCustom.checked = !!p.bg;
+    if (els.ppBgColor) els.ppBgColor.value = p.bg || state.finish[side];
+    if (els.ppBgSwatches) {
+      els.ppBgSwatches.innerHTML = '';
+      PANEL_SWATCHES.forEach(function (col) {
+        var b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pp-sw' + (p.bg && p.bg.toLowerCase() === col ? ' is-active' : '');
+        b.style.background = col;
+        b.dataset.color = col;
+        b.title = col;
+        b.setAttribute('aria-label', 'Panel colour ' + col);
+        b.addEventListener('click', function () {
+          p.bg = col; syncPanelForm(); refreshDesign();
+        });
+        els.ppBgSwatches.appendChild(b);
+      });
+    }
+    if (els.ppText1) els.ppText1.value = p.text1 || '';
+    if (els.ppText2) els.ppText2.value = p.text2 || '';
+    if (els.ppTextColor) els.ppTextColor.value = p.textColor || '#1b2a33';
+    if (els.ppBold) els.ppBold.checked = !!p.bold;
+    if (els.ppTextSize) els.ppTextSize.value = String(p.size || 16);
+    if (els.ppTextSizeVal) els.ppTextSizeVal.textContent = Math.round(p.size || 16) + '%';
+    document.querySelectorAll('#ppAlignSeg .seg-btn').forEach(function (b) {
+      b.classList.toggle('is-active', (b.dataset.align || 'center') === (p.align || 'center'));
+    });
+    if (els.ppLogoControls) els.ppLogoControls.hidden = !p.img;
+    if (els.ppLogoName) els.ppLogoName.textContent = p.name ? ('Loaded: ' + p.name) : '';
+    if (els.ppLogoScale) els.ppLogoScale.value = String(p.scale || 100);
+    if (els.ppLogoScaleVal) els.ppLogoScaleVal.textContent = Math.round(p.scale || 100) + '%';
+    if (els.ppLogoX) els.ppLogoX.value = String(p.ox || 0);
+    if (els.ppLogoXVal) els.ppLogoXVal.textContent = Math.round(p.ox || 0) + '%';
+    if (els.ppLogoY) els.ppLogoY.value = String(p.oy || 0);
+    if (els.ppLogoYVal) els.ppLogoYVal.textContent = Math.round(p.oy || 0) + '%';
+    if (els.ppLogoRot) els.ppLogoRot.value = String(p.rot || 0);
+    if (els.ppLogoRotVal) els.ppLogoRotVal.textContent = Math.round(p.rot || 0) + '°';
+  }
+
+  function syncDesignTo3D() {
+    if (!foldView) return;
+    if (state.design.mode !== 'panel' || !doc) { foldView.setPanelDesign(null); return; }
+    var defs = panelsFor(doc);
+    var panels = {};
+    defs.forEach(function (def) {
+      var f = state.design.panels[def.faceId];
+      if (!f) return;
+      ['outer', 'inner'].forEach(function (side) {
+        var p = f[side];
+        if (!p) return;
+        var basis = basisFor(def, side);
+        var tex = panelTexture(p, basis.dw, basis.dh);
+        if (!p.bg && !tex) return;
+        panels[def.faceId] = panels[def.faceId] || {};
+        panels[def.faceId][side] = { bg: p.bg || null, tex: tex || null };
+      });
+    });
+    foldView.setPanelDesign({ panels: panels });
+  }
+
+  function refreshDesign() {
+    renderPanels2D();
+    syncDesignTo3D();
+  }
+
+  function hexLabel(hex) { return String(hex || '').toUpperCase(); }
+
+  function applyFinish() {
+    if (els.outerColorHex) els.outerColorHex.textContent = hexLabel(state.finish.outer);
+    if (els.innerColorHex) els.innerColorHex.textContent = hexLabel(state.finish.inner);
+    state.material = state.finish.outerKey === 'black' ? 'charcoal' : state.finish.outerKey;
+    if (foldView) foldView.setFinish({ outer: state.finish.outer, inner: state.finish.inner, gloss: state.finish.gloss });
+  }
+
+  function markFinishRow(row, key, color) {
+    if (!row) return;
+    row.querySelectorAll('.swatch').forEach(function (b) {
+      b.classList.toggle('is-active', key !== 'custom' && b.dataset.finish === key);
+    });
+    var pick = row.parentNode ? row.parentNode.querySelector('.color-pick') : null;
+    if (pick) pick.classList.toggle('is-custom', key === 'custom');
+  }
+
+  function setFinishColor(side, color, key) {
+    state.finish[side] = color;
+    state.finish[side + 'Key'] = key;
+    var row = side === 'outer' ? els.outerFinishRow : els.innerFinishRow;
+    var inp = side === 'outer' ? els.outerColor : els.innerColor;
+    if (inp) inp.value = color;
+    markFinishRow(row, key, color);
+    applyFinish();
+    syncPanelForm();
+    renderPanels2D();
+  }
+
+  function setDesignMode(mode) {
+    state.design.mode = mode === 'full' ? 'full' : 'panel';
+    document.querySelectorAll('#designModeSeg .seg-btn').forEach(function (b) {
+      b.classList.toggle('is-active', b.dataset.designmode === state.design.mode);
+    });
+    if (els.panelEditor) els.panelEditor.hidden = state.design.mode !== 'panel';
+    if (els.fullSheetPanel) els.fullSheetPanel.hidden = state.design.mode !== 'full';
+    refreshDesign();
+    applyArtwork2D();
+    syncArtworkTo3D();
+  }
+
+  function bindPanelEditor() {
+    // Outside / inside finish swatches + custom colour pickers
+    document.querySelectorAll('.swatch[data-side]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        setFinishColor(b.dataset.side, b.dataset.color, b.dataset.finish);
+      });
+    });
+    if (els.outerColor) els.outerColor.addEventListener('input', function () { setFinishColor('outer', els.outerColor.value, 'custom'); });
+    if (els.innerColor) els.innerColor.addEventListener('input', function () { setFinishColor('inner', els.innerColor.value, 'custom'); });
+    if (els.glossSeg) {
+      els.glossSeg.querySelectorAll('.seg-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+          state.finish.gloss = parseFloat(b.dataset.gloss) || 0;
+          els.glossSeg.querySelectorAll('.seg-btn').forEach(function (x) { x.classList.toggle('is-active', x === b); });
+          applyFinish();
+        });
+      });
+    }
+    // Panel Editor / Full Sheet tabs
+    if (els.designModeSeg) {
+      els.designModeSeg.querySelectorAll('.seg-btn').forEach(function (b) {
+        b.addEventListener('click', function () { setDesignMode(b.dataset.designmode); });
+      });
+    }
+    // Editing side (also chooses which surface the 2D dieline previews)
+    if (els.editSideSeg) {
+      els.editSideSeg.querySelectorAll('.seg-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+          state.design.editSide = b.dataset.side === 'inner' ? 'inner' : 'outer';
+          els.editSideSeg.querySelectorAll('.seg-btn').forEach(function (x) { x.classList.toggle('is-active', x === b); });
+          syncPanelForm();
+          renderPanels2D();
+        });
+      });
+    }
+    function editSelected(fn) {
+      var def = selectedDef();
+      if (!def) return null;
+      var p = getPanel(def.faceId, state.design.editSide);
+      fn(p);
+      return p;
+    }
+    if (els.ppBgCustom) els.ppBgCustom.addEventListener('change', function () {
+      editSelected(function (p) { p.bg = els.ppBgCustom.checked ? (els.ppBgColor ? els.ppBgColor.value : '#ffffff') : null; });
+      syncPanelForm(); refreshDesign();
+    });
+    if (els.ppBgColor) els.ppBgColor.addEventListener('input', function () {
+      editSelected(function (p) { p.bg = els.ppBgColor.value; });
+      syncPanelForm(); refreshDesign();
+    });
+    if (els.ppText1) els.ppText1.addEventListener('input', function () { editSelected(function (p) { p.text1 = els.ppText1.value; }); refreshDesign(); });
+    if (els.ppText2) els.ppText2.addEventListener('input', function () { editSelected(function (p) { p.text2 = els.ppText2.value; }); refreshDesign(); });
+    if (els.ppTextColor) els.ppTextColor.addEventListener('input', function () { editSelected(function (p) { p.textColor = els.ppTextColor.value; }); refreshDesign(); });
+    if (els.ppBold) els.ppBold.addEventListener('change', function () { editSelected(function (p) { p.bold = els.ppBold.checked; }); refreshDesign(); });
+    if (els.ppTextSize) els.ppTextSize.addEventListener('input', function () {
+      var v = parseFloat(els.ppTextSize.value) || 16;
+      if (els.ppTextSizeVal) els.ppTextSizeVal.textContent = Math.round(v) + '%';
+      editSelected(function (p) { p.size = v; }); refreshDesign();
+    });
+    if (els.ppAlignSeg) {
+      els.ppAlignSeg.querySelectorAll('.seg-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+          editSelected(function (p) { p.align = b.dataset.align || 'center'; });
+          syncPanelForm(); refreshDesign();
+        });
+      });
+    }
+    if (els.ppLogoUpload) {
+      els.ppLogoUpload.addEventListener('change', function () {
+        var file = els.ppLogoUpload.files && els.ppLogoUpload.files[0];
+        if (!file) return;
+        if (file.size > 8 * 1024 * 1024) {
+          if (window.PD) window.PD.toast('Logo is over 8 MB — pick a smaller file.', true);
+          els.ppLogoUpload.value = '';
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function () {
+          var img = new Image();
+          img.onload = function () {
+            editSelected(function (p) {
+              p.img = img; p.url = reader.result; p.name = file.name || 'logo'; p.imgTok = (p.imgTok || 0) + 1;
+              p.scale = 100; p.ox = 0; p.oy = 0; p.rot = 0;
+            });
+            syncPanelForm(); refreshDesign();
+            if (window.PD) window.PD.toast('Logo loaded locally — nothing was uploaded.');
+          };
+          img.onerror = function () { if (window.PD) window.PD.toast('Could not read that image file.', true); };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+    function logoSlider(el, outEl, unit, key, fn) {
+      if (!el) return;
+      el.addEventListener('input', function () {
+        var v = parseFloat(el.value) || 0;
+        if (outEl) outEl.textContent = Math.round(v) + unit;
+        editSelected(function (p) { p[key] = fn ? fn(v) : v; });
+        refreshDesign();
+      });
+    }
+    logoSlider(els.ppLogoScale, els.ppLogoScaleVal, '%', 'scale');
+    logoSlider(els.ppLogoX, els.ppLogoXVal, '%', 'ox');
+    logoSlider(els.ppLogoY, els.ppLogoYVal, '%', 'oy');
+    logoSlider(els.ppLogoRot, els.ppLogoRotVal, '°', 'rot');
+    if (els.ppLogoReset) els.ppLogoReset.addEventListener('click', function () {
+      editSelected(function (p) { p.scale = 100; p.ox = 0; p.oy = 0; p.rot = 0; });
+      syncPanelForm(); refreshDesign();
+    });
+    if (els.ppLogoRemove) els.ppLogoRemove.addEventListener('click', function () {
+      editSelected(function (p) { p.img = null; p.url = null; p.name = ''; p.imgTok = (p.imgTok || 0) + 1; });
+      if (els.ppLogoUpload) els.ppLogoUpload.value = '';
+      syncPanelForm(); refreshDesign();
+    });
+    if (els.ppResetPanel) els.ppResetPanel.addEventListener('click', function () {
+      var def = selectedDef();
+      if (!def) return;
+      var f = state.design.panels[def.faceId] || (state.design.panels[def.faceId] = {});
+      f[state.design.editSide] = newPanelState();
+      if (els.ppLogoUpload) els.ppLogoUpload.value = '';
+      syncPanelForm(); refreshDesign();
+    });
+    if (els.save3dPng) els.save3dPng.addEventListener('click', saveMockupPng);
+  }
+
+  function saveMockupPng() {
+    if (!doc || !foldView) return;
+    if (state.view !== '3d') switchView('3d');
+    foldView.resize();
+    foldView.exportPNG().then(function (blob) {
+      if (!blob) { if (window.PD) window.PD.toast('Could not create the 3D mockup PNG.', true); return; }
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'parceldie-' + state.slug + '-3d-mockup.png';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+      if (window.PD) window.PD.toast('Saved 3D mockup PNG (free).');
+    });
   }
 
   // ------------------------------------------------------------------ client-side artwork (2D overlay + 3D wrap)
@@ -302,7 +922,7 @@
     if (!doc || !layerEls.artImg) return;
     var imgEl = layerEls.artImg;
     var a = state.art;
-    if (!a.img || !a.url || a.mode !== '2d') {
+    if (!a.img || !a.url || a.mode !== '2d' || state.design.mode !== 'full') {
       imgEl.setAttribute('opacity', '0');
       if (layerEls.art) layerEls.art.style.display = 'none';
       return;
@@ -320,7 +940,7 @@
   function syncArtworkTo3D() {
     if (!foldView) return;
     var a = state.art;
-    if (a.img && a.mode === '3d') {
+    if (a.img && a.mode === '3d' && state.design.mode === 'full') {
       foldView.setArtwork({ img: a.img, opacity: a.opacity, scale: a.scale, ox: a.ox, oy: a.oy, flip: a.flip });
     } else {
       foldView.setArtwork(null);
@@ -359,6 +979,7 @@
             document.querySelectorAll('#artModeSeg .seg-btn').forEach(function (b) {
               b.classList.toggle('is-active', b.dataset.artmode === '2d');
             });
+            setDesignMode('full');
             updateArtwork();
             if (window.PD) window.PD.toast('Artwork loaded locally — preview only, nothing was uploaded.');
           };
@@ -746,46 +1367,6 @@
         fetchDoc();
       });
     });
-    document.querySelectorAll('.swatch').forEach(function (b) {
-      b.addEventListener('click', function () {
-        state.material = b.dataset.material;
-        document.querySelectorAll('.swatch').forEach(function (x) { x.classList.toggle('is-active', x === b); });
-        if (foldView) foldView.setMaterial(state.material);
-      });
-    });
-    var accent = $('accentColor');
-    if (accent) {
-      accent.addEventListener('input', function () {
-        state.accent = accent.value;
-        if (foldView) foldView.setAccent(state.accent);
-      });
-    }
-    var accentClear = $('accentClear');
-    if (accentClear) {
-      accentClear.addEventListener('click', function () {
-        state.accent = null;
-        if (foldView) foldView.setAccent(null);
-      });
-    }
-    var upload = $('labelUpload');
-    if (upload) {
-      upload.addEventListener('change', function () {
-        var file = upload.files && upload.files[0];
-        if (!file) return;
-        if (file.size > 4 * 1024 * 1024) { if (window.PD) window.PD.toast('Image is over 4 MB — pick a smaller file.', true); return; }
-        var reader = new FileReader();
-        reader.onload = function () {
-          var img = new Image();
-          img.onload = function () {
-            state.labelImg = img;
-            if (foldView) foldView.setLabel(img);
-            if (state.view !== '3d') switchView('3d');
-          };
-          img.src = reader.result;
-        };
-        reader.readAsDataURL(file);
-      });
-    }
     document.querySelectorAll('.layer-toggles input[type="checkbox"]').forEach(function (cb) {
       cb.addEventListener('change', applyLayerVisibility);
     });
@@ -846,10 +1427,14 @@
     updateThickLabel();
     setupOptionsUI();
     bindOptions();
+    bindPanelEditor();
     bindArtwork();
     bindCamera();
     updateArtwork();
     bind();
+    // Sync the finish / design controls with the initial state
+    applyFinish();
+    setDesignMode(state.design.mode);
     // First paint comes from the document the server already embedded (no API round trip).
     if (PAGE.doc && PAGE.doc.sheet && PAGE.doc.layers) {
       doc = PAGE.doc;

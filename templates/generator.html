@@ -134,56 +134,157 @@
         <div class="chip-row" id="optPresetChips"></div>
       </div>
 
-      <div class="ctrl-group">
-        <span class="ctrl-label">3D finish</span>
-        <div class="swatch-row" role="group" aria-label="Material finish">
-          <button type="button" class="swatch is-active" data-material="kraft"><span style="background:#b98a5b"></span>Kraft</button>
-          <button type="button" class="swatch" data-material="white"><span style="background:#f1ede2"></span>White</button>
-          <button type="button" class="swatch" data-material="charcoal"><span style="background:#2c3238"></span>Charcoal</button>
+      <div class="ctrl-group" id="finishGroup">
+        <div class="ctrl-row">
+          <span class="ctrl-label">Outside finish</span>
+          <span class="ctrl-value" id="outerColorHex">#BA8C62</span>
         </div>
-        <div class="accent-row">
-          <label class="accent-label" for="accentColor">Print tint</label>
-          <input id="accentColor" type="color" value="#2f6f5e" aria-label="Print tint colour">
-          <button type="button" class="link-btn" id="accentClear">Clear</button>
+        <div class="swatch-row" id="outerFinishRow" role="group" aria-label="Outside finish colour">
+          <button type="button" class="swatch is-active" data-side="outer" data-material="kraft" data-finish="kraft" data-color="#ba8c62"><span style="background:#ba8c62"></span>Kraft</button>
+          <button type="button" class="swatch" data-side="outer" data-material="white" data-finish="white" data-color="#f3efe4"><span style="background:#f3efe4"></span>White</button>
+          <button type="button" class="swatch" data-side="outer" data-material="charcoal" data-finish="black" data-color="#2f353b"><span style="background:#2f353b"></span>Matte Black</button>
+          <label class="color-pick" title="Custom outside colour"><input id="outerColor" type="color" value="#ba8c62" aria-label="Custom outside colour"></label>
         </div>
-        <label class="upload-label" for="labelUpload">Top face label / logo only (optional, simple mode)
-          <input id="labelUpload" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml">
-        </label>
+        <div class="ctrl-row finish-row-gap">
+          <span class="ctrl-label">Inside finish</span>
+          <span class="ctrl-value" id="innerColorHex">#BA8C62</span>
+        </div>
+        <div class="swatch-row" id="innerFinishRow" role="group" aria-label="Inside finish colour">
+          <button type="button" class="swatch is-active" data-side="inner" data-finish="kraft" data-color="#ba8c62"><span style="background:#ba8c62"></span>Kraft</button>
+          <button type="button" class="swatch" data-side="inner" data-finish="white" data-color="#f3efe4"><span style="background:#f3efe4"></span>White</button>
+          <button type="button" class="swatch" data-side="inner" data-finish="black" data-color="#2f353b"><span style="background:#2f353b"></span>Matte Black</button>
+          <label class="color-pick" title="Custom inside colour"><input id="innerColor" type="color" value="#ba8c62" aria-label="Custom inside colour"></label>
+        </div>
+        <div class="ctrl-row finish-row-gap">
+          <span class="ctrl-label">Surface</span>
+          <div class="seg" role="group" aria-label="Surface finish" id="glossSeg">
+            <button type="button" class="seg-btn is-active" data-gloss="0">Matte</button>
+            <button type="button" class="seg-btn" data-gloss="1">Gloss</button>
+          </div>
+        </div>
       </div>
 
       <div class="ctrl-group" id="artGroup">
-        <span class="ctrl-label">Your artwork · 100% local</span>
-        <label class="upload-label" for="artworkUpload">Upload designer / agency artwork (PNG · JPG · WebP · SVG)
-          <input id="artworkUpload" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml">
-        </label>
-        <div class="seg seg-full" role="group" aria-label="Artwork preview mode" id="artModeSeg">
-          <button type="button" class="seg-btn is-active" data-artmode="2d">2D dieline overlay</button>
-          <button type="button" class="seg-btn" data-artmode="3d">Wrap on 3D box</button>
+        <span class="ctrl-label">Box design · 100% local</span>
+        <div class="seg seg-full" role="group" aria-label="Design mode" id="designModeSeg">
+          <button type="button" class="seg-btn is-active" data-designmode="panel">Panel Editor</button>
+          <button type="button" class="seg-btn" data-designmode="full">Full Sheet</button>
         </div>
-        <div id="artControls" hidden>
-          <div class="art-file" id="artFileName"></div>
-          <div class="art-slider-row">
-            <label for="artOpacity">Opacity</label>
-            <input id="artOpacity" type="range" min="0" max="100" value="85">
-            <output id="artOpacityVal">85%</output>
+
+        <div id="panelEditor">
+          <div class="ctrl-row edit-side-row">
+            <span class="opt-label">Editing side</span>
+            <div class="seg" role="group" aria-label="Editing side" id="editSideSeg">
+              <button type="button" class="seg-btn is-active" data-side="outer">Outside</button>
+              <button type="button" class="seg-btn" data-side="inner">Inside</button>
+            </div>
           </div>
-          <div class="art-slider-row">
-            <label for="artScale">Scale</label>
-            <input id="artScale" type="range" min="40" max="160" step="1" value="100">
-            <output id="artScaleVal">100%</output>
-          </div>
-          <div class="art-nudge">
-            <label>X offset (mm) <input id="artOffX" type="number" step="1" value="0" inputmode="decimal"></label>
-            <label>Y offset (mm) <input id="artOffY" type="number" step="1" value="0" inputmode="decimal"></label>
-          </div>
-          <div class="art-actions">
-            <button type="button" class="mini-btn" id="artFit">Fit to sheet</button>
-            <button type="button" class="mini-btn" id="artFlip">Flip H</button>
-            <button type="button" class="mini-btn" id="artClear">Clear artwork</button>
+          <p class="ctrl-note">Pick a panel below, or tap a face on the 2D dieline. Text is laid out upright on the folded box; the 2D dieline shows how it sits on the flat sheet.</p>
+          <div class="panel-chips" id="panelChips" role="group" aria-label="Panels"></div>
+          <p class="panel-edit-head" id="panelEditHead">Top / Lid · Outside</p>
+
+          <div id="panelForm">
+            <div class="opt-field">
+              <label class="opt-check"><input type="checkbox" id="ppBgCustom"> Custom background <span class="pp-inherit" id="ppInheritHint"></span></label>
+              <div class="pp-bg-row">
+                <input id="ppBgColor" type="color" value="#ffffff" aria-label="Panel background colour">
+                <div class="pp-swatches" id="ppBgSwatches" role="group" aria-label="Suggested panel colours"></div>
+              </div>
+            </div>
+
+            <div class="opt-field">
+              <label class="opt-label" for="ppText1">Text · line 1</label>
+              <input id="ppText1" class="ctrl-input" type="text" maxlength="40" placeholder="e.g. Brand name" autocomplete="off">
+              <label class="opt-label pp-label-gap" for="ppText2">Text · line 2 <span class="pp-opt">(optional)</span></label>
+              <input id="ppText2" class="ctrl-input" type="text" maxlength="40" placeholder="e.g. 250 g · Small batch" autocomplete="off">
+              <div class="pp-text-opts">
+                <label class="pp-inline" for="ppTextColor">Colour <input id="ppTextColor" type="color" value="#1b2a33"></label>
+                <label class="opt-check"><input type="checkbox" id="ppBold" checked> Bold</label>
+              </div>
+              <div class="art-slider-row">
+                <label for="ppTextSize">Size</label>
+                <input id="ppTextSize" type="range" min="6" max="36" step="1" value="16">
+                <output id="ppTextSizeVal">16%</output>
+              </div>
+              <div class="seg seg-full" role="group" aria-label="Text alignment" id="ppAlignSeg">
+                <button type="button" class="seg-btn" data-align="left">Left</button>
+                <button type="button" class="seg-btn is-active" data-align="center">Center</button>
+                <button type="button" class="seg-btn" data-align="right">Right</button>
+              </div>
+            </div>
+
+            <div class="opt-field">
+              <label class="opt-label" for="ppLogoUpload">Logo / image</label>
+              <input id="ppLogoUpload" class="pp-file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml">
+              <div id="ppLogoControls" hidden>
+                <div class="art-file" id="ppLogoName"></div>
+                <div class="art-slider-row">
+                  <label for="ppLogoScale">Scale</label>
+                  <input id="ppLogoScale" type="range" min="10" max="250" step="5" value="100">
+                  <output id="ppLogoScaleVal">100%</output>
+                </div>
+                <div class="art-slider-row">
+                  <label for="ppLogoX">X</label>
+                  <input id="ppLogoX" type="range" min="-50" max="50" step="1" value="0">
+                  <output id="ppLogoXVal">0%</output>
+                </div>
+                <div class="art-slider-row">
+                  <label for="ppLogoY">Y</label>
+                  <input id="ppLogoY" type="range" min="-50" max="50" step="1" value="0">
+                  <output id="ppLogoYVal">0%</output>
+                </div>
+                <div class="art-slider-row">
+                  <label for="ppLogoRot">Rotate</label>
+                  <input id="ppLogoRot" type="range" min="-180" max="180" step="5" value="0">
+                  <output id="ppLogoRotVal">0°</output>
+                </div>
+                <div class="art-actions">
+                  <button type="button" class="mini-btn" id="ppLogoReset">Reset logo</button>
+                  <button type="button" class="mini-btn" id="ppLogoRemove">Remove logo</button>
+                </div>
+              </div>
+            </div>
+            <div class="art-actions pp-actions">
+              <button type="button" class="mini-btn" id="ppResetPanel">Reset this panel</button>
+            </div>
           </div>
         </div>
+
+        <div id="fullSheetPanel" hidden>
+          <label class="upload-label" for="artworkUpload">Upload designer / agency artwork (PNG · JPG · WebP · SVG)
+            <input id="artworkUpload" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml">
+          </label>
+          <div class="seg seg-full" role="group" aria-label="Artwork preview mode" id="artModeSeg">
+            <button type="button" class="seg-btn is-active" data-artmode="2d">2D dieline overlay</button>
+            <button type="button" class="seg-btn" data-artmode="3d">Wrap on 3D box</button>
+          </div>
+          <div id="artControls" hidden>
+            <div class="art-file" id="artFileName"></div>
+            <div class="art-slider-row">
+              <label for="artOpacity">Opacity</label>
+              <input id="artOpacity" type="range" min="0" max="100" value="85">
+              <output id="artOpacityVal">85%</output>
+            </div>
+            <div class="art-slider-row">
+              <label for="artScale">Scale</label>
+              <input id="artScale" type="range" min="40" max="160" step="1" value="100">
+              <output id="artScaleVal">100%</output>
+            </div>
+            <div class="art-nudge">
+              <label>X offset (mm) <input id="artOffX" type="number" step="1" value="0" inputmode="decimal"></label>
+              <label>Y offset (mm) <input id="artOffY" type="number" step="1" value="0" inputmode="decimal"></label>
+            </div>
+            <div class="art-actions">
+              <button type="button" class="mini-btn" id="artFit">Fit to sheet</button>
+              <button type="button" class="mini-btn" id="artFlip">Flip H</button>
+              <button type="button" class="mini-btn" id="artClear">Clear artwork</button>
+            </div>
+          </div>
+          <p class="ctrl-note">Full-sheet artwork wraps one flat image over the whole blank. Use Panel Editor above for per-panel colours, text and logos.</p>
+        </div>
+
         <p class="ctrl-note">Processed locally in your browser — your artwork never leaves your device.</p>
-        <p class="ctrl-note">Artwork preview is for visual verification in your browser; the paid $7 SVG / PDF / DXF download stays the clean engineering dieline.</p>
+        <p class="ctrl-note">Design preview is for visual verification in your browser; the paid $7 SVG / PDF / DXF download stays the clean engineering dieline.</p>
       </div>
 
       <div class="ctrl-group">
@@ -230,6 +331,7 @@
             <button type="button" class="cam-btn cam-zoom" id="zoomOut" aria-label="Zoom out">−</button>
             <span class="zoom-pct" id="zoomPct">100%</span>
             <button type="button" class="cam-btn cam-zoom" id="zoomIn" aria-label="Zoom in">+</button>
+            <button type="button" class="cam-btn cam-save" id="save3dPng" title="Download a free PNG mockup of this 3D view">Save 3D PNG</button>
           </div>
         </div>
         <canvas id="fold3d" tabindex="0" aria-label="3D fold preview — drag to orbit, pinch or plus/minus to zoom"></canvas>
@@ -305,6 +407,8 @@
             <tr><td>DIM calculator &amp; box optimizer</td><td>✓</td><td>✓</td></tr>
             <tr><td>Full 2D dieline with all layers</td><td>✓</td><td>✓</td></tr>
             <tr><td>Interactive 3D fold preview</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Outside / inside finish + per-panel colours, text &amp; logos</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Save 3D mockup PNG (current view)</td><td>✓</td><td>✓</td></tr>
             <tr><td>Watermarked PNG preview</td><td>✓</td><td>✓</td></tr>
             <tr><td>Clean 1:1 SVG + vector PDF + DXF</td><td>—</td><td>✓</td></tr>
             <tr><td>Separate CUT / FOLD / BLEED layers</td><td>—</td><td>✓</td></tr>
