@@ -211,6 +211,24 @@ def run():
         check("is-active" in page.get_attribute('#printModeSeg .seg-btn[data-printmode="dieline"]', "class"), "default print mode: Dieline only")
         check("is-active" in page.get_attribute('#printSheetSeg .seg-btn[data-sheet="single"]', "class"), "default sheet: 1:1 Single sheet")
         check("Print PDF" in page.inner_text('[data-export="pdf"]'), "PDF button is labelled Print PDF")
+        # inline SVG / typographic format badges on every export-bar button (2026-12-24)
+        for sel in ('#btnPreviewPng .fmt-badge.fmt-png', '#btnShare3d .fmt-badge.fmt-share',
+                    '[data-export="svg"] .fmt-badge.fmt-svg', '[data-export="pdf"] .fmt-badge.fmt-pdf',
+                    '[data-export="ai"] .fmt-badge.fmt-ai', '[data-export="dxf"] .fmt-badge.fmt-dxf'):
+            check(page.locator(sel).count() == 1, "export badge present: %s" % sel)
+        ai_txt = page.inner_text('[data-export="ai"]')
+        check("AI · Illustrator" in ai_txt and "$7 pass" in ai_txt, "AI button text: %s" % ai_txt.replace("\n", " "))
+        check("Illustrator-compatible PDF (.ai)" in (page.get_attribute('[data-export="ai"]', "title") or ""),
+              "AI tooltip honestly says Illustrator-compatible PDF (.ai)")
+        bar_fit = page.evaluate("""() => [...document.querySelectorAll('.export-actions .btn')].map(b => {
+            const r = b.getBoundingClientRect();
+            return {t: b.innerText.trim().replace(/\\s+/g, ' '), clip: b.scrollWidth > b.clientWidth + 1,
+                    right: r.right, w: r.width, h: r.height, badges: b.querySelectorAll('.fmt-badge').length};
+        })""")
+        check(len(bar_fit) == 6 and all(x["badges"] == 1 for x in bar_fit),
+              "desktop: all 6 export buttons carry one badge: %s" % [(x["t"], x["badges"]) for x in bar_fit])
+        check(not any(x["clip"] for x in bar_fit), "desktop: no export button text is clipped: %s" % [(x["t"], x["clip"]) for x in bar_fit if x["clip"]])
+        check(all(x["right"] <= 1281 for x in bar_fit), "desktop: export buttons stay inside 1280px")
         badge = page.inner_text("#printPlanBadge")
         exp = "A4 tile: %d×%d = %d A4 pages" % (plan_a4["cols"], plan_a4["rows"], plan_a4["pages"])
         exp2 = "US Letter tile: %d×%d = %d US Letter pages" % (plan_lt["cols"], plan_lt["rows"], plan_lt["pages"])
@@ -286,6 +304,9 @@ def run():
             check(isinstance(lid.get("frame"), dict) and len(lid["frame"].get("m") or []) == 4, "the panel frame matrix is included")
             check((des.get("finish") or {}).get("outer") == "#f3efe4" and (des.get("finish") or {}).get("gloss") == 1, "finish colours + gloss travel with the design")
         check(len(downloads) == 0, "nothing downloads before payment")
+        r402 = page.request.get(BASE + "/api/export/mailer-box/ai?L=200&W=150&H=50&units=mm&mode=inner&board=eflute&bleed=3")
+        check(r402.status == 402, "unpaid GET /api/export/mailer-box/ai returns 402 (%s)" % r402.status)
+        check(b"%PDF" not in r402.body(), "unpaid AI response carries no PDF bytes")
         page.screenshot(path=os.path.join(OUT_DIR, "desktop-paywall-dialog.png"))
 
         # ------------------------------------------------------------------ 5. sandbox unlock -> artwork single sheet auto-retry
@@ -354,6 +375,24 @@ def run():
             data = open(f4, "rb").read()
             check(pdf_pages(data) == 2, "dieline-only single-sheet PDF has 2 pages (%s)" % pdf_pages(data))
             check("DIELINE ONLY" in pdf_text(data, 0) and "Check scale = 100%" in pdf_text(data, 0), "dieline-only header shows mode + scale check")
+
+        # ------------------------------------------------------------------ 7b. AI · Illustrator (paid, same design credit)
+        n_before = len(downloads)
+        page.click('[data-export="ai"]')
+        page.wait_for_timeout(1800)
+        check(len(downloads) == n_before + 1 and downloads[-1].suggested_filename.endswith(".ai"),
+              "AI · Illustrator downloads a .ai file for the unlocked design: %s" % [d.suggested_filename for d in downloads])
+        ai_ok = len(downloads) == n_before + 1 and not page.is_visible("#payDialog")
+        check(ai_ok, "unlocked AI download needs no second paywall dialog")
+        if len(downloads) == n_before + 1:
+            f5 = os.path.join(OUT_DIR, "05-mailer-box-illustrator-compatible.ai")
+            downloads[-1].save_as(f5)
+            data = open(f5, "rb").read()
+            check(data.startswith(b"%PDF-1.") and len(data) > 4000, "AI file is a real PDF-based vector file (%d bytes)" % len(data))
+            check(pdf_pages(data) == 1, "AI file is a single 1:1 sheet page (%s)" % pdf_pages(data))
+            check("Illustrator-compatible PDF" in pdf_text(data, 0), "AI page carries the honest Illustrator-compatible PDF (.ai) note")
+            check("200x150x50mm" in downloads[-1].suggested_filename, "AI filename names the design: %s" % downloads[-1].suggested_filename)
+            check(b"/Subtype /Image" not in data and b"/Subtype/Image" not in data, "AI file embeds no raster images (pure vector)")
 
         # ------------------------------------------------------------------ 8. Copy 3D share link
         page.click('#printModeSeg .seg-btn[data-printmode="artwork"]')
@@ -509,6 +548,16 @@ def run():
         }""")
         check(mseg["segMinH"] >= 36, "mobile: print option buttons are tappable (%.0fpx high)" % mseg["segMinH"])
         check(mseg["segMaxRight"] <= mseg["vw"] + 1, "mobile: print option buttons stay inside the viewport (%s)" % mseg)
+        mbar = mpage.evaluate("""() => [...document.querySelectorAll('.export-actions .btn')].map(b => {
+            const r = b.getBoundingClientRect();
+            return {t: b.innerText.trim().replace(/\\s+/g, ' '), clip: b.scrollWidth > b.clientWidth + 1,
+                    right: r.right, w: r.width, h: r.height, badges: b.querySelectorAll('.fmt-badge').length};
+        })""")
+        check(len(mbar) == 6 and all(x["badges"] == 1 for x in mbar),
+              "mobile: all 6 export buttons carry one badge: %s" % [(x["t"], x["badges"]) for x in mbar])
+        check(all(x["right"] <= 391 for x in mbar), "mobile: export buttons stay inside 390px: %s" % [(x["t"], round(x["right"])) for x in mbar])
+        check(not any(x["clip"] for x in mbar), "mobile: no export button text is clipped: %s" % [(x["t"], x["clip"]) for x in mbar if x["clip"]])
+        check(all(x["h"] >= 44 for x in mbar), "mobile: export buttons are 44px+ tall: %s" % [round(x["h"]) for x in mbar])
         mpage.click('#printModeSeg .seg-btn[data-printmode="artwork"]')
         mpage.click('#printSheetSeg .seg-btn[data-sheet="a4"]')
         mpage.wait_for_timeout(150)

@@ -346,10 +346,13 @@ def run():
         page.click('[data-export="dxf"]')
         page.wait_for_timeout(1200)
         check(len(downloads) == n_dl + 2 and downloads[-1].suggested_filename.endswith(".dxf"), "DXF downloads for same design")
+        page.click('[data-export="ai"]')
+        page.wait_for_timeout(1200)
+        check(len(downloads) == n_dl + 3 and downloads[-1].suggested_filename.endswith(".ai"), "AI · Illustrator downloads .ai for same design")
         # save the downloaded files as the sample pack (mailer 200x150x50 e-flute)
         for d in downloads:
             fn = d.suggested_filename
-            if fn.endswith((".svg", ".pdf", ".dxf")):
+            if fn.endswith((".svg", ".pdf", ".dxf", ".ai")):
                 try:
                     d.save_as(os.path.join(SAMPLES_DIR, fn))
                 except Exception as e:
@@ -359,6 +362,14 @@ def run():
         page.click("#btnPreviewPng")
         page.wait_for_timeout(1200)
         check(len(downloads) == n_dl + 1 and downloads[-1].suggested_filename.endswith(".png"), "watermarked preview PNG downloads (free)")
+        if len(downloads) == n_dl + 1:
+            try:
+                png_path = os.path.join(WORKSPACE, "downloads", "parceldie-png-fix-2026-12-24", "e2e-mailer-box-free.png")
+                downloads[-1].save_as(png_path)
+                raw = open(png_path, "rb").read()
+                check(raw.startswith(b"\x89PNG") and len(raw) > 50000, "free preview PNG saved for visual check (%d bytes)" % len(raw))
+            except Exception as e:
+                check(False, "could not save free preview PNG: %s" % e)
 
         check(not rec.unexpected_console(), "generator (desktop): zero unexpected console errors %s" % rec.unexpected_console()[:3])
         check(not rec.page_errors, "generator (desktop): zero page errors %s" % rec.page_errors[:3])

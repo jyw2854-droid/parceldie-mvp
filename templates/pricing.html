@@ -23,7 +23,7 @@
         <li>Interactive 3D fold preview · 12 structures</li>
         <li>Panel Editor: finish colours, per-panel text &amp; logos (preview)</li>
         <li>Copy 3D share link · no login for the viewer</li>
-        <li>Free tile count (e.g. 2×2 = 4 A4 pages) + watermarked PNG</li>
+        <li>Free tile count (e.g. 2×2 = 4 A4 pages) + watermarked PNG (box L×W×H only)</li>
       </ul>
       <a class="btn btn-ink" href="/dielines">Open a generator</a>
     </div>
@@ -35,7 +35,7 @@
       <p class="tier-note">{{ t.per }}</p>
       <ul>
         {% if t.id == 'single' %}
-        <li><strong>1 dieline</strong> — clean 1:1 SVG + vector PDF + DXF</li>
+        <li><strong>1 dieline</strong> — clean 1:1 SVG + vector PDF + DXF + AI (Illustrator-compatible PDF, .ai)</li>
         <li><strong>Artwork + dieline 1:1 print PDF</strong> — your panel colours, text &amp; logo under the Cut / Fold / Perf lines, 50 mm scale ruler</li>
         <li><strong>Print-at-home tiled PDF</strong> — A4 or US Letter pages, 10 mm overlap, Row/Col labels, registration marks</li>
         <li>Separate CUT / FOLD / BLEED layers (DXF layers included)</li>
@@ -43,7 +43,7 @@
         <li>Commercial use licence included</li>
         {% elif t.id == 'pack5' %}
         <li><strong>5 dieline credits</strong> — $3.80 per box</li>
-        <li>Each credit unlocks all three formats for one design</li>
+        <li>Each credit unlocks all formats (SVG, PDF, DXF, AI) for one design</li>
         <li>Credits never expire</li>
         <li>Commercial use licence included</li>
         {% else %}
@@ -69,8 +69,9 @@
       <tbody>
         <tr><td>DIM calculator &amp; box optimizer</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
         <tr><td>2D dieline + 3D fold preview</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>Watermarked PNG preview</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>Watermarked PNG preview (box L × W × H only)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
         <tr><td>Clean SVG + vector PDF + DXF (1:1 mm)</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
+        <tr><td>AI · Illustrator — Illustrator-compatible PDF (.ai) at 1:1 mm</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
         <tr><td>Artwork + dieline 1:1 print PDF (panel colours, text, logo)</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
         <tr><td>Tiled A4 / US Letter print-at-home PDF (10 mm overlap)</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
         <tr><td>Copy 3D share link + free tile-count preview</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
@@ -94,7 +95,7 @@
       <h2 class="section-title">Simple, fair rules</h2>
       <ul class="tick-list">
         <li><strong>One payment = one pass.</strong> No stored card, no recurring charge.</li>
-        <li><strong>All three formats per dieline.</strong> SVG, PDF and DXF — plus the artwork print PDF and the tiled A4 / US Letter pages — for the same design share one credit.</li>
+        <li><strong>All formats per dieline.</strong> SVG, PDF, DXF and AI (Illustrator-compatible PDF) — plus the artwork print PDF and the tiled A4 / US Letter pages — for the same design share one credit.</li>
         <li><strong>Commercial use included</strong> for products you design, make and sell.</li>
         <li><strong>Tolerance check is on you.</strong> Always cut a physical dummy first — see <a href="/terms">Terms</a>.</li>
         <li><strong>We keep a hash, not your design.</strong> Only a one-way signature is stored — see <a href="/privacy">Privacy</a>.</li>
@@ -108,7 +109,8 @@
     <p class="eyebrow">FAQ</p>
     <h2 class="section-title">Billing questions</h2>
     <details><summary>Will I be charged again next month?</summary><p>No. Every pass is a single payment. The 30-Day Unlimited Pass simply stops at the end of 30 days; nothing renews and no card is kept.</p></details>
-    <details><summary>What counts as one dieline?</summary><p>One structure at one size and board setting. Changing the size creates a new design; downloading SVG, PDF, DXF, the artwork print PDF and the tiled A4 / US Letter pages for the same design spends only one credit.</p></details>
+    <details><summary>What counts as one dieline?</summary><p>One structure at one size and board setting. Changing the size creates a new design; downloading SVG, PDF, AI, DXF, the artwork print PDF and the tiled A4 / US Letter pages for the same design spends only one credit.</p></details>
+    <details><summary>Is the AI file a native Adobe Illustrator file?</summary><p>It is an <strong>Illustrator-compatible PDF (.ai)</strong>: a true vector PDF with an .ai extension, saved at 1:1 mm with the CUT / CREASE / PERF / BLEED strokes. Modern Adobe Illustrator opens it directly as an editable vector document. It is not a proprietary native Illustrator CS/CC binary file, so “Illustrator-compatible PDF (.ai)” is the honest description.</p></details>
     <details><summary>Does the print PDF include my Panel Editor design?</summary><p>Yes — choose “With artwork · 1:1 proof” in the export bar and the PDF carries your outside/inside finish colours, per-panel background colours, 1–2 lines of text and an uploaded logo at true 1:1 mm, with the cut, crease and perforation layers on top and a 50 mm test ruler. Choose “Dieline only” for the clean engineering drawing.</p></details>
     <details><summary>Can I use the files commercially?</summary><p>Yes. Purchased exports come with a commercial-use licence for packaging you design, manufacture and sell. You may not resell the dieline files themselves as a template library.</p></details>
     <details><summary>How do I get my files back on another device?</summary><p>Your pass is kept in an HttpOnly cookie on this browser. Contact <a href="mailto:{{ support_email }}">{{ support_email }}</a> with your order ID if you need it moved.{% if demo_mode %} (Demo mode: orders are simulated and only exist on this server.){% endif %}</p></details>

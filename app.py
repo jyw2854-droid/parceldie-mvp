@@ -221,7 +221,7 @@ def security_headers(resp):
 @app.route("/")
 def home():
     return render_template("index.html", page="home", title="%s — Free DIM Weight Calculator + Parametric Box Dieline Generator" % BRAND,
-                           meta_desc="Right-size your box for free: DIM weight calculator + 12 parametric box dielines with 3D fold preview. Print-ready SVG, vector PDF & DXF for a $7 one-time pass — no subscription, no auto-renewal.",
+                           meta_desc="Right-size your box for free: DIM weight calculator + 12 parametric box dielines with 3D fold preview. Print-ready SVG, vector PDF, DXF & Illustrator-compatible AI (PDF) for a $7 one-time pass — no subscription, no auto-renewal.",
                            preselect_cat=request.args.get("category", "all"))
 
 
@@ -319,7 +319,7 @@ def dieline_page(slug):
     options = {k: q.get(k) for k in OPTION_KEYS if q.get(k) in (opt_spec.get(k) or {}).get("values", [])}
     canonical = "%s/dieline/%s" % (SITE_URL or "", slug)
     title = "%s Dieline Generator (%s) — Free 3D Fold Preview & 1:1 Export | %s" % (m["name"], m["code"], BRAND)
-    meta_desc = "%s Free parametric %s dieline at your exact L×W×H with board-thickness allowance, Cut/Fold/Bleed layers, live 3D fold preview and 1:1 SVG/PDF/DXF export." % (
+    meta_desc = "%s Free parametric %s dieline at your exact L×W×H with board-thickness allowance, Cut/Fold/Bleed layers, live 3D fold preview and 1:1 SVG/PDF/DXF/AI export." % (
         m["blurb"], m["name"].lower())
     return render_template("generator.html", page="generator", slug=slug, meta=m, pre=pre,
                            meta_json=_structure_meta(slug), title=title, meta_desc=meta_desc, canonical=canonical,
@@ -347,7 +347,7 @@ def _render_generator(slug, pre, canonical_path):
     m = _structure_meta(slug)
     title = "%s %s×%s×%s %s Dieline — Free 3D Preview (%s) | %s" % (
         m["name"], pre["L"], pre["W"], pre["H"], pre["units"], m["code"], BRAND)
-    meta_desc = "Generate the %s dieline for a %s × %s × %s %s box: parametric panels, board allowance, Cut/Fold/Bleed layers and 3D fold preview. Clean 1:1 SVG, PDF and DXF with a $7 one-time pass." % (
+    meta_desc = "Generate the %s dieline for a %s × %s × %s %s box: parametric panels, board allowance, Cut/Fold/Bleed layers and 3D fold preview. Clean 1:1 SVG, PDF, DXF and Illustrator-compatible AI (PDF) with a $7 one-time pass." % (
         m["name"].lower(), pre["L"], pre["W"], pre["H"], pre["units"])
     return render_template("generator.html", page="generator", slug=slug, meta=m, pre=pre,
                            meta_json=m, title=title, meta_desc=meta_desc,
@@ -360,7 +360,7 @@ def _render_generator(slug, pre, canonical_path):
 def pricing_page():
     return render_template("pricing.html", page="pricing",
                            title="Pricing — $7 One-Time Dieline Pass, No Subscription | %s" % BRAND,
-                           meta_desc="Free preview forever. $7 one-time for a print-ready dieline (SVG + vector PDF + DXF, commercial use). $19 five-pack, $29 30-day pass. No auto-renewal, ever.")
+                           meta_desc="Free preview forever. $7 one-time for a print-ready dieline (SVG + vector PDF + DXF + Illustrator-compatible AI/PDF, commercial use). $19 five-pack, $29 30-day pass. No auto-renewal, ever.")
 
 
 @app.route("/terms")
@@ -448,6 +448,7 @@ def api_preview_png(slug):
 _EXPORT_FORMATS = {
     "svg": ("image/svg+xml", "svg", ex.to_svg),
     "pdf": ("application/pdf", "pdf", ex.to_pdf),
+    "ai": ("application/pdf", "ai", ex.to_ai),
     "dxf": ("application/dxf", "dxf", ex.to_dxf),
 }
 
@@ -458,7 +459,7 @@ def api_export(slug, fmt):
         return jsonify({"ok": False, "error": "unknown_structure", "message": "Unknown box structure."}), 404
     fmt = fmt.lower()
     if fmt not in _EXPORT_FORMATS:
-        return jsonify({"ok": False, "error": "bad_format", "message": "Format must be svg, pdf or dxf."}), 400
+        return jsonify({"ok": False, "error": "bad_format", "message": "Format must be svg, pdf, ai or dxf."}), 400
     doc = _doc_from_query(slug)  # validation first; bad inputs -> 400
     token = _pass_token()
     ok, code, info = STORE.authorize_export(token, doc["signature"])
@@ -480,6 +481,9 @@ def api_export(slug, fmt):
     resp.headers["Content-Disposition"] = 'attachment; filename="%s"' % fname
     resp.headers["X-ParcelDie-Pass"] = code
     resp.headers["X-ParcelDie-Signature"] = doc["signature"]
+    if fmt == "ai":
+        # Honest label: the .ai is a PDF-based Illustrator-compatible file, not a native AI binary.
+        resp.headers["X-ParcelDie-Format"] = "ai-illustrator-compatible-pdf"
     if info and info.get("credits_remaining") is not None:
         resp.headers["X-ParcelDie-Credits"] = str(info["credits_remaining"])
     return resp

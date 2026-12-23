@@ -402,6 +402,48 @@ def to_pdf(doc) -> bytes:
     return buf.getvalue()
 
 
+def to_ai(doc) -> bytes:
+    """Illustrator-compatible PDF (.ai) — one 1:1 mm vector page, no raster.
+
+    Modern Adobe Illustrator opens PDF-based .ai files directly, so this is a genuine
+    PDF with an .ai extension: the same CUT (red solid), CREASE (blue dashed), PERF
+    (purple dashed) and BLEED (green dotted) vector strokes as the paid PDF, on a page
+    sized to the flat sheet + margin at 1:1 mm. It is honestly an *Illustrator-compatible
+    PDF (.ai)*, not a proprietary native Illustrator CS/CC binary.
+    """
+    x, y, pw, ph = _tx(doc)
+    buf = io.BytesIO()
+    c = rl_canvas.Canvas(buf, pagesize=(pw * RL_MM, ph * RL_MM), pageCompression=0)
+    c.setTitle("%s (%s) — ParcelDie 1:1 dieline (Illustrator-compatible PDF)" % (doc["name"], doc["code"]))
+    c.setAuthor("ParcelDie")
+    c.setSubject("Illustrator-compatible PDF (.ai), true-scale vector dieline, mm, %.1f × %.1f mm page" % (pw, ph))
+    c.setCreator("ParcelDie export engine")
+    c.setKeywords("dieline,%s,%s,ai,illustrator-compatible pdf" % (doc["structure"], doc["signature"]))
+    _pdf_draw_geometry(c, doc)
+    # Honest format note in the bottom margin, only when it fits beside the title line.
+    try:
+        from reportlab.pdfbase import pdfmetrics
+        title_txt = ""
+        for a in doc["layers"]["annotations"]:
+            if a["kind"] == "title":
+                title_txt = a["text"]
+                break
+        note = "Illustrator-compatible PDF (.ai) · 1:1 mm vector"
+        tw = pdfmetrics.stringWidth(title_txt, "Helvetica-Bold", 7.5) if title_txt else 0.0
+        nw = pdfmetrics.stringWidth(note, "Helvetica", 6.0)
+        if tw + nw + 30 * RL_MM <= pw * RL_MM:
+            c.saveState()
+            c.setFillColorRGB(0.39, 0.45, 0.55)
+            c.setFont("Helvetica", 6.0)
+            c.drawRightString(pw * RL_MM - 10 * RL_MM, 4 * RL_MM, note)
+            c.restoreState()
+    except Exception:
+        pass
+    c.showPage()
+    c.save()
+    return buf.getvalue()
+
+
 # --------------------------------------------------------------------------- DXF (R12 ASCII)
 
 
@@ -561,6 +603,38 @@ def _dash_line(draw, pts, fill, width, dash=None):
             carry = 0.0
 
 
+def free_png_title(doc) -> str:
+    """Title drawn on the free watermarked PNG: structure name + box L×W×H only.
+
+    Shows the customer's chosen dimensions (Inside or Outside per the dimension mode) and
+    nothing else — no flat-sheet size, cut/crease length, net/blank area, bleed value,
+    board thickness (t=…), 1:1 scale or panel counts.
+    """
+    mode = (doc.get("params") or {}).get("mode", "inner")
+    key = "outer" if mode == "outer" else "inner"
+    d = doc["dims"][key]
+    label = "Outside" if key == "outer" else "Inside"
+    dims = "%s × %s × %s mm" % (_fmt(d["L"], 1), _fmt(d["W"], 1), _fmt(d["H"], 1))
+    return "%s · %s — %s L × W × H · %s" % (doc["name"], doc["code"], label, dims)
+
+
+def preview_annotations(doc):
+    """Sanitised annotations for the free watermarked PNG.
+
+    Keeps the structure title (rewritten to L×W×H only) and the panel names (no numbers);
+    drops every per-panel size subtitle and every FLAT dimension line / arrow.
+    """
+    out = []
+    for a in doc["layers"]["annotations"]:
+        if a["kind"] == "title":
+            out.append({"kind": "title", "x": a["x"], "y": a["y"], "text": free_png_title(doc)})
+        elif a["kind"] == "text":
+            out.append({"kind": "text", "x": a["x"], "y": a["y"], "text": a["text"],
+                        "size": a.get("size", 3.0)})
+        # "dim" annotations (FLAT width / height lines, arrows and labels) are intentionally skipped
+    return out
+
+
 def to_preview_png(doc, max_px=1400) -> bytes:
     from PIL import Image, ImageDraw
     x, y, pw, ph = _tx(doc)
@@ -587,21 +661,18 @@ def to_preview_png(doc, max_px=1400) -> bytes:
         pts = [P(px, py) for px, py in lp["points"]]
         d.line(pts + [pts[0]], fill=(225, 29, 72), width=2, joint="curve")
 
-    f_title = _font(max(11, min(22, W / 55)))
+    f_title = _font(max(10, min(18, W / 60)))
     f_small = _font(max(9, min(15, W / 80)))
-    for a in doc["layers"]["annotations"]:
+    # Free PNG: only the structure title (L×W×H box dims) and plain panel names. No per-panel
+    # sizes, no FLAT dimension lines/arrows, no board t / bleed / scale text.
+    for a in preview_annotations(doc):
         if a["kind"] == "title":
-            d.text(P(a["x"], a["y"] - 3.5), a["text"], fill=(51, 65, 85), font=f_small)
+            d.text(P(a["x"], a["y"] - 3.5), a["text"], fill=(51, 65, 85), font=f_title)
         elif a["kind"] == "text":
             f = _font(max(9, a.get("size", 3.0) * scale * 0.85))
             px, py = P(a["x"], a["y"])
             tw = d.textlength(a["text"], font=f) if f else 0
             d.text((px - tw / 2, py - 8), a["text"], fill=(71, 85, 105), font=f)
-            if a.get("sub") and f_small:
-                tw2 = d.textlength(a["sub"], font=f_small)
-                d.text((px - tw2 / 2, py + 4), a["sub"], fill=(120, 130, 145), font=f_small)
-        elif a["kind"] == "dim":
-            d.line([P(a["x1"], a["y1"]), P(a["x2"], a["y2"])], fill=(100, 116, 139), width=1)
 
     # ---- watermark: diagonal repeated text + bottom banner
     wm = Image.new("RGBA", (W, H), (0, 0, 0, 0))
@@ -631,7 +702,7 @@ def to_preview_png(doc, max_px=1400) -> bytes:
     full.paste(img.convert("RGB"), (0, 0))
     d = ImageDraw.Draw(full)
     d.rectangle([0, H, W, H + banner_h], fill=(31, 41, 55))
-    msg = "FREE PREVIEW (watermarked, low-res) · Clean 1:1 SVG + Vector PDF + DXF = $7 one-time pass · no subscription"
+    msg = "FREE PREVIEW (watermarked, low-res) · Clean 1:1 SVG + PDF + DXF + AI (PDF) = $7 one-time pass · no subscription"
     f_b = _font(max(11, min(16, W / 70)))
     try:
         tw = d.textlength(msg, font=f_b)

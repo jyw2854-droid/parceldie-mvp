@@ -389,6 +389,19 @@ input, select, button { min-width: 0; max-width: 100%; }
 .export-pass { font-size: .78rem !important; color: var(--muted); font-weight: 650; }
 .export-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .export-actions .btn small { font-size: .7rem; font-weight: 600; opacity: .85; }
+.export-actions .btn-export { padding: 8px 12px; gap: 7px; }
+.btn-txt { display: inline-flex; flex-direction: column; align-items: flex-start; line-height: 1.12; text-align: left; min-width: 0; }
+.btn-txt .btn-name { font-weight: 750; white-space: nowrap; }
+.btn-txt small { font-size: .68rem; font-weight: 600; opacity: .85; white-space: nowrap; }
+/* Inline SVG / typographic format badges on every export-bar download button (2026-12-24) */
+.fmt-badge { width: 22px; height: 22px; border-radius: 6px; flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; font-family: ui-sans-serif, -apple-system, "Segoe UI", Arial, sans-serif; font-size: 7.5px; font-weight: 800; letter-spacing: .01em; line-height: 1; border: 1px solid transparent; box-sizing: border-box; }
+.fmt-badge svg { display: block; }
+.fmt-png { background: #e0f2fe; color: #0369a1; border-color: #bae6fd; }
+.fmt-share { background: #cffafe; color: #0e7490; border-color: #a5f3fc; }
+.fmt-svg { background: #4338ca; color: #fff; }
+.fmt-pdf { background: #b42318; color: #fff; }
+.fmt-ai { background: #330000; color: #FF9A00; border-color: #FF9A00; font-size: 10.5px; font-weight: 800; letter-spacing: -.02em; }
+.fmt-dxf { background: #2f6f73; color: #fff; }
 
 /* ---------- dialog / toast */
 dialog.pay-dialog { border: 0; border-radius: 18px; padding: 0; width: min(720px, calc(100vw - 28px)); box-shadow: 0 30px 80px -20px rgba(0, 0, 0, .5); background: var(--card); color: var(--ink); }
@@ -501,7 +514,11 @@ dialog.pay-dialog::backdrop { background: rgba(17, 28, 35, .55); backdrop-filter
   .stat:nth-child(even) { border-right: 0; }
   .stat:nth-child(3) { border-right: 1px solid var(--line); }
   .export-actions { width: 100%; }
-  .export-actions .btn { flex: 1 1 calc(50% - 8px); }
+  .export-actions .btn { flex: 1 1 calc(50% - 8px); padding: 8px 9px; gap: 5px; font-size: .84rem; min-height: 44px; }
+  .export-actions .btn-export { padding: 8px 9px; gap: 5px; }
+  .export-actions .fmt-badge { width: 20px; height: 20px; border-radius: 5px; font-size: 7px; }
+  .export-actions .fmt-ai { font-size: 9.5px; }
+  .export-actions .btn-txt small { font-size: .64rem; }
   .section { padding: 40px 0; }
   .section-head { flex-direction: column; align-items: flex-start; }
   .footer-bottom { flex-direction: column; gap: 8px; }

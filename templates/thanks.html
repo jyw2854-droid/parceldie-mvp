@@ -19,7 +19,7 @@
     fetch('/api/pass', {credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){
       if (d.pass && d.pass.active){
         el.textContent = 'Your pass is active.';
-        body.textContent = (d.pass.tier_name || 'Pass') + ' · ' + (d.pass.unlimited ? 'unlimited' : (d.pass.credits_remaining + ' credit(s) left')) + '. Open any dieline and press SVG, PDF or DXF to download.';
+        body.textContent = (d.pass.tier_name || 'Pass') + ' · ' + (d.pass.unlimited ? 'unlimited' : (d.pass.credits_remaining + ' credit(s) left')) + '. Open any dieline and press SVG, PDF, AI or DXF to download.';
       } else {
         el.textContent = 'No active pass found yet.';
         body.textContent = 'If you just paid, wait a few seconds and reload. In demo mode, use the Sandbox checkout buttons on the Pricing page.';

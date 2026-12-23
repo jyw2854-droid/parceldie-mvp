@@ -119,6 +119,73 @@ class ExportMatrixTests(unittest.TestCase):
         colors = im.convert("RGB").resize((120, 120)).getcolors(maxcolors=100000)
         self.assertGreater(len(colors), 30, "preview should not be blank")
 
+    def test_preview_png_free_shows_only_box_dims(self):
+        from PIL import Image
+        doc = self._doc("mailer-box", L=200, W=150, H=50, mode="inner")
+        # the title line carries structure name + box L×W×H only
+        self.assertEqual(ex.free_png_title(doc),
+                         "Mailer Box · FEFCO 0427 — Inside L × W × H · 200 × 150 × 50 mm")
+        ann = ex.preview_annotations(doc)
+        titles = [a for a in ann if a["kind"] == "title"]
+        self.assertEqual(len(titles), 1)
+        title = titles[0]["text"]
+        for bad in ("t=", "bleed", "1:1", "FLAT", "E-Flute", "board", "cut", "crease", "area", "panel"):
+            self.assertNotIn(bad.lower(), title.lower())
+        # no FLAT dimension lines / arrows and no per-panel size subtitles
+        self.assertFalse(any(a["kind"] == "dim" for a in ann))
+        self.assertFalse(any(a.get("sub") for a in ann))
+        texts = " ".join(a["text"] for a in ann)
+        # panel names stay (no numbers); no flat/panel/board values leak
+        for good in ("LID", "BASE", "FRONT WALL"):
+            self.assertIn(good, texts)
+        for bad in ("201.5", "151.5", "148.5", "195.5", "45.0", "409.0", "449.5", "50.8", "51.5"):
+            self.assertNotIn(bad, texts)
+        png = ex.to_preview_png(doc)
+        im = Image.open(io.BytesIO(png))
+        self.assertGreater(min(im.size), 300)
+        self.assertNotIn(b"FLAT", png)
+        self.assertNotIn(b"bleed", png)
+
+    def test_preview_png_outer_mode_uses_outside_dims_only(self):
+        doc = self._doc("mailer-box", L=200, W=150, H=50, mode="outer")
+        title = ex.free_png_title(doc)
+        self.assertIn("Outside L × W × H · 200 × 150 × 50 mm", title)
+        for bad in ("197", "147", "203", "153", "Outside L × W × H · 197", "Inside", "INSIDE", "t=", "bleed"):
+            self.assertNotIn(bad, title)
+
+    def test_preview_png_hexagon_shows_box_dims_only(self):
+        doc = self._doc("hexagon-box", L=150, W=90, H=70, mode="inner")
+        title = ex.free_png_title(doc)
+        self.assertIn("Hexagon Gift Box", title)
+        self.assertIn("Inside L × W × H · 150 × 129.9 × 70 mm", title)
+        self.assertNotIn("t=", title)
+        self.assertNotIn("bleed", title)
+        self.assertFalse(any(a["kind"] == "dim" for a in ex.preview_annotations(doc)))
+
+    def test_ai_export_all_structures(self):
+        for slug in g.STRUCTURE_ORDER:
+            with self.subTest(slug=slug):
+                doc = self._doc(slug)
+                ai = ex.to_ai(doc)
+                self.assertTrue(ai.startswith(b"%PDF-1."))
+                self.assertIn(b"%%EOF", ai)
+                boxes = re.findall(rb"/MediaBox \[([^\]]+)\]", ai)
+                self.assertEqual(len(boxes), 1, "AI = single 1:1 sheet page")
+                vals = [float(v) for v in boxes[0].split()]
+                self.assertAlmostEqual((vals[2] - vals[0]) / PT_PER_MM, doc["sheet"]["page_w"], delta=0.05)
+                self.assertAlmostEqual((vals[3] - vals[1]) / PT_PER_MM, doc["sheet"]["page_h"], delta=0.05)
+                # vector only: no raster images embedded
+                self.assertNotIn(b"/Subtype /Image", ai)
+                self.assertNotIn(b"/Subtype/Image", ai)
+                self.assertIn(b"Illustrator-compatible PDF", ai)
+                self.assertIn(b"ReportLab Generated PDF document", ai)
+                self.assertIsNone(re.search(rb"(?<![a-z])nan(?![a-z])", ai.lower()), "no NaN numbers in the PDF")
+                # CUT (red solid) + FOLD (blue dashed) + BLEED (green dotted) strokes are present
+                self.assertIn(b".882353 .113725 .282353 RG", ai)   # #E11D48 cut
+                self.assertIn(b".145098 .388235 .921569 RG", ai)   # #2563EB fold
+                self.assertIn(b".062745 .72549 .505882 RG", ai)    # #10B981 bleed
+                self.assertIn(b" d\n", ai)                         # dash pattern operator
+
     def test_bleed_can_be_disabled_and_changed(self):
         d0 = self._doc("tuck-end-carton", bleed=0)
         self.assertEqual(len(d0["layers"]["bleed"]), 0)

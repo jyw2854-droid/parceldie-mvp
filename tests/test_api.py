@@ -156,6 +156,14 @@ class DielineApiTests(unittest.TestCase):
         self.assertTrue(r.data.startswith(b"\x89PNG"))
         self.assertEqual(r.headers.get("X-ParcelDie-Preview"), "watermarked-low-res")
         self.assertNotIn("attachment", r.headers.get("Content-Disposition", ""))
+        # the free PNG shows the structure name and box L×W×H only
+        from dieline import exporters as ex
+        doc = g.build_dieline("mailer-box", 200, 150, 50, units="mm", mode="inner", board="eflute", bleed=3)
+        title = ex.free_png_title(doc)
+        self.assertIn("200 × 150 × 50 mm", title)
+        for bad in ("t=", "bleed", "1:1", "FLAT"):
+            self.assertNotIn(bad, title)
+        self.assertFalse(any(a["kind"] == "dim" or a.get("sub") for a in ex.preview_annotations(doc)))
 
     def test_dim_calculate_api(self):
         r = self.c.post("/api/dim/calculate", json={
@@ -192,7 +200,7 @@ class PaywallTests(unittest.TestCase):
             d0 = g.STRUCTURES[slug]["default"]
             qs = "L=%s&W=%s&H=%s&units=mm&mode=inner&board=%s&bleed=3" % (
                 d0["L"], d0["W"], d0["H"], g.STRUCTURES[slug]["board"])
-            for fmt in ("svg", "pdf", "dxf"):
+            for fmt in ("svg", "pdf", "ai", "dxf"):
                 r = self.c.get("/api/export/%s/%s?%s" % (slug, fmt, qs))
                 self.assertEqual(r.status_code, 402, (slug, fmt))
                 j = r.get_json()
@@ -208,8 +216,30 @@ class PaywallTests(unittest.TestCase):
 
     def test_bad_format_and_unknown_structure_export(self):
         self.assertEqual(self.c.get("/api/export/mailer-box/zip?" + mailer_qs()).status_code, 400)
+        rb = self.c.get("/api/export/mailer-box/zip?" + mailer_qs())
+        self.assertIn("ai", rb.get_json()["message"])
         self.assertEqual(self.c.get("/api/export/nope/svg?L=1&W=1&H=1").status_code, 404)
         self.assertEqual(self.c.get("/api/export/mailer-box/svg?L=0&W=1&H=1").status_code, 400)
+
+    def test_ai_export_paid_single_credit(self):
+        c = APP.test_client()
+        self._buy("single", c)
+        # unpaid other client still blocked
+        self.assertEqual(APP.test_client().get("/api/export/mailer-box/ai?" + mailer_qs()).status_code, 402)
+        r = c.get("/api/export/mailer-box/ai?" + mailer_qs())
+        self.assertEqual(r.status_code, 200)
+        self.assertEqual(r.mimetype, "application/pdf")
+        cd = r.headers.get("Content-Disposition", "")
+        self.assertIn("attachment", cd)
+        self.assertIn(".ai", cd)
+        self.assertEqual(r.headers.get("X-ParcelDie-Pass"), "credit_spent")
+        self.assertTrue(r.data.startswith(b"%PDF-1."))
+        self.assertIn(b"%%EOF", r.data)
+        # the .ai download spent the credit for the design; SVG/PDF/DXF stay unlocked
+        for fmt in ("svg", "pdf", "dxf"):
+            r2 = c.get("/api/export/mailer-box/%s?" % fmt + mailer_qs())
+            self.assertEqual(r2.status_code, 200, fmt)
+            self.assertEqual(r2.headers.get("X-ParcelDie-Pass"), "already_unlocked")
 
     def test_checkout_requires_explicit_sandbox_flag(self):
         r = self.c.post("/api/checkout", json={"tier": "single"})
@@ -254,6 +284,15 @@ class PaywallTests(unittest.TestCase):
         r5 = c.get("/api/export/mailer-box/dxf?" + mailer_qs())
         self.assertEqual(r5.status_code, 200)
         self.assertEqual(r5.headers.get("X-ParcelDie-Pass"), "already_unlocked")
+        # AI (Illustrator-compatible PDF) shares the exact same single design credit
+        r5b = c.get("/api/export/mailer-box/ai?" + mailer_qs())
+        self.assertEqual(r5b.status_code, 200)
+        self.assertEqual(r5b.headers.get("X-ParcelDie-Pass"), "already_unlocked")
+        self.assertEqual(r5b.mimetype, "application/pdf")
+        self.assertIn('.ai"', r5b.headers.get("Content-Disposition", ""))
+        self.assertEqual(r5b.headers.get("X-ParcelDie-Format"), "ai-illustrator-compatible-pdf")
+        self.assertTrue(r5b.data.startswith(b"%PDF-1."))
+        self.assertIn(b"Illustrator-compatible PDF", r5b.data)
         # a different design now needs another credit
         r6 = c.get("/api/export/mailer-box/svg?" + mailer_qs(L=250))
         self.assertEqual(r6.status_code, 402)

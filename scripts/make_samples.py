@@ -1,4 +1,4 @@
-"""Generate a real, print-ready sample export pack (SVG + PDF + DXF + watermarked PNG preview + SPEC).
+"""Generate a real, print-ready sample export pack (SVG + PDF + AI + DXF + watermarked PNG preview + SPEC).
 
 Run from products/dieline-mvp:
     python3 scripts/make_samples.py
@@ -29,6 +29,7 @@ def main():
         files = {
             base + ".svg": ex.to_svg(doc),
             base + ".pdf": ex.to_pdf(doc),
+            base + ".ai": ex.to_ai(doc),
             base + ".dxf": ex.to_dxf(doc),
             "parceldie-%s-%gx%gx%gmm-PREVIEW-watermarked.png" % (slug, L, W, H): ex.to_preview_png(doc),
         }
@@ -52,8 +53,9 @@ def main():
             "Files:",
             "  %s.svg  — true-scale SVG, mm viewBox, <g id=\"cut|fold|bleed|annotations\"> layers" % base,
             "  %s.pdf  — vector PDF page 1 at 1:1 mm (cut #E11D48, fold #2563EB dashed, bleed #10B981 dotted) + page 2 spec sheet" % base,
+            "  %s.ai   — Illustrator-compatible PDF (.ai), single 1:1 mm vector page (opens directly in Adobe Illustrator)" % base,
             "  %s.dxf  — AutoCAD R12 ASCII DXF, millimetres ($INSUNITS 4), layers CUT, FOLD, BLEED, ANNOTATIONS" % base,
-            "  parceldie-%s-%gx%gx%gmm-PREVIEW-watermarked.png — free watermarked low-res preview" % (slug, L, W, H),
+            "  parceldie-%s-%gx%gx%gmm-PREVIEW-watermarked.png — free watermarked low-res preview (shows structure name + box L x W x H only)" % (slug, L, W, H),
             "",
             "Layers: CUT = solid #E11D48 | FOLD = dashed #2563EB | BLEED = dotted #10B981 (%.1f mm outward) | ANNOTATIONS = #334155" % bleed,
             "",
