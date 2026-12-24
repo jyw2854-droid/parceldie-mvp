@@ -515,11 +515,11 @@ def _build_ice_cream_cone_holder(L, W, H, t):
     Lm, Wm, Hm = L + t, W + t, H + t
     faces = []
     faces.append(_f("base", "CARRIER SHEET", _rect(0, 0, Lm, Wm), print=True))
-    # angled back skirt: leans outward 15 deg past vertical, reaching H + t tall
-    ang = 105.0
-    reach = Hm
-    skirt_len = reach / math.sin(math.radians(180.0 - ang))
-    faces.append(_f("skirt", "ANGLED SKIRT", _rect(0, -skirt_len, Lm, 0), parent="base",
+    # crisp upright back wall: a clean 90° fold rising H + t at the rear edge (the old 105°
+    # lean read as an open, floating flap against the flat carrier sheet)
+    ang = 90.0
+    skirt_len = Hm
+    faces.append(_f("skirt", "BACK WALL", _rect(0, -skirt_len, Lm, 0), parent="base",
                     hinge=((0, 0), (Lm, 0)), angle=ang))
     # low front retainer lip
     lip = max(6.0, min(0.18 * Hm, 16.0))
@@ -1131,13 +1131,13 @@ SPECS = {
         "Cookies, brownies, macarons, pastries, donuts, candy, bakery retail cartons."),
     "ice-cream-cone-holder": _mk(
         "Ice Cream Cone Holder", "Counter carrier", "food",
-        "Flat 4-hole cone carrier sheet · angled back skirt",
-        "Flat countertop cone carrier: a rectangular sheet punched with four circular cone drop-in cut-outs, an angled back skirt that props it upright on the counter and a low front retainer lip.",
+        "Flat 4-hole cone carrier sheet · upright back wall",
+        "Flat countertop cone carrier: a rectangular sheet punched with four circular cone drop-in cut-outs, a full-height upright back wall and a low front retainer lip.",
         L3(260, 150, 55), "eflute",
         {"L": "Length", "W": "Depth", "H": "Skirt height"},
         [(260, 150, 55), (300, 170, 62), (220, 130, 46), (340, 190, 70)],
         [("Carrier sheet", "(L + t) × (W + t)"), ("Cone cut-outs ×4", "circles r = min(0.26·W, 0.105·L) in a row"),
-         ("Angled skirt", "105° fold, length H / sin 75° so it reaches H tall"), ("Front lip", "0.18·H retainer folded 90°")],
+         ("Back wall", "full-height H + t panel folded 90° at the rear edge"), ("Front lip", "0.18·H retainer folded 90°")],
         "Ice cream cone service, gelato counters, waffle cones, crepe cones, point-of-sale carriers."),
     "juice-tetra-gable": _mk(
         "Gable-Top Juice Carton", "Gable-top carton", "food",

@@ -243,6 +243,33 @@ class Wave3GeometryTests(unittest.TestCase):
             self.assertLess((sy1 - sy0) - (by1 - by0), 12.0, (L, W, H))
             self.assertLess((sx1 - sx0) - (bx1 - bx0), 12.0, (L, W, H))
 
+    def test_ice_cream_cone_holder_back_wall_stands_upright(self):
+        # Regression: the back skirt leaned 105° over the cone sheet and read as an open flap.
+        # It now folds a clean 90° upright wall at the rear edge, full H + t tall.
+        for dims in ((260, 150, 55), (300, 170, 62), (220, 130, 46), (340, 190, 70)):
+            doc = g.build_dieline("ice-cream-cone-holder", *dims)
+            t = doc["params"]["t"]
+            Lm, Wm, Hm = dims[0] + t, dims[1] + t, dims[2] + t
+            folded = g.fold_check(doc, 1.0)
+
+            def bb(fid):
+                pts = folded[fid]
+                return (min(p[0] for p in pts), max(p[0] for p in pts),
+                        min(p[1] for p in pts), max(p[1] for p in pts),
+                        min(p[2] for p in pts), max(p[2] for p in pts))
+            wall = bb("skirt")
+            lip = bb("lip")
+            self.assertAlmostEqual(wall[2], 0.0, delta=0.2, msg=dims)   # vertical plane at the rear edge
+            self.assertAlmostEqual(wall[3], 0.0, delta=0.2, msg=dims)
+            self.assertAlmostEqual(wall[0], 0.0, delta=0.2, msg=dims)
+            self.assertAlmostEqual(wall[1], Lm, delta=0.2, msg=dims)
+            self.assertAlmostEqual(wall[4], 0.0, delta=0.2, msg=dims)
+            self.assertAlmostEqual(wall[5] - wall[4], Hm, delta=0.3, msg=dims)
+            # front lip is upright at the front edge, so the U-channel never leans over the holes
+            self.assertAlmostEqual(lip[2], -Wm, delta=0.2, msg=dims)
+            self.assertAlmostEqual(lip[3], -Wm, delta=0.2, msg=dims)
+            self.assertEqual(len([h for h in doc["layers"]["holes"] if h.get("face") == "base"]), 4, dims)
+
     def test_wave3_thumbs_accurate_for_presets_and_defaults(self):
         for slug in WAVE3_25:
             m = g.STRUCTURES[slug]

@@ -35,33 +35,30 @@ def _rrect(x0, y0, x1, y1, r, n=5):
 
 
 def _rounded_outer(x0, x1, y_hinge, y_outer, rc, n=4):
-    """Rectangle x0..x1 between y_hinge and y_outer with rounded corners on the outer edge only."""
-    rc = max(0.0, min(rc, (x1 - x0) / 2.0 - 1e-6, abs(y_outer - y_hinge) * 0.6))
+    """Rectangle x0..x1 between y_hinge and y_outer with rounded corners on the outer edge only.
+
+    The corner arcs bulge OUTWARD past the corner (a true rounded corner) for both fold
+    directions (y_outer above or below the hinge). The earlier formula swept the arcs the wrong
+    way, which scalloped the corners inward (a concave scoop + a spike); wave 3 already carried
+    the corrected geometry as its own _r_outer helper.
+    """
+    rc = max(0.0, min(rc, (x1 - x0) / 2.0 - 1e-6, abs(y_outer - y_hinge) * 0.49))
     s = 1.0 if y_outer > y_hinge else -1.0
     pts = [(x0, y_hinge)]
     if rc < 1e-6:
         pts += [(x0, y_outer), (x1, y_outer), (x1, y_hinge)]
+        if g.poly_area(pts) < 0:
+            pts = list(reversed(pts))
         return pts
-    if s > 0:
-        pts.append((x0, y_outer - rc))
-        for k in range(1, n + 1):
-            a = math.pi + (math.pi / 2) * k / n
-            pts.append((x0 + rc + rc * math.cos(a), y_outer - rc + rc * math.sin(a)))
-        pts.append((x1 - rc, y_outer))
-        for k in range(1, n + 1):
-            a = 1.5 * math.pi + (math.pi / 2) * k / n
-            pts.append((x1 - rc + rc * math.cos(a), y_outer - rc + rc * math.sin(a)))
-        pts.append((x1, y_hinge))
-    else:
-        pts.append((x0, y_outer + rc))
-        for k in range(1, n + 1):
-            a = math.pi - (math.pi / 2) * k / n
-            pts.append((x0 + rc + rc * math.cos(a), y_outer + rc + rc * math.sin(a)))
-        pts.append((x1 - rc, y_outer))
-        for k in range(1, n + 1):
-            a = 0.5 * math.pi - (math.pi / 2) * k / n
-            pts.append((x1 - rc + rc * math.cos(a), y_outer + rc + rc * math.sin(a)))
-        pts.append((x1, y_hinge))
+    pts.append((x0, y_outer - s * rc))
+    for k in range(1, n + 1):
+        th = math.pi - s * (math.pi / 2.0) * k / float(n)
+        pts.append((x0 + rc + rc * math.cos(th), (y_outer - s * rc) + rc * math.sin(th)))
+    cx, cy = x1 - rc, y_outer - s * rc
+    for k in range(0, n + 1):
+        th = s * (math.pi / 2.0) * (1.0 - k / float(n))
+        pts.append((cx + rc * math.cos(th), cy + rc * math.sin(th)))
+    pts.append((x1, y_hinge))
     if g.poly_area(pts) < 0:
         pts = list(reversed(pts))
     return pts

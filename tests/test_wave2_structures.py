@@ -220,6 +220,253 @@ class Wave2GeometryTests(unittest.TestCase):
                     hits = _coplanar_overlaps(_world_faces(d2))
                     self.assertEqual(hits, [], "%s %s %s coplanar overlap %s" % (slug, board, (L, W, Hh), hits[:3]))
 
+    # ------------------------------------------------------------------ 3D overlap sweep guards (2026-12-24)
+    def _part_boxes(self, slug, dims, board=None):
+        doc = g.build_dieline(slug, dims[0], dims[1], dims[2], board=board or g.STRUCTURES[slug]["board"])
+        folded = g.fold_check(doc, 1.0)
+        part_of = {f["id"]: f["part"] for f in doc["model"]["faces"]}
+        boxes = {}
+        for pid in [p["id"] for p in doc["model"]["parts"]]:
+            pts = [p for fid, ps in folded.items() if part_of[fid] == pid for p in ps]
+            boxes[pid] = (min(p[0] for p in pts), max(p[0] for p in pts),
+                          min(p[1] for p in pts), max(p[1] for p in pts),
+                          min(p[2] for p in pts), max(p[2] for p in pts))
+        return doc, folded, boxes
+
+    @staticmethod
+    def _face_box(folded, fid):
+        pts = folded[fid]
+        return (min(p[0] for p in pts), max(p[0] for p in pts),
+                min(p[1] for p in pts), max(p[1] for p in pts),
+                min(p[2] for p in pts), max(p[2] for p in pts))
+
+    def test_macaron_sleeve_tray_sleeve_wraps_centred_tray(self):
+        # Regression: the sleeve must wrap the WHOLE tray with a small uniform clearance and share
+        # the tray's slide axis and centre — it used to be 0.64·L long, so the tray poked far out.
+        for dims in ((180, 90, 30), (200, 100, 35), (150, 80, 26), (220, 110, 40)):
+            doc, folded, bb = self._part_boxes("macaron-sleeve-tray", dims)
+            sx0, sx1, sy0, sy1, sz0, sz1 = bb["sleeve"]
+            tx0, tx1, ty0, ty1, tz0, tz1 = bb["tray"]
+            # sleeve encloses the tray on all four sides and above its rim
+            self.assertLess(sx0, tx0, dims)
+            self.assertGreater(sx1, tx1, dims)
+            self.assertLess(sy0, ty0, dims)
+            self.assertGreater(sy1, ty1, dims)
+            self.assertLess(tz1, sz1, dims)
+            # realistic clearance: > 0 and ≤ 5 mm per side
+            for gapv in (tx0 - sx0, sx1 - tx1, ty0 - sy0, sy1 - ty1):
+                self.assertGreater(gapv, 0.2, dims)
+                self.assertLess(gapv, 5.0, dims)
+            # coaxial: both parts run long along the same axis (x) and are centred on each other
+            self.assertGreater(sx1 - sx0, (sy1 - sy0) * 1.4, dims)
+            self.assertGreater(tx1 - tx0, (ty1 - ty0) * 1.4, dims)
+            self.assertAlmostEqual((sx0 + sx1) / 2.0, (tx0 + tx1) / 2.0, delta=0.8, msg=str(dims))
+            self.assertAlmostEqual((sy0 + sy1) / 2.0, (ty0 + ty1) / 2.0, delta=0.8, msg=str(dims))
+            # tray rests on the sleeve bottom; dividers sit inside the tray
+            self.assertGreaterEqual(tz0, sz0 - 1e-6, dims)
+            for dv in ("div1", "div2"):
+                dx0, dx1, dy0, dy1, dz0, dz1 = bb[dv]
+                self.assertGreaterEqual(dx0, tx0 - 1e-6, (dims, dv))
+                self.assertLessEqual(dx1, tx1 + 1e-6, (dims, dv))
+                self.assertGreaterEqual(dy0, ty0 - 1e-6, (dims, dv))
+                self.assertLessEqual(dy1, ty1 + 1e-6, (dims, dv))
+                self.assertGreaterEqual(dz0, tz0 - 1e-6, (dims, dv))
+                self.assertLess(dz1, tz1 + 1e-6, (dims, dv))
+
+    def test_steep_collar_jar_box_lid_window_and_flush_collar(self):
+        # Regression: the round window was cut from the pre-tile lid coords, so it floated off the
+        # lid in the blank and in 3D. The lid must also sit flush and square on the collar.
+        for dims in ((110, 110, 130), (125, 125, 145), (95, 95, 115), (140, 140, 160)):
+            doc = g.build_dieline("steep-collar-jar-box", *dims)
+            folded = g.fold_check(doc, 1.0)
+            faces = {f["id"]: f for f in doc["model"]["faces"]}
+            lid_holes = [h for h in doc["layers"]["holes"] if h.get("face") == "i_lid"]
+            self.assertEqual(len(lid_holes), 1, dims)
+            lid_poly = [(p[0], -p[1]) for p in faces["i_lid"]["poly"]]
+            for pt in lid_holes[0]["points"]:
+                self.assertTrue(g.point_in_poly(tuple(pt), lid_poly), dims)
+            lid = self._face_box(folded, "i_lid")
+            back = self._face_box(folded, "i_back")
+            front = self._face_box(folded, "i_front")
+            left = self._face_box(folded, "i_left")
+            right = self._face_box(folded, "i_right")
+            base = self._face_box(folded, "b_base")
+            # lid is flush with the collar wall tops and exactly spans the collar opening
+            self.assertAlmostEqual(lid[4], back[5], delta=0.2, msg=dims)
+            self.assertAlmostEqual(lid[5], back[5], delta=0.2, msg=dims)
+            self.assertAlmostEqual(lid[0], left[0], delta=0.2, msg=dims)
+            self.assertAlmostEqual(lid[1], right[1], delta=0.2, msg=dims)
+            self.assertAlmostEqual(lid[2], front[2], delta=0.2, msg=dims)
+            self.assertAlmostEqual(lid[3], back[3], delta=0.2, msg=dims)
+            # outer collar is centred around the inner collar with a real, equal board clearance
+            self.assertAlmostEqual((base[0] + base[1]) / 2.0, (lid[0] + lid[1]) / 2.0, delta=0.5, msg=dims)
+            self.assertAlmostEqual((base[2] + base[3]) / 2.0, (lid[2] + lid[3]) / 2.0, delta=0.5, msg=dims)
+            gap_l, gap_r = left[0] - base[0], base[1] - right[1]
+            self.assertGreater(gap_l, 1.0, dims)
+            self.assertGreater(gap_r, 1.0, dims)
+            self.assertLess(gap_l, 6.0, dims)
+            self.assertLess(gap_r, 6.0, dims)
+            self.assertAlmostEqual(gap_l, gap_r, delta=0.3, msg=dims)
+
+    def test_sandwich_wedge_end_caps_close_both_sides(self):
+        # Regression: the right-hand triangular end cap folded the wrong way (sticking back out
+        # behind the wedge like an open flap). Both caps must close their own end of the wedge.
+        for dims in ((120, 65, 130), (135, 72, 145), (105, 58, 115), (150, 80, 160)):
+            doc, folded, _bb = self._part_boxes("sandwich-wedge", dims)
+            t = doc["params"]["t"]
+            Lm, Wm, Hm = dims[0] + t, dims[1] + t, dims[2] + t
+            cap_l = self._face_box(folded, "cap_l")
+            cap_r = self._face_box(folded, "cap_r")
+            front = self._face_box(folded, "front")
+            for name, b in (("cap_l", cap_l), ("cap_r", cap_r), ("front", front)):
+                self.assertGreaterEqual(b[0], -0.2, (dims, name))
+                self.assertLessEqual(b[1], Lm + 0.2, (dims, name))
+                self.assertGreaterEqual(b[2], -Wm - 0.2, (dims, name))
+                self.assertLessEqual(b[3], 0.2, (dims, name))
+                self.assertGreaterEqual(b[4], -0.2, (dims, name))
+                self.assertLessEqual(b[5], Hm + 0.2, (dims, name))
+            # caps close opposite ends and both span the full base length and height
+            self.assertAlmostEqual(cap_l[2], 0.0, delta=0.2, msg=dims)
+            self.assertAlmostEqual(cap_r[2], -Wm, delta=0.2, msg=dims)
+            for b in (cap_l, cap_r):
+                self.assertAlmostEqual(b[0], 0.0, delta=0.2, msg=dims)
+                self.assertAlmostEqual(b[1], Lm, delta=0.2, msg=dims)
+                self.assertAlmostEqual(b[5], Hm, delta=0.2, msg=dims)
+
+    def test_counter_easel_stand_leg_props_from_behind(self):
+        # Regression: the easel leg folded forward across the display face and the foot plate.
+        # It must open BEHIND the upright board (+y), from the top hinge down to the floor.
+        for dims in ((210, 125, 290), (230, 140, 310), (190, 115, 265), (250, 150, 340)):
+            doc, folded, _bb = self._part_boxes("counter-easel-stand", dims)
+            t = doc["params"]["t"]
+            Hm = dims[2] + t
+            board = self._face_box(folded, "board")
+            leg = self._face_box(folded, "leg")
+            base = self._face_box(folded, "base")
+            self.assertAlmostEqual(board[2], 0.0, delta=0.2, msg=dims)
+            self.assertAlmostEqual(board[3], 0.0, delta=0.2, msg=dims)
+            self.assertLess(base[2], -1.0, dims)            # foot plate runs in front of the board
+            self.assertGreaterEqual(leg[2], -0.2, dims)      # leg never crosses to the display side
+            self.assertGreater(leg[3], 0.5 * dims[1], dims)  # real rear spread for stability
+            self.assertAlmostEqual(leg[5], Hm, delta=0.2, msg=dims)   # hangs from the board top
+            self.assertAlmostEqual(leg[4], 0.0, delta=0.2, msg=dims)  # reaches the floor
+            self.assertGreaterEqual(leg[0], board[0] - 0.2, dims)
+            self.assertLessEqual(leg[1], board[1] + 0.2, dims)
+            for p in folded["leg"]:
+                if p[2] < Hm - 1.0:
+                    self.assertGreater(p[1], 0.05, (dims, p))
+
+    def test_bowtie_mailer_ears_tuck_down_over_the_sides(self):
+        # Regression: the bow ears flared 66° up above the lid. They now fold 90° down, tucking
+        # against the side walls (nudged one layer gap outside) and stopping above the floor.
+        from test_3d_orientation import _world_faces
+        for dims in ((110, 110, 45), (120, 120, 50), (95, 95, 38), (135, 135, 56)):
+            doc = g.build_dieline("bowtie-mailer", *dims)
+            t = doc["params"]["t"]
+            Lm, Hm = dims[0] + t, dims[2] + t
+            w = _world_faces(doc)
+
+            def bb(pts):
+                return (min(p[0] for p in pts), max(p[0] for p in pts),
+                        min(p[1] for p in pts), max(p[1] for p in pts),
+                        min(p[2] for p in pts), max(p[2] for p in pts))
+            lid = bb(w["lid"])
+            left, right = bb(w["ear_l"]), bb(w["ear_r"])
+            for name, b in (("ear_l", left), ("ear_r", right)):
+                self.assertLessEqual(b[5], lid[5] + 0.05, (dims, name))   # nothing rises above the lid
+                self.assertGreaterEqual(b[4], 0.5, (dims, name))          # tips stop above the floor
+                self.assertLess(b[4], 0.5 * Hm, (dims, name))             # but hang well down the wall
+                self.assertGreater(b[3] - b[2], 0.4 * (lid[3] - lid[2]), (dims, name))
+                self.assertLess(b[1] - b[0], 2.0, (dims, name))           # flat against the wall, no flare
+            self.assertLessEqual(left[0], -0.1, dims)
+            self.assertGreater(left[1], -0.6, dims)
+            self.assertGreaterEqual(right[1], Lm + 0.1, dims)
+            self.assertLess(right[0], Lm + 0.6, dims)
+
+    def test_cupcake_carrier_insert_holes_sit_on_the_shelf(self):
+        # Regression: the 4 cup holes were cut from the pre-tile shelf coords, so they landed in the
+        # middle of the main box blank instead of on the insert shelf.
+        for dims in ((280, 200, 95), (300, 220, 105), (240, 170, 85), (340, 240, 110)):
+            doc = g.build_dieline("cupcake-carrier-4", *dims)
+            faces = {f["id"]: f for f in doc["model"]["faces"]}
+            shelf = [(p[0], -p[1]) for p in faces["ins_base"]["poly"]]
+            holes = [h for h in doc["layers"]["holes"] if h.get("face") == "ins_base"]
+            self.assertEqual(len(holes), 4, dims)
+            for h in holes:
+                for pt in h["points"]:
+                    self.assertTrue(g.point_in_poly(tuple(pt), shelf), dims)
+
+    def test_tuck_flaps_sit_inside_the_front_wall(self):
+        # Regression: wave 2 tucks were lifted along their outward normal and drew on the outside
+        # of the front wall as a ghost outline. They belong tucked just inside the front wall.
+        from test_3d_orientation import _world_faces
+        for slug in ("bowtie-mailer", "corner-crush-mailer", "donut-flat-box", "egg-carton-6",
+                     "tear-away-display-box"):
+            m = g.STRUCTURES[slug]
+            d = m["default"]
+            doc = g.build_dieline(slug, d["L"], d["W"], d["H"])
+            w = _world_faces(doc)
+            faces = doc["model"]["faces"]
+            fronts = [f["id"] for f in faces if "FRONT" in f["label"] and "WALL" in f["label"] or f["label"] == "PERFORATED FRONT"]
+            tucks = [f["id"] for f in faces if "TUCK" in f["label"]]
+            self.assertTrue(fronts and tucks, slug)
+            fy = min(p[1] for fid in fronts for p in w[fid])
+            for fid in tucks:
+                ty = min(p[1] for p in w[fid])
+                self.assertGreater(ty, fy + 1e-6, (slug, fid))
+                self.assertLess(ty, fy + 3.0, (slug, fid))
+
+    def test_rounded_outer_helper_makes_true_rounded_corners(self):
+        # Regression: the wave 1 helper swept its corner arcs the wrong way, scalloping corners
+        # inward (non-convex). Corners must bulge outward for both fold directions.
+        from dieline.structures_wave1 import _rounded_outer
+        for (yh, yo) in ((0.0, -50.0), (0.0, 50.0)):
+            pts = _rounded_outer(0.0, 100.0, yh, yo, 10.0, n=4)
+            xs = [p[0] for p in pts]
+            ys = [p[1] for p in pts]
+            self.assertAlmostEqual(min(xs), 0.0, delta=1e-6)
+            self.assertAlmostEqual(max(xs), 100.0, delta=1e-6)
+            self.assertAlmostEqual(min(ys), min(yh, yo), delta=1e-6)
+            self.assertAlmostEqual(max(ys), max(yh, yo), delta=1e-6)
+            p = [(x, -y) for x, y in pts]  # y-up for a consistent winding check
+            n = len(p)
+            signs = set()
+            for i in range(n):
+                a, b, c = p[i], p[(i + 1) % n], p[(i + 2) % n]
+                cross = (b[0] - a[0]) * (c[1] - b[1]) - (b[1] - a[1]) * (c[0] - b[0])
+                if abs(cross) > 1e-9:
+                    signs.add(cross > 0)
+            self.assertEqual(len(signs), 1, (yh, yo, pts))
+            expect = 100.0 * 50.0 - (4.0 - math.pi) * 10.0 * 10.0
+            area = abs(g.poly_area(pts))
+            self.assertGreater(area, expect - 10.0, msg=str((yh, yo)))
+            self.assertLess(area, 100.0 * 50.0, msg=str((yh, yo)))
+
+    def test_no_floating_holes_and_all_thumb_geometry_on_canvas(self):
+        # Sweep guard: every punched hole sits inside the face it is cut from, and every 3D
+        # thumbnail path stays inside its 360×270 viewBox (floating holes used to project off-canvas).
+        for slug in ALL_100:
+            m = g.STRUCTURES[slug]
+            d0 = m["default"]
+            doc = g.build_dieline(slug, d0["L"], d0["W"], d0["H"], board=m["board"])
+            model = doc["model"]
+            if model.get("type") == "rig":
+                faces = {f["id"]: f for f in model["faces"]}
+                for h in doc["layers"]["holes"]:
+                    fid = h.get("face")
+                    if not fid:
+                        continue
+                    self.assertIn(fid, faces, (slug, fid))
+                    poly = [(p[0], -p[1]) for p in faces[fid]["poly"]]
+                    for pt in h["points"]:
+                        self.assertTrue(g.point_in_poly(tuple(pt), poly),
+                                        "%s hole (%s) floats off face %s" % (slug, h.get("kind"), fid))
+            svg = th.thumb3d_svg(slug)
+            for mx in re.finditer(r"[ML](-?\d+(?:\.\d+)?) (-?\d+(?:\.\d+)?)", svg):
+                x, y = float(mx.group(1)), float(mx.group(2))
+                self.assertTrue(-2.0 <= x <= 362.0 and -2.0 <= y <= 272.0,
+                                "%s 3D thumbnail geometry off-canvas at (%.1f, %.1f)" % (slug, x, y))
+
     def test_wave2_thumbs_accurate_for_presets_and_defaults(self):
         for slug in WAVE2_30:
             m = g.STRUCTURES[slug]

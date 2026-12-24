@@ -100,8 +100,11 @@ def _tuck_face(parent, x0, x1, y_hinge, depth, t, fid="tuck", label="TUCK FLAP",
     """Tuck flap attached along a horizontal hinge at y_hinge, folding into the wall below it."""
     gap = _gap(t)
     pts = _rounded_outer(x0 + inset_x, x1 - inset_x, y_hinge, y_hinge - depth, min(8.0, depth * 0.3, (x1 - x0) * 0.06), n=4)
+    # nudge one-and-a-half layer gaps INSIDE the front wall (+y in model space). Lifting along the
+    # tuck's own normal pushed it OUTSIDE the wall, so the flap showed as a ghost outline on the
+    # outer front face; a tuck belongs tucked inside.
     return _f(fid, label, pts, parent=parent, hinge=((x0 + inset_x, y_hinge), (x1 - inset_x, y_hinge)),
-              angle=90.0, lift=gap * 1.5)
+              angle=90.0, nudge=(0.0, gap * 1.5, 0.0))
 
 
 def _divider_x(prefix, length, height, part):
@@ -141,8 +144,11 @@ def _build_macaron_sleeve_tray(L, W, H, t):
     Lm, Wm, Hm = L + t, W + t, H + t
     gap = _gap(t)
     clr = 1.6
-    Ls = max(20.0, 0.64 * Lm)
     ht = 0.72 * Hm
+    # The sleeve wraps the WHOLE tray with a uniform clr clearance on every side (same assembly
+    # rule as tie-belt-sleeve): the tray slides out of the open sleeve ends and never pokes past
+    # the sleeve walls, and both parts share one axis / one centre.
+    Ls = Lm + 2 * clr
     ws = Wm + 2 * clr
     hs = Hm + 2 * clr
 
@@ -241,11 +247,14 @@ def _build_cupcake_carrier_4(L, W, H, t):
     ins = [_f("ins_base", "CUP INSERT", _rect(0, 0, Li, Wi), part="insert")]
     ins_holes = []
     r = min(Li * 0.16, Wi * 0.19)
+    _tile_after(ins, faces)
+    # cut the 4 cup holes from the TILED insert-shelf position (tiling shifts the face in the
+    # blank, so hole coords must be read from the face's real bounds, not the pre-tile rect)
+    ix0, iy0, ix1, iy1 = _bbox([ins[0]])
     for fx in (0.28, 0.72):
         for fy in (0.30, 0.70):
-            ins_holes.append({"points": _ellipse(Li * fx, Wi * fy, r, r, n=18),
+            ins_holes.append({"points": _ellipse(ix0 + fx * (ix1 - ix0), iy0 + fy * (iy1 - iy0), r, r, n=18),
                               "face": "ins_base", "kind": "cup"})
-    _tile_after(ins, faces)
     cen, _raw = _raw_centroids(faces + ins)
     bc = cen["base"]
     ic = cen["ins_base"]
@@ -413,7 +422,7 @@ def _build_sandwich_wedge(L, W, H, t):
     left = _p([(-Hm, 0.0), (0.0, 0.0), (0.0, -Lm)])
     right = _p([(-Hm, Wm), (0.0, Wm), (0.0, Wm + Lm)])
     faces.append(_f("cap_l", "END CAP", left, parent="back", hinge=((0.0, 0.0), (-Hm, 0.0)), angle=90.0))
-    faces.append(_f("cap_r", "END CAP", right, parent="back", hinge=((0.0, Wm), (-Hm, Wm)), angle=-90.0))
+    faces.append(_f("cap_r", "END CAP", right, parent="back", hinge=((0.0, Wm), (-Hm, Wm)), angle=90.0))
     # front display window cut into the sloped panel
     cx = -Hm - slant / 2.0
     cy = Wm / 2.0
@@ -698,7 +707,7 @@ def _build_steep_collar_jar_box(L, W, H, t):
     Lm, Wm, Hm = L + t, W + t, H + t
     gap = _gap(t)
     clr = 3.2
-    ho = 0.56 * Hm
+    ho = 0.62 * Hm
     # outer double-wall base tray (wider, low)
     of = _open_tray(Lm + 2 * clr, Wm + 2 * clr, ho, 90.0, "base", "b_")
     # inner tall tray (the locking collar) with a lid + round display window
@@ -707,7 +716,11 @@ def _build_steep_collar_jar_box(L, W, H, t):
     inf.append(_f("i_lid", "WINDOW LID", _rect(0, y_lid, Lm, -Hm), parent="i_back",
                   hinge=((0, -Hm), (Lm, -Hm)), angle=90.0, print=True, part="inner"))
     _tile_after(inf, of)
-    holes = [{"points": _ellipse(Lm / 2.0, y_lid + Wm / 2.0, min(Lm, Wm) * 0.29, min(Lm, Wm) * 0.29, n=22),
+    # round window centred on the TILED lid (tiling moves the face, so read its real position)
+    lid_face = [f for f in inf if f["id"] == "i_lid"][0]
+    lx0, ly0, lx1, ly1 = _bbox([lid_face])
+    holes = [{"points": _ellipse((lx0 + lx1) / 2.0, (ly0 + ly1) / 2.0,
+                                min(Lm, Wm) * 0.29, min(Lm, Wm) * 0.29, n=22),
               "face": "i_lid", "kind": "window"}]
     # locking slots cut into the outer wall top rim (front & back)
     for fid, x0, x1 in (("b_front", 0, 0), ("b_back", 0, 0)):
@@ -906,13 +919,18 @@ def _build_bowtie_mailer(L, W, H, t):
     cy = (a + b) / 2.0
     h0 = 0.29 * Wm
     h1 = 0.46 * Wm
-    el = max(12.0, 0.52 * Lm)
+    # swallow-tail wings fold 90° DOWN over the side walls and tuck neatly against them (nudged
+    # one layer gap outside the wall plane so they never z-fight); the wing stays 0.86·H long so
+    # its notched tip ends above the floor instead of poking through it.
+    el = min(max(12.0, 0.52 * Lm), 0.86 * Hm)
     nd = 0.22 * el
     ear_l = _p([(0.0, cy - h0), (0.0, cy + h0), (-el, cy + h1), (-el + nd, cy), (-el, cy - h1)])
     ear_r = _p([(Lm, cy - h0), (Lm, cy + h0), (Lm + el, cy + h1), (Lm + el - nd, cy), (Lm + el, cy - h1)])
-    ang_ear = -66.0
-    faces.append(_f("ear_l", "BOW EAR", ear_l, parent="lid", hinge=((0.0, cy - h0), (0.0, cy + h0)), angle=ang_ear))
-    faces.append(_f("ear_r", "BOW EAR", ear_r, parent="lid", hinge=((Lm, cy - h0), (Lm, cy + h0)), angle=ang_ear))
+    ang_ear = 90.0
+    faces.append(_f("ear_l", "BOW EAR", ear_l, parent="lid", hinge=((0.0, cy - h0), (0.0, cy + h0)),
+                    angle=ang_ear, nudge=(-gap, 0.0, 0.0)))
+    faces.append(_f("ear_r", "BOW EAR", ear_r, parent="lid", hinge=((Lm, cy - h0), (Lm, cy + h0)),
+                    angle=ang_ear, nudge=(gap, 0.0, 0.0)))
     return {"faces": faces, "holes": [], "extra_folds": []}
 
 
@@ -1368,8 +1386,10 @@ def _build_counter_easel_stand(L, W, H, t):
     xl0 = Lm * 0.24
     xl1 = Lm * 0.76
     leg = _rounded_outer(xl0, xl1, -Hm, -Hm - Lg, rc * 0.8, n=5)
+    # negative fold opens the leg BEHIND the board (+y, opposite the foot plate), so it props the
+    # upright board like a real easel instead of crossing the display face and the foot
     faces.append(_f("leg", "EASEL LEG", leg, parent="board",
-                    hinge=((xl0, -Hm), (xl1, -Hm)), angle=180.0 - phi))
+                    hinge=((xl0, -Hm), (xl1, -Hm)), angle=-(180.0 - phi)))
     # die-cut display window + die-cut hang slot on the board
     wy0 = -Hm * 0.62
     wy1 = -Hm * 0.24
@@ -1449,7 +1469,7 @@ SPECS = {
         L3(180, 90, 30), "fc350",
         {"L": "Length", "W": "Width", "H": "Tray height"},
         [(180, 90, 30), (200, 100, 35), (150, 80, 26), (220, 110, 40)],
-        [("Outer sleeve", "Ls 0.64·L wrap tube, window 0.72·Ls × 0.68·Ws"), ("Inner tray", "(L + t) × (W + t), walls 0.72·H"),
+        [("Outer sleeve", "wrap tube (L + t + 2·clr), window 0.72 × 0.68 of the top panel"), ("Inner tray", "(L + t) × (W + t), walls 0.72·H"),
          ("Dividers ×2", "0.90·L walls, 0.80·H, 1/3 and 2/3 across"), ("Layers", "tray rests gap above sleeve bottom")],
         "Macarons, petit fours, chocolates, sushi rolls, bakery sampling trays."),
     "cupcake-carrier-4": _mk(
@@ -1644,12 +1664,12 @@ SPECS = {
     "bowtie-mailer": _mk(
         "Bow-Tie Favour Box", "Winged favour box", "gift",
         "Fold-out winged favour box · decorative bow ears",
-        "Small hinged favour box with a tuck lid that carries two notched bow-loop ears folded upward from the lid edges — a tied bow silhouette in one piece.",
+        "Small hinged favour box with a tuck lid that carries two notched swallow-tail wing ears folded down over the side walls — a tied bow-ribbon silhouette in one piece.",
         L3(110, 110, 45), "fc350",
         {"L": "Length", "W": "Width", "H": "Height"},
         [(110, 110, 45), (120, 120, 50), (95, 95, 38), (135, 135, 56)],
         [("Base", "(L + t) × (W + t), four walls H + t"), ("Lid", "full lid from the back + front tuck"),
-         ("Bow ears ×2", "0.52·L wings, 0.46·W flare, folded 66° up")],
+         ("Bow ears ×2", "0.52·L swallow-tail wings tucked 90° down over the side walls")],
         "Wedding favours, jewellery, chocolates, corporate sweets, party favours."),
     "petal-top-box": _mk(
         "Petal-Top Flower Box", "Interlocking petals", "gift",
