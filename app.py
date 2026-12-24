@@ -87,6 +87,15 @@ app.config["_PARCELDIE_STORE"] = STORE
 CFG = pay.PaymentConfig()
 
 
+@app.teardown_appcontext
+def _close_store_conn(_exc=None):
+    """Release this request's reused PostgreSQL connection (no-op on SQLite)."""
+    try:
+        STORE.close_conn()
+    except Exception:
+        pass
+
+
 # --------------------------------------------------------------------------- helpers
 
 def _base_url() -> str:
@@ -1068,7 +1077,7 @@ def webhook_stripe():
 @app.route("/api/health")
 def api_health():
     return jsonify({"ok": True, "service": "parceldie", "structures": len(geo.STRUCTURES),
-                    "templates": len(cp.PRESETS),
+                    "templates": len(cp.PRESETS), "storage": STORE.backend,
                     "payment_provider": CFG.provider, "demo_mode": CFG.demo and CFG.provider is None,
                     "paddle": CFG.paddle_status(),
                     "site_url": SITE_URL})

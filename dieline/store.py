@@ -1,17 +1,36 @@
-"""Tiny SQLite store for ParcelDie orders and one-time passes.
+"""Tiny SQLite / PostgreSQL store for ParcelDie orders, passes and metrics.
 
 Privacy: design inputs are never stored — only a one-way SHA-256 design signature is kept so a
 purchased dieline can be re-downloaded in its other formats without spending a second credit.
+
+Backend selection:
+  * `DATABASE_URL` unset (or not postgres:// / postgresql://) → SQLite file at the path passed
+    to Store (PARCELDIE_DB, default ./instance/parceldie.db) — used by local tests and dev.
+  * `DATABASE_URL` set (e.g. Neon free-tier PostgreSQL on Render) → PostgreSQL through psycopg 3.
+    `postgres://` URLs are normalised to `postgresql://`. The rest of this module keeps writing
+    SQLite-style SQL (`?` placeholders, `INSERT OR IGNORE`, `cur.lastrowid`); `PGConnection`
+    translates it for PostgreSQL. Render free-plan restarts/redeploys then keep visitor counters,
+    orders, passes and unlocks.
 """
 from __future__ import annotations
 
 import hashlib
 import hmac
 import os
+import re
 import secrets
 import sqlite3
 import threading
 from datetime import datetime, timedelta, timezone
+
+try:  # PostgreSQL is optional at import time; SQLite remains the default backend.
+    import psycopg
+    from psycopg.rows import dict_row as _pg_dict_row
+    _PSYCOPG_AVAILABLE = True
+except Exception:  # pragma: no cover - psycopg not installed
+    psycopg = None
+    _pg_dict_row = None
+    _PSYCOPG_AVAILABLE = False
 
 TIERS = {
     "single": {
@@ -56,6 +75,308 @@ def _parse(iso):
     return datetime.fromisoformat(iso.replace("Z", "+00:00"))
 
 
+def database_url() -> str:
+    """Raw DATABASE_URL environment value (empty when unset)."""
+    return (os.environ.get("DATABASE_URL") or "").strip()
+
+
+def normalize_pg_url(url: str) -> str:
+    """Normalise Neon/Heroku-style ``postgres://`` to ``postgresql://``."""
+    url = (url or "").strip()
+    if url.startswith("postgres://"):
+        return "postgresql://" + url[len("postgres://"):]
+    return url
+
+
+def is_postgres(url: str | None = None) -> bool:
+    """True when DATABASE_URL (or the given URL) points at PostgreSQL."""
+    value = database_url() if url is None else (url or "").strip()
+    return value.startswith(("postgres://", "postgresql://"))
+
+
+# ---------------------------------------------------------------------------
+# SQLite → PostgreSQL SQL translation
+# ---------------------------------------------------------------------------
+
+_ID_TABLES = {"passes"}
+_INSERT_RE = re.compile(
+    r"^\s*INSERT\s+(OR\s+IGNORE\s+)?INTO\s+([A-Za-z_][A-Za-z0-9_]*)",
+    re.IGNORECASE | re.DOTALL,
+)
+_RETURNING_ID_RE = re.compile(r"\bRETURNING\s+id\b", re.IGNORECASE)
+
+
+def _translate_placeholders(sql: str, escape_percent: bool = False) -> str:
+    """Convert SQLite ``?`` placeholders to psycopg ``%s`` (skipping quoted text)."""
+    out: list[str] = []
+    quote: str | None = None
+    i = 0
+    n = len(sql)
+    while i < n:
+        ch = sql[i]
+        if quote:
+            out.append("%%" if (escape_percent and ch == "%") else ch)
+            if ch == quote:
+                if i + 1 < n and sql[i + 1] == quote:  # escaped quote ('' / "")
+                    out.append(sql[i + 1])
+                    i += 2
+                    continue
+                quote = None
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            out.append(ch)
+            i += 1
+            continue
+        if ch == "?":
+            out.append("%s")
+            i += 1
+            continue
+        if escape_percent and ch == "%":
+            out.append("%%")
+            i += 1
+            continue
+        out.append(ch)
+        i += 1
+    return "".join(out)
+
+
+def translate_sql(sql: str, has_params: bool = True) -> str:
+    """Translate a SQLite-dialect statement from this module into PostgreSQL SQL.
+
+    * ``?`` → ``%s`` (``%%`` escaping when params are bound)
+    * ``INSERT OR IGNORE INTO t ...`` → ``INSERT INTO t ... ON CONFLICT DO NOTHING``
+    * ``INSERT INTO t ...`` where t has an ``id`` → appends ``RETURNING id`` so
+      the cursor wrapper can expose ``lastrowid``.
+    """
+    stmt = _translate_placeholders(sql.strip(), escape_percent=has_params).rstrip()
+    if stmt.endswith(";"):
+        stmt = stmt[:-1].rstrip()
+    m = _INSERT_RE.match(stmt)
+    if not m:
+        return stmt
+    or_ignore = bool(m.group(1))
+    table = m.group(2).lower()
+    needs_returning = table in _ID_TABLES and not _RETURNING_ID_RE.search(stmt)
+    if or_ignore:
+        stmt = re.sub(
+            r"^\s*INSERT\s+OR\s+IGNORE\s+INTO", "INSERT INTO", stmt, count=1, flags=re.IGNORECASE,
+        )
+        if needs_returning:
+            stmt += " ON CONFLICT DO NOTHING RETURNING id"
+        else:
+            stmt += " ON CONFLICT DO NOTHING"
+    elif needs_returning:
+        stmt += " RETURNING id"
+    return stmt
+
+
+def split_sql_statements(script: str) -> list[str]:
+    """Split a schema script into individual statements (ignoring quoted text)."""
+    statements: list[str] = []
+    buf: list[str] = []
+    quote: str | None = None
+    i = 0
+    n = len(script)
+    while i < n:
+        ch = script[i]
+        if quote:
+            buf.append(ch)
+            if ch == quote:
+                if i + 1 < n and script[i + 1] == quote:
+                    buf.append(script[i + 1])
+                    i += 2
+                    continue
+                quote = None
+            i += 1
+            continue
+        if ch in ("'", '"'):
+            quote = ch
+            buf.append(ch)
+            i += 1
+            continue
+        if ch == ";":
+            stmt = "".join(buf).strip()
+            if stmt:
+                statements.append(stmt)
+            buf = []
+            i += 1
+            continue
+        buf.append(ch)
+        i += 1
+    tail = "".join(buf).strip()
+    if tail:
+        statements.append(tail)
+    return statements
+
+
+class PGCursor:
+    """Cursor wrapper exposing the sqlite3.Cursor surface used by this module."""
+
+    def __init__(self, cursor, lastrowid=None):
+        self._cursor = cursor
+        self._lastrowid = lastrowid
+
+    @property
+    def lastrowid(self):
+        return self._lastrowid
+
+    @property
+    def rowcount(self):
+        return self._cursor.rowcount
+
+    def fetchone(self):
+        row = self._cursor.fetchone()
+        return dict(row) if row is not None else None
+
+    def fetchall(self):
+        return [dict(row) for row in self._cursor.fetchall()]
+
+    def __iter__(self):
+        return iter(self.fetchall())
+
+    def close(self):
+        try:
+            self._cursor.close()
+        except Exception:
+            pass
+
+
+class PGConnection:
+    """sqlite3.Connection-compatible wrapper around a psycopg connection.
+
+    Supports ``with conn as c:`` (commit on success, rollback on error) exactly like a
+    sqlite3 connection so Store methods stay written in one dialect.
+    """
+
+    backend = "postgresql"
+
+    def __init__(self, dsn: str):
+        if not _PSYCOPG_AVAILABLE:
+            raise RuntimeError(
+                "DATABASE_URL is set but psycopg is not installed — "
+                "pip install 'psycopg[binary]>=3.1,<4'"
+            )
+        self.dsn = normalize_pg_url(dsn)
+        self.closed = False
+        self._ops = 0
+        self._raw = self._connect()
+
+    def _connect(self):
+        return psycopg.connect(self.dsn, row_factory=_pg_dict_row, connect_timeout=10)
+
+    def _reconnect(self):
+        try:
+            self._raw.close()
+        except Exception:
+            pass
+        self._raw = self._connect()
+        self.closed = False
+        self._ops = 0
+
+    def _run(self, stmt: str, params, has_params: bool):
+        cur = self._raw.cursor()
+        try:
+            if has_params:
+                cur.execute(stmt, tuple(params))
+            else:
+                cur.execute(stmt)
+        except Exception:
+            try:
+                cur.close()
+            except Exception:
+                pass
+            raise
+        lastrowid = None
+        if _RETURNING_ID_RE.search(stmt):
+            row = cur.fetchone()
+            if row is not None:
+                lastrowid = row["id"] if isinstance(row, dict) else row[0]
+        self._ops += 1
+        return PGCursor(cur, lastrowid)
+
+    def execute(self, sql: str, params=()):
+        params = () if params is None else params
+        has_params = len(params) > 0
+        stmt = translate_sql(sql, has_params=has_params)
+        try:
+            return self._run(stmt, params, has_params)
+        except Exception as e:
+            # A Neon compute suspended after idle can close the pooled socket between
+            # requests. Reconnect once, but only when this is the first statement of the
+            # transaction so a partially applied block is never replayed.
+            if (self._ops == 0 and _PSYCOPG_AVAILABLE
+                    and isinstance(e, (psycopg.OperationalError, psycopg.InterfaceError))):
+                self._reconnect()
+                return self._run(stmt, params, has_params)
+            raise
+
+    def executescript(self, script: str) -> None:
+        cur = self._raw.cursor()
+        try:
+            for stmt in split_sql_statements(script):
+                cur.execute(stmt)
+        except Exception:
+            try:
+                self._raw.rollback()
+            except Exception:
+                pass
+            raise
+        finally:
+            try:
+                cur.close()
+            except Exception:
+                pass
+        self._raw.commit()
+        self._ops = 0
+
+    def commit(self) -> None:
+        self._raw.commit()
+        self._ops = 0
+
+    def rollback(self) -> None:
+        try:
+            self._raw.rollback()
+        except Exception:
+            pass
+        self._ops = 0
+
+    def close(self) -> None:
+        self.force_close()
+
+    def force_close(self) -> None:
+        if self.closed:
+            return
+        self.closed = True
+        try:
+            self._raw.close()
+        except Exception:
+            pass
+
+    def is_alive(self) -> bool:
+        if self.closed:
+            return False
+        try:
+            return not (self._raw.closed or self._raw.broken)
+        except Exception:
+            return False
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, tb):
+        if exc_type is not None:
+            self.rollback()
+        else:
+            try:
+                self.commit()
+            except Exception:
+                self.rollback()
+                raise
+        return False
+
+
 def hash_token(token: str) -> str:
     return hashlib.sha256(token.encode("utf-8")).hexdigest()
 
@@ -93,71 +414,111 @@ UNIQUE_VISITORS_NOTE = (
 )
 
 
+SCHEMA = """
+CREATE TABLE IF NOT EXISTS orders (
+    id TEXT PRIMARY KEY,
+    tier TEXT NOT NULL,
+    amount_cents INTEGER NOT NULL,
+    currency TEXT NOT NULL DEFAULT 'USD',
+    provider TEXT NOT NULL,
+    provider_ref TEXT,
+    status TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    paid_at TEXT,
+    claim_hash TEXT
+);
+CREATE TABLE IF NOT EXISTS passes (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    token_hash TEXT UNIQUE NOT NULL,
+    tier TEXT NOT NULL,
+    credits INTEGER,
+    unlimited INTEGER NOT NULL DEFAULT 0,
+    expires_at TEXT,
+    order_id TEXT,
+    created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS unlocks (
+    pass_id INTEGER NOT NULL,
+    design_sig TEXT NOT NULL,
+    created_at TEXT NOT NULL,
+    PRIMARY KEY (pass_id, design_sig)
+);
+CREATE INDEX IF NOT EXISTS idx_unlocks_sig ON unlocks(design_sig);
+CREATE TABLE IF NOT EXISTS daily_metrics (
+    day TEXT NOT NULL,
+    event TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'direct',
+    count INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (day, event, source)
+);
+CREATE TABLE IF NOT EXISTS daily_visitors (
+    day TEXT NOT NULL,
+    visitor_hash TEXT NOT NULL,
+    source TEXT NOT NULL DEFAULT 'direct',
+    first_seen_at TEXT NOT NULL,
+    PRIMARY KEY (day, visitor_hash)
+);
+"""
+
+# PostgreSQL-compatible copy of SCHEMA: same tables, columns and indexes.
+PG_SCHEMA = SCHEMA.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
+
+
 class Store:
-    def __init__(self, path: str):
-        self.path = path
+    def __init__(self, path: str | None = None, dsn: str | None = None):
+        """Open the store on PostgreSQL when DATABASE_URL is set, else on a SQLite file.
+
+        `dsn` overrides DATABASE_URL (tests); `path` is the SQLite file used when the
+        backend is SQLite.
+        """
         self.lock = threading.RLock()
-        d = os.path.dirname(os.path.abspath(path))
-        if d:
-            os.makedirs(d, exist_ok=True)
+        url = (dsn if dsn is not None else database_url()).strip()
+        self.backend = "postgresql" if is_postgres(url) else "sqlite"
+        self.dsn = normalize_pg_url(url) if self.backend == "postgresql" else ""
+        self.path = path or os.path.join(os.getcwd(), "instance", "parceldie.db")
+        self._local = threading.local()
+        if self.backend == "sqlite":
+            d = os.path.dirname(os.path.abspath(self.path))
+            if d:
+                os.makedirs(d, exist_ok=True)
 
     def _conn(self):
+        if self.backend == "postgresql":
+            # One PostgreSQL connection per thread, reused for the request; closed by
+            # close_conn() on Flask teardown (app.py) so connections never leak.
+            conn = getattr(self._local, "conn", None)
+            if conn is not None and conn.is_alive() and conn.dsn == self.dsn:
+                return conn
+            if conn is not None:
+                conn.force_close()
+            conn = PGConnection(self.dsn)
+            self._local.conn = conn
+            return conn
         c = sqlite3.connect(self.path, timeout=15)
         c.row_factory = sqlite3.Row
         return c
 
+    def close_conn(self):
+        """Close this thread's reused PostgreSQL connection (safe no-op on SQLite)."""
+        conn = getattr(self._local, "conn", None)
+        if conn is not None:
+            try:
+                conn.force_close()
+            except Exception:
+                pass
+            self._local.conn = None
+
     def init(self):
+        script = PG_SCHEMA if self.backend == "postgresql" else SCHEMA
         with self.lock, self._conn() as c:
-            c.executescript(
-                """
-                CREATE TABLE IF NOT EXISTS orders (
-                    id TEXT PRIMARY KEY,
-                    tier TEXT NOT NULL,
-                    amount_cents INTEGER NOT NULL,
-                    currency TEXT NOT NULL DEFAULT 'USD',
-                    provider TEXT NOT NULL,
-                    provider_ref TEXT,
-                    status TEXT NOT NULL,
-                    created_at TEXT NOT NULL,
-                    paid_at TEXT
-                );
-                CREATE TABLE IF NOT EXISTS passes (
-                    id INTEGER PRIMARY KEY AUTOINCREMENT,
-                    token_hash TEXT UNIQUE NOT NULL,
-                    tier TEXT NOT NULL,
-                    credits INTEGER,
-                    unlimited INTEGER NOT NULL DEFAULT 0,
-                    expires_at TEXT,
-                    order_id TEXT,
-                    created_at TEXT NOT NULL
-                );
-                CREATE TABLE IF NOT EXISTS unlocks (
-                    pass_id INTEGER NOT NULL,
-                    design_sig TEXT NOT NULL,
-                    created_at TEXT NOT NULL,
-                    PRIMARY KEY (pass_id, design_sig)
-                );
-                CREATE INDEX IF NOT EXISTS idx_unlocks_sig ON unlocks(design_sig);
-                CREATE TABLE IF NOT EXISTS daily_metrics (
-                    day TEXT NOT NULL,
-                    event TEXT NOT NULL,
-                    source TEXT NOT NULL DEFAULT 'direct',
-                    count INTEGER NOT NULL DEFAULT 0,
-                    PRIMARY KEY (day, event, source)
-                );
-                CREATE TABLE IF NOT EXISTS daily_visitors (
-                    day TEXT NOT NULL,
-                    visitor_hash TEXT NOT NULL,
-                    source TEXT NOT NULL DEFAULT 'direct',
-                    first_seen_at TEXT NOT NULL,
-                    PRIMARY KEY (day, visitor_hash)
-                );
-                """
-            )
+            c.executescript(script)
             # Lightweight migration for databases created before the claim column existed.
-            cols = {r["name"] for r in c.execute("PRAGMA table_info(orders)").fetchall()}
-            if "claim_hash" not in cols:
-                c.execute("ALTER TABLE orders ADD COLUMN claim_hash TEXT")
+            if self.backend == "postgresql":
+                c.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS claim_hash TEXT")
+            else:
+                cols = {r["name"] for r in c.execute("PRAGMA table_info(orders)").fetchall()}
+                if "claim_hash" not in cols:
+                    c.execute("ALTER TABLE orders ADD COLUMN claim_hash TEXT")
 
     # ------------------------------------------------------------------ orders
 

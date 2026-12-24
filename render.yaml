@@ -17,6 +17,11 @@ services:
         value: "1"
       - key: PARCELDIE_DB
         value: /var/data/parceldie.db
+      # Persistent PostgreSQL (Neon free tier). When set it overrides PARCELDIE_DB, so visitor
+      # counters, orders, passes and unlocks survive Render restarts/redeploys.
+      # Set DATABASE_URL in the Render dashboard (secret): postgresql://user:pass@host/db?sslmode=require
+      # - key: DATABASE_URL
+      #   sync: false
       # Public base URL used in canonical tags, og:url, sitemap.xml, robots.txt and checkout return URLs.
       - key: PARCELDIE_SITE_URL
         value: https://parceldie.com
