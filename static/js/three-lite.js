@@ -82,6 +82,15 @@
     return [nx / l, ny / l, nz / l];
   }
 
+  // Tiny 3D vector helpers used by the board-thickness slab and the plastic carry handle.
+  function vSub(a, b) { return [a[0] - b[0], a[1] - b[1], a[2] - b[2]]; }
+  function vAdd(a, b) { return [a[0] + b[0], a[1] + b[1], a[2] + b[2]]; }
+  function vScale(a, s) { return [a[0] * s, a[1] * s, a[2] * s]; }
+  function vDot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+  function vCross(a, b) { return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]; }
+  function vLen(a) { return Math.sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2]); }
+  function vNorm(a) { var l = vLen(a) || 1; return [a[0] / l, a[1] / l, a[2] / l]; }
+
   function hexToRgb(hex) {
     var h = String(hex || '').replace('#', '');
     if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
@@ -117,6 +126,11 @@
     this.texture = 'kraft';
     this.corrugated = false;
     this.fluteEdge = true;
+    // Real board thickness (mm) + family: extruded panel slabs, corrugated flute / paper core edges
+    this.boardT = 3.0;
+    this.boardFamily = 'corrugated';
+    // Snap-in plastic carry handle colour: 'none' | 'white' | 'black' | 'clear'
+    this.carryHandle = 'none';
     // Insert / divider 3D hint (world-space polygons computed by the server from the closed box)
     this.insertHint = null;
     this.showInsertHint = true;
@@ -633,6 +647,22 @@
     this.draw();
   };
 
+  // Board thickness / family from the server doc (doc.board): drives the extruded panel slab.
+  FoldView.prototype.setBoard = function (b) {
+    if (!b) return;
+    var t = Number(b.t);
+    if (isFinite(t) && t > 0) this.boardT = clamp(t, 0.1, 12);
+    if (b.family) this.boardFamily = String(b.family);
+    this.draw();
+  };
+  // Snap-in plastic carry handle mounted through the top slot cutout (3D mockup only).
+  FoldView.prototype.setCarryHandle = function (v) {
+    var nv = (v === 'white' || v === 'black' || v === 'clear') ? v : 'none';
+    if (this.carryHandle === nv) return;
+    this.carryHandle = nv;
+    this.draw();
+  };
+
   // Insert / divider hint: server-built polygons in the closed-box world frame.
   FoldView.prototype.setInsertHint = function (hint) { this.insertHint = hint || null; this.draw(); };
   FoldView.prototype.setShowInsertHint = function (on) { this.showInsertHint = !!on; this.draw(); };
@@ -670,16 +700,23 @@
         x.fillRect((b * 43 + 3) % sz, (b * 71 + 5) % sz, 1, 1);
       }
     } else {
-      // kraft / uncoated_kraft: warm fibrous grain
+      // kraft / uncoated_kraft: warm fibrous grain + pulp flecks (tasteful, never speckled)
       var strong = kind === 'uncoated_kraft';
-      for (var k = 0; k < (strong ? 150 : 90); k++) {
+      var nFib = strong ? 150 : 104;
+      for (var k = 0; k < nFib; k++) {
         var px = (k * 41 + 9) % sz, py = (k * 67 + 3) % sz;
-        x.strokeStyle = (k % 4 === 0 ? 'rgba(255,244,224,' : 'rgba(108,74,40,') + (strong ? 0.15 : 0.10) + ')';
-        x.lineWidth = k % 5 === 0 ? 1.2 : 0.7;
-        var ang = (k % 3 === 0) ? 0.25 : ((k % 3 === 1) ? -0.3 : 0.05);
-        var len = 4 + (k % 6);
+        x.strokeStyle = (k % 4 === 0 ? 'rgba(255,246,228,' : 'rgba(104,70,38,') + (strong ? 0.11 : 0.075) + ')';
+        x.lineWidth = k % 5 === 0 ? 1.05 : 0.6;
+        var ang = (k % 3 === 0) ? 0.22 : ((k % 3 === 1) ? -0.28 : 0.04);
+        var len = 4.5 + (k % 7);
         x.beginPath(); x.moveTo(px, py);
         x.lineTo(px + Math.cos(ang) * len, py + Math.sin(ang) * len); x.stroke();
+      }
+      // soft pulp specks (low contrast, rounded) keep the cardboard matte and tactile
+      for (var sp = 0; sp < 26; sp++) {
+        var sx = (sp * 57 + 21) % sz, sy = (sp * 29 + 17) % sz;
+        x.fillStyle = sp % 2 ? 'rgba(92,62,34,0.06)' : 'rgba(255,240,214,0.055)';
+        x.beginPath(); x.ellipse(sx, sy, 1.4 + (sp % 3) * 0.5, 0.75 + (sp % 2) * 0.4, (sp % 5) * 0.4, 0, Math.PI * 2); x.fill();
       }
     }
     this._texTiles[kind] = cv;
@@ -1060,7 +1097,7 @@
 
   // Auto-centre and auto-fit the camera to the actual vertices of the current fold state,
   // so flat (0%), half (50%) and closed (100%) all sit comfortably inside the canvas.
-  FoldView.prototype._camera = function (polys) {
+  FoldView.prototype._camera = function (polys, extraPts) {
     var w = this._w || 800, h = this._h || 440;
     var cy = Math.cos(this.yaw), sy = Math.sin(this.yaw);
     var cp = Math.cos(this.pitch), sp = Math.sin(this.pitch);
@@ -1070,7 +1107,9 @@
 
     var minX = Infinity, maxX = -Infinity, minY = Infinity, maxY = -Infinity, minZ = Infinity, maxZ = -Infinity;
     var verts = [];
-    (polys || []).forEach(function (pl) {
+    var vpolys = (polys || []).slice();
+    if (extraPts && extraPts.length) vpolys.push({ pts: extraPts });
+    vpolys.forEach(function (pl) {
       pl.pts.forEach(function (p) {
         var X = p[0] * r[0] + p[1] * r[1] + p[2] * r[2];
         var Y = p[0] * u[0] + p[1] * u[1] + p[2] * u[2];
@@ -1134,12 +1173,13 @@
     var fp = this._faceProjector(d.fi);
     var iw = tex.width || 1, ih = tex.height || 1;
     var basis = this.panelBasis && this.panelBasis[f.id] && this.panelBasis[f.id][d.sideKey];
+    var offv = d.nVis ? vScale(d.nVis, d.slabH || 0) : [0, 0, 0];
     function project(t, v) {
       if (basis) {
         var M = basis.M, u = basis.u0 + t * basis.dw, vv = basis.v0 + v * basis.dh;
         var sx = basis.ref[0] + M[0] * u + M[1] * vv;
         var sy = basis.ref[1] + M[2] * u + M[3] * vv;
-        return cam.project(fp([sx, -sy]));
+        return cam.project(vAdd(fp([sx, -sy]), offv));
       }
       // fallback (no basis): flat-sheet coordinates, mirrored when the sheet winding faces the camera
       var x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
@@ -1148,7 +1188,7 @@
         if (x < x0) x0 = x; if (x > x1) x1 = x;
         if (y < y0) y0 = y; if (y > y1) y1 = y;
       }
-      return cam.project(fp([x0 + t * (x1 - x0), -(y0 + v * (y1 - y0))]));
+      return cam.project(vAdd(fp([x0 + t * (x1 - x0), -(y0 + v * (y1 - y0))]), offv));
     }
     var nu = 3, nv = 3;
     ctx.save();
@@ -1234,6 +1274,8 @@
     if (u1 - u0 < 1e-4 || v1 - v0 < 1e-4) return;
 
     var fp = self._faceProjector(d.fi);
+    var offA = d.nVis ? vScale(d.nVis, d.slabH || 0) : [0, 0, 0];
+    function wmap(pt) { return cam.project(vAdd(fp(pt), offA)); }
     var nu = clamp(Math.round((u1 - u0) * 5), 1, 4);
     var nv = clamp(Math.round((v1 - v0) * 5), 1, 4);
     ctx.save();
@@ -1244,7 +1286,7 @@
         var ua = u0 + (u1 - u0) * iu / nu, ub = u0 + (u1 - u0) * (iu + 1) / nu;
         var va = v0 + (v1 - v0) * iv / nv, vb = v0 + (v1 - v0) * (iv + 1) / nv;
         var A = flatFromUV(ua, va), B = flatFromUV(ub, va), C = flatFromUV(ua, vb);
-        var PA = cam.project(fp(A)), PB = cam.project(fp(B)), PC = cam.project(fp(C));
+        var PA = wmap(A), PB = wmap(B), PC = wmap(C);
         var sx = ua * iw, sy = va * ih, sw = (ub - ua) * iw, shh = (vb - va) * ih;
         if (sw <= 0.01 || shh <= 0.01) continue;
         ctx.save();
@@ -1336,6 +1378,386 @@
     return out;
   };
 
+  // ---- Realism: board-thickness slab geometry & tactile shading helpers ----------------
+
+  // Snap-in plastic carry handle anchor (server model.carryHandle) for the current fold state.
+  FoldView.prototype._carryHandleInfo = function () {
+    if (!this.model || this.model.type !== 'rig') return null;
+    if (this.carryHandle === 'none') return null;
+    var ch = this.model.carryHandle;
+    if (!ch) return null;
+    if (ch.style && ch.style !== this.carryHandle) return null;
+    var fi = -1;
+    for (var i = 0; i < this.model.faces.length; i++) {
+      if (this.model.faces[i].id === ch.face) { fi = i; break; }
+    }
+    if (fi < 0) return null;
+    return { fi: fi, faceId: ch.face, cx: ch.cx, cy: ch.cy, w: ch.w, h: ch.h, style: this.carryHandle };
+  };
+
+  // World-space frame of the handle's host panel: origin at the slot centre, ex along the slot
+  // long axis (face local +x), ey across it, nOut the panel's outer normal. Everything is mapped
+  // through _faceProjector so the handle folds with the lid and follows handle_x / handle_y / W.
+  FoldView.prototype._carryHandleFrame = function (info) {
+    var fi = info.fi, face = this.model.faces[fi];
+    if (!face) return null;
+    var fp = this._faceProjector(fi);
+    var C = fp([info.cx, info.cy]);
+    var ex = vNorm(vSub(fp([info.cx + 1, info.cy]), C));
+    var ey = vNorm(vSub(fp([info.cx, info.cy + 1]), C));
+    var n = newellNormal(face.poly.map(function (pt) { return fp(pt); }));
+    var os = (this.faceOuterSign && this.faceOuterSign[fi]) || 1;
+    var nOut = vScale(n, os);
+    return { fi: fi, C: C, ex: ex, ey: ey, nOut: nOut, w: info.w, h: info.h, style: info.style };
+  };
+
+  FoldView.prototype._carryHandleDims = function (w, holeH) {
+    var tabLen = clamp(w * 0.16, 10, 20);
+    var tabW = clamp(holeH + 5.4, 14, 34);
+    var tabTh = 2.4;
+    var span = Math.max(8, w / 2 - tabLen * 0.52);
+    var archH = clamp(w * 0.29, 20, 36);
+    var sw = clamp(holeH * 0.58, 8, 16);
+    var st = 2.6;
+    return { tabLen: tabLen, tabW: tabW, tabTh: tabTh, span: span, archH: archH, sw: sw, st: st };
+  };
+
+  // Extra world points fed to the camera fit so the rising arch is never clipped at the top.
+  FoldView.prototype._carryHandleBounds = function (fr, hT) {
+    var pts = [];
+    var dims = this._carryHandleDims(fr.w, fr.h);
+    var baseZ = hT + 0.18;
+    for (var i = 0; i <= 6; i++) {
+      var u = -1 + 2 * i / 6;
+      var z = dims.archH * Math.pow(Math.max(0, 1 - u * u), 0.62);
+      var cx = u * dims.span;
+      pts.push(vAdd(fr.C, vAdd(vAdd(vScale(fr.ex, cx), vScale(fr.ey, dims.tabW / 2)), vScale(fr.nOut, baseZ + z + dims.st / 2))));
+      pts.push(vAdd(fr.C, vAdd(vAdd(vScale(fr.ex, cx), vScale(fr.ey, -dims.tabW / 2)), vScale(fr.nOut, baseZ + z + dims.st / 2))));
+      pts.push(vAdd(fr.C, vAdd(vScale(fr.ex, cx), vScale(fr.nOut, 0.05))));
+    }
+    return pts;
+  };
+
+  // Crease / fold ambient occlusion + a crisp scored groove along the shared hinge seam.
+  FoldView.prototype._drawCreaseShade = function (ctx, cam, d, pxPerMm) {
+    var f = d.face;
+    if (!f || !f.hinge || !f.hinge.a || !f.hinge.b) return;
+    var fp = this._faceProjector(d.fi);
+    var nVis = d.nVis, off = d.slabH;
+    function W(pt) {
+      var q = fp(pt);
+      return [q[0] + nVis[0] * off, q[1] + nVis[1] * off, q[2] + nVis[2] * off];
+    }
+    var A = cam.project(W(f.hinge.a)), B = cam.project(W(f.hinge.b));
+    var dx = B[0] - A[0], dy = B[1] - A[1];
+    var len = Math.sqrt(dx * dx + dy * dy);
+    if (len < 1) return;
+    ctx.save();
+    ctx.beginPath();
+    tracePoly(ctx, d.proj);
+    for (var i = 0; i < d.holes.length; i++) tracePoly(ctx, d.holes[i].pts);
+    try { ctx.clip('evenodd'); } catch (e) { ctx.beginPath(); tracePoly(ctx, d.proj); ctx.clip(); }
+    var folded = this.fold > 0.015;
+    var wPx = Math.max(1.5, (d.isOuter ? 2.4 : 3.4) * pxPerMm);
+    for (var k = 1; k <= 4; k++) {
+      ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]);
+      ctx.lineWidth = wPx * 2 * k / 4;
+      ctx.strokeStyle = 'rgba(20,15,10,' + ((d.isOuter ? 0.035 : 0.05) * k).toFixed(3) + ')';
+      ctx.stroke();
+    }
+    ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]);
+    ctx.lineWidth = folded ? 1.25 : 1.0;
+    ctx.strokeStyle = folded ? 'rgba(16,12,8,0.42)' : 'rgba(40,30,20,0.20)';
+    ctx.stroke();
+    if (folded && d.isOuter) {
+      var nx = -dy / len, ny = dx / len;
+      ctx.beginPath();
+      ctx.moveTo(A[0] + nx * 1.1, A[1] + ny * 1.1); ctx.lineTo(B[0] + nx * 1.1, B[1] + ny * 1.1);
+      ctx.lineWidth = 0.8; ctx.strokeStyle = 'rgba(255,248,234,0.22)'; ctx.stroke();
+    }
+    ctx.restore();
+  };
+
+  // Extruded outer side-edge faces + inner cutout wall rims for one panel slab.
+  // Corrugated boards show a fluted cross-section (alternating shadow/light ribs);
+  // paperboard shows a clean raw paper-core edge.
+  FoldView.prototype._drawSlabEdges = function (ctx, cam, d, LP, light, corr) {
+    if (!d.face || d.slabH <= 0) return;
+    var outerCol = this.outerColor || MATERIALS[this.material] || MATERIALS.kraft;
+    var core = corr ? mixRgb(outerCol, [226, 198, 158], 0.62) : mixRgb(outerCol, [250, 245, 233], 0.66);
+    var self = this;
+    var nVis = d.nVis;
+    var ribOK = corr && this.fluteEdge !== false;
+    function shadeOf(en) {
+      var s = LP.base + LP.gain * Math.max(0, vDot(en, light));
+      return Math.max(LP.min, Math.min(LP.max, s));
+    }
+    function rgbStr(col, sh) {
+      return 'rgb(' + Math.round(Math.min(255, col[0] * sh)) + ',' + Math.round(Math.min(255, col[1] * sh)) + ',' + Math.round(Math.min(255, col[2] * sh)) + ')';
+    }
+    function quadPath(pa, pb, pc, pd) {
+      ctx.beginPath();
+      ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.lineTo(pc[0], pc[1]); ctx.lineTo(pd[0], pd[1]); ctx.closePath();
+    }
+    function ribs(aV, bV, aF, bF, len, strength) {
+      var pitch = clamp((self.boardT || 3) * 1.75, 1.9, 7.5);
+      var count = Math.floor(len / pitch);
+      if (count > 44) { count = 44; pitch = len / count; }
+      if (count < 1) return;
+      for (var k = 0; k < count; k++) {
+        var f = (k + 0.5) / count;
+        var pV = [aV[0] + (bV[0] - aV[0]) * f, aV[1] + (bV[1] - aV[1]) * f, aV[2] + (bV[2] - aV[2]) * f];
+        var pF = [aF[0] + (bF[0] - aF[0]) * f, aF[1] + (bF[1] - aF[1]) * f, aF[2] + (bF[2] - aF[2]) * f];
+        var sV = cam.project(pV), sF = cam.project(pF);
+        ctx.beginPath(); ctx.moveTo(sV[0], sV[1]); ctx.lineTo(sF[0], sF[1]);
+        if (k % 2 === 0) { ctx.strokeStyle = 'rgba(70,45,20,' + (0.36 * strength).toFixed(3) + ')'; ctx.lineWidth = 0.9; }
+        else { ctx.strokeStyle = 'rgba(255,240,214,' + (0.34 * strength).toFixed(3) + ')'; ctx.lineWidth = 0.7; }
+        ctx.stroke();
+      }
+    }
+
+    var n = d.surf.length, i;
+    if (n < 3) return;
+    var cent = [0, 0, 0];
+    for (i = 0; i < n; i++) { cent[0] += d.surf[i][0]; cent[1] += d.surf[i][1]; cent[2] += d.surf[i][2]; }
+    cent = vScale(cent, 1 / n);
+
+    // ---- perimeter cut edges (outer side walls of the slab)
+    for (i = 0; i < n; i++) {
+      var aV = d.surf[i], bV = d.surf[(i + 1) % n], aF = d.far[i], bF = d.far[(i + 1) % n];
+      var e = vSub(bV, aV);
+      var el = vLen(e);
+      if (el < 1e-5) continue;
+      var mid = vScale(vAdd(aV, bV), 0.5);
+      var en = vNorm(vCross(vNorm(e), nVis));
+      if (vDot(en, vSub(mid, cent)) < 0) en = vScale(en, -1);
+      var ndc = vDot(en, cam.d);
+      if (ndc <= 0.015) continue;
+      var pa = cam.project(aV), pb = cam.project(bV), pc = cam.project(bF), pd = cam.project(aF);
+      var sh = shadeOf(en) * 0.98;
+      quadPath(pa, pb, pc, pd);
+      ctx.fillStyle = rgbStr(core, sh);
+      ctx.fill();
+      if (ribOK) {
+        ctx.save();
+        quadPath(pa, pb, pc, pd);
+        ctx.clip();
+        ribs(aV, bV, aF, bF, el, 1.0);
+        ctx.restore();
+      }
+      // silhouette hairline + crisp catch-light along the corner
+      ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]);
+      ctx.lineWidth = 0.7; ctx.strokeStyle = 'rgba(18,14,10,0.22)'; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]);
+      ctx.lineWidth = 0.9; ctx.strokeStyle = 'rgba(255,248,234,' + (0.26 * Math.min(1, ndc * 1.4)).toFixed(3) + ')'; ctx.stroke();
+    }
+
+    // ---- inner cutout wall rims (thickness visible around every pierced hole)
+    for (var hi = 0; hi < d.holes.length; hi++) {
+      var hole = d.holes[hi];
+      var rv = hole.ringV, rf = hole.ringF;
+      if (!rv || !rf) continue;
+      var m = rv.length;
+      if (m < 3) continue;
+      var hc = [0, 0, 0];
+      for (i = 0; i < m; i++) { hc[0] += rv[i][0]; hc[1] += rv[i][1]; hc[2] += rv[i][2]; }
+      hc = vScale(hc, 1 / m);
+      var strength = hole.kind === 'window' ? 0.9 : 1.0;
+      for (i = 0; i < m; i++) {
+        var a2V = rv[i], b2V = rv[(i + 1) % m], a2F = rf[i], b2F = rf[(i + 1) % m];
+        var e2 = vSub(b2V, a2V);
+        var l2 = vLen(e2);
+        if (l2 < 0.05) continue;
+        var mid2 = vScale(vAdd(a2V, b2V), 0.5);
+        var toC = vSub(hc, mid2);
+        var en2 = vSub(toC, vScale(nVis, vDot(toC, nVis)));
+        var el2 = vLen(en2);
+        if (el2 < 1e-6) continue;
+        en2 = vScale(en2, 1 / el2);
+        if (vDot(en2, cam.d) <= 0.02) continue;
+        var qa = cam.project(a2V), qb = cam.project(b2V), qc = cam.project(b2F), qd = cam.project(a2F);
+        var sh2 = Math.min(1.02, shadeOf(en2) * 0.82);   // the tunnel sits in shade
+        quadPath(qa, qb, qc, qd);
+        ctx.fillStyle = rgbStr(core, sh2);
+        ctx.fill();
+        if (ribOK) {
+          ctx.save();
+          quadPath(qa, qb, qc, qd);
+          ctx.clip();
+          ribs(a2V, b2V, a2F, b2F, l2, strength);
+          ctx.restore();
+        }
+        // far lip of the cut catches a faint warm line -> reads as board thickness
+        ctx.beginPath(); ctx.moveTo(qd[0], qd[1]); ctx.lineTo(qc[0], qc[1]);
+        ctx.lineWidth = 0.7; ctx.strokeStyle = 'rgba(255,240,220,0.18)'; ctx.stroke();
+      }
+      // inner lip highlight: every pierced opening catches a light line on its cut edge
+      ctx.beginPath(); tracePoly(ctx, hole.pts);
+      ctx.lineWidth = 0.9; ctx.strokeStyle = 'rgba(255,236,210,0.34)'; ctx.stroke();
+    }
+  };
+
+  // Snap-in plastic carry handle: arched strap rising above the lid from two flat locking tabs
+  // seated at the ends of the pierced top slot. Folds with the lid (world frame at draw time).
+  FoldView.prototype._drawCarryHandle = function (ctx, cam, d, LP, light, fr) {
+    var tH = d.slabH;
+    var dims = this._carryHandleDims(fr.w, fr.h);
+    var nOut = fr.nOut, ex = fr.ex, ey = fr.ey, C0 = fr.C;
+    var baseZ = tH + 0.18;   // lid outer surface
+    var style = fr.style;
+    var pal = style === 'white' ? { base: [247, 248, 250], spec: [255, 255, 255], ks: 0.9, alpha: 1, rim: 'rgba(84,96,110,' }
+      : style === 'black' ? { base: [31, 33, 38], spec: [198, 210, 228], ks: 0.55, alpha: 1, rim: 'rgba(255,255,255,' }
+      : { base: [200, 228, 242], spec: [255, 255, 255], ks: 0.8, alpha: 0.58, rim: 'rgba(255,255,255,' };
+    function W(x, y, z) {
+      return vAdd(C0, vAdd(vAdd(vScale(ex, x), vScale(ey, y)), vScale(nOut, baseZ + z)));
+    }
+    function P(x, y, z) { return cam.project(W(x, y, z)); }
+
+    // ---- soft contact shadow on the lid beneath the arch and tabs
+    try {
+      var S0 = P(0, 0, 0.06), Sx = P(1, 0, 0.06), Sy = P(0, 1, 0.06);
+      ctx.save();
+      ctx.transform(Sx[0] - S0[0], Sx[1] - S0[1], Sy[0] - S0[0], Sy[1] - S0[1], S0[0], S0[1]);
+      var rx = dims.span * 1.08, ry = dims.sw * 1.25;
+      var g1 = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+      g1.addColorStop(0, 'rgba(16,12,8,0.20)');
+      g1.addColorStop(0.62, 'rgba(16,12,8,0.10)');
+      g1.addColorStop(1, 'rgba(16,12,8,0)');
+      ctx.fillStyle = g1;
+      ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+      var g2 = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(rx * 0.55, 1));
+      g2.addColorStop(0, 'rgba(12,9,6,0.24)');
+      g2.addColorStop(1, 'rgba(12,9,6,0)');
+      ctx.fillStyle = g2;
+      ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.62, ry * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.restore();
+    } catch (e) { /* ignore */ }
+
+    // ---- satin / glossy plastic shading
+    var hx = light[0] + cam.d[0], hy = light[1] + cam.d[1], hz = light[2] + cam.d[2];
+    var hl = Math.sqrt(hx * hx + hy * hy + hz * hz) || 1;
+    var Hv = [hx / hl, hy / hl, hz / hl];
+    function plasticRgb(n, boost) {
+      var shN = vDot(n, cam.d) < 0 ? vScale(n, -1) : n;
+      var sh = LP.base + LP.gain * Math.max(0, vDot(shN, light));
+      sh = Math.max(LP.min * 0.8, Math.min(LP.max + 0.08, sh));
+      var nh = Math.max(0, vDot(shN, Hv));
+      var spec = (Math.pow(nh, 14) * 0.35 + Math.pow(nh, 60) * 0.75) * pal.ks * (boost || 1);
+      var ndc = Math.max(0, vDot(n, cam.d));
+      var fres = Math.pow(1 - ndc, 2.2) * 0.18 * pal.ks;
+      return [
+        Math.min(255, pal.base[0] * sh + pal.spec[0] * (spec + fres)),
+        Math.min(255, pal.base[1] * sh + pal.spec[1] * (spec + fres)),
+        Math.min(255, pal.base[2] * sh + pal.spec[2] * (spec + fres))
+      ];
+    }
+    function fillQuad3(pts, normal, boost, strokeRim) {
+      var pr = pts.map(function (q) { return cam.project(q); });
+      var c = plasticRgb(normal, boost);
+      ctx.beginPath();
+      ctx.moveTo(pr[0][0], pr[0][1]);
+      for (var i = 1; i < pr.length; i++) ctx.lineTo(pr[i][0], pr[i][1]);
+      ctx.closePath();
+      ctx.globalAlpha = pal.alpha;
+      ctx.fillStyle = 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ')';
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      if (style === 'clear' || strokeRim) {
+        ctx.lineWidth = 0.7;
+        ctx.strokeStyle = pal.rim + (style === 'clear' ? '0.55)' : '0.26)');
+        ctx.stroke();
+      }
+    }
+
+    function rrect(cx, cy, hw, hh, r, seg) {
+      var pts = [];
+      var corners = [[cx + hw - r, cy - hh + r, -Math.PI / 2], [cx + hw - r, cy + hh - r, 0],
+        [cx - hw + r, cy + hh - r, Math.PI / 2], [cx - hw + r, cy - hh + r, Math.PI]];
+      for (var ci = 0; ci < 4; ci++) {
+        var cc = corners[ci];
+        for (var k = 0; k <= seg; k++) {
+          var a = cc[2] + (Math.PI / 2) * k / seg;
+          pts.push([cc[0] + Math.cos(a) * r, cc[1] + Math.sin(a) * r]);
+        }
+      }
+      return pts;
+    }
+
+    // ---- two flat locking tabs seated on the slot ends
+    function drawTab(cx) {
+      var poly = rrect(cx, 0, dims.tabLen / 2, dims.tabW / 2, Math.min(4.2, dims.tabW * 0.32), 3);
+      var z0 = 0.02, z1 = dims.tabTh;
+      var sides = [];
+      for (var i = 0; i < poly.length; i++) {
+        var a = poly[i], b = poly[(i + 1) % poly.length];
+        var dxe = b[0] - a[0], dye = b[1] - a[1];
+        var el = Math.sqrt(dxe * dxe + dye * dye);
+        if (el < 1e-4) continue;
+        var nx = dye / el, ny = -dxe / el;
+        var en = vNorm(vAdd(vScale(ex, nx), vScale(ey, ny)));
+        if (vDot(en, cam.d) <= 0.02) continue;
+        var q = [W(a[0], a[1], z1), W(b[0], b[1], z1), W(b[0], b[1], z0), W(a[0], a[1], z0)];
+        var depth = 0;
+        for (var qi = 0; qi < 4; qi++) depth += cam.project(q[qi])[2];
+        sides.push({ q: q, n: en, depth: depth });
+      }
+      sides.sort(function (a, b) { return a.depth - b.depth; });
+      sides.forEach(function (s) { fillQuad3(s.q, s.n, 0.85, false); });
+      var top = poly.map(function (pt) { return W(pt[0], pt[1], z1); });
+      fillQuad3(top, nOut, 1.0, true);
+      // dark seating seam under the tab so it reads as snapped onto the card
+      ctx.beginPath();
+      var sp0 = cam.project(W(cx - dims.tabLen / 2 - 0.2, 0, 0.0)), sp1 = cam.project(W(cx + dims.tabLen / 2 + 0.2, 0, 0.0));
+      ctx.moveTo(sp0[0], sp0[1]); ctx.lineTo(sp1[0], sp1[1]);
+      ctx.strokeStyle = 'rgba(12,9,6,0.30)'; ctx.lineWidth = 1.1; ctx.stroke();
+    }
+    drawTab(-(fr.w / 2 - dims.tabLen / 2));
+    drawTab(fr.w / 2 - dims.tabLen / 2);
+
+    // ---- arched strap rising from tab to tab
+    var N = 14;
+    var samples = [];
+    var z0arch = dims.tabTh - 0.4;
+    for (var i = 0; i <= N; i++) {
+      var u = -1 + 2 * i / N;
+      var x = u * dims.span;
+      var z = z0arch + dims.archH * Math.pow(Math.max(0, 1 - u * u), 0.62);
+      samples.push({ x: x, z: z });
+    }
+    function corner(s, signM, signY) {
+      return vAdd(C0, vAdd(vAdd(vScale(ex, s.x), vScale(ey, signY * dims.sw / 2)),
+        vScale(nOut, baseZ + s.z + signM * dims.st / 2)));
+    }
+    var quads = [];
+    function pushQuad(pts, boost, strokeRim) {
+      var nrm = newellNormal(pts);
+      if (vDot(nrm, cam.d) <= 0) nrm = vScale(nrm, -1);
+      var depth = 0;
+      for (var qi = 0; qi < pts.length; qi++) depth += cam.project(pts[qi])[2];
+      quads.push({ pts: pts, n: nrm, depth: depth / pts.length, boost: boost, rim: strokeRim });
+    }
+    for (i = 0; i < N; i++) {
+      var s0 = samples[i], s1 = samples[i + 1];
+      var oL0 = corner(s0, 1, -1), oR0 = corner(s0, 1, 1), iL0 = corner(s0, -1, -1), iR0 = corner(s0, -1, 1);
+      var oL1 = corner(s1, 1, -1), oR1 = corner(s1, 1, 1), iL1 = corner(s1, -1, -1), iR1 = corner(s1, -1, 1);
+      pushQuad([oL0, oR0, oR1, oL1], 1.15, false);   // outer face of the strap
+      pushQuad([iR0, iL0, iL1, iR1], 0.85, false);   // underside
+      pushQuad([oR0, iR0, iR1, oR1], 0.92, false);   // +ey edge
+      pushQuad([iL0, oL0, oL1, iL1], 0.92, false);   // -ey edge
+    }
+    quads.sort(function (a, b) { return a.depth - b.depth; });
+    quads.forEach(function (q) { fillQuad3(q.pts, q.n, q.boost, q.rim); });
+
+    // glossy crest streak along the top of the arch
+    ctx.beginPath();
+    for (i = 1; i < N; i++) {
+      var sp = cam.project(corner(samples[i], 1, 0));
+      if (i === 1) ctx.moveTo(sp[0], sp[1]); else ctx.lineTo(sp[0], sp[1]);
+    }
+    ctx.strokeStyle = style === 'black' ? 'rgba(220,232,248,0.30)' : 'rgba(255,255,255,0.56)';
+    ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.stroke();
+  };
+
   FoldView.prototype.draw = function () {
     this._dirty = false;
     var ctx = this.ctx, w = this._w || 800, h = this._h || 440;
@@ -1347,7 +1769,20 @@
     var gloss = this.gloss || 0;
     var foilRgb = this.foil ? hexToRgb(this.foil) : null;
     var polys = this._buildPolys();
-    var cam = this._camera(polys);
+    var isRig = this.model.type === 'rig';
+    // Physical board thickness: visual floor 0.45 mm (thin paperboard still catches light),
+    // while E / B / C / BC flutes keep their true 1.5 / 3 / 4 / 6 mm so differences read clearly.
+    var tVis = isRig ? Math.max(0.45, this.boardT || 3.0) : 0;
+    var hT = tVis / 2;
+
+    // Plastic carry handle frame must exist before the camera fit so the arch is not clipped.
+    var chInfo = this._carryHandleInfo();
+    var chFrame = null, chExtra = [];
+    if (chInfo) {
+      chFrame = this._carryHandleFrame(chInfo);
+      if (chFrame) chExtra = this._carryHandleBounds(chFrame, hT);
+    }
+    var cam = this._camera(polys, chExtra);
 
     // Insert / divider hint polygons sit in the closed-box world frame (camera stays on the box).
     var hintPolys = [];
@@ -1365,41 +1800,55 @@
     light = [light[0] / ll, light[1] / ll, light[2] / ll];
     var maxScreenY = -Infinity;
     var drawList = drawPolys.map(function (pl) {
-      var proj = pl.pts.map(function (p) {
+      var face = pl.face;
+      var osign = 1, isOuter = true, nOut = pl.normal, nVis = pl.normal, facing = 0;
+      if (face) {
+        osign = (self.faceOuterSign && self.faceOuterSign[pl.fi]) || 1;
+        facing = vDot(pl.normal, cam.d);
+        isOuter = (facing * osign) > 0;
+        nOut = vScale(pl.normal, osign);
+        nVis = isOuter ? nOut : vScale(nOut, -1);
+      }
+      var slabH = face ? hT : 0;
+      var surf = pl.pts.map(function (p) { return vAdd(p, vScale(nVis, slabH)); });
+      var far = pl.pts.map(function (p) { return vAdd(p, vScale(nVis, -slabH)); });
+      var proj = surf.map(function (p) {
         var q = cam.project(p);
         if (q[1] > maxScreenY) maxScreenY = q[1];
         return q;
       });
       var zsum = 0;
-      proj.forEach(function (p) { zsum += p[2]; });
+      proj.forEach(function (q) { zsum += q[2]; });
       var n = pl.normal;
-      var facing = n[0] * cam.d[0] + n[1] * cam.d[1] + n[2] * cam.d[2];
       var shadeN = facing < 0 ? [-n[0], -n[1], -n[2]] : n;
       var sh = LP.base + LP.gain * Math.max(0, shadeN[0] * light[0] + shadeN[1] * light[1] + shadeN[2] * light[2]);
       sh = Math.max(LP.min, Math.min(LP.max, sh));
       var holes = [];
-      if (pl.face && pl.face.holes && pl.face.holes.length) {
+      if (face && face.holes && face.holes.length) {
         var fp = self._faceProjector(pl.fi);
-        pl.face.holes.forEach(function (hole) {
+        face.holes.forEach(function (hole) {
           if (!hole.points || hole.points.length < 3) return;
-          holes.push({ kind: hole.kind || '', pts: hole.points.map(function (pt) { return cam.project(fp(pt)); }) });
+          var ringBase = hole.points.map(function (pt) { return fp(pt); });
+          var ringV = ringBase.map(function (p) { return vAdd(p, vScale(nVis, slabH)); });
+          var ringF = ringBase.map(function (p) { return vAdd(p, vScale(nVis, -slabH)); });
+          holes.push({
+            kind: hole.kind || '',
+            pts: ringV.map(function (p) { return cam.project(p); }),
+            ringV: ringV, ringF: ringF
+          });
         });
       }
       var perf = [];
-      if (pl.face && pl.face.perf && pl.face.perf.length) {
+      if (face && face.perf && face.perf.length) {
         var fpp = self._faceProjector(pl.fi);
-        pl.face.perf.forEach(function (ln) {
-          if (ln && ln.length >= 2) perf.push(ln.map(function (pt) { return cam.project(fpp(pt)); }));
+        face.perf.forEach(function (ln) {
+          if (ln && ln.length >= 2) perf.push(ln.map(function (pt) {
+            return cam.project(vAdd(fpp(pt), vScale(nVis, slabH)));
+          }));
         });
       }
-      // Outside / inside side of this face as seen from the camera
-      var isOuter = true;
-      if (pl.face) {
-        var osign = (self.faceOuterSign && self.faceOuterSign[pl.fi]) || 1;
-        isOuter = (facing * osign) > 0;
-      }
       var sideKey = isOuter ? 'outer' : 'inner';
-      var faceId = pl.face ? pl.face.id : pl.panel;
+      var faceId = face ? face.id : pl.panel;
       var pdesign = (self.design && self.design.panels && faceId) ? self.design.panels[faceId] : null;
       var pd = (pdesign && pdesign[sideKey]) || null;
       var faceCol = pd && pd.bg ? hexToRgb(pd.bg) : (isOuter ? [outerCol[0], outerCol[1], outerCol[2]] : [innerCol[0], innerCol[1], innerCol[2]]);
@@ -1409,12 +1858,16 @@
         else faceCol = mixRgb(innerCol, [255, 246, 230], 0.32);
       }
       if (self.accent) faceCol = mixRgb(faceCol, hexToRgb(self.accent), 0.42);
+      // Box interior reads deeper: inner walls/floor sit in ambient shade so cut openings feel hollow.
+      if (face && !isOuter) {
+        faceCol = mixRgb(faceCol, [24, 20, 16], 0.20);
+        sh *= 0.88;
+      }
       var spec = 0;
       if (gloss > 0) {
         var hx = light[0] + cam.d[0], hy = light[1] + cam.d[1], hz = light[2] + cam.d[2];
         var hl = Math.sqrt(hx * hx + hy * hy + hz * hz) || 1;
         var nh = Math.max(0, (shadeN[0] * hx + shadeN[1] * hy + shadeN[2] * hz) / hl);
-        // broad sheen + tight hot spot: gives a lacquered look on any face angle
         if (foilRgb) spec = (Math.pow(nh, 7) * 0.55 + Math.pow(nh, 46) * 0.45) * gloss * 0.78;
         else spec = (Math.pow(nh, 5) * 0.5 + Math.pow(nh, 36) * 0.5) * gloss * 0.62;
         sh = sh + (sh - 0.75) * 0.22 * gloss;
@@ -1425,13 +1878,16 @@
         proj: proj, holes: holes, perf: perf, depth: zsum / proj.length,
         wp: pl.pts, pn: pl.normal,
         rgb: [Math.min(255, faceCol[0] * sh + hiRgb[0] * spec), Math.min(255, faceCol[1] * sh + hiRgb[1] * spec), Math.min(255, faceCol[2] * sh + hiRgb[2] * spec)],
-        shade: sh, spec: spec, face: pl.face, part: pl.part, fi: pl.fi, panel: pl.panel, pillow: pl.pillow,
-        isOuter: isOuter, sideKey: sideKey, pd: pd, hint: pl.hint || null, baseCol: faceCol
+        shade: sh, spec: spec, face: face, part: pl.part, fi: pl.fi, panel: pl.panel, pillow: pl.pillow,
+        isOuter: isOuter, sideKey: sideKey, pd: pd, hint: pl.hint || null, baseCol: faceCol,
+        surf: surf, far: far, nVis: nVis, nOut: nOut, osign: osign, slabH: slabH
       };
     });
     drawList = this._sortDrawList(drawList, cam);
 
-    // ground shadow directly under the box's footprint
+    // ground contact shadow: footprint-hugging studio shadow (tight dark core + soft penumbra).
+    // Drawn in the floor plane through the same perspective transform as the box, so it sits
+    // directly under the base. A nearly flat (0%) blank falls back to a soft screen-space shadow.
     var minWorldZ = Infinity, maxWorldZ = -Infinity;
     polys.forEach(function (pl) {
       pl.pts.forEach(function (p) {
@@ -1439,37 +1895,86 @@
         if (p[2] > maxWorldZ) maxWorldZ = p[2];
       });
     });
-    var zCut = minWorldZ + Math.max(1e-6, (maxWorldZ - minWorldZ) * 0.18);
-    var baseMinX = Infinity, baseMaxX = -Infinity;
-    polys.forEach(function (pl) {
-      pl.pts.forEach(function (p) {
-        if (p[2] <= zCut) {
-          var q = cam.project(p);
-          if (q[0] < baseMinX) baseMinX = q[0];
-          if (q[0] > baseMaxX) baseMaxX = q[0];
+    var zSpan = maxWorldZ - minWorldZ;
+    if (zSpan < 2.5) {
+      // flat or barely folded blank: gentle soft shadow beneath the sheet silhouette
+      if (isFinite(maxScreenY) && polys.length) {
+        var sminX = Infinity, smaxX = -Infinity;
+        polys.forEach(function (pl) {
+          pl.pts.forEach(function (p) {
+            var q = cam.project(p);
+            if (q[0] < sminX) sminX = q[0];
+            if (q[0] > smaxX) smaxX = q[0];
+          });
+        });
+        if (isFinite(sminX) && isFinite(smaxX)) {
+          var fcx = (sminX + smaxX) / 2, fcy = maxScreenY;
+          var frx = Math.max(20, (smaxX - sminX) / 2 * 1.04);
+          var fry = Math.min(frx * 0.34, Math.max(5, h - fcy - 2));
+          var fg = ctx.createRadialGradient(fcx, fcy, frx * 0.05, fcx, fcy, frx);
+          fg.addColorStop(0, 'rgba(20,24,30,0.22)');
+          fg.addColorStop(0.55, 'rgba(20,24,30,0.10)');
+          fg.addColorStop(1, 'rgba(20,24,30,0)');
+          ctx.save();
+          ctx.fillStyle = fg;
+          ctx.beginPath();
+          ctx.ellipse(fcx, fcy, frx, fry, 0, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.restore();
         }
+      }
+    } else {
+      var zCut = minWorldZ + zSpan * 0.18;
+      var fx0 = Infinity, fx1 = -Infinity, fy0 = Infinity, fy1 = -Infinity;
+      polys.forEach(function (pl) {
+        pl.pts.forEach(function (p) {
+          if (p[2] <= zCut) {
+            if (p[0] < fx0) fx0 = p[0];
+            if (p[0] > fx1) fx1 = p[0];
+            if (p[1] < fy0) fy0 = p[1];
+            if (p[1] > fy1) fy1 = p[1];
+          }
+        });
       });
-    });
-    if (isFinite(maxScreenY) && isFinite(baseMinX)) {
-      var scx = (baseMinX + baseMaxX) / 2;
-      var scy = maxScreenY;
-      var srx = Math.max(14, (baseMaxX - baseMinX) / 2 * 1.06);
-      var sry = Math.min(srx * 0.30, Math.max(5, h - scy - 3));
-      var grad = ctx.createRadialGradient(scx, scy, srx * 0.08, scx, scy, srx);
-      grad.addColorStop(0, 'rgba(27,32,38,0.18)');
-      grad.addColorStop(1, 'rgba(27,32,38,0)');
-      ctx.save();
-      ctx.fillStyle = grad;
-      ctx.beginPath();
-      ctx.ellipse(scx, scy, srx, sry, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
+      if (isFinite(fx0) && isFinite(fx1) && (fx1 - fx0) > 1e-3 && (fy1 - fy0) > 1e-3) {
+        var gz = minWorldZ - Math.max(0.04, tVis * 0.22);
+        var gcx = (fx0 + fx1) / 2, gcy = (fy0 + fy1) / 2;
+        var ghx = Math.max(2, (fx1 - fx0) / 2), ghy = Math.max(2, (fy1 - fy0) / 2);
+        var SO = cam.project([gcx, gcy, gz]);
+        var SX = cam.project([gcx + 1, gcy, gz]);
+        var SY = cam.project([gcx, gcy + 1, gz]);
+        var sax = SX[0] - SO[0], say = SX[1] - SO[1];
+        var sbx = SY[0] - SO[0], sby = SY[1] - SO[1];
+        if (Math.abs(sax * sby - say * sbx) > 1e-5) {
+          try {
+            var gShadow = function (scale, alpha, core) {
+              // unit circle -> floor-plane ellipse (scale * footprint) so the gradient hits zero at its rim
+              ctx.save();
+              ctx.transform(sax * ghx * scale, say * ghx * scale, sbx * ghy * scale, sby * ghy * scale, SO[0], SO[1]);
+              var g = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+              g.addColorStop(0, 'rgba(18,22,28,' + alpha.toFixed(3) + ')');
+              g.addColorStop(core ? 0.55 : 0.42, 'rgba(18,22,28,' + (alpha * (core ? 0.66 : 0.45)).toFixed(3) + ')');
+              g.addColorStop(1, 'rgba(18,22,28,0)');
+              ctx.fillStyle = g;
+              ctx.beginPath();
+              ctx.arc(0, 0, 1, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.restore();
+            };
+            gShadow(1.24, 0.17, false);   // wide soft penumbra
+            gShadow(1.06, 0.24, false);   // mid falloff
+            gShadow(0.94, 0.42, true);    // tight contact core hugging the base
+          } catch (eSh) { /* ignore */ }
+        }
+      }
     }
 
     var printProj = null;
     var hasArt = !!(this.artwork && this.artwork.img);
+    var corr = !!(this.corrugated || this.boardFamily === 'corrugated');
     drawList.forEach(function (d) {
       var p = d.proj;
+      // face fill (pierced: cut holes are excluded with even-odd, so the interior shows through)
       ctx.beginPath();
       tracePoly(ctx, p);
       for (var hi = 0; hi < d.holes.length; hi++) tracePoly(ctx, d.holes[hi].pts);
@@ -1553,7 +2058,6 @@
         for (var hj = 0; hj < d.holes.length; hj++) tracePoly(ctx, d.holes[hj].pts);
         try { ctx.clip('evenodd'); } catch (err) { /* ignore */ }
         self._drawArtworkFace(ctx, cam, d);
-        // keep the 3D shading over the flat artwork
         if (d.shade < 1) {
           ctx.fillStyle = 'rgba(14,18,22,' + ((1 - d.shade) * 0.85).toFixed(3) + ')';
           ctx.fillRect(0, 0, w, h);
@@ -1564,30 +2068,65 @@
         ctx.restore();
       }
 
-      // face + cut-hole outlines (pillow mesh quads only seal seams: no grid lines)
+      // Crease / fold ambient occlusion + scored groove along shared hinge seams
+      if (d.face && d.face.hinge) {
+        var pxPerMm = cam.f / Math.max(1, cam.D - ((d.depth || 0) - cam.cz));
+        try { self._drawCreaseShade(ctx, cam, d, pxPerMm); } catch (eCs) { /* ignore */ }
+      }
+
+      // face + cut-hole outlines
       ctx.beginPath();
       tracePoly(ctx, p);
       for (var hk = 0; hk < d.holes.length; hk++) tracePoly(ctx, d.holes[hk].pts);
       ctx.lineWidth = 1;
       if (d.face) {
-        ctx.strokeStyle = 'rgba(20,26,30,0.22)';
+        ctx.strokeStyle = 'rgba(20,26,30,0.20)';
         ctx.stroke();
       } else {
         ctx.strokeStyle = ctx.fillStyle;
         ctx.stroke();
       }
 
-      // translucent window panes
+      // Extruded board thickness: outer side-edge faces + inner cutout wall rims
+      if (d.face && d.slabH > 0) {
+        try { self._drawSlabEdges(ctx, cam, d, LP, light, corr); } catch (eSl) { /* ignore */ }
+      }
+
+      // translucent glossy acetate film over window cutouts (subtle tint, never opaque)
       for (var hw = 0; hw < d.holes.length; hw++) {
         var hole = d.holes[hw];
         if (hole.kind !== 'window') continue;
-        ctx.beginPath();
-        tracePoly(ctx, hole.pts);
-        ctx.fillStyle = 'rgba(196,228,244,0.42)';
-        ctx.fill();
-        ctx.lineWidth = 1.2;
-        ctx.strokeStyle = 'rgba(244,252,255,0.85)';
-        ctx.stroke();
+        try {
+          var bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+          for (var bp = 0; bp < hole.pts.length; bp++) {
+            if (hole.pts[bp][0] < bx0) bx0 = hole.pts[bp][0];
+            if (hole.pts[bp][0] > bx1) bx1 = hole.pts[bp][0];
+            if (hole.pts[bp][1] < by0) by0 = hole.pts[bp][1];
+            if (hole.pts[bp][1] > by1) by1 = hole.pts[bp][1];
+          }
+          ctx.save();
+          ctx.beginPath();
+          tracePoly(ctx, hole.pts);
+          ctx.clip();
+          ctx.fillStyle = 'rgba(214,236,248,0.08)';
+          ctx.fillRect(bx0, by0, bx1 - bx0, by1 - by0);
+          var lg = ctx.createLinearGradient(bx0, by0, bx1, by1);
+          lg.addColorStop(0, 'rgba(255,255,255,0)');
+          lg.addColorStop(0.38, 'rgba(255,255,255,0)');
+          lg.addColorStop(0.46, 'rgba(255,255,255,0.22)');
+          lg.addColorStop(0.52, 'rgba(255,255,255,0.05)');
+          lg.addColorStop(0.60, 'rgba(255,255,255,0.16)');
+          lg.addColorStop(0.7, 'rgba(255,255,255,0)');
+          lg.addColorStop(1, 'rgba(255,255,255,0)');
+          ctx.fillStyle = lg;
+          ctx.fillRect(bx0, by0, bx1 - bx0, by1 - by0);
+          ctx.restore();
+          ctx.beginPath();
+          tracePoly(ctx, hole.pts);
+          ctx.lineWidth = 1;
+          ctx.strokeStyle = 'rgba(236,248,255,0.62)';
+          ctx.stroke();
+        } catch (eW) { /* ignore */ }
       }
 
       // perforation / tear strip lines on the face
@@ -1604,6 +2143,11 @@
           ctx.stroke();
         }
         ctx.restore();
+      }
+
+      // snap-in plastic carry handle seated in the top slot (drawn right after its host panel)
+      if (chFrame && d.face && d.fi === chFrame.fi && d.isOuter) {
+        try { self._drawCarryHandle(ctx, cam, d, LP, light, chFrame); } catch (eCh) { /* ignore */ }
       }
 
       if (d.face && d.face.print) printProj = p;

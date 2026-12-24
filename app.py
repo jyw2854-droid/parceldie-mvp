@@ -365,7 +365,7 @@ def catalog():
                            meta_desc="Browse %d genuinely distinct box structures — every card is a different silhouette and fold mechanism (mailers, clamshells, frustum sleeves, polygon gift boxes, bottles carriers, tubes, bins and more). All %d distinct parametric box structures — the complete collection — each with 2D dieline and 3D fold preview." % (len(geo.STRUCTURE_ORDER), len(geo.STRUCTURE_ORDER)))
 
 
-OPTION_KEYS = ("handle_style", "window_style", "window_size", "thumb_notch", "hang_tab", "tear_strip")
+OPTION_KEYS = ("handle_style", "window_style", "window_size", "thumb_notch", "hang_tab", "tear_strip", "carry_handle")
 
 
 def _num_text(v, default):

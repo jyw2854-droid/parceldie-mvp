@@ -850,6 +850,8 @@ OPTION_VALUES = {
     "thumb_notch": ["off", "on"],
     "hang_tab": ["none", "round", "euro"],
     "tear_strip": ["off", "on"],
+    # Snap-in plastic carry handle rendered in the 3D preview on top-slot boxes (none = card slot only)
+    "carry_handle": ["none", "white", "black", "clear"],
 }
 
 # Numeric cutout controls (mm): size and centre offset of handle / window / hang-tab holes.
@@ -902,6 +904,7 @@ def default_options(structure):
         "thumb_notch": "off",
         "hang_tab": "none",
         "tear_strip": "off",
+        "carry_handle": "none",
     }
 
 
@@ -917,6 +920,7 @@ def structure_options(structure):
         "thumb_notch": {"values": ["off", "on"] if structure in _THUMB_STRUCTURES else ["off"], "default": d["thumb_notch"]},
         "hang_tab": {"values": ["none", "round", "euro"] if structure in _HANG_STRUCTURES else ["none"], "default": d["hang_tab"]},
         "tear_strip": {"values": ["off", "on"] if structure in _TEAR_STRUCTURES else ["off"], "default": d["tear_strip"]},
+        "carry_handle": {"values": ["none", "white", "black", "clear"] if structure in _HANDLE_TOP else ["none"], "default": d["carry_handle"]},
     }
 
 
@@ -968,6 +972,10 @@ def _resolve_options(structure, raw):
         out[k] = v if v in sp["values"] else sp["default"]
     for k in NUMERIC_OPTION_KEYS:
         out[k] = _parse_num_option(k, raw.get(k))
+    # A snap-in plastic handle only exists on a top carry slot: clear it otherwise so links,
+    # signatures and the 3D model stay consistent.
+    if out.get("carry_handle", "none") != "none" and out.get("handle_style") != "top_slot":
+        out["carry_handle"] = "none"
     return out
 
 
@@ -2490,6 +2498,26 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
         }
         if res.get("tilt_x"):
             model["tiltX"] = r3(res["tilt_x"])
+        # Snap-in plastic carry handle anchor: the first pierced top handle slot (face + hole box,
+        # face-local y-up mm). Only present when the user picked a plastic handle.
+        if opts.get("carry_handle", "none") != "none" and opts.get("handle_style") == "top_slot":
+            for mf in mfaces:
+                for hh in (mf.get("holes") or []):
+                    if hh.get("kind") != "handle":
+                        continue
+                    hpts = hh.get("points") or []
+                    if len(hpts) < 3:
+                        continue
+                    hx0 = min(p[0] for p in hpts); hx1 = max(p[0] for p in hpts)
+                    hy0 = min(p[1] for p in hpts); hy1 = max(p[1] for p in hpts)
+                    model["carryHandle"] = {
+                        "face": mf["id"], "style": opts["carry_handle"],
+                        "cx": r3((hx0 + hx1) / 2.0), "cy": r3((hy0 + hy1) / 2.0),
+                        "w": r3(hx1 - hx0), "h": r3(hy1 - hy0),
+                    }
+                    break
+                if model.get("carryHandle"):
+                    break
 
     # ---- insert / divider section (own board, labelled section below the main blank)
     insert_doc = _inserts.build_insert(
@@ -2539,6 +2567,10 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
                             round(inf.get("x", 0.0), 2), round(inf.get("y", 0.0), 2)])
     if cut_sig:
         sig_obj["cut"] = cut_sig
+    if opts.get("carry_handle", "none") != "none":
+        # Plastic handle is a 3D mockup accessory only: keep the die-cut signature unchanged
+        # when carry_handle == none, and tag the chosen handle colour when one is mounted.
+        sig_obj["ch"] = opts["carry_handle"]
     if insert_doc.get("active"):
         ip = insert_doc["params"]
         if ip["mode"] == "cross":

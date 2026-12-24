@@ -7,7 +7,7 @@
   var $ = function (id) { return document.getElementById(id); };
 
   var UNIT_MM = { mm: 1, cm: 10, 'in': 25.4 };
-  var OPT_KEYS = ['handle_style', 'window_style', 'window_size', 'thumb_notch', 'hang_tab', 'tear_strip'];
+  var OPT_KEYS = ['handle_style', 'window_style', 'window_size', 'thumb_notch', 'hang_tab', 'tear_strip', 'carry_handle'];
   // Numeric cutout controls (mm): size + centre offset of handle / window / hang-tab holes
   var NUM_KEYS = ['handle_w', 'handle_h', 'handle_x', 'handle_y',
     'window_w', 'window_h', 'window_x', 'window_y', 'hang_hole_x', 'hang_hole_w'];
@@ -89,6 +89,7 @@
     previewPng: $('btnPreviewPng'),
     optHandle: $('optHandleStyle'), optWindow: $('optWindowStyle'), optWindowSize: $('optWindowSize'),
     optHang: $('optHangTab'), optThumb: $('optThumbNotch'), optTear: $('optTearStrip'),
+    optCarry: $('optCarryHandle'), fCarry: $('optFieldCarryHandle'),
     fHandle: $('optFieldHandle'), fWindow: $('optFieldWindow'), fHang: $('optFieldHang'),
     fThumb: $('optFieldThumb'), fTear: $('optFieldTear'), optChips: $('optPresetChips'),
     optHandleW: $('optHandleW'), optHandleH: $('optHandleH'), optHandleX: $('optHandleX'), optHandleY: $('optHandleY'),
@@ -309,6 +310,8 @@
     // 2D dieline and the panel textures both use.
     if (foldView) {
       foldView.setModel(doc.model);
+      foldView.setBoard({ t: doc.board && doc.board.t, family: doc.board && doc.board.family });
+      foldView.setCarryHandle(doc.model && doc.model.carryHandle ? doc.model.carryHandle.style : 'none');
       applyFinish();
       applyStudio();
       foldView.setInsertHint(doc.insert && doc.insert.active ? doc.insert.hint3d : null);
@@ -1805,10 +1808,13 @@
   }
 
   function syncOptionInputs() {
+    if (state.options.handle_style !== 'top_slot') state.options.carry_handle = 'none';
     if (els.optHandle) els.optHandle.value = state.options.handle_style;
     if (els.optWindow) els.optWindow.value = state.options.window_style;
     if (els.optWindowSize) els.optWindowSize.value = state.options.window_size;
     if (els.optHang) els.optHang.value = state.options.hang_tab;
+    if (els.optCarry) els.optCarry.value = state.options.carry_handle || 'none';
+    if (els.fCarry) els.fCarry.hidden = !(state.options.handle_style === 'top_slot' && optValid('carry_handle', 'white'));
     if (els.optThumb) els.optThumb.checked = state.options.thumb_notch === 'on';
     if (els.optTear) els.optTear.checked = state.options.tear_strip === 'on';
     [['optHandleW', 'handle_w'], ['optHandleH', 'handle_h'], ['optHandleX', 'handle_x'], ['optHandleY', 'handle_y'],
@@ -1868,6 +1874,7 @@
       return multi;
     }
     showField('handle_style', els.fHandle);
+    showField('carry_handle', els.fCarry);
     showField('window_style', els.fWindow);
     showField('hang_tab', els.fHang);
     showField('thumb_notch', els.fThumb);
@@ -1888,6 +1895,8 @@
       sel.value = state.options[key];
     }
     filterSelect(els.optHandle, 'handle_style');
+    filterSelect(els.optCarry, 'carry_handle');
+    if (state.options.handle_style !== 'top_slot') state.options.carry_handle = 'none';
     filterSelect(els.optWindow, 'window_style');
     filterSelect(els.optWindowSize, 'window_size');
     filterSelect(els.optHang, 'hang_tab');
@@ -1937,7 +1946,16 @@
         fetchDoc();
       });
     }
-    onSel(els.optHandle, 'handle_style');
+    if (els.optHandle) {
+      els.optHandle.addEventListener('change', function () {
+        state.options.handle_style = els.optHandle.value;
+        // The plastic handle only fits a top slot: switching to a side oval clears it.
+        if (state.options.handle_style !== 'top_slot') state.options.carry_handle = 'none';
+        syncOptionInputs();
+        fetchDoc();
+      });
+    }
+    onSel(els.optCarry, 'carry_handle');
     onSel(els.optWindow, 'window_style');
     onSel(els.optHang, 'hang_tab');
     if (els.optWindowSize) {

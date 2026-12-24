@@ -426,6 +426,10 @@ def _pdf_spec_page(c, doc, extra_rows=None, extra_note=None):
         ("Options", ", ".join("%s=%s" % (k, v) for k, v in (doc.get("options") or {}).items()) or "default"),
         ("Signature", doc["signature"]),
     ]
+    ch = (doc.get("options") or {}).get("carry_handle") or "none"
+    if ch != "none":
+        ch_label = {"white": "White", "black": "Black", "clear": "Clear"}.get(ch, ch.title())
+        rows.append(("Plastic carry handle", "%s snap-in carry handle in the 3D mockup — mounts through the top slot cutout (handle piece not cut; use the slot as drawn)" % ch_label))
     ins = doc.get("insert") or {}
     if ins.get("active"):
         sm = ins.get("summary") or {}
