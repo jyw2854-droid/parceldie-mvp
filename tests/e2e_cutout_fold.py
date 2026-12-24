@@ -137,13 +137,28 @@ def main():
             page.evaluate("() => { document.querySelector('.stage-tabs [data-view=\"3d\"]').click(); }")
             page.wait_for_timeout(500)
             base_hole = hole_bbox(page, "lid")
-            check(base_hole is not None and abs(base_hole["w"] - 51.5) < 0.6 and abs(base_hole["h"] - 22.7) < 0.8,
-                  "default dog-bone carry slot on the lid is ~51.5 × 22.7 mm (video-matched, got %.1f × %.1f)" % (base_hole["w"], base_hole["h"]))
+            check(base_hole is not None and abs(base_hole["w"] - 121.0) < 1.2 and abs(base_hole["h"] - 42.0) < 1.2,
+                  "default euro dog-bone exit cutout on the outer lid is ~121 × 42 mm (CAD 121 long, Ø42 boss; got %.1f × %.1f)" % (base_hole["w"], base_hole["h"]))
+            slots = page.evaluate("""() => {
+                const f = PDFoldView.model.faces.find(f => f.id === 'inner_lid');
+                const hs = (f && f.holes) || [];
+                return hs.map(h => {
+                    const xs = h.points.map(p => p[0]), ys = h.points.map(p => p[1]);
+                    return {kind: h.kind, w: Math.max(...xs) - Math.min(...xs), h: Math.max(...ys) - Math.min(...ys),
+                            cx: (Math.max(...xs) + Math.min(...xs)) / 2, cy: (Math.max(...ys) + Math.min(...ys)) / 2};
+                });
+            }""")
+            check(len(slots) == 2 and all(s["kind"] == "handle_mount" for s in slots),
+                  "inner lid carries the 2 small vertical pin slots for the snap-in handle's feet (got %d)" % len(slots))
+            if len(slots) == 2:
+                slots.sort(key=lambda s: s["cx"])
+                check(abs(slots[0]["w"] - 13.0) < 0.8 and abs(slots[0]["h"] - 22.5) < 0.8 and abs((slots[1]["cx"] - slots[0]["cx"]) - 111.0) < 1.5,
+                      "pin slots are 13 × 22.5 mm vertical pills at 111 mm centres (CAD: %.1f × %.1f, %.1f mm)" % (slots[0]["w"], slots[0]["h"], slots[1]["cx"] - slots[0]["cx"]))
             front_holes = page.evaluate("""() => {
                 const f = PDFoldView.model.faces.find(f => f.id === 'front');
                 return (f && f.holes ? f.holes.length : 0);
             }""")
-            check(front_holes == 1, "front wall carries the lock hole directly below the lid slot (got %d hole)" % front_holes)
+            check(front_holes == 0, "front wall is plain (5-panel CAD: the hidden lock tab is cut in the blank, no lock hole; got %d holes)" % front_holes)
             page.evaluate("() => { document.querySelector('.stage-tabs [data-view=\"2d\"]').click(); }")
             page.wait_for_timeout(300)
 
@@ -277,24 +292,29 @@ def main():
                     shot(page, "07-desktop-lcm-fold-pill-closed.png")
             check(img_diff_ratio(canvas_paths[0], canvas_paths[50]) > 0.02, "Open (0%) and 50% differ visibly on the canvas")
             check(img_diff_ratio(canvas_paths[50], canvas_paths[100]) > 0.02, "50% and Close (100%) differ visibly on the canvas")
-            # sequential: at 10% only the side gusset wings moved; lid still flat
+            # sequential: at 10% only the side closure / dust flaps have started; outer lid still flat
             set_fold(10)
-            wing_z = max(face_z("wing_l"))
+            flap_z = max(face_z("dust_bl"))
             lid_z = max(face_z("lid"))
-            check(wing_z > 5.0 and lid_z < 0.05, "sequential fold: at 10%% wings already fold (z=%.1f) while the lid stays flat (z=%.1f)" % (wing_z, lid_z))
-            shot(page, "10-desktop-lcm-fold-10pct-wings.png")
-            # at 40% the walls/lid are mid-swing (lid open above the box), at 100% the lid is flat on top
+            check(flap_z > 5.0 and lid_z < 0.05, "sequential fold: at 10%% dust flaps already fold (z=%.1f) while the outer lid stays flat (z=%.1f)" % (flap_z, lid_z))
+            shot(page, "10-desktop-lcm-fold-10pct-flaps.png")
+            # at 40% the walls are mid-swing, at 75% the inner lid is closed (2 pin slots exposed) and
+            # the outer lid is still upright open; at 100% the outer lid lands closed on top (z = H + t = 253)
             set_fold(40)
             lid_z40 = max(face_z("lid"))
             shot(page, "11-desktop-lcm-fold-40pct-walls-lid.png")
-            set_fold(70)
-            shot(page, "12-desktop-lcm-fold-70pct-lid.png")
+            set_fold(75)
+            inner_z75 = max(face_z("inner_lid"))
+            lid_z75 = max(face_z("lid"))
+            check(abs(inner_z75 - 253.0) < 0.2 and lid_z75 > 400.0,
+                  "at 75%%: inner lid closed (z=%.1f) while the outer lid is still upright open (max z=%.1f)" % (inner_z75, lid_z75))
+            shot(page, "12-desktop-lcm-fold-75pct-inner-lid.png")
             set_fold(100)
             lid_z100 = max(face_z("lid"))
-            check(lid_z40 > lid_z100 + 5.0 and abs(lid_z100 - 83.0) < 0.2,
-                  "lid swings open through 40%% (max z=%.1f) and lands closed on top at 100%% (z=%.1f)" % (lid_z40, lid_z100))
-            wing_z100 = max(face_z("wing_l"))
-            check(wing_z100 > lid_z100 - 1.0, "wings end tucked up under the closed lid (wing max z %.1f vs lid %.1f)" % (wing_z100, lid_z100))
+            check(lid_z40 > lid_z100 + 5.0 and abs(lid_z100 - 253.0) < 0.2,
+                  "outer lid swings over through 40%% (max z=%.1f) and lands closed on top at 100%% (z=%.1f)" % (lid_z40, lid_z100))
+            inner_z100 = max(face_z("inner_lid"))
+            check(abs(inner_z100 - lid_z100) < 0.2, "inner lid and outer lid stack at the closed top (%.1f / %.1f)" % (inner_z100, lid_z100))
 
             # ---- share link + project save/load round trip with custom cutout
             page.evaluate("() => { document.querySelector('.stage-tabs [data-view=\"2d\"]').click(); }")

@@ -189,7 +189,7 @@ def to_svg(doc) -> bytes:
     out.append('  <g id="cut" fill="none" stroke="%s" stroke-width="0.3" stroke-linejoin="round" stroke-linecap="round">' % CUT_COLOR)
     for lp in doc["layers"]["cut"] + doc["layers"].get("holes", []):
         pts = lp["points"]
-        d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts) + " Z"
+        d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts) + (" Z" if lp.get("closed", True) else "")
         out.append('    <path d="%s"/>' % d)
     out.append("  </g>")
 
@@ -395,7 +395,8 @@ def _pdf_draw_geometry(c, doc, labels=True):
         p.moveTo(*P(*pts[0]))
         for q in pts[1:]:
             p.lineTo(*P(*q))
-        p.close()
+        if lp.get("closed", True):
+            p.close()
         c.drawPath(p, stroke=1, fill=0)
     c.restoreState()
 
@@ -556,13 +557,19 @@ def _pdf_spec_page(c, doc, extra_rows=None, extra_note=None):
     hcut = (doc.get("cutouts") or {}).get("handle") or {}
     if ch != "none":
         ch_label = {"white": "White", "black": "Black", "clear": "Clear"}.get(ch, ch.title())
-        if hm == "dual_lock" and hcut.get("pair") == "vertical":
+        if hcut.get("mount_style") == "pin_slots":
+            rows.append(("Plastic carry handle", "%s snap-in carry handle in the 3D mockup — its two feet snap into the inner-lid pin slots and the strap rises straight up through the outer-lid euro dog-bone cutout (handle piece not cut)" % ch_label))
+        elif hm == "dual_lock" and hcut.get("pair") == "vertical":
             rows.append(("Plastic carry handle", "%s snap-in carry handle in the 3D mockup — seats into the top-and-bottom lock pair (lid slot + front-wall lock hole; handle piece not cut)" % ch_label))
         elif hm == "dual_lock":
             rows.append(("Plastic carry handle", "%s snap-in carry handle in the 3D mockup — seats into the two 2-hole lock cutouts (handle piece not cut; use the holes as drawn)" % ch_label))
         else:
             rows.append(("Plastic carry handle", "%s snap-in carry handle in the 3D mockup — mounts through the top slot cutout (handle piece not cut; use the slot as drawn)" % ch_label))
-    if hm == "dual_lock" and hcut:
+    if hcut.get("mount_style") == "pin_slots":
+        rows.append(("Handle mount", "2-pin-slot snap-in: two %.1f × %.1f mm vertical pin slots on the inner lid, %.1f mm centres + %.1f × %.1f mm euro dog-bone exit cutout on the outer lid" % (
+            hcut.get("slot_w", 0.0), hcut.get("slot_h", 0.0), hcut.get("slot_span", 0.0),
+            hcut.get("w", 0.0), hcut.get("h", 0.0))))
+    if hm == "dual_lock" and hcut and hcut.get("mount_style") != "pin_slots":
         if hcut.get("pair") == "vertical":
             rows.append(("Handle mount", "2-hole snap-in lock — top-and-bottom pair: %.1f × %.1f mm dog-bone slot on the lid + %.1f × %.1f mm lock hole directly below on the front wall" % (
                 hcut.get("hole_w", 0.0), hcut.get("hole_h", 0.0), hcut.get("hole2_w", 0.0), hcut.get("hole2_h", 0.0))))
@@ -802,7 +809,8 @@ def to_dxf(doc) -> bytes:
             seg("PERF", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
     for lp in doc["layers"]["cut"] + doc["layers"].get("holes", []):
         pts = lp["points"]
-        for i in range(len(pts)):
+        rng_cl = range(len(pts)) if lp.get("closed", True) else range(len(pts) - 1)
+        for i in rng_cl:
             a = pts[i]; b = pts[(i + 1) % len(pts)]
             seg("CUT", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
     for gf in glue_faces(doc):
@@ -1004,7 +1012,9 @@ def to_preview_png(doc, max_px=1400) -> bytes:
         _dash_line(d, pts, (124, 58, 237), 2, dash=(9, 5))
     for lp in doc["layers"]["cut"] + doc["layers"].get("holes", []):
         pts = [P(px, py) for px, py in lp["points"]]
-        d.line(pts + [pts[0]], fill=(225, 29, 72), width=2, joint="curve")
+        if lp.get("closed", True):
+            pts.append(pts[0])
+        d.line(pts, fill=(225, 29, 72), width=2, joint="curve")
 
     f_title = _font(max(10, min(18, W / 60)))
     f_small = _font(max(9, min(15, W / 80)))

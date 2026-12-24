@@ -530,9 +530,15 @@
     var poly = f.poly;
     // flat-sheet polygon (sheet y = -model y)
     var sheet = poly.map(function (pt) { return [pt[0], -pt[1]]; });
+    // reference point = sheet bbox centre (NOT the vertex average: a notched / rounded face has
+    // many vertices clustered on the cut edge, which would skew the design frame off the panel)
     var sref = [0, 0];
-    sheet.forEach(function (p) { sref[0] += p[0]; sref[1] += p[1]; });
-    sref[0] /= sheet.length; sref[1] /= sheet.length;
+    var sx0 = Infinity, sx1 = -Infinity, sy0 = Infinity, sy1 = -Infinity;
+    sheet.forEach(function (p) {
+      if (p[0] < sx0) sx0 = p[0]; if (p[0] > sx1) sx1 = p[0];
+      if (p[1] < sy0) sy0 = p[1]; if (p[1] > sy1) sy1 = p[1];
+    });
+    sref[0] = (sx0 + sx1) / 2; sref[1] = (sy0 + sy1) / 2;
     // sheet -> world axes from three non-collinear polygon vertices (affine face map)
     var i1 = -1, i2 = -1;
     for (var i = 1; i < poly.length; i++) {
@@ -1396,7 +1402,8 @@
     return { fi: fi, fi2: fi2, faceId: ch.face, face2Id: ch.face2 || null,
       cx: ch.cx, cy: ch.cy, w: ch.w, h: ch.h, style: this.carryHandle,
       cx2: ch.cx2, cy2: ch.cy2, w2: ch.w2, h2: ch.h2,
-      mount: ch.mount || 'slot', span: ch.span, holeW: ch.hole_w, barH: ch.bar_h };
+      mount: ch.mount || 'slot', span: ch.span, holeW: ch.hole_w, barH: ch.bar_h,
+      slotW: ch.slot_w, slotH: ch.slot_h, drop: ch.drop, exitFace: ch.exit_face };
   };
 
   // World-space frame of the handle's host panel: origin at the slot centre, ex along the slot
@@ -1436,7 +1443,26 @@
         mount: info.mount || 'slot' };
     }
     return { fi: fi, C: C, ex: ex, ey: ey, nOut: nOut, w: info.w, h: info.h, barH: info.barH, style: info.style,
-      mount: info.mount || 'slot', span: info.span, holeW: info.holeW };
+      mount: info.mount || 'slot', span: info.span, holeW: info.holeW,
+      slotW: info.slotW, slotH: info.slotH, drop: info.drop || 0,
+      exitFi: (info.exitFace ? this.model.faces.findIndex(function (f) { return f.id === info.exitFace; }) : -1) };
+  };
+
+  // Dimensions of the 5-panel double-lid handle: two locking feet in the inner-lid pin slots and
+  // the strap legs rising straight up through the outer-lid euro dog-bone opening to an arch.
+  FoldView.prototype._pinHandleDims = function (fr) {
+    var span = (fr.span != null && fr.span > 0) ? fr.span : 55.5;
+    var slotW = fr.slotW || 13.0, slotH = fr.slotH || 22.5;
+    var barH = fr.barH || 22.0;
+    return {
+      span: span,
+      footLen: clamp(slotW * 0.80, 5, 18),        // along the box length (ex)
+      footWid: clamp(slotH * 0.76, 8, 26),        // across the depth (ey)
+      sw: clamp(barH * 0.66, 8, 16),              // strap width — clears the dog-bone bar opening
+      st: 2.6,                                     // strap thickness
+      archH: clamp(span * 0.78, 22, 46),
+      footTh: 2.2
+    };
   };
 
   FoldView.prototype._carryHandleDims = function (w, holeH, holeW, spanOverride, mount, barH) {
@@ -1476,6 +1502,19 @@
       return pts;
     }
     var dims = this._carryHandleDims(fr.w, fr.h, fr.holeW, fr.mount === 'dual_lock' ? fr.span : null, fr.mount, fr.barH);
+    if (fr.mount === 'pin_slots') {
+      var dp = this._pinHandleDims(fr);
+      var z0p = (fr.drop || 0) + hT;
+      for (var jp = 0; jp <= 8; jp++) {
+        var uj = -1 + 2 * jp / 8;
+        var zj = z0p + dp.archH * Math.pow(Math.max(0, 1 - uj * uj), 0.62);
+        var xj = uj * dp.span;
+        pts.push(vAdd(fr.C, vAdd(vAdd(vScale(fr.ex, xj), vScale(fr.ey, dp.sw / 2)), vScale(fr.nOut, zj + dp.st / 2))));
+        pts.push(vAdd(fr.C, vAdd(vAdd(vScale(fr.ex, xj), vScale(fr.ey, -dp.sw / 2)), vScale(fr.nOut, zj + dp.st / 2))));
+        pts.push(vAdd(fr.C, vAdd(vScale(fr.ex, xj), vScale(fr.nOut, 0.0))));
+      }
+      return pts;
+    }
     var baseZ = hT + 0.18;
     for (var i = 0; i <= 6; i++) {
       var u = -1 + 2 * i / 6;
@@ -1652,6 +1691,10 @@
   FoldView.prototype._drawCarryHandle = function (ctx, cam, d, LP, light, fr) {
     if (fr.cross) {
       try { this._drawCarryHandleCross(ctx, cam, d, LP, light, fr); } catch (eC) { /* ignore */ }
+      return;
+    }
+    if (fr.mount === 'pin_slots') {
+      try { this._drawCarryHandlePins(ctx, cam, d, LP, light, fr); } catch (eP) { /* ignore */ }
       return;
     }
     var tH = d.slabH;
@@ -1980,6 +2023,164 @@
     ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.stroke();
   };
 
+  // 5-panel double-lid carry box snap-in handle: two locking feet seated in the two small
+  // vertical pin slots on the INNER lid (Panel 5); the strap legs rise straight up through the
+  // OUTER lid's (Panel 1) euro dog-bone cutout and arch over the closed top.
+  FoldView.prototype._drawCarryHandlePins = function (ctx, cam, d, LP, light, fr) {
+    var hT = d.slabH || 0;
+    var style = fr.style;
+    var pal = style === 'white' ? { base: [247, 248, 250], spec: [255, 255, 255], ks: 0.9, alpha: 1, rim: 'rgba(84,96,110,' }
+      : style === 'black' ? { base: [31, 33, 38], spec: [198, 210, 228], ks: 0.55, alpha: 1, rim: 'rgba(255,255,255,' }
+      : { base: [200, 228, 242], spec: [255, 255, 255], ks: 0.8, alpha: 0.58, rim: 'rgba(255,255,255,' };
+    var dims = this._pinHandleDims(fr);
+    var nOut = fr.nOut, ex = fr.ex, ey = fr.ey, C0 = fr.C;
+    var zIn = hT + 0.02;                    // inner-lid outer surface: the feet seat here
+    var zOut = (fr.drop || 0) + hT;         // outer-lid outer surface: the arch starts here
+    function W(x, y, z) { return vAdd(C0, vAdd(vAdd(vScale(ex, x), vScale(ey, y)), vScale(nOut, z))); }
+    var hx = light[0] + cam.d[0], hy = light[1] + cam.d[1], hz = light[2] + cam.d[2];
+    var hl = Math.sqrt(hx * hx + hy * hy + hz * hz) || 1;
+    var Hv = [hx / hl, hy / hl, hz / hl];
+    function plasticRgb(n, boost) {
+      var shN = vDot(n, cam.d) < 0 ? vScale(n, -1) : n;
+      var sh = LP.base + LP.gain * Math.max(0, vDot(shN, light));
+      sh = Math.max(LP.min * 0.8, Math.min(LP.max + 0.08, sh));
+      var nh = Math.max(0, vDot(shN, Hv));
+      var spec = (Math.pow(nh, 14) * 0.35 + Math.pow(nh, 60) * 0.75) * pal.ks * (boost || 1);
+      var ndc = Math.max(0, vDot(n, cam.d));
+      var fres = Math.pow(1 - ndc, 2.2) * 0.18 * pal.ks;
+      return [
+        Math.min(255, pal.base[0] * sh + pal.spec[0] * (spec + fres)),
+        Math.min(255, pal.base[1] * sh + pal.spec[1] * (spec + fres)),
+        Math.min(255, pal.base[2] * sh + pal.spec[2] * (spec + fres))
+      ];
+    }
+    function fillPoly3(pts, normal, boost, strokeRim) {
+      var pr = pts.map(function (q) { return cam.project(q); });
+      var c = plasticRgb(normal, boost);
+      ctx.beginPath();
+      ctx.moveTo(pr[0][0], pr[0][1]);
+      for (var i = 1; i < pr.length; i++) ctx.lineTo(pr[i][0], pr[i][1]);
+      ctx.closePath();
+      ctx.globalAlpha = pal.alpha;
+      ctx.fillStyle = 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ')';
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      if (style === 'clear' || strokeRim) {
+        ctx.lineWidth = 0.7;
+        ctx.strokeStyle = pal.rim + (style === 'clear' ? '0.55)' : '0.26)');
+        ctx.stroke();
+      }
+    }
+    function rrect3(cu, cv, hu, hv, r, seg) {
+      var pts = [];
+      r = Math.min(r, hu, hv);
+      var corners = [[cu + hu - r, cv - hv + r, -Math.PI / 2], [cu + hu - r, cv + hv - r, 0],
+        [cu - hu + r, cv + hv - r, Math.PI / 2], [cu - hu + r, cv - hv + r, Math.PI]];
+      for (var ci = 0; ci < 4; ci++) {
+        var cc = corners[ci];
+        for (var k = 0; k <= seg; k++) {
+          var a = cc[2] + (Math.PI / 2) * k / seg;
+          pts.push([cc[0] + Math.cos(a) * r, cc[1] + Math.sin(a) * r]);
+        }
+      }
+      return pts;
+    }
+    // ---- soft contact shadows under the two locking feet on the inner-lid surface
+    try {
+      [-dims.span, dims.span].forEach(function (cx) {
+        var S0 = cam.project(W(cx, 0, zIn + 0.03)), Sx = cam.project(W(cx + 1, 0, zIn + 0.03)), Sy = cam.project(W(cx, 1, zIn + 0.03));
+        ctx.save();
+        ctx.transform(Sx[0] - S0[0], Sx[1] - S0[1], Sy[0] - S0[0], Sy[1] - S0[1], S0[0], S0[1]);
+        var rx0 = Math.max(dims.footLen * 1.7, 6), ry0 = Math.max(dims.footWid * 1.3, 6);
+        var g0 = ctx.createRadialGradient(0, 0, 0, 0, 0, rx0);
+        g0.addColorStop(0, 'rgba(12,9,6,0.34)');
+        g0.addColorStop(0.6, 'rgba(12,9,6,0.14)');
+        g0.addColorStop(1, 'rgba(12,9,6,0)');
+        ctx.fillStyle = g0;
+        ctx.beginPath(); ctx.ellipse(0, 0, rx0, ry0, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      });
+    } catch (eS) { /* ignore */ }
+    // ---- two flat locking feet seated in the inner-lid pin slots
+    function drawFoot(cx) {
+      var poly = rrect3(cx, 0, dims.footLen / 2, dims.footWid / 2, Math.min(4.0, dims.footWid * 0.40), 3);
+      var z0 = zIn, z1 = zIn + dims.footTh;
+      var sides = [];
+      for (var i = 0; i < poly.length; i++) {
+        var a = poly[i], b = poly[(i + 1) % poly.length];
+        var du = b[0] - a[0], dv = b[1] - a[1];
+        var el = Math.sqrt(du * du + dv * dv);
+        if (el < 1e-4) continue;
+        var nu = dv / el, nv = -du / el;
+        var en = vNorm(vAdd(vScale(ex, nu), vScale(ey, nv)));
+        if (vDot(en, cam.d) <= 0.02) continue;
+        var q = [W(a[0], a[1], z1), W(b[0], b[1], z1), W(b[0], b[1], z0), W(a[0], a[1], z0)];
+        var depth = 0;
+        for (var qi = 0; qi < 4; qi++) depth += cam.project(q[qi])[2];
+        sides.push({ q: q, n: en, depth: depth });
+      }
+      sides.sort(function (a, b) { return a.depth - b.depth; });
+      sides.forEach(function (s) { fillPoly3(s.q, s.n, 0.85, false); });
+      var top = poly.map(function (pt) { return W(pt[0], pt[1], z1); });
+      fillPoly3(top, nOut, 1.0, true);
+      // dark seating ring so the foot reads as snapped into its pin slot
+      ctx.beginPath();
+      var sp0 = cam.project(W(cx - dims.footLen / 2 - 0.4, 0, z0 + 0.01)), sp1 = cam.project(W(cx + dims.footLen / 2 + 0.4, 0, z0 + 0.01));
+      ctx.moveTo(sp0[0], sp0[1]); ctx.lineTo(sp1[0], sp1[1]);
+      ctx.strokeStyle = 'rgba(12,9,6,0.34)'; ctx.lineWidth = 1.2; ctx.stroke();
+    }
+    drawFoot(-dims.span);
+    drawFoot(dims.span);
+
+    // ---- strap: two vertical legs (through the outer-lid euro opening) + the arch above the lid
+    var N = 16;
+    var quads = [];
+    function pushQuad(pts, boost, strokeRim) {
+      var nrm = newellNormal(pts);
+      if (vDot(nrm, cam.d) <= 0) nrm = vScale(nrm, -1);
+      var depth = 0;
+      for (var qi = 0; qi < pts.length; qi++) depth += cam.project(pts[qi])[2];
+      quads.push({ pts: pts, n: nrm, depth: depth / pts.length, boost: boost, rim: strokeRim });
+    }
+    var zLeg0 = zIn + dims.footTh - 0.5;
+    var zLeg1 = zOut + 0.4;
+    [-dims.span, dims.span].forEach(function (cx) {
+      var x0 = cx - dims.st / 2, x1 = cx + dims.st / 2;
+      var y0 = -dims.sw / 2, y1 = dims.sw / 2;
+      pushQuad([W(x1, y0, zLeg0), W(x1, y1, zLeg0), W(x1, y1, zLeg1), W(x1, y0, zLeg1)], 0.95, false);
+      pushQuad([W(x0, y1, zLeg0), W(x0, y0, zLeg0), W(x0, y0, zLeg1), W(x0, y1, zLeg1)], 0.95, false);
+      pushQuad([W(x0, y1, zLeg0), W(x1, y1, zLeg0), W(x1, y1, zLeg1), W(x0, y1, zLeg1)], 0.92, false);
+      pushQuad([W(x1, y0, zLeg0), W(x0, y0, zLeg0), W(x0, y0, zLeg1), W(x1, y0, zLeg1)], 0.92, false);
+    });
+    var samples = [];
+    for (var i = 0; i <= N; i++) {
+      var u = -1 + 2 * i / N;
+      samples.push({ x: u * dims.span, z: zOut + dims.archH * Math.pow(Math.max(0, 1 - u * u), 0.62) });
+    }
+    function corner(s, signM, signY) {
+      return W(s.x, signY * dims.sw / 2, s.z + signM * dims.st / 2);
+    }
+    for (i = 0; i < N; i++) {
+      var s0 = samples[i], s1 = samples[i + 1];
+      var oL0 = corner(s0, 1, -1), oR0 = corner(s0, 1, 1), iL0 = corner(s0, -1, -1), iR0 = corner(s0, -1, 1);
+      var oL1 = corner(s1, 1, -1), oR1 = corner(s1, 1, 1), iL1 = corner(s1, -1, -1), iR1 = corner(s1, -1, 1);
+      pushQuad([oL0, oR0, oR1, oL1], 1.15, false);   // outer face of the strap
+      pushQuad([iR0, iL0, iL1, iR1], 0.85, false);   // underside
+      pushQuad([oR0, iR0, iR1, oR1], 0.92, false);   // +ey edge
+      pushQuad([iL0, oL0, oL1, iL1], 0.92, false);   // -ey edge
+    }
+    quads.sort(function (a, b) { return a.depth - b.depth; });
+    quads.forEach(function (q) { fillPoly3(q.pts, q.n, q.boost, q.rim); });
+    // glossy crest streak along the top of the arch
+    ctx.beginPath();
+    for (i = 1; i < N; i++) {
+      var sp = cam.project(corner(samples[i], 1, 0));
+      if (i === 1) ctx.moveTo(sp[0], sp[1]); else ctx.lineTo(sp[0], sp[1]);
+    }
+    ctx.strokeStyle = style === 'black' ? 'rgba(220,232,248,0.30)' : 'rgba(255,255,255,0.56)';
+    ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.stroke();
+  };
+
   FoldView.prototype.draw = function () {
     this._dirty = false;
     var ctx = this.ctx, w = this._w || 800, h = this._h || 440;
@@ -2113,6 +2314,17 @@
       });
       chFrame.drawAfterFi = chLast >= 0 ? drawList[chLast].fi : chFrame.fi;
     }
+    if (chFrame && chFrame.mount === 'pin_slots') {
+      // the pin-slot handle stands on the inner lid: draw it right after the later of its two host
+      // lid panels (inner lid + outer lid) in the painter order, so the closing outer lid covers /
+      // uncovers the strap arch correctly
+      var pinLast = -1;
+      drawList.forEach(function (dd, di) {
+        if (dd.face && (dd.fi === chFrame.fi || (chFrame.exitFi != null && dd.fi === chFrame.exitFi))) pinLast = di;
+      });
+      chFrame.drawAfterDi = pinLast;
+      chFrame.drawPending = true;
+    }
 
     // ground contact shadow: footprint-hugging studio shadow (tight dark core + soft penumbra).
     // Drawn in the floor plane through the same perspective transform as the box, so it sits
@@ -2201,7 +2413,7 @@
     var printProj = null;
     var hasArt = !!(this.artwork && this.artwork.img);
     var corr = !!(this.corrugated || this.boardFamily === 'corrugated');
-    drawList.forEach(function (d) {
+    drawList.forEach(function (d, di) {
       var p = d.proj;
       // face fill (pierced: cut holes are excluded with even-odd, so the interior shows through)
       ctx.beginPath();
@@ -2303,6 +2515,19 @@
         try { self._drawCreaseShade(ctx, cam, d, pxPerMm); } catch (eCs) { /* ignore */ }
       }
 
+      // recessed cutout shadow: every pierced opening sits one board thickness below the face, so
+      // whatever shows through it reads slightly shaded — keeps a slot / dog-bone / pin hole legible
+      // even when the face below is the same kraft colour
+      if (d.face && d.holes.length) {
+        for (var hv = 0; hv < d.holes.length; hv++) {
+          var hvp = d.holes[hv].pts;
+          if (!hvp || hvp.length < 3) continue;
+          ctx.beginPath(); tracePoly(ctx, hvp);
+          ctx.fillStyle = 'rgba(18,12,6,0.13)';
+          ctx.fill();
+        }
+      }
+
       // face + cut-hole outlines
       ctx.beginPath();
       tracePoly(ctx, p);
@@ -2375,15 +2600,20 @@
       }
 
       // snap-in plastic carry handle seated in the top slot (drawn right after its host panel;
-      // the vertical twin pair is drawn after the whole face pass so the strap stays in front)
-      if (chFrame && !chFrame.cross && d.face && d.isOuter && d.fi === chFrame.fi) {
+      // the vertical twin pair + the 5-panel double-lid pin-slot handle are drawn after the
+      // whole face pass so the strap stays in front)
+      if (chFrame && !chFrame.cross && chFrame.mount !== 'pin_slots' && d.face && d.isOuter && d.fi === chFrame.fi) {
         try { self._drawCarryHandle(ctx, cam, d, LP, light, chFrame); } catch (eCh) { /* ignore */ }
       }
 
       if (d.face && d.face.print) printProj = p;
+      if (chFrame && chFrame.mount === 'pin_slots' && chFrame.drawPending && chFrame.drawAfterDi === di) {
+        chFrame.drawPending = false;
+        try { self._drawCarryHandle(ctx, cam, { slabH: hT }, LP, light, chFrame); } catch (eChP) { /* ignore */ }
+      }
     });
 
-    if (chFrame && chFrame.cross) {
+    if (chFrame && (chFrame.cross || (chFrame.mount === 'pin_slots' && chFrame.drawPending))) {
       try { self._drawCarryHandle(ctx, cam, { slabH: hT }, LP, light, chFrame); } catch (eCh2) { /* ignore */ }
     }
 

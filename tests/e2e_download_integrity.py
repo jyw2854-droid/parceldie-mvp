@@ -209,6 +209,11 @@ def validate_pdf(path, kind, doc=None, preview_path=None):
             texts.append(pdf[i].get_text() or "")
         except Exception:
             texts.append("")
+    if pages > 12:
+        try:
+            texts.append(pdf[pages - 1].get_text() or "")
+        except Exception:
+            texts.append("")
     all_text = "\n".join(texts)
     desc = ""
     if kind == "pdf_single":
@@ -331,7 +336,8 @@ def run_structure(page, browser, slug, url, design_edits=True, exact_dxf=True):
     # ---- 2. DXF (paid GET)
     exp_lines = None
     if exact_dxf and not (doc.get("insert") or {}).get("active"):
-        exp_lines = sum(len(lp["points"]) for lp in doc["layers"]["cut"] + doc["layers"]["holes"])
+        exp_lines = sum((len(lp["points"]) if lp.get("closed", True) else len(lp["points"]) - 1)
+                        for lp in doc["layers"]["cut"] + doc["layers"]["holes"])
     r_dxf = paid("DXF", lambda: page.click('[data-export="dxf"]'), "dxf", lambda p: validate_dxf(p, exp_lines))
     check(r_dxf["pass"] == "already_unlocked", "%s: same design signature reuses the unlock (X-ParcelDie-Pass=%s)" % (slug, r_dxf["pass"]))
 

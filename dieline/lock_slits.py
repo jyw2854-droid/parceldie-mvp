@@ -15,7 +15,8 @@ silently ship with a lock tab and no catch again:
                   * mailer-box          — 4 base lock slots (kind='slot') receive the rolled
                                           inner-wall locking tabs of the double side walls
                   * lipstick-slim-carton — 2 safety-tuck lock slits (kind='slot') on the front
-                  * long-carry-mailer    — video-matched front lock hole + 2 back lock slits
+                  * (long-carry-mailer moved to friction_fit on 2026-12-24 when it was rebuilt to the
+                    user's 5-panel CAD: the hidden lock tab is cut in the blank, no receiving hole)
   friction_fit  a plain tuck flap slips inside the front wall (or the base locks by its own
                 die-cut flaps/tongue, or the box closes by glue/telescopic lid); no hole is cut
                 because adding one would weaken a clean carton and is not part of the real
@@ -472,11 +473,6 @@ LOCK_SLIT_AUDIT = {
         "Lipstick Slim Carton", "already_done", "TUCK top + bottom (straight tuck)", ["front"], 2,
         "Straight-tuck carton with the safety-tuck detail already cut: 2 safety-tuck lock slits (kind='slot') either side of the oval thumb notch on the front panel. Tuck tips are otherwise friction-fit inside the front wall.",
         "2 safety-tuck lock slits + thumb notch already present on the front panel", "unchanged — existing safety-tuck slits verified inside the front panel"),
-    "long-carry-mailer": _row(
-        "Long Carry Mailer", "already_done", "TUCK TAB (centre, with half-round lock notch)", ["front", "back"], 3,
-        "Video-matched carry mailer: front lock hole (kind='lock') directly below the lid dog-bone slot + 2 back-wall lock slits (kind='slot').",
-        "front lock hole + 2 back lock slits already present (commit 33746f9)", "unchanged — verified lock hole + 2 back slits"),
-
     # ---- friction_fit (11): plain tuck inside the wall, self-locking base, or glue / telescopic lid
     "tuck-end-carton": _row(
         "Reverse Tuck End Carton", "friction_fit", "TUCK x2 (top front, bottom back)", [], 0,
@@ -522,6 +518,10 @@ LOCK_SLIT_AUDIT = {
         "Heart Gift Box", "friction_fit", "GLUE TAB x18 per tray/lid hull walls", [], 0,
         "Two-piece telescopic heart box: the enlarged lid drops over the base tray; walls bond with glue tabs. No tuck/lock tab needs a receiving slit.",
         "two-piece telescopic lid + glue tabs", "no hole added — telescopic lid / glue-sealed (documented)"),
+    "long-carry-mailer": _row(
+        "Long Carry Mailer", "friction_fit", "TOP TUCK TAB (centre, with thumb notch) + HIDDEN LOCK TAB across the front-wall / inner-lid fold", [], 0,
+        "5-panel double-lid carry box (user CAD 2026-12-24): the outer lid's top tuck tab folds down outside the front wall (friction) and the hidden lock tab is already cut into the blank across the 121 mm fold slit — the CAD has no separate receiving slit or lock hole.",
+        "CAD front wall + back wall plain; hidden lock tab cut in the blank", "no hole added — tuck + hidden lock tab folds (documented)"),
 }
 
 

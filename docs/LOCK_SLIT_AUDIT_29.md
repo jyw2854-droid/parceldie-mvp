@@ -16,9 +16,9 @@ each slit so the cut line stays readable). The generator / PDF spec sheet also g
 > Note on the original read-only scan: it looked for a top-level `model.holes` field that does not exist
 > in the built document, so it reported 0 receiving slots for all 29 boxes. This audit inspected the real
 > per-face holes (`layers['holes']` / `model.faces[*].holes`) and found that **mailer-box** (4 base lock
-> slots), **lipstick-slim-carton** (2 safety-tuck slits) and **long-carry-mailer** (front lock hole + 2
-> back lock slits) already had their receiving openings — they are classified `already_done` and left
-> unchanged.
+> slots) and **lipstick-slim-carton** (2 safety-tuck slits) already had their receiving openings — they
+> are classified `already_done` and left unchanged. (long-carry-mailer was rebuilt to the user's 5-panel
+> double-lid CAD on 2026-12-24: its hidden lock tab is cut in the blank, so it moved to `friction_fit`.)
 
 ## Summary
 
@@ -26,8 +26,8 @@ each slit so the cut line stays readable). The generator / PDF spec sheet also g
 |---|---:|
 | Audited structures (TUCK / LOCK / EAR / CLASP faces) | 29 |
 | `slit_added` — new die-cut receiving slit(s) added on the CUT layer | 15 |
-| `already_done` — receiving slots were already present (verified, unchanged) | 3 |
-| `friction_fit` — plain tuck / self-locking base / glue / telescopic lid: no slit cut (documented) | 11 |
+| `already_done` — receiving slots were already present (verified, unchanged) | 2 |
+| `friction_fit` — plain tuck / self-locking base / glue / telescopic lid: no slit cut (documented) | 12 |
 
 ### Classification rule
 
@@ -36,7 +36,7 @@ each slit so the cut line stays readable). The generator / PDF spec sheet also g
   opposite the tab tip line, slightly narrower than the tab so the paper catches, and clamped inside the
   panel polygon for every case size.
 - **already_done**: the receiving slot already ships (mailer-box base lock slots; lipstick safety-tuck
-  slits; long-carry-mailer front lock hole + back lock slits).
+  slits).
 - **friction_fit**: a plain tuck flap slips **inside** the closure (reverse/straight tuck end, bakery
   cartons, pharma carton, euro hang box, tear-away carton), or the base locks by its own die-cut flaps
   (crash-lock / 1-2-3 snap-lock), or the box closes by glue ears / telescopic lid (cd-sleeve, heart-box).
@@ -101,7 +101,7 @@ each slit so the cut line stays readable). The generator / PDF spec sheet also g
 | `angled-tuck-box` | Angled Tuck Box | TUCK FLAP (tucked inside the low right wall) | `slit_added` | TUCK FLAP present, low side wall plain | 1 vertical-axis CUT slit on the low right side wall opposite the TUCK FLAP tip | Roof tuck flap folds down inside the low right side wall; the low wall gets a receiving slit at the tuck tip line. |
 | `mailer-box` | Mailer Box | CORNER EAR x4, LID EAR x2, TUCK FLAP; rolled inner-wall lock tabs | `already_done` | 4 base lock slots already present (receiving the rolled inner-wall tabs) | unchanged — verified the 4 base slots align with the inner-wall tabs; no extra hole added | FEFCO 0427 roll-end mailer: the 4 base lock slots (kind='slot') already receive the locking tabs of the double rolled side walls. The front tuck flap slides inside the front wall (friction); corner/lid ears are friction folds. |
 | `lipstick-slim-carton` | Lipstick Slim Carton | TUCK top + bottom (straight tuck) | `already_done` | 2 safety-tuck lock slits + thumb notch already present on the front panel | unchanged — existing safety-tuck slits verified inside the front panel | Straight-tuck carton with the safety-tuck detail already cut: 2 safety-tuck lock slits (kind='slot') either side of the oval thumb notch on the front panel. Tuck tips are otherwise friction-fit inside the front wall. |
-| `long-carry-mailer` | Long Carry Mailer | TUCK TAB (centre, with half-round lock notch) | `already_done` | front lock hole + 2 back lock slits already present (commit 33746f9) | unchanged — verified lock hole + 2 back slits | Video-matched carry mailer: front lock hole (kind='lock') directly below the lid dog-bone slot + 2 back-wall lock slits (kind='slot'). |
+| `long-carry-mailer` | Long Carry Mailer | TOP TUCK TAB (centre, with thumb notch) + HIDDEN LOCK TAB across the front-wall / inner-lid fold | `friction_fit` | CAD front wall + back wall plain; hidden lock tab cut in the blank | no hole added — tuck + hidden lock tab folds (documented) | 5-panel double-lid carry box (user CAD 2026-12-24): the outer lid's top tuck tab folds down outside the front wall (friction) and the hidden lock tab is already cut into the blank across the 121 mm fold slit — the CAD has no separate receiving slit or lock hole. |
 | `tuck-end-carton` | Reverse Tuck End Carton | TUCK x2 (top front, bottom back) | `friction_fit` | plain tuck-end carton, no receiving slit | no hole added — friction-fit tuck (documented) | ECMA A20.20.03.01 reverse tuck end: both tuck flaps slip inside the end closures and are held by friction with the dust flaps. Real cartons carry no receiving slit (an optional thumb notch exists as a generator option). |
 | `straight-tuck-end` | Straight Tuck End Carton | TUCK x2 (both on the front) | `friction_fit` | plain tuck-end carton, no receiving slit | no hole added — friction-fit tuck (documented) | ECMA A20.20.03.03 straight tuck end: tuck flaps slip inside the end closures, friction-fit with the dust flaps. No receiving slit in the real construction. |
 | `auto-lock-bottom` | Auto-Lock Bottom Box | SIDE LOCK x2, LOCK (BACK) with notch, LOCK (FRONT) with tongue, TUCK top | `friction_fit` | self-locking crash bottom + friction tuck | no hole added — self-locking flaps (documented) | ECMA A60.20 crash-lock / auto-lock bottom: the bottom locks by its own die-cut major flaps (semicircular tongue Ø = notch Ø + 4 mm) and 45° glue-web crease — a self-locking interlock, not a receiving hole. Top tuck is friction-fit. |

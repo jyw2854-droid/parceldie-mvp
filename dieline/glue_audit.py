@@ -112,7 +112,7 @@ GLUE_AUDIT = {
     'shipping-divider-box': {"name": 'Shipping Box + Partition', "type": 'glued', "glue_faces": 4, "reason": 'added 4 corner glue tabs (RSC-style body seam) on the base walls (GLUE TAB, is_glue=True)'},
     'tier-step-display': {"name": '2-Tier Step Display', "type": 'glued', "glue_faces": 4, "reason": 'added 4 corner glue tabs on the stepped side walls (GLUE TAB, is_glue=True)'},
     'hang-tab-sleeve': {"name": 'Hang-Tab Sleeve', "type": 'glued', "glue_faces": 1, "reason": 'existing GLUE/SEAM face(s) flagged is_glue=True + 45° GLUE hatch & marker'},
-    'long-carry-mailer': {"name": 'Long Carry Mailer', "type": 'interlock', "glue_faces": 0, "reason": 'Carry mailer: gusset wings and front tuck tab lock the lid; no glue seam.'},
+    'long-carry-mailer': {"name": 'Long Carry Mailer', "type": 'interlock', "glue_faces": 0, "reason": '5-panel carry box: top tuck tab + hidden lock tab fold closed; no glue seam.'},
 }
 
 

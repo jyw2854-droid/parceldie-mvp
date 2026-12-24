@@ -36,6 +36,12 @@ def build(slug, **opts):
                            board=g.STRUCTURES[slug]["board"], bleed=3.0, options=opts)
 
 
+def _dxf_cut_count(doc):
+    """One LINE per edge: closed loops emit n segments, open CUT polylines emit n-1."""
+    return sum((len(lp["points"]) if lp.get("closed", True) else len(lp["points"]) - 1)
+               for lp in doc["layers"]["cut"] + doc["layers"]["holes"])
+
+
 def holes_of(doc, kind):
     return [h for h in doc["layers"]["holes"] if h.get("hole") and h.get("kind") == kind]
 
@@ -345,13 +351,14 @@ class CutoutApiAndShareTests(unittest.TestCase):
         self.assertEqual(data["slug"], "long-carry-mailer")
         self.assertEqual(data["meta"]["options"]["handle_style"]["default"], "top_slot")
         self.assertTrue(data["meta"]["cutouts"]["handle"]["available"])
-        # video-matched blank: lid dog-bone handle slot + front lock hole + two back lock slits
+        # video-matched CAD blank: euro dog-bone handle exit cutout on the outer lid +
+        # two small vertical pill pin slots on the inner lid (the snap-in handle's two feet)
         holes = data["doc"]["layers"]["holes"]
         handle_holes = [h for h in holes if h.get("kind") == "handle"]
         self.assertEqual(len(handle_holes), 1)
         self.assertEqual(handle_holes[0]["face"], "lid")
         self.assertEqual(sorted((h["face"], h["kind"]) for h in holes if h.get("kind") != "handle"),
-                         [("back", "slot"), ("back", "slot"), ("front", "lock")])
+                         [("inner_lid", "handle_mount"), ("inner_lid", "handle_mount")])
 
     def test_share_link_payload_round_trip(self):
         # exactly what the browser's buildSharePayload -> b64url JSON -> query string does
@@ -445,7 +452,7 @@ class CutoutExportParityTests(unittest.TestCase):
                 self.assertTrue(ex.to_pdf(doc).startswith(b"%PDF-"))
                 self.assertTrue(ex.to_ai(doc).startswith(b"%PDF-"))
                 dxf = ex.to_dxf(doc).decode("ascii")
-                expected = sum(len(lp["points"]) for lp in doc["layers"]["cut"] + doc["layers"]["holes"])
+                expected = _dxf_cut_count(doc)
                 self.assertEqual(dxf.count("0\nLINE\n8\nCUT\n"), expected)
                 self.assertTrue(ex.to_preview_png(doc).startswith(b"\x89PNG"))
 
@@ -456,7 +463,7 @@ class LongCarryMailerTests(unittest.TestCase):
         self.assertIn("long-carry-mailer", g.STRUCTURES)
         m = g.STRUCTURES["long-carry-mailer"]
         self.assertEqual(m["category"], "ecommerce")
-        self.assertEqual(m["default"], {"L": 300, "W": 110, "H": 80})
+        self.assertEqual(m["default"], {"L": 720, "W": 250, "H": 250})
         spec = g.structure_options("long-carry-mailer")
         self.assertEqual(spec["handle_style"]["default"], "top_slot")
         self.assertIn("top_slot", spec["handle_style"]["values"])
@@ -465,38 +472,56 @@ class LongCarryMailerTests(unittest.TestCase):
     def test_sequential_fold_windows(self):
         doc = build("long-carry-mailer")
         mf = {f["id"]: f for f in doc["model"]["faces"]}
-        for fid in ("wing_l", "wing_r"):
-            self.assertLess(mf[fid]["fold_e"], mf["back"]["fold_e"] + 1e-9)
-        self.assertLess(mf["back"]["fold_e"], mf["lid"]["fold_e"])
+        for fid in ("left", "right", "dust_bl", "dust_br", "dust_fl", "dust_fr"):
+            self.assertLessEqual(mf[fid]["fold_e"], mf["back"]["fold_e"] + 1e-9, fid)
+        self.assertLess(mf["back"]["fold_e"], mf["inner_lid"]["fold_e"])
+        self.assertLess(mf["inner_lid"]["fold_e"], mf["lid"]["fold_e"])
         self.assertLess(mf["lid"]["fold_e"], mf["tuck"]["fold_e"] + 1e-9)
         self.assertEqual(mf["tuck"]["fold_e"], 1.0)
-        # at 5% only the gusset wings have started to move
+        # inner lid + lock-tab lower half fold together in the same window
+        self.assertEqual(mf["lock_b"]["fold_s"], mf["inner_lid"]["fold_s"])
+        self.assertEqual(mf["lock_b"]["fold_e"], mf["inner_lid"]["fold_e"])
+        # at 10% only the side closure / dust flaps have started to move; walls & lids stay flat
         flat = g.fold_check(doc, 0.0)
         early = g.fold_check(doc, 0.10)
         self.assertTrue(all(abs(p[2]) < 0.01 for p in flat["lid"]))
-        self.assertTrue(all(abs(p[2]) < 0.01 for p in flat["wing_l"]))
-        self.assertGreater(max(p[2] for p in early["wing_l"]), 5.0)
+        self.assertTrue(all(abs(p[2]) < 0.01 for p in flat["dust_bl"]))
+        self.assertGreater(max(p[2] for p in early["dust_bl"]), 5.0)
+        self.assertGreater(max(p[2] for p in early["left"]), 5.0)
         self.assertTrue(all(abs(p[2]) < 0.01 for p in early["lid"]))
+        self.assertTrue(all(abs(p[2]) < 0.01 for p in early["inner_lid"]))
 
     def test_box_folds_cleanly_at_100_percent(self):
         doc = build("long-carry-mailer")
         fc = g.fold_check(doc, 1.0)
+        Hm = 250 + 3.0
         lid_z = [p[2] for p in fc["lid"]]
         self.assertAlmostEqual(max(lid_z) - min(lid_z), 0.0, places=2)
-        self.assertGreater(min(lid_z), 50.0)
-        for fid in ("back", "front", "left", "right", "tuck", "wing_l", "wing_r"):
+        self.assertAlmostEqual(min(lid_z), Hm, places=2)        # lands closed on the wall tops
+        inner_z = [p[2] for p in fc["inner_lid"]]
+        self.assertAlmostEqual(max(inner_z) - min(inner_z), 0.0, places=2)
+        self.assertAlmostEqual(min(inner_z), Hm, places=2)
+        for fid in ("back", "front", "left", "right", "tuck", "inner_lid", "lock_t", "lock_b",
+                    "dust_bl", "dust_br", "dust_fl", "dust_fr"):
             for p in fc[fid]:
                 self.assertTrue(all(math.isfinite(v) for v in p), fid)
-        # video-matched layout: no front-wall tab any more — the lid's centre tuck tab folds
-        # down over the outside of the front wall (same plane, nudged outward in 3D)
+        # no gusset wings / front lock hole in the 5-panel CAD layout
+        self.assertNotIn("wing_l", fc)
         self.assertNotIn("front_tab", fc)
+        # outer lid sits one board thickness above the inner lid (nudge), tuck folds down outside the front wall
+        lm = {f["id"]: f for f in doc["model"]["faces"]}
+        self.assertAlmostEqual(lm["lid"]["nudge"][2], 3.0, places=2)
         front_y = min(p[1] for p in fc["front"])
         self.assertAlmostEqual(max(p[1] for p in fc["tuck"]), front_y, places=2)
-        tuck_top = min(p[2] for p in fc["tuck"])
-        self.assertLess(tuck_top, 83.0 - 10.0)
-        tuck_model = {f["id"]: f for f in doc["model"]["faces"]}["tuck"]
-        self.assertLess(tuck_model["nudge"][1], 0.0)   # nudged to the OUTSIDE of the front wall
-        self.assertAlmostEqual(max(p[1] for p in fc["wing_l"]), 0.0, places=1)
+        self.assertLess(lm["tuck"]["nudge"][1], 0.0)   # nudged to the OUTSIDE of the front wall
+        # dust flaps end up inside the side walls, clear of the floor / top edges
+        for fid in ("dust_bl", "dust_br", "dust_fl", "dust_fr"):
+            zs = [p[2] for p in fc[fid]]
+            self.assertGreaterEqual(min(zs), 1.0, fid)
+            self.assertLessEqual(max(zs), Hm - 1.0, fid)
+        # hidden lock tab: upper half stays on the front wall plane, lower half lands in the inner-lid plane
+        self.assertAlmostEqual(min(p[2] for p in fc["lock_t"]), Hm - 42.0, places=1)
+        self.assertAlmostEqual(max(p[2] for p in fc["lock_b"]), Hm, places=2)
 
     def test_every_preset_builds_and_exports(self):
         m = g.STRUCTURES["long-carry-mailer"]
@@ -508,6 +533,10 @@ class LongCarryMailerTests(unittest.TestCase):
                 self.assertEqual(len(holes_of(doc, "handle")), 1)
                 assert_safe(self, holes_of(doc, "handle")[0]["points"],
                             face_poly(doc, "lid"), "preset handle")
+                pins = holes_of(doc, "handle_mount")
+                self.assertEqual(len(pins), 2)
+                for h in pins:
+                    assert_safe(self, h["points"], face_poly(doc, "inner_lid"), "preset pin slot")
                 svg = ex.to_svg(doc).decode("utf-8")
                 ET.fromstring(svg)
                 self.assertTrue(ex.to_pdf(doc).startswith(b"%PDF-"))
@@ -517,7 +546,7 @@ class LongCarryMailerTests(unittest.TestCase):
         import app as A
         A.app.config["TESTING"] = True
         c = A.app.test_client()
-        for path in ("/dieline/long-carry-mailer", "/api/dieline/long-carry-mailer?L=300&W=110&H=80&board=bflute",
+        for path in ("/dieline/long-carry-mailer", "/api/dieline/long-carry-mailer?L=720&W=250&H=250&board=bflute",
                      "/thumb/long-carry-mailer.svg", "/thumb3d/long-carry-mailer.svg"):
             self.assertEqual(c.get(path).status_code, 200, path)
         cat = c.get("/dielines").data.decode()

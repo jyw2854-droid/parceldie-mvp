@@ -116,7 +116,7 @@ class LockSlitRegistryTests(unittest.TestCase):
 
     def test_status_counts_and_rows_are_complete(self):
         counts = {s: len(ls.audit_slugs_by_status(s)) for s in ls.VALID_STATUS}
-        self.assertEqual(counts, {"slit_added": 15, "already_done": 3, "friction_fit": 11})
+        self.assertEqual(counts, {"slit_added": 15, "already_done": 2, "friction_fit": 12})
         for slug, row in ls.LOCK_SLIT_AUDIT.items():
             with self.subTest(slug=slug):
                 self.assertIn(row["status"], ls.VALID_STATUS)
@@ -257,13 +257,18 @@ class AlreadyDoneTests(unittest.TestCase):
             self.assertTrue(loop_inside_face(doc, h))
         self.assertTrue(any(h["kind"] == "thumb" for h in doc["layers"]["holes"]))
 
-    def test_long_carry_mailer_keeps_front_lock_and_back_slits(self):
+    def test_long_carry_mailer_is_a_friction_tuck_with_hidden_lock_tab(self):
+        # rebuilt 2026-12-24 to the user's 5-panel double-lid CAD: the top tuck tab folds down
+        # outside the plain front wall (friction) and the hidden lock tab is cut in the blank —
+        # no separate receiving hole / lock slit is part of the drawing.
         doc = build("long-carry-mailer")
         holes = doc["layers"]["holes"]
-        self.assertGreaterEqual(len([h for h in holes if h["kind"] == "lock" and h["face"] == "front"]), 1)
-        self.assertGreaterEqual(len([h for h in holes if h["kind"] == "slot" and h["face"] == "back"]), 2)
-        self.assertGreaterEqual(len([h for h in holes if h["kind"] == "handle" and h["face"] == "lid"]), 1)
+        self.assertEqual([h for h in holes if h["kind"] in ("lock", "slot")], [])
         self.assertEqual(len(lock_slits_of(doc)), 0)
+        self.assertEqual(len([h for h in holes if h["kind"] == "handle" and h["face"] == "lid"]), 1)
+        self.assertEqual(len([h for h in holes if h["kind"] == "handle_mount" and h["face"] == "inner_lid"]), 2)
+        self.assertEqual(ls.LOCK_SLIT_AUDIT["long-carry-mailer"]["status"], "friction_fit")
+        self.assertEqual(ls.LOCK_SLIT_AUDIT["long-carry-mailer"]["slit_count"], 0)
 
 
 class FrictionFitTests(unittest.TestCase):

@@ -423,7 +423,7 @@
 
     var gCut = svgEl('g', { 'data-layer': 'cut', fill: 'none', stroke: '#E11D48', 'stroke-width': 0.62 * u, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' });
     d.layers.cut.concat(d.layers.holes || []).forEach(function (lp) {
-      gCut.appendChild(svgEl('path', { d: pathD(lp.points, true) }));
+      gCut.appendChild(svgEl('path', { d: pathD(lp.points, lp.closed !== false) }));
     });
     root.appendChild(gCut);
 

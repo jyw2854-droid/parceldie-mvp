@@ -104,7 +104,13 @@ class ExportMatrixTests(unittest.TestCase):
                     deg[a] += 1
                     deg[b] += 1
                 odd = [k for k, v in deg.items() if v % 2 != 0]
-                self.assertEqual(odd, [], "open CUT endpoints: %s" % odd[:5])
+                n_open = sum(1 for lp in doc["layers"]["cut"] if not lp.get("closed", True))
+                if n_open == 0:
+                    self.assertEqual(odd, [], "open CUT endpoints: %s" % odd[:5])
+                else:
+                    # intentional open CUT polylines (slits / internal cut boundaries such as the
+                    # long-carry-mailer lock-tab outline) each contribute their two end points
+                    self.assertLessEqual(len(odd), 2 * n_open, "open CUT endpoints: %s" % odd[:8])
                 self.assertIn("0\nTEXT\n8\nANNOTATIONS\n", dxf)
                 self.assertNotIn("nan", dxf.lower())
 

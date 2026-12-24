@@ -321,7 +321,7 @@ KO_FEATURED = [
     {"slug": "mailer-box", "code": "FEFCO 0427", "ko": "우체통형 메일러 박스",
      "desc": "앞면 텅크로 여닫는 쇼핑몰 택배·선물 포장용 박스. 접착 없이 조립됩니다."},
     {"slug": "long-carry-mailer", "code": "Carry mailer", "ko": "손잡이 일체형 캐리 메일러",
-     "desc": "보강 손잡이 슬롯과 측면 거셋이 있는 길쭉한 크라프트 휴대용 박스."},
+     "desc": "5패널 이중 덮개에 유로 손잡이 구멍과 2개 고정 슬롯을 넣은 길쭉한 크라프트 휴대용 박스."},
     {"slug": "tuck-end-carton", "code": "ECMA A20.20.03.01", "ko": "리버스 텍 끝단 카톤 (단상자)",
      "desc": "위는 앞면, 아래는 뒷면으로 여닫는 화장품·영양제·차 단상자."},
     {"slug": "gable-box", "code": "Gable carry box", "ko": "게이블 손잡이 박스",

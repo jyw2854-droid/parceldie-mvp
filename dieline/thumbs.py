@@ -358,7 +358,7 @@ def _svg_shell(doc, label):
     for lp in doc["layers"].get("cut", []) + doc["layers"].get("holes", []):
         pts = [(fx(p[0]), fy(p[1])) for p in lp["points"]]
         sw = 0.75 if lp.get("kind") in ("handle", "window", "hang") else 1.0
-        parts.append('<path d="%s" stroke="%s" stroke-width="%s"/>' % (_path(pts, True), CUT, _fmt(sw, 2)))
+        parts.append('<path d="%s" stroke="%s" stroke-width="%s"/>' % (_path(pts, lp.get("closed", True)), CUT, _fmt(sw, 2)))
     parts.append("</g>")
 
     # ---- right: folded 3D box silhouette

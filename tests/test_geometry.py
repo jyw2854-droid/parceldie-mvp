@@ -55,14 +55,20 @@ class GeometryMatrixTests(unittest.TestCase):
             for lp in doc["layers"].get(layer, []):
                 for (x, y) in lp["points"]:
                     self.assertTrue(math.isfinite(x) and math.isfinite(y))
-        # cut loops closed and non-degenerate
+        # cut loops closed and non-degenerate; open CUT polylines (slits / internal cut boundaries) non-degenerate too
+        closed_cut = []
         for lp in doc["layers"]["cut"]:
-            self.assertTrue(lp.get("closed"))
             pts = lp["points"]
-            self.assertGreaterEqual(len(pts), 3)
-            self.assertGreater(abs(g.poly_area([tuple(p) for p in pts])), 1.0)
+            if lp.get("closed", True):
+                self.assertGreaterEqual(len(pts), 3)
+                self.assertGreater(abs(g.poly_area([tuple(p) for p in pts])), 1.0)
+                closed_cut.append(lp)
+            else:
+                self.assertGreaterEqual(len(pts), 2)
+                ln = sum(math.hypot(pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]) for i in range(len(pts) - 1))
+                self.assertGreater(ln, 0.5)
         # outline area == sum of face areas (no overlapping or inverted panels)
-        outline_area = sum(g.poly_area([tuple(p) for p in lp["points"]]) for lp in doc["layers"]["cut"])
+        outline_area = sum(g.poly_area([tuple(p) for p in lp["points"]]) for lp in closed_cut)
         face_area = st.get("net_area_mm2", st["net_area_m2"] * 1e6)
         self.assertGreater(outline_area, 0)
         self.assertLess(abs(outline_area - face_area) / max(face_area, 1.0), 0.005, "outline vs face area mismatch")

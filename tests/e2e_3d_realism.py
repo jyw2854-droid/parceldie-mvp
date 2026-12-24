@@ -180,10 +180,11 @@ def main():
             check([v for v, d in opt_vals if not d] == ["none", "white", "black", "clear"],
                   "selector offers none / white / black / clear (%s)" % opt_vals)
 
-            # pierced hole: the slot centre shows the shaded interior (darker than the lid face)
+            # pierced hole: the euro dog-bone slot centre shows the inner lid through the board tunnel
+            # (slightly shaded vs the outer lid face, so the cutout reads as a real opening)
             lu = hole_vs_lid_luma(page)
-            check(lu["hole"]["a"] > 200 and lu["lid"]["a"] > 200 and lu["lid"]["l"] - lu["hole"]["l"] > 22,
-                  "lid carry slot is a real opening showing the darker interior (hole luma %.0f vs lid %.0f)" % (lu["hole"]["l"], lu["lid"]["l"]))
+            check(lu["hole"]["a"] > 200 and lu["lid"]["a"] > 200 and lu["lid"]["l"] - lu["hole"]["l"] > 8,
+                  "outer-lid euro dog-bone slot is a real opening showing the shaded inner lid (hole luma %.0f vs lid %.0f)" % (lu["hole"]["l"], lu["lid"]["l"]))
 
             # slightly angled closed shot for the before/after sheet
             page.evaluate("() => { PDFoldView.yaw = -0.58; PDFoldView.pitch = 0.46; PDFoldView.draw(); }")
@@ -202,8 +203,9 @@ def main():
             page.select_option("#optCarryHandle", "white")
             page.wait_for_timeout(1000)
             ch = page.evaluate("() => PDFoldView.model.carryHandle")
-            check(bool(ch) and ch.get("style") == "white" and ch.get("face") == "lid",
-                  "white snap-in handle anchors to the pierced lid slot (face=%s)" % (ch or {}).get("face"))
+            check(bool(ch) and ch.get("style") == "white" and ch.get("face") == "inner_lid"
+                  and ch.get("mount") == "pin_slots" and ch.get("exit_face") == "lid",
+                  "white snap-in handle anchors its feet in the inner-lid pin slots and exits the outer-lid dog-bone (face=%s, exit=%s)" % ((ch or {}).get("face"), (ch or {}).get("exit_face")))
             check(page.evaluate("() => PDFoldView.carryHandle") == "white", "renderer switches to the white plastic handle")
             sig_white = sig(page)
             check(sig_white != sig0, "mounting a plastic handle changes the design signature")

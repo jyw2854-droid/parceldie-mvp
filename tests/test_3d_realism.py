@@ -69,7 +69,14 @@ class CarryHandleOptionTests(unittest.TestCase):
                     ch = doc["model"]["carryHandle"]
                     self.assertEqual(ch["style"], style)
                     handle_faces = [h["face"] for h in doc["layers"]["holes"] if h.get("kind") == "handle"]
-                    self.assertIn(ch["face"], handle_faces)
+                    if slug == "long-carry-mailer":
+                        # 5-panel CAD: feet anchor in the inner-lid pin slots, strap exits the outer-lid dog-bone
+                        self.assertEqual(ch["face"], "inner_lid")
+                        self.assertEqual(ch.get("mount"), "pin_slots")
+                        self.assertEqual(ch.get("exit_face"), "lid")
+                        self.assertIn("lid", handle_faces)
+                    else:
+                        self.assertIn(ch["face"], handle_faces)
                     self.assertGreater(ch["w"], 10)
                     self.assertGreater(ch["h"], 4)
                 spec = g.structure_options(slug)["handle_style"]["values"]
@@ -82,10 +89,17 @@ class CarryHandleOptionTests(unittest.TestCase):
         d0 = build("long-carry-mailer", carry_handle="white")
         d1 = build("long-carry-mailer", carry_handle="white", handle_w=90, handle_h=16, handle_x=40, handle_y=5)
         c0, c1 = d0["model"]["carryHandle"], d1["model"]["carryHandle"]
-        self.assertAlmostEqual(c1["w"], 90.0, delta=0.6)
-        self.assertAlmostEqual(c1["h"], 16.0, delta=0.6)
+        hc = d1["cutouts"]["handle"]
+        self.assertAlmostEqual(hc["w"], 90.0, delta=0.6)
+        self.assertAlmostEqual(hc["h"], 16.0, delta=0.6)
+        # the outer-lid euro exit cutout AND the inner-lid pin slots follow the offset together
+        self.assertAlmostEqual(c1["exit_w"], 90.0, delta=0.6)
+        self.assertAlmostEqual(c1["exit_h"], 16.0, delta=0.6)
+        self.assertAlmostEqual(c1["exit_cx"] - c0["exit_cx"], 40.0, delta=0.6)
+        self.assertAlmostEqual(c1["exit_cy"] - c0["exit_cy"], 5.0, delta=0.6)
         self.assertAlmostEqual(c1["cx"] - c0["cx"], 40.0, delta=0.6)
         self.assertAlmostEqual(c1["cy"] - c0["cy"], 5.0, delta=0.6)
+        self.assertAlmostEqual(c1["span"], c0["span"], delta=0.01)   # pin slot spacing stays the CAD value
 
     def test_exports_and_api_roundtrip(self):
         d = build("long-carry-mailer", carry_handle="clear")

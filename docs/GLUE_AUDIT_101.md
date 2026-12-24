@@ -136,7 +136,7 @@ only, no extra dimensions), or it is explicitly documented as glue-free by desig
 | `shipping-divider-box` | Shipping Box + Partition | 0 (missing) | 4 | glued | added 4 corner glue tabs (RSC-style body seam) on the base walls (GLUE TAB, is_glue=True) |
 | `tier-step-display` | 2-Tier Step Display | 0 (missing) | 4 | glued | added 4 corner glue tabs on the stepped side walls (GLUE TAB, is_glue=True) |
 | `hang-tab-sleeve` | Hang-Tab Sleeve | 1 | 1 | glued | existing GLUE/SEAM face(s) flagged is_glue=True + 45° GLUE hatch & marker |
-| `long-carry-mailer` | Long Carry Mailer | 0 (glue-free) | 0 | interlock | Carry mailer: gusset wings and front tuck tab lock the lid; no glue seam. |
+| `long-carry-mailer` | Long Carry Mailer | 0 (glue-free) | 0 | interlock | 5-panel carry box: top tuck tab + hidden lock tab fold closed; no glue seam. |
 
 ## Tests
 - `tests/test_glue_audit.py` — registry completeness (101/101), classification ↔ built `is_glue` faces match, hatch non-empty on every glue polygon, SVG/PDF/AI/DXF/PNG glue guides, free PNG no numeric dimensions, and `handle_mount=dual_lock` (2 symmetric lock holes per handle face on CUT layer, clamped inside panel, 3D anchor span).
