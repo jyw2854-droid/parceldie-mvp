@@ -304,7 +304,9 @@ def security_headers(resp):
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     resp.headers.setdefault(
         "Content-Security-Policy",
-        "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
+        "default-src 'self'; img-src 'self' data: blob: https://saaslineup.com https://huzzler.so "
+        "https://www.startupinspire.com https://cdn.startupslab.site https://indiehustles.com https://fazier.com; "
+        "style-src 'self' 'unsafe-inline'; "
         "script-src 'self' 'unsafe-inline' https://cdn.paddle.com; "
         "connect-src 'self' https://*.paddle.com; frame-src https://*.paddle.com; "
         "frame-ancestors 'self'; base-uri 'self'",

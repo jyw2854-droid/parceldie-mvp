@@ -82,6 +82,13 @@ small { font-size: .8em; }
 .footer-bottom { border-top: 1px solid rgba(255,255,255,.12); margin-top: 30px; padding-top: 18px; display: flex; justify-content: space-between; gap: 30px; font-size: .8rem; color: #93a3ad; flex-wrap: wrap; }
 .footer-bottom .tolerance { max-width: 720px; }
 .site-footer .fine { color: #93a3ad; }
+/* Featured-on badge strip: one muted row above the legal line (24px tall, wraps on phones). */
+.footer-featured { display: flex; align-items: center; gap: 8px 14px; flex-wrap: wrap; margin-top: 28px; }
+.footer-featured-label { font-size: .66rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #7f929d; white-space: nowrap; line-height: 24px; }
+.footer-badges { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; }
+.footer-badges a { display: inline-flex; align-items: center; line-height: 0; border-radius: 6px; opacity: .82; transition: opacity .15s ease; }
+.footer-badges a:hover, .footer-badges a:focus-visible { opacity: 1; }
+.footer-badges img { height: 24px; width: auto; display: block; border-radius: 4px; }
 
 /* ---------- buttons / pills / chips */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; border: 1px solid transparent; font: inherit; font-weight: 700; font-size: .95rem; padding: 10px 16px; cursor: pointer; text-decoration: none; transition: transform .05s ease, background .15s ease, box-shadow .15s ease; }
@@ -591,6 +598,9 @@ dialog.pay-dialog::backdrop { background: rgba(17, 28, 35, .55); backdrop-filter
   .section { padding: 40px 0; }
   .section-head { flex-direction: column; align-items: flex-start; }
   .footer-bottom { flex-direction: column; gap: 8px; }
+  .footer-featured { margin-top: 22px; gap: 6px 10px; }
+  .footer-badges { gap: 6px 8px; }
+  .footer-badges img { height: 22px; }
   .div-table { min-width: 460px; }
   h1 { font-size: 1.9rem; }
 }
