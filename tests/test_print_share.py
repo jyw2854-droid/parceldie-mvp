@@ -11,7 +11,7 @@ Guards:
   * payload validation: colours / text / numbers clamped, mirrors rejected, SVG + garbage logo
     data URLs ignored, oversized request body -> 413 JSON
   * logo never persisted: DB folder stays untouched by an artwork export
-  * deltas are gated by the same design signature: one $7 credit unlocks SVG + PDF + DXF + artwork
+  * deltas are gated by the same design signature: one $5 Launch Event credit (normally $7) unlocks SVG + PDF + DXF + artwork
     + tiled PDFs for that design, a second design is still 402
 """
 import base64

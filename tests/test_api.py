@@ -77,8 +77,45 @@ class PageTests(unittest.TestCase):
 
     def test_pricing_shows_tiers_and_no_auto_renewal(self):
         html = self.c.get("/pricing").data.decode()
-        for s in ("$7", "$19", "$29", "Single Dieline Pass", "5-Dieline Pack", "30-Day Unlimited Pass", "auto-renew"):
+        for s in ("$5", "$7", "$19", "$29", "Single Dieline Pass", "5-Dieline Pack", "30-Day Unlimited Pass", "auto-renew"):
             self.assertIn(s, html)
+
+    def test_single_launch_event_price_is_5_usd(self):
+        """Launch Event: Single Dieline Pass is $5 (500 cents) one-time through 2027-01-24, normally $7."""
+        from dieline import store as st
+        single = st.TIERS["single"]
+        self.assertEqual(single["price_cents"], 500)
+        self.assertEqual(single["price"], "$5")
+        self.assertEqual(single["regular_price"], "$7")
+        self.assertEqual(single["regular_price_cents"], 700)
+        self.assertTrue(single["launch_event"])
+        self.assertEqual(single["launch_ends"], "2027-01-24")
+        # the other two tiers are untouched
+        self.assertEqual(st.TIERS["pack5"]["price_cents"], 1900)
+        self.assertEqual(st.TIERS["day30"]["price_cents"], 2900)
+        # /api/pricing exposes the $5 launch event tier
+        j = self.c.get("/api/pricing").get_json()
+        by_id = {t["id"]: t for t in j["tiers"]}
+        self.assertEqual(by_id["single"]["price_cents"], 500)
+        self.assertEqual(by_id["single"]["launch_badge"], "Launch Event · Ends Jan 24, 2027")
+        # pricing page displays struck-through $7 -> $5, the launch badge and the $5 CTA
+        # (in demo/test mode the button reads "Sandbox checkout · $5"; the live Paddle
+        # "Buy for $5" label is asserted in test_launch_readiness.py)
+        html = self.c.get("/pricing").data.decode()
+        self.assertIn("Sandbox checkout · $5", html)
+        self.assertIn("Sandbox checkout · $19", html)
+        self.assertIn("Sandbox checkout · $29", html)
+        self.assertIn("LAUNCH EVENT · Ends Jan 24, 2027", html)
+        self.assertIn('<s class="was-price">$7</s> $5', html)
+        # home page hero + paywall dialog carry the same launch event price
+        home = self.c.get("/").data.decode()
+        self.assertIn("$5 once", home)
+        self.assertIn("Launch Event", home)
+        self.assertIn('<s class="was-price">$7</s> $5', home)
+        gen = self.c.get("/dieline/mailer-box").data.decode()
+        self.assertIn("$5 pass", gen)
+        self.assertIn("$5 one-time", gen)
+        self.assertIn('<s class="was-price">$7</s> $5', gen)
 
     def test_terms_and_privacy_content(self):
         terms = self.c.get("/terms").data.decode()
@@ -260,7 +297,7 @@ class PaywallTests(unittest.TestCase):
         r = c.post("/api/checkout", json={"tier": "single", "sandbox": True})
         j = r.get_json()
         self.assertIn("DEMO / SANDBOX CHECKOUT", j["notice"])
-        self.assertEqual(j["amount_cents"], 700)
+        self.assertEqual(j["amount_cents"], 500)
         oid = j["order_id"]
         self.assertEqual(c.post("/api/checkout/sandbox-complete", json={"order_id": "ord_nope"}).status_code, 404)
         r2 = c.post("/api/checkout/sandbox-complete", json={"order_id": oid})

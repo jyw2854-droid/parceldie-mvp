@@ -374,7 +374,7 @@ class PaddleReadinessTests(unittest.TestCase):
             self.assertNotIn('<div class="demo-banner"', html)
             self.assertNotIn("is-demo", html)
             self.assertIn("Card processor: Paddle Billing (live)", html)
-            self.assertIn("Buy for $7", html)
+            self.assertIn("Buy for $5", html)
             self.assertNotIn("Payment keys are not connected", c.get("/").data.decode())
             csp = r.headers.get("Content-Security-Policy", "")
             self.assertIn("script-src 'self' 'unsafe-inline' https://cdn.paddle.com", csp)

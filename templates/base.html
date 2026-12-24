@@ -101,7 +101,8 @@
       {% for t in tiers %}
       <button type="button" class="pay-tier {{ 'is-featured' if t.id == 'single' }}" data-tier="{{ t.id }}">
         <span class="pay-tier-name">{{ t.name }}</span>
-        <span class="pay-tier-price">{{ t.price }} <small>once</small></span>
+        <span class="pay-tier-price">{% if t.launch_event %}<s class="was-price">{{ t.regular_price }}</s> {% endif %}{{ t.price }} <small>once</small></span>
+        {% if t.launch_event %}<span class="pay-tier-launch">Launch Event · Ends Jan 24, 2027</span>{% endif %}
         <span class="pay-tier-tag">{{ t.tagline }}</span>
       </button>
       {% endfor %}

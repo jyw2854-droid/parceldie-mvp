@@ -5,7 +5,7 @@
     <div class="hero-copy">
       <p class="eyebrow">Packaging toolkit · no subscription, ever</p>
       <h1>Your product shouldn't pay for <span class="hl">empty air</span>.</h1>
-      <p class="lede">Free DIM weight calculator finds the smallest box that protects your product and cuts your billable weight. Then see the dieline flat and fold it in 3D — and own the print-ready files for <strong>$7 once</strong>.</p>
+      <p class="lede">Free DIM weight calculator finds the smallest box that protects your product and cuts your billable weight. Then see the dieline flat and fold it in 3D — and own the print-ready files for <strong>$5 once</strong> <span class="launch-inline">· Launch Event through Jan 24, 2027 (normally $7)</span>.</p>
       <ul class="hero-points">
         <li>Free calculator, 2D dieline &amp; 3D fold preview — <strong>no account</strong></li>
         <li>100 genuinely distinct parametric box structures — the complete collection · 100 ready-to-customize size templates</li>
@@ -38,7 +38,7 @@
     <div><strong>166 in³/lb</strong><span>UPS Retail (US domestic)</span></div>
     <div><strong>5,000 cm³/kg</strong><span>Metric divisor · DHL · FBA</span></div>
     <div><strong>$0</strong><span>Preview &amp; calculator, forever</span></div>
-    <div><strong>$7 once</strong><span>Print-ready dieline · no renewal</span></div>
+    <div><strong>$5 once</strong><span>Launch Event to Jan 24, 2027 · normally $7</span></div>
   </div>
 </section>
 
@@ -59,8 +59,8 @@
       </div>
       <div class="step">
         <span class="step-num">03</span>
-        <h3>Own the files for $7 once</h3>
-        <p>When the fit is right, a one-time pass unlocks true-scale SVG, vector PDF, DXF and AI (Illustrator-compatible PDF) with separate Cut / Fold / Bleed layers, a spec sheet and commercial use. It never renews.</p>
+        <h3>Own the files for $5 once</h3>
+        <p>When the fit is right, a one-time pass unlocks true-scale SVG, vector PDF, DXF and AI (Illustrator-compatible PDF) with separate Cut / Fold / Bleed layers, a spec sheet and commercial use. Launch Event: <strong>$5 through Jan 24, 2027</strong> (normally $7). It never renews.</p>
       </div>
     </div>
   </div>
@@ -101,7 +101,8 @@
       <div class="tier-card{{ ' is-featured' if t.id == 'single' }}">
         {% if t.id == 'single' %}<span class="tier-flag">Most popular</span>{% endif %}
         <h3>{{ t.name }}</h3>
-        <p class="tier-price">{{ t.price }} <small>one-time</small></p>
+        {% if t.launch_event %}<span class="launch-badge">LAUNCH EVENT · Ends Jan 24, 2027</span>{% endif %}
+        <p class="tier-price">{% if t.launch_event %}<s class="was-price">{{ t.regular_price }}</s> {% endif %}{{ t.price }} <small>one-time</small></p>
         <ul>
           {% if t.id == 'single' %}
           <li>1 dieline · SVG + vector PDF + DXF + AI (Illustrator-compatible PDF)</li>
@@ -137,8 +138,8 @@
       <p>Yes. The DIM calculator, the full 2D dieline view (cut, fold, bleed, dimensions), the 3D fold preview and a watermarked PNG preview need no account and no payment.</p>
     </details>
     <details>
-      <summary>What do I get for $7?</summary>
-      <p>A one-time Single Dieline Pass unlocks the clean 1:1 files for one box design: true-scale SVG, vector PDF (with a specification sheet page), DXF and AI (an Illustrator-compatible PDF, .ai) with separate CUT, FOLD and BLEED layers, in millimetres. Commercial use is included. It does not renew.</p>
+      <summary>What do I get for $5?</summary>
+      <p>A one-time Single Dieline Pass unlocks the clean 1:1 files for one box design: true-scale SVG, vector PDF (with a specification sheet page), DXF and AI (an Illustrator-compatible PDF, .ai) with separate CUT, FOLD and BLEED layers, in millimetres. Commercial use is included. It does not renew. The $5 price is our Launch Event price through Jan 24, 2027 (normally $7).</p>
     </details>
     <details>
       <summary>Is the dieline accurate enough to order a die?</summary>
@@ -157,7 +158,7 @@
   "@type": "FAQPage",
   "mainEntity": [
     {"@type": "Question", "name": "Is the free preview really free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. The DIM calculator, full 2D dieline view, 3D fold preview and a watermarked PNG preview need no account and no payment."}},
-    {"@type": "Question", "name": "What do I get for $7?", "acceptedAnswer": {"@type": "Answer", "text": "A one-time Single Dieline Pass unlocks clean 1:1 SVG, vector PDF, DXF and AI (an Illustrator-compatible PDF, .ai) with separate CUT, FOLD and BLEED layers in millimetres, plus a spec sheet and commercial use. It does not renew."}},
+    {"@type": "Question", "name": "What do I get for $5?", "acceptedAnswer": {"@type": "Answer", "text": "A one-time Single Dieline Pass unlocks clean 1:1 SVG, vector PDF, DXF and AI (an Illustrator-compatible PDF, .ai) with separate CUT, FOLD and BLEED layers in millimetres, plus a spec sheet and commercial use. It does not renew. The $5 price is the Launch Event price through Jan 24, 2027 (normally $7)."}},
     {"@type": "Question", "name": "What are the 2026 dimensional weight divisors?", "acceptedAnswer": {"@type": "Answer", "text": "UPS Daily Rates, FedEx and DHL Express use 139 in³/lb (5,000 cm³/kg). UPS Retail uses 166 in³/lb. USPS uses 139 in³/lb since 12 July 2026 only above 1,728 in³. Amazon FBA uses 139 with size-tier rules."}}
   ]
 }

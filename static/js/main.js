@@ -56,7 +56,7 @@
     }
     document.querySelectorAll('[data-export]').forEach(function (btn) {
       var small = btn.querySelector('small');
-      if (small) small.textContent = (p && p.active) ? 'use pass / credit' : '$7 pass';
+      if (small) small.textContent = (p && p.active) ? 'use pass / credit' : '$5 pass';
     });
   };
 

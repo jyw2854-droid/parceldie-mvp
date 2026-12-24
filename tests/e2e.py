@@ -321,7 +321,7 @@ def run():
         page.click('#payDialog .pay-tier[data-tier="single"]')
         page.wait_for_selector("#sandboxPanel:not([hidden])", timeout=6000)
         detail = page.inner_text("#sandboxDetail")
-        check("ord_" in detail and "$7.00" in detail, "sandbox checkout shows order + price: %s" % detail)
+        check("ord_" in detail and "$5.00" in detail, "sandbox checkout shows order + price: %s" % detail)
         shot = screenshot(page, "09-desktop-paywall-sandbox.png")
         print("  saved", shot)
         page.click("#sandboxConfirm")
@@ -426,7 +426,7 @@ def run():
         shot = screenshot(page, "10-desktop-pricing.png", full=True)
         print("  saved", shot)
         ptxt = page.inner_text("main")
-        for s in ("Single Dieline Pass", "5-Dieline Pack", "30-Day Unlimited Pass", "Never", "$7", "$19", "$29"):
+        for s in ("Single Dieline Pass", "5-Dieline Pack", "30-Day Unlimited Pass", "Launch Event", "$5", "$7", "$19", "$29"):
             check(s.lower() in ptxt.lower(), "pricing page mentions %s" % s)
         # buy via the pricing page button (sandbox) → badge updates; exactly ONE checkout request per click
         buy_posts = []

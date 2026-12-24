@@ -31,7 +31,7 @@ from dieline import thumbs as th
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 BRAND = "ParcelDie"
-TAGLINE = "Right-sized boxes, folded in your browser, owned for $7 once."
+TAGLINE = "Right-sized boxes, folded in your browser, owned for $5 once (Launch Event — normally $7)."
 
 app = Flask(__name__, template_folder="templates", static_folder="static")
 app.config["MAX_CONTENT_LENGTH"] = 256 * 1024
@@ -308,7 +308,7 @@ def security_headers(resp):
 def home():
     _track_landing()
     return render_template("index.html", page="home", title="%s — Free DIM Weight Calculator + Parametric Box Dieline Generator" % BRAND,
-                           meta_desc="Right-size your box for free: DIM weight calculator + 100 genuinely distinct parametric box structures (the complete 100-structure collection) and 100 ready-to-customize templates with 3D fold preview. Print-ready SVG, vector PDF, DXF & Illustrator-compatible AI (PDF) for a $7 one-time pass — no subscription, no auto-renewal.",
+                           meta_desc="Right-size your box for free: DIM weight calculator + 100 genuinely distinct parametric box structures (the complete 100-structure collection) and 100 ready-to-customize templates with 3D fold preview. Print-ready SVG, vector PDF, DXF & Illustrator-compatible AI (PDF) for a $5 one-time pass (Launch Event through Jan 24, 2027 — normally $7) — no subscription, no auto-renewal.",
                            preselect_cat=request.args.get("category", "all"))
 
 
@@ -458,7 +458,7 @@ def _render_preset(slug, canonical_path=None):
     doc = _initial_doc(structure, pre, options=p["options"])
     title = "%s — Free Dieline Generator & 3D Fold Preview | %s" % (p["title"], BRAND)
     meta_desc = ("%s Free parametric %s dieline preset at %d × %d × %d mm in %s, with %s. "
-                 "Tweak the size, preview 2D and 3D for free, export 1:1 SVG, PDF, DXF and AI (PDF) for $7 once.") % (
+                 "Tweak the size, preview 2D and 3D for free, export 1:1 SVG, PDF, DXF and AI (PDF) for $5 once (Launch Event, normally $7).") % (
         p["use"], m["name"].lower(), p["L"], p["W"], p["H"], p["board_label"],
         (" / ".join(p["features"]) if p["features"] else "all panels recalculated live"))
     related = []
@@ -531,7 +531,7 @@ def _render_generator(slug, pre, canonical_path):
     _track_event("dieline_view")
     title = "%s %s×%s×%s %s Dieline — Free 3D Preview (%s) | %s" % (
         m["name"], pre["L"], pre["W"], pre["H"], pre["units"], m["code"], BRAND)
-    meta_desc = "Generate the %s dieline for a %s × %s × %s %s box: parametric panels, board allowance, Cut/Fold/Bleed layers and 3D fold preview. Clean 1:1 SVG, PDF, DXF and Illustrator-compatible AI (PDF) with a $7 one-time pass." % (
+    meta_desc = "Generate the %s dieline for a %s × %s × %s %s box: parametric panels, board allowance, Cut/Fold/Bleed layers and 3D fold preview. Clean 1:1 SVG, PDF, DXF and Illustrator-compatible AI (PDF) with a $5 one-time pass (Launch Event — normally $7)." % (
         m["name"].lower(), pre["L"], pre["W"], pre["H"], pre["units"])
     return render_template("generator.html", page="generator", slug=slug, meta=m, pre=pre,
                            meta_json=m, title=title, meta_desc=meta_desc,
@@ -543,8 +543,8 @@ def _render_generator(slug, pre, canonical_path):
 @app.route("/pricing")
 def pricing_page():
     return render_template("pricing.html", page="pricing",
-                           title="Pricing — $7 One-Time Dieline Pass, No Subscription | %s" % BRAND,
-                           meta_desc="Free preview forever. $7 one-time for a print-ready dieline (SVG + vector PDF + DXF + Illustrator-compatible AI/PDF, commercial use). $19 five-pack, $29 30-day pass. No auto-renewal, ever.")
+                           title="Pricing — $5 Launch Event One-Time Dieline Pass (normally $7), No Subscription | %s" % BRAND,
+                           meta_desc="Free preview forever. $5 one-time Launch Event price (through Jan 24, 2027 — normally $7) for a print-ready dieline (SVG + vector PDF + DXF + Illustrator-compatible AI/PDF, commercial use). $19 five-pack, $29 30-day pass. No auto-renewal, ever.")
 
 
 @app.route("/terms")

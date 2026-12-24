@@ -875,7 +875,7 @@ def to_preview_png(doc, max_px=1400) -> bytes:
     full.paste(img.convert("RGB"), (0, 0))
     d = ImageDraw.Draw(full)
     d.rectangle([0, H, W, H + banner_h], fill=(31, 41, 55))
-    msg = "FREE PREVIEW (watermarked, low-res) · Clean 1:1 SVG + PDF + DXF + AI (PDF) = $7 one-time pass · no subscription"
+    msg = "FREE PREVIEW (watermarked, low-res) · Clean 1:1 SVG + PDF + DXF + AI (PDF) = $5 one-time pass (Launch Event, normally $7) · no subscription"
     f_b = _font(max(11, min(16, W / 70)))
     try:
         tw = d.textlength(msg, font=f_b)

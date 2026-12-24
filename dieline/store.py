@@ -15,10 +15,16 @@ from datetime import datetime, timedelta, timezone
 
 TIERS = {
     "single": {
-        "id": "single", "name": "Single Dieline Pass", "price": "$7", "price_cents": 700,
+        "id": "single", "name": "Single Dieline Pass", "price": "$5", "price_cents": 500,
+        # Launch Event (2026-12-24 through 2027-01-24): $5 instead of the regular $7.
+        # On 2027-01-24 switch PADDLE_PRICE_SINGLE back to the preserved $7 price
+        # (pri_01mak925vys8r1ywvyvd4wng6x) and restore price/price_cents to $7 / 700 here.
+        "regular_price": "$7", "regular_price_cents": 700,
+        "launch_event": True, "launch_ends": "2027-01-24", "launch_ends_label": "Jan 24, 2027",
+        "launch_badge": "Launch Event · Ends Jan 24, 2027",
         "credits": 1, "unlimited": False, "valid_days": None,
-        "tagline": "1 dieline · SVG + PDF + DXF + AI (PDF)", "per": "one box design, all formats (SVG, PDF, DXF, AI)",
-        "note": "One-time payment. No auto-renewal.",
+        "tagline": "Launch Event $5 (normally $7) · SVG + PDF + DXF + AI (PDF)", "per": "one box design, all formats (SVG, PDF, DXF, AI)",
+        "note": "Launch Event price through Jan 24, 2027. One-time payment. No auto-renewal.",
     },
     "pack5": {
         "id": "pack5", "name": "5-Dieline Pack", "price": "$19", "price_cents": 1900,

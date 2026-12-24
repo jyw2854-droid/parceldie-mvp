@@ -35,7 +35,7 @@ class ExportUiContractTests(unittest.TestCase):
     def test_ai_button_present_and_honest(self):
         b = self._button('data-export="ai"')
         self.assertIn('AI · Illustrator', b)
-        self.assertIn('$7 pass', b)
+        self.assertIn('$5 pass', b)
         self.assertIn('Illustrator-compatible PDF (.ai)', b)
         self.assertIn('fmt-badge fmt-ai', b)
         self.assertIn('>Ai<', b)

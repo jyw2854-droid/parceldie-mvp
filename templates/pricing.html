@@ -31,7 +31,8 @@
     <div class="tier-card{{ ' is-featured' if t.id == 'single' }}" id="{{ t.id }}">
       {% if t.id == 'single' %}<span class="tier-flag">Best value to start</span>{% endif %}
       <h3>{{ t.name }}</h3>
-      <p class="tier-price">{{ t.price }} <small>one-time</small></p>
+      {% if t.launch_event %}<span class="launch-badge">LAUNCH EVENT · Ends Jan 24, 2027</span>{% endif %}
+      <p class="tier-price">{% if t.launch_event %}<s class="was-price">{{ t.regular_price }}</s> {% endif %}{{ t.price }} <small>one-time</small></p>
       <p class="tier-note">{{ t.per }}</p>
       <ul>
         {% if t.id == 'single' %}
@@ -64,7 +65,7 @@
   <div class="table-scroll pricing-compare">
     <table class="div-table compare">
       <thead>
-        <tr><th>What you get</th><th>Free</th><th>Single $7</th><th>5-Pack $19</th><th>30-Day $29</th></tr>
+        <tr><th>What you get</th><th>Free</th><th>Single $5</th><th>5-Pack $19</th><th>30-Day $29</th></tr>
       </thead>
       <tbody>
         <tr><td>DIM calculator &amp; box optimizer</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
@@ -75,7 +76,7 @@
         <tr><td>Artwork + dieline 1:1 print PDF (panel colours, text, logo)</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
         <tr><td>Tiled A4 / US Letter print-at-home PDF (10 mm overlap)</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
         <tr><td>Copy 3D share link + free tile-count preview</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>Per-dieline price</td><td>—</td><td>$7.00</td><td>$3.80</td><td>—</td></tr>
+        <tr><td>Per-dieline price</td><td>—</td><td>$5.00 <s class="was-inline">$7.00</s></td><td>$3.80</td><td>—</td></tr>
         <tr><td>Credits expire?</td><td>—</td><td>Used on download</td><td>Never</td><td>Pass ends after 30 days</td></tr>
         <tr><td>Commercial use</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
         <tr><td>Auto-renewal</td><td>—</td><td><strong>No</strong></td><td><strong>No</strong></td><td><strong>No</strong></td></tr>
@@ -109,6 +110,7 @@
     <p class="eyebrow">FAQ</p>
     <h2 class="section-title">Billing questions</h2>
     <details><summary>Will I be charged again next month?</summary><p>No. Every pass is a single payment. The 30-Day Unlimited Pass simply stops at the end of 30 days; nothing renews and no card is kept.</p></details>
+    <details><summary>Is the $5 price a trial or a subscription?</summary><p>No, it is a one-time payment for one dieline. It is our Launch Event price: <strong>$5 instead of the regular $7</strong>, available through <strong>Jan 24, 2027</strong>. It does not renew and nothing is charged again.</p></details>
     <details><summary>What counts as one dieline?</summary><p>One structure at one size and board setting. Changing the size creates a new design; downloading SVG, PDF, AI, DXF, the artwork print PDF and the tiled A4 / US Letter pages for the same design spends only one credit.</p></details>
     <details><summary>Is the AI file a native Adobe Illustrator file?</summary><p>It is an <strong>Illustrator-compatible PDF (.ai)</strong>: a true vector PDF with an .ai extension, saved at 1:1 mm with the CUT / CREASE / PERF / BLEED strokes. Modern Adobe Illustrator opens it directly as an editable vector document. It is not a proprietary native Illustrator CS/CC binary file, so “Illustrator-compatible PDF (.ai)” is the honest description.</p></details>
     <details><summary>Does the print PDF include my Panel Editor design?</summary><p>Yes — choose “With artwork · 1:1 proof” in the export bar and the PDF carries your outside/inside finish colours, per-panel background colours, 1–2 lines of text and an uploaded logo at true 1:1 mm, with the cut, crease and perforation layers on top and a 50 mm test ruler. Choose “Dieline only” for the clean engineering drawing.</p></details>

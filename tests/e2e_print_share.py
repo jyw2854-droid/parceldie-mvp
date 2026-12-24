@@ -217,7 +217,7 @@ def run():
                     '[data-export="ai"] .fmt-badge.fmt-ai', '[data-export="dxf"] .fmt-badge.fmt-dxf'):
             check(page.locator(sel).count() == 1, "export badge present: %s" % sel)
         ai_txt = page.inner_text('[data-export="ai"]')
-        check("AI · Illustrator" in ai_txt and "$7 pass" in ai_txt, "AI button text: %s" % ai_txt.replace("\n", " "))
+        check("AI · Illustrator" in ai_txt and "$5 pass" in ai_txt, "AI button text: %s" % ai_txt.replace("\n", " "))
         check("Illustrator-compatible PDF (.ai)" in (page.get_attribute('[data-export="ai"]', "title") or ""),
               "AI tooltip honestly says Illustrator-compatible PDF (.ai)")
         bar_fit = page.evaluate("""() => [...document.querySelectorAll('.export-actions .btn')].map(b => {
@@ -288,7 +288,7 @@ def run():
         page.click('[data-export="pdf"]')
         page.wait_for_selector("#payDialog[open]", timeout=6000)
         page.wait_for_timeout(250)
-        check(page.is_visible("#payDialog"), "unpaid Print PDF opens the $7 paywall dialog")
+        check(page.is_visible("#payDialog"), "unpaid Print PDF opens the $5 paywall dialog")
         unpaid = [c for c in rec.export_calls if c[2] == 402]
         check(len(unpaid) == 1 and unpaid[0][0] == "POST", "unpaid print PDF hits POST /api/export/<slug>/pdf and gets 402: %s" % [(c[0], c[2]) for c in rec.export_calls])
         if unpaid and unpaid[0][3]:

@@ -1,8 +1,8 @@
 # ParcelDie — packaging dieline generator + 3D fold preview + DIM weight optimizer
 
-**Brand:** **ParcelDie** · *"Fit the parcel. Get the die."* — tagline: *"Right-sized boxes, folded in your browser, owned for $7 once."*
+**Brand:** **ParcelDie** · *"Fit the parcel. Get the die."* — tagline: *"Right-sized boxes, folded in your browser, owned for $5 once (Launch Event — normally $7)."*
 A standalone, **no-subscription** global SaaS MVP for e-commerce sellers (Shopify / Etsy / Amazon FBA) and small brands:
-a free DIM-weight & box-size optimizer (SEO magnet) → parametric 2D dieline preview + interactive 3D fold preview (no login) → **one-time $7** print-ready SVG + vector PDF + DXF + AI (Illustrator-compatible PDF, .ai) export with commercial-use rights.
+a free DIM-weight & box-size optimizer (SEO magnet) → parametric 2D dieline preview + interactive 3D fold preview (no login) → **one-time $5 Launch Event (normally $7, through Jan 24, 2027)** print-ready SVG + vector PDF + DXF + AI (Illustrator-compatible PDF, .ai) export with commercial-use rights.
 
 > Folder isolation: everything lives in `products/dieline-mvp/`. Nothing here touches RantBrief (`products/reviewradar-mvp/`), the extension, existing scheduled actions, GitHub repos, Render services or Paddle live products.
 
@@ -114,12 +114,12 @@ Assumptions the UI states plainly: **list-rate formulas** (negotiated contracts,
 - **Inline format badges** — every export-bar download button carries a small inline SVG / typographic badge: photo icon (PNG), 3D cube (share link), `SVG` indigo, `PDF` muted red, `Ai` dark `#330000` with `#FF9A00` border/text (generic typographic badge, not a bitmap trademark), `DXF` muted teal.
 - Uploads never leave the device for previews (FileReader / object URLs). The only exception is the paid *artwork print PDF*: the final logo image is sent once in the POST body to render the PDF and is discarded immediately (never stored).
 
-**Print PDF — artwork + dieline 1:1 proof, and tiled A4 / US Letter (paid, $7 pass, same design credit):**
+**Print PDF — artwork + dieline 1:1 proof, and tiled A4 / US Letter (paid, $5 Launch Event pass, same design credit):**
 
 - **Print PDF mode** — `Dieline only` (clean cut/crease/perf drawing) or `With artwork · 1:1 proof` (outside/inside finish colours, per-panel background colours, 1–2 lines of text, uploaded logo, surface gloss note — printed at true 1:1 mm *under* the CUT / FOLD / PERF / BLEED layers). If the inside differs from the outside an extra **INSIDE artwork (reverse side)** page is added. Followed by the A4 spec sheet (incl. print-file rows).
 - **Sheet** — `1:1 Single sheet` (page widened to at least 150 mm so the header fits; top header band = structure, dims, board `t`, bleed, `PRINT 100% · Check scale = 100% (Actual Size)` and a **50 mm test ruler**) or `Tiled A4` / `Tiled US Letter` (portrait/landscape auto; 8 mm margins, 16 mm label band, **10 mm overlap**, `Row r/n · Col c/n · Page i of N`, join hints, solid cut frame + corner crop ticks, **+ registration crosshairs** in the overlap bands, 50 mm ruler on every page; max 64 tiles).
 - **Free preview** — `GET /api/print-plan/<slug>?…` returns the tile plan (rows × cols = pages for A4 and US Letter); the export bar badge shows e.g. `A4 tile: 3×2 = 6 A4 pages · US Letter tile: 3×2 = 6 US Letter pages` and the selected option without any pass.
-- **AI · Illustrator (paid, $7 pass, same design credit)** — `GET /api/export/<slug>/ai` returns an **Illustrator-compatible PDF (.ai)**: a single 1:1 mm vector page (same CUT red solid / CREASE blue dashed / PERF purple dashed / BLEED green dotted strokes as the paid PDF, no raster, title + panel labels + dim lines, a small honest “Illustrator-compatible PDF (.ai) · 1:1 mm vector” note and matching PDF metadata). It is a PDF with an `.ai` extension (modern Illustrator opens it directly), **not** a proprietary native Illustrator CS/CC binary — the button tooltip, pricing FAQ, pay dialog and README say so honestly. MIME `application/pdf`, filename `parceldie-<slug>-<L>x<W>x<H>mm-t<t>.ai`, header `X-ParcelDie-Format: ai-illustrator-compatible-pdf`. Same **402 paywall** and one-design credit as SVG/PDF/DXF.
+- **AI · Illustrator (paid, $5 Launch Event pass, same design credit)** — `GET /api/export/<slug>/ai` returns an **Illustrator-compatible PDF (.ai)**: a single 1:1 mm vector page (same CUT red solid / CREASE blue dashed / PERF purple dashed / BLEED green dotted strokes as the paid PDF, no raster, title + panel labels + dim lines, a small honest “Illustrator-compatible PDF (.ai) · 1:1 mm vector” note and matching PDF metadata). It is a PDF with an `.ai` extension (modern Illustrator opens it directly), **not** a proprietary native Illustrator CS/CC binary — the button tooltip, pricing FAQ, pay dialog and README say so honestly. MIME `application/pdf`, filename `parceldie-<slug>-<L>x<W>x<H>mm-t<t>.ai`, header `X-ParcelDie-Format: ai-illustrator-compatible-pdf`. Same **402 paywall** and one-design credit as SVG/PDF/DXF.
 - **Server guards** — `POST /api/export/<slug>/pdf` is rate limited (90 / 10 min), keeps the **402 paywall** before any bytes, allows a 6 MB body only on that route (global 256 KB cap stays), validates/clamps every colour, text (40 chars), number, frame matrix (proper rotation only — mirrors rejected, fallback = face bbox frame), decodes logos with PIL only for PNG/JPEG/WebP ≤ 16 MP and ≤ 1.9 MB, re-encodes to a clean PNG in memory (SVG data URLs and garbage are ignored), dedupes identical logos and caps 12 logos / 7 MB total.
 - **Limitations** — gloss is described on the proof (a PDF cannot carry a physical gloss coat); inside artwork is only on the 1:1 single-sheet proof (tiled pages print the outside sheet); Korean/Unicode panel text embeds Noto Sans CJK when present on the server, otherwise falls back to Adobe's non-embedded Korean CID font (`HYGothic-Medium`).
 
@@ -147,7 +147,7 @@ Assumptions the UI states plainly: **list-rate formulas** (negotiated contracts,
 | Tier | Price | What you get |
 |---|---|---|
 | Free preview | $0 · no account | full DIM calculator, 2D dieline preview, 3D fold preview, **watermarked low-res PNG (box L×W×H only)** |
-| Single Dieline Pass | **$7 one-time** | 1 design: 1:1 true-scale SVG + vector PDF + DXF + AI (Illustrator-compatible PDF, .ai) (all formats for that design), dimensions sheet, commercial use |
+| Single Dieline Pass | **$5 one-time Launch Event** (normally $7, through Jan 24, 2027) | 1 design: 1:1 true-scale SVG + vector PDF + DXF + AI (Illustrator-compatible PDF, .ai) (all formats for that design), dimensions sheet, commercial use |
 | 5-Dieline Pack | **$19 one-time** ($3.80 / box) | 5 design credits, never expire |
 | 30-Day Unlimited Pass | **$29 one-time** | unlimited designs for 30 days — **does NOT auto-renew** |
 
@@ -272,7 +272,7 @@ Counters (SQLite tables `daily_metrics` + `daily_visitors` in the same `PARCELDI
 
 ### Connecting real one-time payments (Paddle Billing — recommended for a merchant-of-record global SaaS)
 
-1. Create Paddle Billing (sandbox first) → 3 **one-time** products/prices: `PADDLE_PRICE_SINGLE` ($7), `PADDLE_PRICE_PACK5` ($19), `PADDLE_PRICE_DAY30` ($29). No subscription price!
+1. Create Paddle Billing (sandbox first) → 3 **one-time** products/prices: `PADDLE_PRICE_SINGLE` ($5 Launch Event; rollback to the preserved $7 price `pri_01mak925vys8r1ywvyvd4wng6x` on 2027-01-24), `PADDLE_PRICE_PACK5` ($19), `PADDLE_PRICE_DAY30` ($29). No subscription price!
 2. Set env on Render: `PADDLE_API_KEY`, `PADDLE_ENVIRONMENT=sandbox|live`, `PADDLE_CLIENT_TOKEN`, the three price IDs, `PADDLE_WEBHOOK_SECRET`; then set `PARCELDIE_DEMO_CHECKOUT=0` and `PARCELDIE_SITE_URL=https://parceldie.com`.
 3. Webhook destination (Paddle → Notification destinations): `https://parceldie.com/webhooks/paddle` (alias `/api/webhooks/paddle`) subscribed to `transaction.completed` (and optionally `transaction.paid`). Signature verified with `Paddle-Signature: ts=…;h1=…`, 5-minute tolerance, constant-time compare.
 4. **Provider turns live only when `PADDLE_API_KEY` + all three price IDs + `PADDLE_WEBHOOK_SECRET` are set** (fail-closed: anything missing → labelled demo mode, or 503 `payments_not_configured` when `PARCELDIE_DEMO_CHECKOUT=0`, so the app never takes money it cannot fulfil). `GET /api/health` exposes boolean `paddle.{api_key,client_token,webhook_secret,prices}` readiness flags (never values).
