@@ -767,6 +767,35 @@ def stadium_loop(cx, cy, w, h, n=8):
     return pts
 
 
+def bone_loop(cx, cy, w, h, n=8, arc=10, bar=0.62):
+    """Euro carry-handle (dog-bone) slot: a wide bar with a round centre boss.
+
+    The bounding box is exactly w × h (h = the centre boss diameter) so the cutout
+    resize / offset controls keep reporting the true outer size.
+    """
+    R = max(0.5, h / 2.0)
+    half = max(R, w / 2.0)
+    r = max(0.3, min(R * 0.98, half * 0.98, R * bar))
+    q = math.sqrt(max(0.0, R * R - r * r))
+    cxl, cxr = cx - (half - r), cx + (half - r)
+    pts = []
+    for i in range(n + 1):            # left cap (through the far-left point)
+        a = math.radians(270.0 - 180.0 * i / n)
+        pts.append((cxl + r * math.cos(a), cy + r * math.sin(a)))
+    tb = math.atan2(r, -q)            # lower boss join angle (y-down coords)
+    for i in range(arc + 1):          # lower centre-boss arc (bottom-left -> bottom -> bottom-right)
+        a = tb + ((math.pi - tb) - tb) * i / arc
+        pts.append((cx + R * math.cos(a), cy + R * math.sin(a)))
+    for i in range(n + 1):            # right cap (through the far-right point)
+        a = math.radians(90.0 - 180.0 * i / n)
+        pts.append((cxr + r * math.cos(a), cy + r * math.sin(a)))
+    a0, a1 = -(math.pi - tb), -tb
+    for i in range(arc + 1):          # upper centre-boss arc (top-right -> top -> top-left)
+        a = a0 + (a1 - a0) * i / arc
+        pts.append((cx + R * math.cos(a), cy + R * math.sin(a)))
+    return pts
+
+
 def ellipse_loop(cx, cy, rx, ry, n=20):
     """Closed ellipse loop (rx along x, ry along y)."""
     return [(cx + rx * math.cos(2 * math.pi * i / n), cy + ry * math.sin(2 * math.pi * i / n)) for i in range(n)]
@@ -1105,6 +1134,54 @@ def _apply_options(structure, opts, res, L, W, H, t):
             bc = ((x0 + x1) / 2.0, (y0 + y1) / 2.0)
             def_w = max(12.0, min(max(24.0, min(w - 25.0, 120.0)), w - 16.0))
             def_h = max(6.0, min(20.0, h - 8.0, def_w * 0.6))
+            if structure == "long-carry-mailer":
+                # Video-matched carry mailer cutouts: one euro "dog-bone" finger/handle slot on the
+                # lid (wide bar + round centre boss) sitting ~44% down from the lid's free edge.
+                # dual_lock cuts its twin lock hole directly BELOW on the front wall (위아래 pair).
+                m = _cut_margin(w, h)
+                b_w = max(20.0, min(0.17 * w, w - 2.0 * m - 2.0))
+                b_h = max(8.0, min(0.075 * w, h - 2.0 * m - 2.0))
+                base_c = (bc[0], y0 + 0.44 * h)
+                req_w = h_req["handle_w"] if h_req["handle_w"] is not None else b_w
+                req_h = h_req["handle_h"] if h_req["handle_h"] is not None else b_h
+                dx = h_req["handle_x"] or 0.0
+                dy = -(h_req["handle_y"] or 0.0)
+                loop, eff = _fit_box_loop(poly, base_c, req_w / 2.0, req_h / 2.0, dx, dy,
+                                          lambda cx, cy, hw, hh: bone_loop(cx, cy, 2.0 * hw, 2.0 * hh, n=8), m)
+                if loop is not None:
+                    if h_custom:
+                        _flag_request_clamps(eff, h_req["handle_w"], h_req["handle_h"], h_req["handle_x"], h_req["handle_y"])
+                    if opts.get("handle_mount") == "dual_lock":
+                        add_hole(fid, loop, "handle_mount")
+                        h_entries.append((fid, eff))
+                        ff = by_id.get("front")
+                        rw = rh = fcx_f = fcy_f = 0.0
+                        if ff:
+                            fx0, fy0, fx1, fy1 = poly_bbox(ff["poly"])
+                            fw_v, fh_v = fx1 - fx0, fy1 - fy0
+                            mf = _cut_margin(fw_v, fh_v)
+                            rw = max(10.0, min(0.11 * fw_v * eff["w"] / max(b_w, 1e-6), fw_v - 2.0 * mf))
+                            rh = max(6.0, min(0.19 * fh_v * eff["h"] / max(b_h, 1e-6), fh_v - 2.0 * mf))
+                            fcx_f = base_c[0] + eff["x"]
+                            fcx_f = max(fx0 + mf + rw / 2.0, min(fx1 - mf - rw / 2.0, fcx_f))
+                            fcy_f = fy1 - 0.46 * fh_v     # 46% down from the front wall's top (free) edge
+                            fcy_f = max(fy0 + mf + rh / 2.0, min(fy1 - mf - rh / 2.0, fcy_f))
+                            floop = rounded_rect(fcx_f - rw / 2.0, fcy_f - rh / 2.0,
+                                                 fcx_f + rw / 2.0, fcy_f + rh / 2.0, min(2.4, rh * 0.2), n=4)
+                            for hh in res["holes"]:
+                                if hh.get("face") == "front" and hh.get("kind") == "lock":
+                                    hh["points"] = floop
+                                    hh["kind"] = "handle_mount"
+                                    break
+                            else:
+                                add_hole("front", floop, "handle_mount")
+                        dual_info = {"hole_w": eff["w"], "hole_h": eff["h"], "span": 0.0,
+                                     "clamped": eff["clamped"], "req": {"w": req_w, "h": req_h, "x": dx, "y": -dy},
+                                     "front_w": rw, "front_h": rh, "front_cx": fcx_f, "front_cy": fcy_f}
+                    else:
+                        add_hole(fid, loop, "handle")
+                        h_entries.append((fid, eff))
+                continue
             if opts.get("handle_mount") == "dual_lock":
                 # Two symmetric snap-in lock holes: each one receives a plastic handle foot.
                 # The pair spans the requested handle width (outer edge to outer edge).
@@ -1227,8 +1304,15 @@ def _apply_options(structure, opts, res, L, W, H, t):
             cut["handle"]["hole_w"] = r3(dual_info["hole_w"])
             cut["handle"]["hole_h"] = r3(dual_info["hole_h"])
             cut["handle"]["span"] = r3(dual_info["span"])
-            note("Handle mount: 2-hole snap-in lock (two %.1f × %.1f mm lock holes, %.1f mm centre span)."
-                 % (dual_info["hole_w"], dual_info["hole_h"], dual_info["span"] * 2.0))
+            if structure == "long-carry-mailer":
+                cut["handle"]["pair"] = "vertical"
+                cut["handle"]["hole2_w"] = r3(dual_info["front_w"])
+                cut["handle"]["hole2_h"] = r3(dual_info["front_h"])
+                note("Handle mount: 2-hole snap-in lock, top-and-bottom pair — %.1f × %.1f mm dog-bone slot on the lid + %.1f × %.1f mm lock hole directly below on the front wall."
+                     % (dual_info["hole_w"], dual_info["hole_h"], dual_info["front_w"], dual_info["front_h"]))
+            else:
+                note("Handle mount: 2-hole snap-in lock (two %.1f × %.1f mm lock holes, %.1f mm centre span)."
+                     % (dual_info["hole_w"], dual_info["hole_h"], dual_info["span"] * 2.0))
 
     # ---- window_style -------------------------------------------------------
     ws = opts["window_style"]
@@ -2580,9 +2664,32 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
         if opts.get("carry_handle", "none") != "none" and opts.get("handle_style") == "top_slot":
             mount_style = opts.get("handle_mount") or "slot"
             for mf in mfaces:
+                if mount_style == "dual_lock" and structure == "long-carry-mailer" and mf["id"] != "lid":
+                    continue    # vertical pair is anchored on the lid slot first, front hole second
                 mh = [hh for hh in (mf.get("holes") or []) if hh.get("kind") == ("handle_mount" if mount_style == "dual_lock" else "handle")]
                 if not mh:
                     continue
+                if mount_style == "dual_lock" and structure == "long-carry-mailer" and mf["id"] == "lid":
+                    # vertical (위아래) pair: lid slot on top + front wall lock hole below
+                    fr_m = next((f for f in mfaces if f["id"] == "front"), None)
+                    fh2 = [hh for hh in ((fr_m or {}).get("holes") or []) if hh.get("kind") == "handle_mount"]
+                    if len(mh) >= 1 and len(fh2) >= 1 and len(mh[0].get("points") or []) >= 3 and len(fh2[0].get("points") or []) >= 3:
+                        p1 = mh[0]["points"]
+                        p2 = fh2[0]["points"]
+                        bx0, bx1 = min(p[0] for p in p1), max(p[0] for p in p1)
+                        by0, by1 = min(p[1] for p in p1), max(p[1] for p in p1)
+                        cx0, cx1 = min(p[0] for p in p2), max(p[0] for p in p2)
+                        cy0, cy1 = min(p[1] for p in p2), max(p[1] for p in p2)
+                        model["carryHandle"] = {
+                            "face": "lid", "cx": r3((bx0 + bx1) / 2.0), "cy": r3((by0 + by1) / 2.0),
+                            "w": r3(bx1 - bx0), "h": r3(by1 - by0),
+                            "face2": "front", "cx2": r3((cx0 + cx1) / 2.0), "cy2": r3((cy0 + cy1) / 2.0),
+                            "w2": r3(cx1 - cx0), "h2": r3(cy1 - cy0),
+                            "style": opts["carry_handle"], "mount": "dual_lock", "pair": "vertical",
+                            "hole_w": r3(bx1 - bx0), "hole_h": r3(by1 - by0),
+                            "hole_w2": r3(cx1 - cx0), "hole_h2": r3(cy1 - cy0), "span": 0.0,
+                        }
+                        break
                 if mount_style == "dual_lock" and len(mh) >= 2:
                     boxes = []
                     for hh in mh:
@@ -2617,6 +2724,9 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
                     "cx": r3((hx0 + hx1) / 2.0), "cy": r3((hy0 + hy1) / 2.0),
                     "w": r3(hx1 - hx0), "h": r3(hy1 - hy0),
                 }
+                if structure == "long-carry-mailer":
+                    model["carryHandle"]["bone"] = True
+                    model["carryHandle"]["bar_h"] = r3((hy1 - hy0) * 0.62)
                 break
 
     # ---- insert / divider section (own board, labelled section below the main blank)

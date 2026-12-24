@@ -164,6 +164,8 @@ class DualLockHandleMountTests(unittest.TestCase):
 
     def test_dual_lock_produces_exactly_two_symmetric_cut_holes_inside_lid(self):
         for slug in sorted(g._HANDLE_TOP):
+            if slug == "long-carry-mailer":
+                continue    # video-matched carry mailer: vertical lid + front-wall pair (own test below)
             with self.subTest(slug=slug):
                 d = g.STRUCTURES[slug]["default"]
                 doc = g.build_dieline(slug, d["L"], d["W"], d["H"],
@@ -213,22 +215,67 @@ class DualLockHandleMountTests(unittest.TestCase):
                 cs0 = sorted(sum(p[0] for p in h["points"]) / len(h["points"]) for h in mh0)
                 self.assertAlmostEqual(ch["span"], abs(cs0[1] - cs0[0]) / 2.0, delta=0.3)
 
+    def test_long_carry_mailer_dual_lock_is_a_vertical_top_bottom_pair(self):
+        # matched to the reference video: one hole on the lid (top) and one directly BELOW on
+        # the front wall (위아래), not two side-by-side pills on the lid.
+        d = g.STRUCTURES["long-carry-mailer"]["default"]
+        doc = g.build_dieline("long-carry-mailer", d["L"], d["W"], d["H"], board="bflute",
+                              options={"handle_mount": "dual_lock", "carry_handle": "white"})
+        hidx = doc["cutouts"]["handle"]
+        self.assertEqual(hidx["mount"], "dual_lock")
+        self.assertEqual(hidx["pair"], "vertical")
+        self.assertEqual(hidx["holes"], 2)
+        holes = [h for h in doc["layers"]["holes"] if h.get("kind") == "handle_mount"]
+        self.assertEqual(len(holes), 2)
+        self.assertEqual(sorted(h["face"] for h in holes), ["front", "lid"])
+        self.assertFalse([h for h in doc["layers"]["holes"] if h.get("kind") == "handle"])
+        by_face = {h["face"]: h for h in holes}
+        lid_p = by_face["lid"]["points"]
+        fr_p = by_face["front"]["points"]
+        lcx = (min(p[0] for p in lid_p) + max(p[0] for p in lid_p)) / 2.0
+        fcx = (min(p[0] for p in fr_p) + max(p[0] for p in fr_p)) / 2.0
+        self.assertAlmostEqual(lcx, fcx, delta=0.5)          # same centre column (위아래)
+        faces = {f["id"]: f for f in doc["model"]["faces"]}
+        for fid, pts in (("lid", lid_p), ("front", fr_p)):
+            poly = [(p[0], -p[1]) for p in faces[fid]["poly"]]
+            for px, py in pts:
+                self.assertTrue(g.point_in_poly((px, py), poly), "%s hole vertex outside panel" % fid)
+                self.assertGreaterEqual(g._min_edge_dist((px, py), poly), 0.5, fid)
+        # 3D handle anchor spans both holes: lid foot on top, front-wall foot below
+        ch = doc["model"]["carryHandle"]
+        self.assertEqual(ch["face"], "lid")
+        self.assertEqual(ch["face2"], "front")
+        self.assertEqual(ch["pair"], "vertical")
+        self.assertGreater(ch["hole_w"], 20.0)
+        self.assertGreater(ch["hole_h"], 8.0)
+        self.assertGreater(ch["hole_w2"], 10.0)
+        self.assertGreater(ch["hole_h2"], 6.0)
+        # the default front lock hole is reused (same size) as the bottom lock hole
+        slot = g.build_dieline("long-carry-mailer", d["L"], d["W"], d["H"], board="bflute")
+        lock = [h for h in slot["layers"]["holes"] if h.get("kind") == "lock"][0]
+        self.assertAlmostEqual(max(p[0] for p in fr_p) - min(p[0] for p in fr_p),
+                               max(p[0] for p in lock["points"]) - min(p[0] for p in lock["points"]), delta=0.2)
+
     def test_dual_lock_changes_signature_and_dxf_cut_holes(self):
         slot = g.build_dieline("long-carry-mailer", 300, 110, 80, board="bflute",
                                options={"carry_handle": "white", "handle_mount": "slot"})
         dual = g.build_dieline("long-carry-mailer", 300, 110, 80, board="bflute",
                                options={"carry_handle": "white", "handle_mount": "dual_lock"})
         self.assertNotEqual(slot["signature"], dual["signature"])
-        # 2 extra CUT loops (two lock holes replace one slot): cut outlines = parts + holes
-        self.assertEqual(len(dual["layers"]["holes"]) - len(slot["layers"]["holes"]), 1)
+        # same number of cut loops (the front lock hole is retagged as the bottom lock hole) but
+        # the lid loop is now the handle-mount cutout, so the CUT geometry changes
+        self.assertEqual(len(dual["layers"]["holes"]), len(slot["layers"]["holes"]))
+        self.assertEqual([h["kind"] for h in dual["layers"]["holes"]].count("handle_mount"), 2)
+        self.assertEqual([h["kind"] for h in slot["layers"]["holes"]].count("handle_mount"), 0)
         svg = ex.to_svg(dual).decode("utf-8")
         root = ET.fromstring(svg)
         cut = [c for c in root.findall(NS + "g") if c.get("id") == "cut"][0]
         self.assertEqual(len(cut.findall(NS + "path")), len(dual["layers"]["cut"]) + len(dual["layers"]["holes"]))
         dxf = ex.to_dxf(dual).decode("ascii")
-        dxf_slot = ex.to_dxf(slot).decode("ascii")
-        # the two lock holes are real CUT contours (more CUT lines than the single slot)
-        self.assertGreater(dxf.count("0\nLINE\n8\nCUT\n"), dxf_slot.count("0\nLINE\n8\nCUT\n"))
+        expected = sum(len(lp["points"]) for lp in dual["layers"]["cut"] + dual["layers"]["holes"])
+        self.assertEqual(dxf.count("0\nLINE\n8\nCUT\n"), expected)
+        # the front lock hole is part of the blank in both modes, so the CUT outline is the same;
+        # dual_lock only retags the two holes as handle_mount cutouts (and moves the 3D handle).
 
     def test_dual_lock_respects_custom_size_and_clamps(self):
         doc = g.build_dieline("long-carry-mailer", 300, 110, 80, board="bflute",
@@ -245,10 +292,13 @@ class DualLockHandleMountTests(unittest.TestCase):
         self.assertTrue(big["cutouts"]["handle"]["clamped"])
         self.assertEqual(len([h for h in big["layers"]["holes"] if h.get("kind") == "handle_mount"]), 2)
         faces = {f["id"]: f for f in big["model"]["faces"]}
-        face = faces["lid"]
-        for h in [h for h in face["holes"] if h.get("kind") == "handle_mount"]:
-            for px, py in h["points"]:
-                self.assertTrue(g.point_in_poly((px, py), [tuple(p) for p in face["poly"]]))
+        for fid in ("lid", "front"):
+            face = faces[fid]
+            mh = [h for h in (face.get("holes") or []) if h.get("kind") == "handle_mount"]
+            self.assertEqual(len(mh), 1, fid)
+            for h in mh:
+                for px, py in h["points"]:
+                    self.assertTrue(g.point_in_poly((px, py), [tuple(p) for p in face["poly"]]), fid)
 
     def test_gable_and_suitcase_dual_lock(self):
         for slug in ("gable-box", "suitcase-box"):

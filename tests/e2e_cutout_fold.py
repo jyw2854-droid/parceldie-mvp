@@ -137,8 +137,13 @@ def main():
             page.evaluate("() => { document.querySelector('.stage-tabs [data-view=\"3d\"]').click(); }")
             page.wait_for_timeout(500)
             base_hole = hole_bbox(page, "lid")
-            check(base_hole is not None and abs(base_hole["w"] - 120.0) < 0.5 and abs(base_hole["h"] - 20.0) < 0.5,
-                  "default carry slot on the lid is 120 × 20 mm (got %.1f × %.1f)" % (base_hole["w"], base_hole["h"]))
+            check(base_hole is not None and abs(base_hole["w"] - 51.5) < 0.6 and abs(base_hole["h"] - 22.7) < 0.8,
+                  "default dog-bone carry slot on the lid is ~51.5 × 22.7 mm (video-matched, got %.1f × %.1f)" % (base_hole["w"], base_hole["h"]))
+            front_holes = page.evaluate("""() => {
+                const f = PDFoldView.model.faces.find(f => f.id === 'front');
+                return (f && f.holes ? f.holes.length : 0);
+            }""")
+            check(front_holes == 1, "front wall carries the lock hole directly below the lid slot (got %d hole)" % front_holes)
             page.evaluate("() => { document.querySelector('.stage-tabs [data-view=\"2d\"]').click(); }")
             page.wait_for_timeout(300)
 

@@ -556,13 +556,19 @@ def _pdf_spec_page(c, doc, extra_rows=None, extra_note=None):
     hcut = (doc.get("cutouts") or {}).get("handle") or {}
     if ch != "none":
         ch_label = {"white": "White", "black": "Black", "clear": "Clear"}.get(ch, ch.title())
-        if hm == "dual_lock":
+        if hm == "dual_lock" and hcut.get("pair") == "vertical":
+            rows.append(("Plastic carry handle", "%s snap-in carry handle in the 3D mockup — seats into the top-and-bottom lock pair (lid slot + front-wall lock hole; handle piece not cut)" % ch_label))
+        elif hm == "dual_lock":
             rows.append(("Plastic carry handle", "%s snap-in carry handle in the 3D mockup — seats into the two 2-hole lock cutouts (handle piece not cut; use the holes as drawn)" % ch_label))
         else:
             rows.append(("Plastic carry handle", "%s snap-in carry handle in the 3D mockup — mounts through the top slot cutout (handle piece not cut; use the slot as drawn)" % ch_label))
     if hm == "dual_lock" and hcut:
-        rows.append(("Handle mount", "2-hole snap-in lock — two %.1f × %.1f mm lock holes, %.1f mm centre span" % (
-            hcut.get("hole_w", 0.0), hcut.get("hole_h", 0.0), float(hcut.get("span", 0.0)) * 2.0)))
+        if hcut.get("pair") == "vertical":
+            rows.append(("Handle mount", "2-hole snap-in lock — top-and-bottom pair: %.1f × %.1f mm dog-bone slot on the lid + %.1f × %.1f mm lock hole directly below on the front wall" % (
+                hcut.get("hole_w", 0.0), hcut.get("hole_h", 0.0), hcut.get("hole2_w", 0.0), hcut.get("hole2_h", 0.0))))
+        else:
+            rows.append(("Handle mount", "2-hole snap-in lock — two %.1f × %.1f mm lock holes, %.1f mm centre span" % (
+                hcut.get("hole_w", 0.0), hcut.get("hole_h", 0.0), float(hcut.get("span", 0.0)) * 2.0)))
     ins = doc.get("insert") or {}
     if ins.get("active"):
         sm = ins.get("summary") or {}

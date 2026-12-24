@@ -1387,18 +1387,23 @@
     var ch = this.model.carryHandle;
     if (!ch) return null;
     if (ch.style && ch.style !== this.carryHandle) return null;
-    var fi = -1;
+    var fi = -1, fi2 = -1;
     for (var i = 0; i < this.model.faces.length; i++) {
-      if (this.model.faces[i].id === ch.face) { fi = i; break; }
+      if (this.model.faces[i].id === ch.face) fi = i;
+      if (ch.face2 && this.model.faces[i].id === ch.face2) fi2 = i;
     }
     if (fi < 0) return null;
-    return { fi: fi, faceId: ch.face, cx: ch.cx, cy: ch.cy, w: ch.w, h: ch.h, style: this.carryHandle,
-      mount: ch.mount || 'slot', span: ch.span, holeW: ch.hole_w };
+    return { fi: fi, fi2: fi2, faceId: ch.face, face2Id: ch.face2 || null,
+      cx: ch.cx, cy: ch.cy, w: ch.w, h: ch.h, style: this.carryHandle,
+      cx2: ch.cx2, cy2: ch.cy2, w2: ch.w2, h2: ch.h2,
+      mount: ch.mount || 'slot', span: ch.span, holeW: ch.hole_w, barH: ch.bar_h };
   };
 
   // World-space frame of the handle's host panel: origin at the slot centre, ex along the slot
   // long axis (face local +x), ey across it, nOut the panel's outer normal. Everything is mapped
   // through _faceProjector so the handle folds with the lid and follows handle_x / handle_y / W.
+  // When the model carries a vertical twin (face2: lid slot + front-wall lock hole directly below),
+  // the frame also holds the second foot and the arch axis (ax) between the two feet.
   FoldView.prototype._carryHandleFrame = function (info) {
     var fi = info.fi, face = this.model.faces[fi];
     if (!face) return null;
@@ -1409,13 +1414,35 @@
     var n = newellNormal(face.poly.map(function (pt) { return fp(pt); }));
     var os = (this.faceOuterSign && this.faceOuterSign[fi]) || 1;
     var nOut = vScale(n, os);
-    return { fi: fi, C: C, ex: ex, ey: ey, nOut: nOut, w: info.w, h: info.h, style: info.style,
+    if (info.fi2 >= 0 && info.cx2 != null) {
+      var face2 = this.model.faces[info.fi2];
+      if (!face2) return null;
+      var fp2 = this._faceProjector(info.fi2);
+      var C2 = fp2([info.cx2, info.cy2]);
+      var ex2 = vNorm(vSub(fp2([info.cx2 + 1, info.cy2]), C2));
+      var ey2 = vNorm(vSub(fp2([info.cx2, info.cy2 + 1]), C2));
+      var n2 = newellNormal(face2.poly.map(function (pt) { return fp2(pt); }));
+      var os2 = (this.faceOuterSign && this.faceOuterSign[info.fi2]) || 1;
+      var nOut2 = vScale(n2, os2);
+      var eAB = vSub(C2, C);
+      var dist = vLen(eAB);
+      if (dist < 0.5) return null;
+      var ax = vScale(eAB, 1 / dist);
+      var avgN = vNorm(vAdd(nOut, nOut2));
+      var wid = vNorm(vCross(avgN, ax));
+      return { cross: true, fi: fi, fi2: info.fi2, C: C, ex: ex, ey: ey, nOut: nOut,
+        C2: C2, ex2: ex2, ey2: ey2, nOut2: nOut2, ax: ax, wid: wid, avgN: avgN, dist: dist,
+        w: info.w, h: info.h, barH: info.barH, w2: info.w2, h2: info.h2, style: info.style,
+        mount: info.mount || 'slot' };
+    }
+    return { fi: fi, C: C, ex: ex, ey: ey, nOut: nOut, w: info.w, h: info.h, barH: info.barH, style: info.style,
       mount: info.mount || 'slot', span: info.span, holeW: info.holeW };
   };
 
-  FoldView.prototype._carryHandleDims = function (w, holeH, holeW, spanOverride, mount) {
+  FoldView.prototype._carryHandleDims = function (w, holeH, holeW, spanOverride, mount, barH) {
+    var bH = barH || holeH;
     var tabLen = clamp(w * 0.16, 10, 20);
-    var tabW = clamp(holeH + 5.4, 14, 34);
+    var tabW = clamp(bH + 5.4, 14, 34);
     if (mount === 'dual_lock') {
       // tabs seat into the two real lock holes: slightly smaller than the cut hole so the
       // pierced board rim stays visible around each locking foot
@@ -1425,7 +1452,7 @@
     var tabTh = 2.4;
     var span = (spanOverride != null) ? spanOverride : Math.max(8, w / 2 - tabLen * 0.52);
     var archH = clamp(w * 0.29, 20, 36);
-    var sw = clamp(holeH * 0.58, 8, 16);
+    var sw = clamp(bH * 0.58, 8, 16);
     var st = 2.6;
     return { tabLen: tabLen, tabW: tabW, tabTh: tabTh, span: span, archH: archH, sw: sw, st: st };
   };
@@ -1433,7 +1460,22 @@
   // Extra world points fed to the camera fit so the rising arch is never clipped at the top.
   FoldView.prototype._carryHandleBounds = function (fr, hT) {
     var pts = [];
-    var dims = this._carryHandleDims(fr.w, fr.h, fr.holeW, fr.mount === 'dual_lock' ? fr.span : null, fr.mount);
+    if (fr.cross) {
+      var archHc = clamp(fr.dist * 0.42, 16, 42);
+      var swc = clamp((fr.barH || fr.h) * 0.6, 7, 12);
+      for (var j = 0; j <= 8; j++) {
+        var t = j / 8;
+        var mid = vAdd(vScale(fr.C, 1 - t), vScale(fr.C2, t));
+        var bulge = Math.pow(Math.max(0, Math.sin(Math.PI * t)), 0.62);
+        var c = vAdd(mid, vScale(fr.avgN, hT + 2.0 + archHc * bulge + 2.6));
+        pts.push(c);
+        pts.push(vAdd(c, vScale(fr.wid, swc)));
+        pts.push(vAdd(c, vScale(fr.wid, -swc)));
+      }
+      pts.push(fr.C); pts.push(fr.C2);
+      return pts;
+    }
+    var dims = this._carryHandleDims(fr.w, fr.h, fr.holeW, fr.mount === 'dual_lock' ? fr.span : null, fr.mount, fr.barH);
     var baseZ = hT + 0.18;
     for (var i = 0; i <= 6; i++) {
       var u = -1 + 2 * i / 6;
@@ -1608,8 +1650,12 @@
   // Snap-in plastic carry handle: arched strap rising above the lid from two flat locking tabs
   // seated at the ends of the pierced top slot. Folds with the lid (world frame at draw time).
   FoldView.prototype._drawCarryHandle = function (ctx, cam, d, LP, light, fr) {
+    if (fr.cross) {
+      try { this._drawCarryHandleCross(ctx, cam, d, LP, light, fr); } catch (eC) { /* ignore */ }
+      return;
+    }
     var tH = d.slabH;
-    var dims = this._carryHandleDims(fr.w, fr.h, fr.holeW, fr.mount === 'dual_lock' ? fr.span : null, fr.mount);
+    var dims = this._carryHandleDims(fr.w, fr.h, fr.holeW, fr.mount === 'dual_lock' ? fr.span : null, fr.mount, fr.barH);
     var nOut = fr.nOut, ex = fr.ex, ey = fr.ey, C0 = fr.C;
     var baseZ = tH + 0.18;   // lid outer surface
     var style = fr.style;
@@ -1784,6 +1830,156 @@
     ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.stroke();
   };
 
+  // Vertical twin snap-in handle (lid dog-bone slot on top + the front-wall lock hole directly
+  // below it): one locking foot per hole, the strap arching across the front-top edge.
+  FoldView.prototype._drawCarryHandleCross = function (ctx, cam, d, LP, light, fr) {
+    var hT = d.slabH || 0;
+    var style = fr.style;
+    var pal = style === 'white' ? { base: [247, 248, 250], spec: [255, 255, 255], ks: 0.9, alpha: 1, rim: 'rgba(84,96,110,' }
+      : style === 'black' ? { base: [31, 33, 38], spec: [198, 210, 228], ks: 0.55, alpha: 1, rim: 'rgba(255,255,255,' }
+      : { base: [200, 228, 242], spec: [255, 255, 255], ks: 0.8, alpha: 0.58, rim: 'rgba(255,255,255,' };
+    var archH = clamp(fr.dist * 0.42, 16, 42);
+    var sw = clamp((fr.barH || fr.h) * 0.60, 7, 12);
+    var st = 2.6, tabTh = 2.4;
+    var avgN = fr.avgN, wid = fr.wid;
+    var A = vAdd(fr.C, vScale(fr.nOut, hT));
+    var B = vAdd(fr.C2, vScale(fr.nOut2, hT));
+    var hx = light[0] + cam.d[0], hy = light[1] + cam.d[1], hz = light[2] + cam.d[2];
+    var hl = Math.sqrt(hx * hx + hy * hy + hz * hz) || 1;
+    var Hv = [hx / hl, hy / hl, hz / hl];
+    function plasticRgb(n, boost) {
+      var shN = vDot(n, cam.d) < 0 ? vScale(n, -1) : n;
+      var sh = LP.base + LP.gain * Math.max(0, vDot(shN, light));
+      sh = Math.max(LP.min * 0.8, Math.min(LP.max + 0.08, sh));
+      var nh = Math.max(0, vDot(shN, Hv));
+      var spec = (Math.pow(nh, 14) * 0.35 + Math.pow(nh, 60) * 0.75) * pal.ks * (boost || 1);
+      var ndc = Math.max(0, vDot(n, cam.d));
+      var fres = Math.pow(1 - ndc, 2.2) * 0.18 * pal.ks;
+      return [
+        Math.min(255, pal.base[0] * sh + pal.spec[0] * (spec + fres)),
+        Math.min(255, pal.base[1] * sh + pal.spec[1] * (spec + fres)),
+        Math.min(255, pal.base[2] * sh + pal.spec[2] * (spec + fres))
+      ];
+    }
+    function fillPoly3(pts, normal, boost, strokeRim) {
+      var pr = pts.map(function (q) { return cam.project(q); });
+      var c = plasticRgb(normal, boost);
+      ctx.beginPath();
+      ctx.moveTo(pr[0][0], pr[0][1]);
+      for (var i = 1; i < pr.length; i++) ctx.lineTo(pr[i][0], pr[i][1]);
+      ctx.closePath();
+      ctx.globalAlpha = pal.alpha;
+      ctx.fillStyle = 'rgb(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ')';
+      ctx.fill();
+      ctx.globalAlpha = 1;
+      if (style === 'clear' || strokeRim) {
+        ctx.lineWidth = 0.7;
+        ctx.strokeStyle = pal.rim + (style === 'clear' ? '0.55)' : '0.26)');
+        ctx.stroke();
+      }
+    }
+    function rrect2(cu, cv, hu, hv, r, seg) {
+      var pts = [];
+      r = Math.min(r, hu, hv);
+      var corners = [[cu + hu - r, cv - hv + r, -Math.PI / 2], [cu + hu - r, cv + hv - r, 0],
+        [cu - hu + r, cv + hv - r, Math.PI / 2], [cu - hu + r, cv - hv + r, Math.PI]];
+      for (var ci = 0; ci < 4; ci++) {
+        var cc = corners[ci];
+        for (var k = 0; k <= seg; k++) {
+          var a = cc[2] + (Math.PI / 2) * k / seg;
+          pts.push([cc[0] + Math.cos(a) * r, cc[1] + Math.sin(a) * r]);
+        }
+      }
+      return pts;
+    }
+    // ---- one flat locking foot seated on its own hole (own panel frame)
+    function drawFoot(C, ex, ey, nOut, cu, hu, hv) {
+      var poly = rrect2(cu, 0, hu, hv, Math.min(4.0, hv * 0.45), 3);
+      function W(u, v, z) {
+        return vAdd(C, vAdd(vAdd(vScale(ex, u), vScale(ey, v)), vScale(nOut, hT + z)));
+      }
+      var z0 = 0.02, z1 = tabTh;
+      // soft contact shadow ring on the panel under the foot
+      try {
+        var S0 = cam.project(W(cu, 0, 0.03)), Sx = cam.project(W(cu + 1, 0, 0.03)), Sy = cam.project(W(cu, 1, 0.03));
+        ctx.save();
+        ctx.transform(Sx[0] - S0[0], Sx[1] - S0[1], Sy[0] - S0[0], Sy[1] - S0[1], S0[0], S0[1]);
+        var rx0 = Math.max(hu * 1.5, 5), ry0 = Math.max(hv * 1.35, 5);
+        var g0 = ctx.createRadialGradient(0, 0, 0, 0, 0, rx0);
+        g0.addColorStop(0, 'rgba(12,9,6,0.30)');
+        g0.addColorStop(0.6, 'rgba(12,9,6,0.12)');
+        g0.addColorStop(1, 'rgba(12,9,6,0)');
+        ctx.fillStyle = g0;
+        ctx.beginPath(); ctx.ellipse(0, 0, rx0, ry0, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      } catch (eS) { /* ignore */ }
+      var sides = [];
+      for (var i = 0; i < poly.length; i++) {
+        var a = poly[i], b = poly[(i + 1) % poly.length];
+        var du = b[0] - a[0], dv = b[1] - a[1];
+        var el = Math.sqrt(du * du + dv * dv);
+        if (el < 1e-4) continue;
+        var nu = dv / el, nv = -du / el;
+        var en = vNorm(vAdd(vScale(ex, nu), vScale(ey, nv)));
+        if (vDot(en, cam.d) <= 0.02) continue;
+        var q = [W(a[0], a[1], z1), W(b[0], b[1], z1), W(b[0], b[1], z0), W(a[0], a[1], z0)];
+        var depth = 0;
+        for (var qi = 0; qi < 4; qi++) depth += cam.project(q[qi])[2];
+        sides.push({ q: q, n: en, depth: depth });
+      }
+      sides.sort(function (a, b) { return a.depth - b.depth; });
+      sides.forEach(function (s) { fillPoly3(s.q, s.n, 0.85, false); });
+      var top = poly.map(function (pt) { return W(pt[0], pt[1], z1); });
+      fillPoly3(top, nOut, 1.0, true);
+    }
+    // ---- two locking feet: one centred in the lid dog-bone slot (top) + one in the front lock hole (bottom)
+    var footLA = clamp((fr.h || 20) * 0.95, 10, 26), footWA = clamp((fr.h || 20) * 0.90, 9, 24);
+    drawFoot(fr.C, fr.ex, fr.ey, fr.nOut, 0, footLA / 2, footWA / 2);
+    var tabLB = clamp((fr.w2 || 20) * 0.42, 9, 16), tabWB = clamp((fr.h2 || 12) * 0.62, 7, 12);
+    drawFoot(fr.C2, fr.ex2, fr.ey2, fr.nOut2, 0, tabLB / 2, tabWB / 2);
+
+    // ---- arched strap bridging the two feet across the front-top edge
+    var N = 16, samples = [];
+    for (var i2 = 0; i2 <= N; i2++) {
+      var t = i2 / N;
+      var nT = vNorm(vAdd(vScale(fr.nOut, 1 - t), vScale(fr.nOut2, t)));
+      var bulge = Math.pow(Math.max(0, Math.sin(Math.PI * t)), 0.62);
+      var Pc = vAdd(vAdd(vScale(A, 1 - t), vScale(B, t)), vScale(nT, tabTh - 0.4));
+      Pc = vAdd(Pc, vScale(avgN, archH * bulge));
+      samples.push({ P: Pc, n: nT });
+    }
+    var quads = [];
+    function pushQuad(pts, boost, strokeRim) {
+      var nrm = newellNormal(pts);
+      if (vDot(nrm, cam.d) <= 0) nrm = vScale(nrm, -1);
+      var depth = 0;
+      for (var qi = 0; qi < pts.length; qi++) depth += cam.project(pts[qi])[2];
+      quads.push({ pts: pts, n: nrm, depth: depth / pts.length, boost: boost, rim: strokeRim });
+    }
+    function corner(s, signM, signW) {
+      return vAdd(s.P, vAdd(vScale(wid, signW * sw), vScale(s.n, signM * st / 2)));
+    }
+    for (var i3 = 0; i3 < N; i3++) {
+      var s0 = samples[i3], s1 = samples[i3 + 1];
+      var oL0 = corner(s0, 1, -1), oR0 = corner(s0, 1, 1), iL0 = corner(s0, -1, -1), iR0 = corner(s0, -1, 1);
+      var oL1 = corner(s1, 1, -1), oR1 = corner(s1, 1, 1), iL1 = corner(s1, -1, -1), iR1 = corner(s1, -1, 1);
+      pushQuad([oL0, oR0, oR1, oL1], 1.15, false);
+      pushQuad([iR0, iL0, iL1, iR1], 0.85, false);
+      pushQuad([oR0, iR0, iR1, oR1], 0.92, false);
+      pushQuad([iL0, oL0, oL1, iL1], 0.92, false);
+    }
+    quads.sort(function (a, b) { return a.depth - b.depth; });
+    quads.forEach(function (q) { fillPoly3(q.pts, q.n, q.boost, q.rim); });
+    // glossy crest streak
+    ctx.beginPath();
+    for (var i4 = 1; i4 < N; i4++) {
+      var sp = cam.project(corner(samples[i4], 1, 0));
+      if (i4 === 1) ctx.moveTo(sp[0], sp[1]); else ctx.lineTo(sp[0], sp[1]);
+    }
+    ctx.strokeStyle = style === 'black' ? 'rgba(220,232,248,0.30)' : 'rgba(255,255,255,0.56)';
+    ctx.lineWidth = 1.6; ctx.lineCap = 'round'; ctx.stroke();
+  };
+
   FoldView.prototype.draw = function () {
     this._dirty = false;
     var ctx = this.ctx, w = this._w || 800, h = this._h || 440;
@@ -1821,8 +2017,7 @@
 
     var LP = LIGHTING[this.lighting] || LIGHTING.softbox;
     var isDarkBackdrop = this.backdrop === 'dark';
-    var light = LP.dir;
-    var ll = Math.sqrt(light[0] * light[0] + light[1] * light[1] + light[2] * light[2]) || 1;
+    var light = LP.dir;    var ll = Math.sqrt(light[0] * light[0] + light[1] * light[1] + light[2] * light[2]) || 1;
     light = [light[0] / ll, light[1] / ll, light[2] / ll];
     var maxScreenY = -Infinity;
     var drawList = drawPolys.map(function (pl) {
@@ -1910,6 +2105,14 @@
       };
     });
     drawList = this._sortDrawList(drawList, cam);
+    if (chFrame && chFrame.cross) {
+      // vertical twin handle: draw after the later of its two host panels (lid + front wall)
+      var chLast = -1;
+      drawList.forEach(function (dd, di) {
+        if (dd.face && dd.isOuter && (dd.fi === chFrame.fi || dd.fi === chFrame.fi2)) chLast = di;
+      });
+      chFrame.drawAfterFi = chLast >= 0 ? drawList[chLast].fi : chFrame.fi;
+    }
 
     // ground contact shadow: footprint-hugging studio shadow (tight dark core + soft penumbra).
     // Drawn in the floor plane through the same perspective transform as the box, so it sits
@@ -2171,13 +2374,18 @@
         ctx.restore();
       }
 
-      // snap-in plastic carry handle seated in the top slot (drawn right after its host panel)
-      if (chFrame && d.face && d.fi === chFrame.fi && d.isOuter) {
+      // snap-in plastic carry handle seated in the top slot (drawn right after its host panel;
+      // the vertical twin pair is drawn after the whole face pass so the strap stays in front)
+      if (chFrame && !chFrame.cross && d.face && d.isOuter && d.fi === chFrame.fi) {
         try { self._drawCarryHandle(ctx, cam, d, LP, light, chFrame); } catch (eCh) { /* ignore */ }
       }
 
       if (d.face && d.face.print) printProj = p;
     });
+
+    if (chFrame && chFrame.cross) {
+      try { self._drawCarryHandle(ctx, cam, { slabH: hT }, LP, light, chFrame); } catch (eCh2) { /* ignore */ }
+    }
 
     // simple top-face label mode (kept alongside the full artwork wrap)
     if (this.labelImg && printProj && printProj.length >= 4) {

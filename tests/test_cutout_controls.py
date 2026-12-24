@@ -345,8 +345,13 @@ class CutoutApiAndShareTests(unittest.TestCase):
         self.assertEqual(data["slug"], "long-carry-mailer")
         self.assertEqual(data["meta"]["options"]["handle_style"]["default"], "top_slot")
         self.assertTrue(data["meta"]["cutouts"]["handle"]["available"])
-        self.assertEqual(len(data["doc"]["layers"]["holes"]), 1)
-        self.assertEqual(data["doc"]["layers"]["holes"][0]["face"], "lid")
+        # video-matched blank: lid dog-bone handle slot + front lock hole + two back lock slits
+        holes = data["doc"]["layers"]["holes"]
+        handle_holes = [h for h in holes if h.get("kind") == "handle"]
+        self.assertEqual(len(handle_holes), 1)
+        self.assertEqual(handle_holes[0]["face"], "lid")
+        self.assertEqual(sorted((h["face"], h["kind"]) for h in holes if h.get("kind") != "handle"),
+                         [("back", "slot"), ("back", "slot"), ("front", "lock")])
 
     def test_share_link_payload_round_trip(self):
         # exactly what the browser's buildSharePayload -> b64url JSON -> query string does
@@ -479,15 +484,19 @@ class LongCarryMailerTests(unittest.TestCase):
         lid_z = [p[2] for p in fc["lid"]]
         self.assertAlmostEqual(max(lid_z) - min(lid_z), 0.0, places=2)
         self.assertGreater(min(lid_z), 50.0)
-        for fid in ("back", "front", "left", "right", "tuck", "wing_l", "wing_r", "front_tab"):
+        for fid in ("back", "front", "left", "right", "tuck", "wing_l", "wing_r"):
             for p in fc[fid]:
                 self.assertTrue(all(math.isfinite(v) for v in p), fid)
-        # tuck flap ends inside the front wall, wings inside the side walls, tab on the front face
+        # video-matched layout: no front-wall tab any more — the lid's centre tuck tab folds
+        # down over the outside of the front wall (same plane, nudged outward in 3D)
+        self.assertNotIn("front_tab", fc)
         front_y = min(p[1] for p in fc["front"])
-        self.assertGreater(max(p[1] for p in fc["tuck"]), front_y - 0.01)
+        self.assertAlmostEqual(max(p[1] for p in fc["tuck"]), front_y, places=2)
+        tuck_top = min(p[2] for p in fc["tuck"])
+        self.assertLess(tuck_top, 83.0 - 10.0)
+        tuck_model = {f["id"]: f for f in doc["model"]["faces"]}["tuck"]
+        self.assertLess(tuck_model["nudge"][1], 0.0)   # nudged to the OUTSIDE of the front wall
         self.assertAlmostEqual(max(p[1] for p in fc["wing_l"]), 0.0, places=1)
-        tab_y = [p[1] for p in fc["front_tab"]]
-        self.assertTrue(all(v <= front_y + 0.01 for v in tab_y))
 
     def test_every_preset_builds_and_exports(self):
         m = g.STRUCTURES["long-carry-mailer"]
