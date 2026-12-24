@@ -31,9 +31,20 @@
         <p class="ctrl-note">No login — saved in this browser only (localStorage). Export a <span class="mono">.parceldie.json</span> backup to move it to another device.</p>
       </div>
 
-      <div class="ctrl-group">
-        <label class="ctrl-label" for="structureSelect">Structure</label>
-        <select id="structureSelect" class="ctrl-input">
+      {% set cur_struct = (structures|selectattr('slug', 'equalto', slug)|list|first) %}
+      <div class="ctrl-group" id="structureGroup">
+        <span class="ctrl-label" id="structureLabel">Structure</span>
+        <button type="button" id="structurePickerBtn" class="struct-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="structurePicker" aria-labelledby="structureLabel structureTriggerName">
+          <span class="struct-trigger-thumb" aria-hidden="true"><img id="structureTriggerThumb" src="/thumb3d/{{ slug }}.svg" alt="" width="360" height="270" decoding="async"></span>
+          <span class="struct-trigger-text">
+            <span class="struct-trigger-name" id="structureTriggerName">{{ meta.name }}</span>
+            <span class="struct-trigger-sub"><span class="struct-trigger-code">{{ meta.code }}</span> · {{ cur_struct.category_label if cur_struct else meta.category }}</span>
+          </span>
+          <span class="struct-trigger-chev" aria-hidden="true">▾</span>
+        </button>
+        <p class="ctrl-note">Browse all {{ structures|length }} structures with 3D previews — tap to open the visual library.</p>
+        {# Hidden native select kept in sync for no-JS / legacy select_option flows; the visual picker below is the visible control. #}
+        <select id="structureSelect" class="sr-only" tabindex="-1" aria-hidden="true" aria-label="Structure">
           {% for cat in categories if cat.id != 'all' %}
           <optgroup label="{{ cat.label }}">
             {% for s in structures if s.category == cat.id %}
@@ -681,6 +692,45 @@
   </div>
 </section>
 {% endif %}
+
+<dialog id="structurePicker" class="struct-picker" aria-labelledby="structurePickerTitle">
+  <div class="sp-inner">
+    <header class="sp-head">
+      <div class="sp-head-row">
+        <div>
+          <p class="eyebrow">Box library · {{ structures|length }} structures</p>
+          <h3 id="structurePickerTitle">Choose a box structure</h3>
+        </div>
+        <button type="button" class="sp-close" id="structurePickerClose" aria-label="Close structure picker">×</button>
+      </div>
+      <label class="sp-search" for="structurePickerSearch">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+        <input id="structurePickerSearch" type="search" placeholder="Search {{ structures|length }} structures — mailer, window, pizza, FEFCO 0427…" autocomplete="off" spellcheck="false" aria-label="Search box structures">
+      </label>
+      <div class="sp-tabs" id="structurePickerTabs" role="group" aria-label="Filter structures by category">
+        <button type="button" class="sp-tab is-active" data-cat="all" aria-pressed="true">All <span class="sp-tab-count">{{ structures|length }}</span></button>
+        {% for c in categories if c.id != 'all' %}
+        <button type="button" class="sp-tab" data-cat="{{ c.id }}" aria-pressed="false">{{ c.label }} <span class="sp-tab-count">{{ (structures|selectattr('category', 'equalto', c.id)|list)|length }}</span></button>
+        {% endfor %}
+      </div>
+    </header>
+    <div class="sp-body" id="structurePickerBody">
+      <p class="sp-count" id="structurePickerCount" aria-live="polite">Showing {{ structures|length }} of {{ structures|length }} structures</p>
+      <div class="sp-grid" id="structurePickerGrid">
+        {% for s in structures %}
+        <a class="sp-card{{ ' is-active' if s.slug == slug }}" href="/dieline/{{ s.slug }}" data-cat="{{ s.category }}" data-slug="{{ s.slug }}" data-search="{{ s.search }}"{% if s.slug == slug %} aria-current="page"{% endif %}>
+          <span class="sp-thumb"><img src="/thumb3d/{{ s.slug }}.svg" alt="{{ s.name }} — folded 3D box preview" width="360" height="270" loading="lazy" decoding="async"></span>
+          <span class="sp-card-text">
+            <span class="sp-card-name">{{ s.name }}</span>
+            <span class="sp-card-meta">{{ s.code }} · {{ s.category_label }}</span>
+          </span>
+        </a>
+        {% endfor %}
+      </div>
+      <p class="sp-empty" id="structurePickerEmpty" hidden>No structures match that search. Try “mailer”, “window”, “pizza”, “cupcake” or clear the filters.</p>
+    </div>
+  </div>
+</dialog>
 
 <dialog id="projectsDialog" class="pay-dialog projects-dialog" aria-labelledby="projectsTitle">
   <div class="pay-dialog-inner">

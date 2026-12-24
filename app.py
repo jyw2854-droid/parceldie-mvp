@@ -183,7 +183,7 @@ def _structures_public():
         d0 = m["default"]
         board_label = geo.BOARD_BY_KEY[m["board"]]["short"] if m["board"] in geo.BOARD_BY_KEY else m["board"]
         search = " ".join([
-            m["name"], slug.replace("-", " "), m["code"], m["sub"], m["blurb"], m["uses"],
+            m["name"], slug, slug.replace("-", " "), m["code"], m["sub"], m["blurb"], m["uses"],
             m["category"], cat_labels.get(m["category"], m["category"]), board_label,
             "%g x %g x %g mm" % (d0["L"], d0["W"], d0["H"]),
         ]).lower()

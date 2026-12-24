@@ -2759,6 +2759,115 @@
     }
   }
 
+  // ------------------------------------------------------------------ visual 3D structure picker
+  // Replaces the text-only native <select> with a searchable modal of 3D thumbnails.
+  // (#structureSelect stays in the DOM, hidden and synced, for legacy select_option / no-JS flows.)
+  function bindStructurePicker() {
+    var btn = $('structurePickerBtn'), dlg = $('structurePicker');
+    if (!btn || !dlg) return;
+    var closeBtn = $('structurePickerClose'), search = $('structurePickerSearch');
+    var grid = $('structurePickerGrid'), body = $('structurePickerBody');
+    var countEl = $('structurePickerCount'), emptyEl = $('structurePickerEmpty');
+    var tabs = Array.prototype.slice.call(dlg.querySelectorAll('.sp-tab'));
+    var cards = Array.prototype.slice.call(dlg.querySelectorAll('.sp-card'));
+    if (!grid || !cards.length) return;
+    var total = cards.length;
+    var curCat = 'all', curQ = '';
+
+    function applyFilter() {
+      var tokens = curQ ? curQ.split(/\s+/).filter(Boolean) : [];
+      var shown = 0;
+      cards.forEach(function (c) {
+        var okCat = curCat === 'all' || c.dataset.cat === curCat;
+        var hay = (c.dataset.search || c.textContent || '').toLowerCase();
+        var okQ = !tokens.length || tokens.every(function (t) { return hay.indexOf(t) >= 0; });
+        var vis = okCat && okQ;
+        if (vis) c.removeAttribute('hidden'); else c.setAttribute('hidden', '');
+        if (vis) shown++;
+      });
+      if (emptyEl) emptyEl.hidden = shown > 0;
+      if (countEl) {
+        countEl.textContent = (shown === total && !curQ && curCat === 'all')
+          ? 'Showing all ' + total + ' structures'
+          : 'Showing ' + shown + ' of ' + total + ' structures' + (curQ ? ' for “' + curQ + '”' : '');
+      }
+      if (body) body.scrollTop = 0;
+    }
+
+    function setCat(cat) {
+      curCat = cat || 'all';
+      tabs.forEach(function (t) {
+        var on = t.dataset.cat === curCat;
+        t.classList.toggle('is-active', on);
+        t.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      applyFilter();
+    }
+
+    tabs.forEach(function (t) {
+      t.addEventListener('click', function () { setCat(t.dataset.cat); });
+    });
+    if (search) {
+      search.addEventListener('input', function () { curQ = (search.value || '').trim().toLowerCase(); applyFilter(); });
+      search.addEventListener('search', function () { curQ = (search.value || '').trim().toLowerCase(); applyFilter(); });
+    }
+
+    // Escape in a non-empty search box clears the query first; a second Escape closes the dialog.
+    dlg.addEventListener('cancel', function (e) {
+      if (search && document.activeElement === search && search.value) {
+        e.preventDefault();
+        search.value = '';
+        curQ = '';
+        applyFilter();
+      }
+    });
+
+    var downOnBackdrop = false;
+    dlg.addEventListener('pointerdown', function (e) { downOnBackdrop = e.target === dlg; });
+    dlg.addEventListener('click', function (e) { if (e.target === dlg && downOnBackdrop) closePicker(); });
+
+    function openPicker() {
+      if (dlg.open) return;
+      if (search) search.value = '';
+      curQ = '';
+      setCat('all');
+      if (typeof dlg.showModal === 'function') dlg.showModal(); else dlg.setAttribute('open', 'open');
+      btn.setAttribute('aria-expanded', 'true');
+      document.documentElement.classList.add('sp-open');
+      // Bring the current structure into view, then put focus on the best control for the pointer type.
+      var active = dlg.querySelector('.sp-card.is-active');
+      if (active && active.scrollIntoView) {
+        try { active.scrollIntoView({ block: 'center' }); } catch (e) { active.scrollIntoView(); }
+      }
+      var coarse = false;
+      try { coarse = !!(window.matchMedia && window.matchMedia('(pointer: coarse)').matches); } catch (e) { coarse = false; }
+      var focusTarget = coarse ? (active || closeBtn) : (search || closeBtn);
+      if (focusTarget && focusTarget.focus) {
+        try { focusTarget.focus({ preventScroll: true }); } catch (e) { focusTarget.focus(); }
+      }
+    }
+
+    function closePicker() {
+      if (!dlg.open) return;
+      if (typeof dlg.close === 'function') dlg.close(); else {
+        dlg.removeAttribute('open');
+        btn.setAttribute('aria-expanded', 'false');
+        document.documentElement.classList.remove('sp-open');
+        try { btn.focus({ preventScroll: true }); } catch (e) { btn.focus(); }
+      }
+    }
+
+    dlg.addEventListener('close', function () {
+      btn.setAttribute('aria-expanded', 'false');
+      document.documentElement.classList.remove('sp-open');
+      try { btn.focus({ preventScroll: true }); } catch (e) { btn.focus(); }
+    });
+
+    btn.addEventListener('click', openPicker);
+    if (closeBtn) closeBtn.addEventListener('click', closePicker);
+    applyFilter();
+  }
+
   function tryPendingLoad() {
     var raw = null;
     try { raw = sessionStorage.getItem('parceldie.pendingLoad'); } catch (e) { raw = null; }
@@ -2923,6 +3032,7 @@
     bindYield();
     bindCost();
     bindProjects();
+    bindStructurePicker();
     bindExamples();
     armCostObserver();
     syncInsertInputs();
