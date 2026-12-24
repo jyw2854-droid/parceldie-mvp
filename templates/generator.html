@@ -451,6 +451,7 @@
             </select>
           </div>
         </div>
+        <p class="canvas-hint">Drag to spin · pinch or − / + to zoom · ⟳ Auto rotates 360°</p>
         <canvas id="fold3d" tabindex="0" aria-label="3D fold preview — drag to orbit, pinch or plus/minus to zoom"></canvas>
         <div class="fold-bar">
           <input id="foldSlider" type="range" min="0" max="100" value="100" aria-label="Fold amount: 0 percent flat, 100 percent closed box">
@@ -462,7 +463,6 @@
             <button type="button" class="share-3d-btn" id="share3dBtn" title="Copy a link that opens this exact box, colours and text in 3D — no login needed">Copy 3D link</button>
           </div>
         </div>
-        <p class="canvas-hint">Drag to spin · pinch or − / + to zoom · ⟳ Auto rotates 360°</p>
       </div>
       <div id="viewYield" class="view view-yield" hidden>
         <div class="yield-wrap">
@@ -661,7 +661,8 @@
         <p class="eyebrow">More templates</p>
         <h2 class="section-title">Related box structures</h2>
       </div>
-      <a class="btn btn-ghost" href="/dielines">See all {{ template_count }} templates →</a>
+      <a class="btn btn-ghost" href="/dielines">See all {{ structures|length }} unique structures →</a>
+      <a class="btn btn-ghost" href="/dielines?view=templates">See all {{ template_count }} size templates →</a>
     </div>
     <div class="struct-grid related-grid">
       {% for s in related %}

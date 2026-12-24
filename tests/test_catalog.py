@@ -214,19 +214,33 @@ class CatalogPageTests(unittest.TestCase):
     def setUp(self):
         self.c = APP.test_client()
 
-    def test_catalog_shows_100_with_search_and_filters(self):
+    def test_default_catalog_shows_45_unique_structures(self):
         html = self.c.get("/dielines").data.decode()
-        self.assertIn("ready-to-customize box templates", html)
-        self.assertIn("<strong>100</strong>", html)
-        self.assertIn("100% parametric", html)
+        self.assertIn("genuinely distinct box structures", html)
+        self.assertIn("<strong>45</strong>", html)
+        self.assertIn("Wave 1 of 100 unique", html)
         self.assertIn('id="catalogSearch"', html)
-        self.assertEqual(html.count('class="struct-card tpl-card"'), 100)
+        self.assertEqual(html.count('class="struct-card"'), 45)
+        self.assertEqual(html.count('class="struct-card tpl-card"'), 0)
         self.assertEqual(html.count('role="tab" class="cat-tab'), 8)  # All + 7 categories
         self.assertIn('loading="lazy"', html)
-        self.assertEqual(html.count('loading="lazy"'), 100)
+        self.assertEqual(html.count('loading="lazy"'), 45)
         for cat in [c["id"] for c in g.CATEGORIES]:
             self.assertIn('data-cat="%s"' % cat, html)
-        # every template links to its own /template/<slug> page and uses its own preset thumbnail
+        # every structure card links to its own /dieline/<slug> generator and uses its own thumbnail
+        for slug in g.STRUCTURE_ORDER:
+            self.assertIn('href="/dieline/%s"' % slug, html)
+            self.assertIn('src="/thumb/%s.svg"' % slug, html)
+            self.assertIn(g.STRUCTURES[slug]["name"].replace("&", "&amp;"), html)
+        # all 45 thumbnails are unique
+        self.assertEqual(len(re.findall(r'src="(/thumb/[^"]+\.svg)"', html)), 45)
+
+    def test_templates_view_keeps_100_ready_size_templates(self):
+        html = self.c.get("/dielines?view=templates").data.decode()
+        self.assertIn("ready-to-customize size templates", html)
+        self.assertIn("<strong>100</strong>", html)
+        self.assertEqual(html.count('class="struct-card tpl-card"'), 100)
+        self.assertEqual(html.count('loading="lazy"'), 100)
         for p in cp.PRESETS:
             self.assertIn('href="/template/%s"' % p["slug"], html)
             self.assertIn('src="/thumb/p/%s.svg"' % p["slug"], html)
@@ -234,12 +248,21 @@ class CatalogPageTests(unittest.TestCase):
 
     def test_search_attributes_cover_name_code_use_feature(self):
         html = self.c.get("/dielines").data.decode()
-        m = re.search(r'data-slug="pizza-box-12"[^>]*data-search="([^"]+)"', html)
+        m = re.search(r'data-slug="burger-clamshell"[^>]*data-search="([^"]+)"', html)
         self.assertTrue(m)
         hay = m.group(1).lower()
-        for kw in ("pizza", "flip-top", "fefco", "food", "305 x 305 x 45"):
+        for kw in ("clamshell", "burger", "food", "120 x 110 x 40"):
             self.assertIn(kw, hay)
-        m2 = re.search(r'data-slug="soap-sleeve-window-110"[^>]*data-search="([^"]+)"', html)
+        m1 = re.search(r'data-slug="full-overlap-rsc"[^>]*data-search="([^"]+)"', html)
+        self.assertTrue(m1)
+        for kw in ("fefco 0203", "shipping", "overlap"):
+            self.assertIn(kw, m1.group(1).lower())
+        html2 = self.c.get("/dielines?view=templates").data.decode()
+        m = re.search(r'data-slug="pizza-box-12"[^>]*data-search="([^"]+)"', html2)
+        self.assertTrue(m)
+        for kw in ("pizza", "flip-top", "fefco", "food", "305 x 305 x 45"):
+            self.assertIn(kw, m.group(1).lower())
+        m2 = re.search(r'data-slug="soap-sleeve-window-110"[^>]*data-search="([^"]+)"', html2)
         self.assertTrue(m2)
         for kw in ("window", "thumb notch", "soap", "beauty"):
             self.assertIn(kw, m2.group(1).lower())
@@ -293,6 +316,7 @@ class CatalogPageTests(unittest.TestCase):
     def test_health_reports_catalog(self):
         j = self.c.get("/api/health").get_json()
         self.assertEqual(j["templates"], 100)
+        self.assertEqual(j["structures"], 45)
         self.assertEqual(j["structures"], len(g.STRUCTURES))
 
 

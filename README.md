@@ -46,8 +46,14 @@ Assumptions the UI states plainly: **list-rate formulas** (negotiated contracts,
 
 ## 3. Product surface
 
-**17 parametric base structures** (all real parametric geometry from exact L × W × H + board thickness `t`, all with 2D dieline + 3D preview + SVG/PDF/DXF + unit tests) and a **100-template catalog** (`dieline/catalog_presets.py`, `/dielines`, SEO pages `/template/<slug>`):
+**45 genuinely distinct parametric base structures** (all real parametric geometry from exact L × W × H + board thickness `t`, all with 2D dieline + 3D preview + SVG/PDF/DXF + unit tests) and a **100-template ready-size catalog** (`dieline/catalog_presets.py`, `/dielines?view=templates`, SEO pages `/template/<slug>`):
 
+> **2026-12-24 update 2 — Wave 1 genuine structural expansion (17 → 45 unique structures)**
+> * User rejected size-variation padding ("유사해 보이는건 갯수 채우기 바께 안돼" / "다른거 100로 채워"), so `/dielines` now defaults to **45 unmistakably different base structures** (one card = one silhouette, fold mechanism and dieline; unique thumbnail per card) — Wave 1 of the 100 unique-structure plan. The 100 ready-size templates stay available at `/dielines?view=templates`; every legacy `/template/<slug>` and `/dieline/<slug>` URL keeps working.
+> * **28 new structures** in `dieline/structures_wave1.py`: burger-clamshell, fries-scoop, cup-sleeve, noodle-takeout, cake-slice-box, bottle-carrier-4, bottle-carrier-6, paper-bag, tote-box, pyramid-box, stand-up-pouch, rigid-envelope, vinyl-lp-mailer, cd-sleeve, book-fold-mailer, triangular-mailer, magnetic-book-box, shoulder-neck-box, heart-box, pentagon-box, cone-box, pdq-display, hang-card-blister, five-panel-folder, full-overlap-rsc (`FEFCO 0203`), octabin-bin, dispenser-box, hex-tube-tall. Tapered / wrapped shapes (frustum rings, pails, totes, cones, hex & triangular tubes) are built from a real 3D facet model and unfolded into exact fan-shaped flat blanks via a small rigid-unfold engine (`_net_faces`) with `tiltX` upright correction in the 3D viewer, thumbnails and insert hints.
+> * Visual blemish fixes from parity QA: the 3D canvas hint now sits on its own row below the studio bar (never over the `MATERIAL / FINISH BOOST` label) and procedural corrugated flute-edge ticks are clipped inside each face polygon (no hairy spikes outside the box silhouette).
+> * Tests: **243 unit tests** (incl. new `tests/test_wave1_structures.py` — 45-structure build matrix across sizes × 7 boards × inner/outer modes, flat-area/outline equality, hinge-on-boundary, closed-state coplanar-overlap & upright-floor checks, thumbnail validity/uniqueness, unpaid 402 gating, honest catalog + legacy URL checks), `tests/e2e_catalog.py` (334 checks: 45-structure catalog, 100-template view, all 28 Wave 1 structures 2D + 3D 0/50/100 %, 402 gating, mobile), `tests/e2e.py` (459), `tests/e2e_panel.py` (292), `tests/e2e_print_share.py` (143), `tests/e2e_parity.py` (85). Visual QA contact sheets: `downloads/parceldie-wave1-45-2026-12-24/` (`01`–`04` 28-structure thumbnails/2D/3D closed/50 %, `05`–`06` catalog, `08`–`09` blemish fixes).
+>
 > **2026-12-24 update — preview audit + 100-template catalog**
 > * **5 new base geometries** (12 → 17): `flip-top-box` (FEFCO 0426-style pizza / cake clamshell: hinged lid + front skirt + corner tabs), `drawer-box` (matchbox tray in an outer sleeve, 2 parts assembled in 3D), `octagon-box` (8-walled tray + lid, across-flats derived), `hsc-box` (FEFCO 0200 half-slotted carton), `suitcase-box` (flat-top carry box with die-cut hand slot on two overlapping top halves). All pass flat-overlap, closed-state coplanar-overlap and orientation checks on 5 boards.
 > * **Preview root-cause fixes**: pillow-box cut outline dropped its arc endpoints → V-shaped slit between the front/back panels and a detached glue seam (now one clean closed loop); pillow-box had **no 3D in catalog thumbnails** (curved mesh renderer added); snap-lock dust flaps overlapped mid-air on square boxes (`dust_d ≤ 0.48·L`); two-piece / hexagon / octagon tiles were cramped with no part tags (wider gap + `BASE / TRAY` / `LID` labels); sheet margin now scales with blank size so dimension text never sits on the cut line; thumbnails glaze windows / handles / hang slots so cut-outs read at 264 px, and titles with quotes no longer break the SVG.
@@ -197,7 +203,7 @@ Env vars (see `.env.example`): `PARCELDIE_SITE_URL`, `PARCELDIE_SUPPORT_EMAIL` (
 ## 6. Tests
 
 ```bash
-# 150 unit tests (stdlib unittest — pytest is not installed in this environment)
+# 243 unit tests (stdlib unittest — pytest is not installed in this environment)
 python3 -m unittest discover -s tests -p "test_*.py" -v
 
 # Playwright E2E + visual QA (each script starts its own app with a temp DB)
@@ -205,7 +211,9 @@ export LD_LIBRARY_PATH=/workspace/local-libs/usr/lib/x86_64-linux-gnu:/workspace
 python3 tests/e2e.py              # core flows, port 5177
 python3 tests/e2e_panel.py        # panel editor, port 5179
 python3 tests/e2e_print_share.py  # print PDF + 3D share link, port 5181
-python3 tests/e2e_catalog.py      # 100-template catalog, search/filter, preset preload, new bases, port 5188
+python3 tests/e2e_catalog.py      # 45-structure catalog (default) + 100-template view + all 28 Wave 1 structures, port 5188
+python3 tests/e2e_parity.py       # insert/divider, sheet yield, 3D studio, weight/cost, saved projects
+python3 tests/qa_wave1_sheets.py  # Wave 1 contact sheets (28 structures: thumbnail / 2D / 3D closed / 50 %)
 ```
 
 **Last run results**
@@ -226,6 +234,7 @@ python3 tests/e2e_catalog.py      # 100-template catalog, search/filter, preset 
 - Screenshots: `/workspace/downloads/dieline-mvp-verify/` — `01-desktop-hero-calculator.png`, `02-desktop-mailer-3d-half.png`, `02b-…-3d-flat.png`, `03-desktop-mailer-3d-closed.png`, `04-desktop-dieline-2d.png`, `05-mobile-390.png`, `05b–05e` mobile views, `06-mobile-390-generator.png`, `06b-mobile-390-generator-3d.png`, `07-tablet-768-generator.png`, `07b-tablet-768-landing.png`, `08-desktop-rsc-shipping-2d.png`, `08b-desktop-rsc-shipping-3d.png`, `09-desktop-paywall-sandbox.png`, `10-desktop-pricing.png`, `11-desktop-dim-calculator.png`, `12-desktop-catalog-filter.png`, and `structures/2d-*.png` + `structures/3d-*.png` for all 12 structures.
 - Sample export pack: `/workspace/downloads/dieline-mvp-samples/` — `parceldie-mailer-box-200x150x50mm-t1.5.svg|pdf|ai|dxf`, `parceldie-mailer-box-200x150x50mm-PREVIEW-watermarked.png`, `SPEC.txt` (regenerate with `python3 scripts/make_samples.py`).
 - PNG fix + AI export pack: `/workspace/downloads/parceldie-png-fix-2026-12-24/` — before/after free PNGs (`before-live-mailer-box-free.png`, `live-mailer-box-free.png`, local inner/outer/hex renders) proving only structure name + box L×W×H; live unpaid 402 proof and export-bar screenshots.
+- Wave 1 (45 structures) pack: `/workspace/downloads/parceldie-wave1-45-2026-12-24/` — `01-wave1-28-thumbnails.png` (all 28 new structures: 2D dieline + 3D folded thumbnail), `02-wave1-28-dielines-2d.png`, `03-wave1-28-3d-closed.png`, `04-wave1-28-3d-half.png`, `05-catalog-45-desktop-top.png`, `05b-catalog-45-desktop-full.png`, `06-catalog-45-thumbnails-sheet.png`, `07-templates-view-100-top.png`, `08-example-coffee-kraft-fixed.png` (hint no longer overlaps the studio bar), `09-divider-hint-3d-fixed.png` (flute ticks clipped inside faces), plus `e2e/wave1-28/*` per-structure screenshots.
 - Print + share pack: `/workspace/downloads/parceldie-print-share-2026-12-24/` — `01-mailer-box-artwork-1to1-proof.pdf` (outside artwork + inside artwork + spec), `02-mailer-box-artwork-tiled-A4.pdf` (6 tiles + spec), `03-mailer-box-artwork-tiled-USLetter.pdf` (9 tiles + spec), `04-mailer-box-dieline-only-1to1.pdf`, plus desktop / mobile screenshots and the shared-link 3D shot.
 
 ## 8. Deploy (when approved)
@@ -254,7 +263,7 @@ python3 tests/e2e_catalog.py      # 100-template catalog, search/filter, preset 
 - No email delivery is wired (support address is a placeholder; no transactional mail).
 - SEO: client-rendered previews (crawlers see content + FAQ JSON-LD); no server-rendered SVG per SEO URL (deliberate — free clean vectors are not shipped).
 - Local DIM numbers are list-rate estimates; USPS cubic tier is an indication only (commercial pricing eligibility differs).
-- 12 structures cover the highest-demand box types; not included yet: tray with lid window, mailer with magnetic closure, corrugated tray with rolled edges, booklet/hanger cartons, custom DXF importing.
+- 45 structures (Wave 1 of 100 unique structures) cover the highest-demand box types; simplified kinematics are documented per structure (e.g. heart-box walls follow the convex hull edges of the parametric heart curve, cone/cup-sleeve/tote/pail are 12- or 4-facet tapered rings unfolded from the cone development, pyramid-box folds at 180° − atan(H/(L/2))). Not included yet: tray with lid window, mailer with magnetic closure, corrugated tray with rolled edges, booklet/hanger cartons, custom DXF importing.
 
 ## 10. Launch checklist
 

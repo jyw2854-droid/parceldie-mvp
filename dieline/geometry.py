@@ -2061,8 +2061,8 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
         meta["name"], meta["code"], Lin, (Win if structure not in _ACROSS_FLATS_FACTOR else L * 1.0), Hin, t,
         BOARD_BY_KEY[board_key]["short"] if board_key else ("%.2f mm board" % t), bleed)
     if structure in _ACROSS_FLATS_FACTOR:
-        title = "%s · %s · ACROSS CORNERS %.1f mm · H %.1f mm · t=%.2f mm · %s · 1:1 mm · bleed %.1f mm" % (
-            meta["name"], meta["code"], Lin, Hin, t,
+        title = "%s · %s · %s %.1f mm · H %.1f mm · t=%.2f mm · %s · 1:1 mm · bleed %.1f mm" % (
+            meta["name"], meta["code"], meta.get("derived_label", "ACROSS CORNERS"), Lin, Hin, t,
             BOARD_BY_KEY[board_key]["short"] if board_key else ("%.2f mm board" % t), bleed)
     ann.append({"kind": "title", "x": r3(minx), "y": r3(miny - margin + 4.0), "text": title})
     for fc in faces:
@@ -2082,7 +2082,7 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
                 "text": "FLAT %.1f mm" % flat_h, "vertical": True})
     # multi-part blanks (tray + lid, tray + sleeve): tag each part so the two tiles never look merged
     if len(parts) > 1:
-        part_names = {"base": "BASE / TRAY", "lid": "LID", "sleeve": "SLEEVE"}
+        part_names = {"base": "BASE / TRAY", "lid": "LID", "sleeve": "SLEEVE", "collar": "NECK COLLAR"}
         for part in parts:
             ppts = [p for fc in faces if fc["part"] == part for p in fc["poly"]]
             pminx = min(p[0] for p in ppts)
@@ -2178,6 +2178,8 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             "upAxis": "y" if structure in _TUBE_STRUCTURES else "z",
             "sheet": {"minx": r3(minx), "miny": r3(miny), "maxx": r3(maxx), "maxy": r3(maxy)},
         }
+        if res.get("tilt_x"):
+            model["tiltX"] = r3(res["tilt_x"])
 
     # ---- insert / divider section (own board, labelled section below the main blank)
     insert_doc = _inserts.build_insert(
@@ -2188,12 +2190,16 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
     if insert_doc.get("active"):
         world_faces = []
         tube = structure in _TUBE_STRUCTURES
+        tilt_deg = (model or {}).get("tiltX") or 0.0
         if model and model.get("type") == "rig":
             for mf in model["faces"]:
                 ox, oy, oz = offs.get(mf["part"], (0.0, 0.0, 0.0))
                 wpts = []
                 for x, y, z in folded[mf["id"]]:
                     wx, wy, wz = x + ox, y + oy, z + oz
+                    if tilt_deg:
+                        th = math.radians(tilt_deg)
+                        wy, wz = wy * math.cos(th) - wz * math.sin(th), wy * math.sin(th) + wz * math.cos(th)
                     if tube:
                         # same presentation transform as three-lite.js _toWorld at fold = 1 (tube -> box upright)
                         wx, wy, wz = -wx, wz, wy
@@ -2296,3 +2302,11 @@ def fold_check(doc, s=1.0):
         ox, oy, oz = offs.get(f["part"], (0.0, 0.0, 0.0))
         out[f["id"]] = [(x + ox, y + oy, z + oz) for x, y, z in folded[f["id"]]]
     return out
+
+
+# --------------------------------------------------------------------------- wave 1 expansion
+
+from . import structures_wave1 as _wave1  # noqa: E402
+
+if hasattr(_wave1, "SPECS"):
+    _wave1.register()

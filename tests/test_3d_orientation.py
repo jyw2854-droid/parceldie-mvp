@@ -19,7 +19,12 @@ from dieline import geometry as g  # noqa: E402
 
 _RIG = [s for s in g.STRUCTURE_ORDER if s != "pillow-box"]
 _TUBE = ["rsc-shipping-box", "tuck-end-carton", "straight-tuck-end",
-         "auto-lock-bottom", "snap-lock-bottom", "gable-box", "suitcase-box", "hsc-box"]
+         "auto-lock-bottom", "snap-lock-bottom", "gable-box", "suitcase-box", "hsc-box",
+         "cup-sleeve", "noodle-takeout", "paper-bag", "tote-box", "stand-up-pouch",
+         "triangular-mailer", "five-panel-folder", "full-overlap-rsc", "dispenser-box",
+         "hex-tube-tall", "cone-box"]
+# flat folded structures (their thickness is the board stack, not the H dimension)
+_FLAT = {"rigid-envelope", "cd-sleeve", "hang-card-blister"}
 _FRONT_FACE = {
     "mailer-box": "front", "rsc-shipping-box": "p1", "tuck-end-carton": "front",
     "straight-tuck-end": "front", "auto-lock-bottom": "front", "snap-lock-bottom": "front",
@@ -60,6 +65,11 @@ def _world_faces(doc, s=1.0):
             pts = [[p[i] + n[i] * f["lift"] * s for i in range(3)] for p in pts]
         if f.get("nudge"):
             pts = [[p[i] + f["nudge"][i] * s for i in range(3)] for p in pts]
+        tilt = model.get("tiltX") or 0.0
+        if tilt:
+            th = math.radians(tilt)
+            ct, st = math.cos(th), math.sin(th)
+            pts = [[p[0], p[1] * ct - p[2] * st, p[1] * st + p[2] * ct] for p in pts]
         if tube:
             # R_x(90°) then R_z(180°): (-x, z, y)
             pts = [[-p[0], p[2], p[1]] for p in pts]
@@ -166,6 +176,12 @@ class OrientationTests(unittest.TestCase):
 
     def test_closed_boxes_rest_on_the_floor(self):
         for slug in _RIG:
+            if slug in _FLAT:
+                doc = g.build_dieline(slug, 100, 80, 60)
+                zs = [p[2] for pts in _world_faces(doc).values() for p in pts]
+                self.assertGreaterEqual(min(zs), -0.05, slug)
+                self.assertLess(min(zs), 0.5, slug)
+                continue
             doc = g.build_dieline(slug, 100, 80, 60)
             faces = _world_faces(doc)
             zs = [p[2] for pts in faces.values() for p in pts]

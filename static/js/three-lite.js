@@ -407,6 +407,7 @@
       // so _toWorld turns the blank upright while it closes. 'z' models already fold with their
       // base on the floor and lid/top facing up.
       this.tube = model.upAxis === 'y';
+      this.tiltX = (model.tiltX || 0) * Math.PI / 180;
       this.T = function (p) { return p; };
       var byId = {};
       model.faces.forEach(function (f) { byId[f.id] = f; });
@@ -978,6 +979,12 @@
   // the blank lies flat at 0%, stands upright as soon as folding starts (first 6% of the
   // slider), and then folds like a real box with its lid / top flaps opening upward.
   FoldView.prototype._toWorld = function (p) {
+    var tilt = this.tiltX || 0;
+    if (tilt) {
+      // tapered / wrapped shapes: level the rim plane about the model x axis first
+      var ct = Math.cos(tilt), st = Math.sin(tilt);
+      p = [p[0], p[1] * ct - p[2] * st, p[1] * st + p[2] * ct];
+    }
     if (!this.tube) return p;
     var s = this.fold;
     var u = Math.min(1, Math.max(0, s / 0.06));
@@ -1481,9 +1488,18 @@
         } catch (err3) { /* ignore pattern failure */ }
       }
 
-      // Corrugated flute edge hint: subtle ribbed ticks along the board edges
+      // Corrugated flute edge hint: subtle ribbed ticks along the board edges, clipped to
+      // the face polygon so no tick ever pokes outside the silhouette.
       if (d.face && self.corrugated && self.fluteEdge !== false) {
-        self._drawFluteEdges(ctx, p, d.isOuter);
+        try {
+          ctx.save();
+          ctx.beginPath();
+          tracePoly(ctx, p);
+          for (var fe = 0; fe < d.holes.length; fe++) tracePoly(ctx, d.holes[fe].pts);
+          try { ctx.clip('evenodd'); } catch (errFe) { ctx.beginPath(); tracePoly(ctx, p); ctx.clip(); }
+          self._drawFluteEdges(ctx, p, d.isOuter);
+          ctx.restore();
+        } catch (errFe2) { /* ignore */ }
       }
 
       // Metallic foil accent: warm/cool sheen wash over the face highlight

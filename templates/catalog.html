@@ -1,12 +1,25 @@
 {% extends "base.html" %}
 {% block content %}
+{% set struct_n = structures|length %}
+{% if view == 'templates' %}
 <section class="page-head">
   <div class="wrap narrow-left">
-    <p class="eyebrow">Dieline library · {{ presets|length }} templates · {{ structures|length }} parametric base structures</p>
-    <h1>Box dieline templates — 100 boxes, parametric &amp; 3D preview</h1>
-    <p class="lede">Every template is generated from its exact L×W×H and board caliper: panels, flaps, tucks, windows, handles, hang tabs, glue tabs, slots and thickness allowance. <strong>{{ presets|length }} ready-to-customize templates · 100% parametric.</strong> Pick one, tweak it in the 3D generator, and export 1:1 SVG, vector PDF, DXF and AI (Illustrator-compatible PDF) for $7 once.</p>
+    <p class="eyebrow">Dieline library · {{ presets|length }} ready-size templates · {{ struct_n }} unique base structures</p>
+    <h1>Ready-to-customize box templates — 100 sizes, parametric &amp; 3D preview</h1>
+    <p class="lede">Every template is a real industry size built on one of our {{ struct_n }} distinct parametric structures (never a stretched clone): panels, flaps, tucks, windows, handles, hang tabs, glue tabs, slots and thickness allowance. <strong>{{ presets|length }} ready-to-customize templates · 100% parametric.</strong> Pick one, tweak it in the 3D generator, and export 1:1 SVG, vector PDF, DXF and AI (Illustrator-compatible PDF) for $7 once.</p>
+    <p><a href="/dielines">← Back to the {{ struct_n }} unique base structures</a></p>
   </div>
 </section>
+{% else %}
+<section class="page-head">
+  <div class="wrap narrow-left">
+    <p class="eyebrow">Dieline library · {{ struct_n }} unique structures · Wave 1 of 100 genuinely distinct structures</p>
+    <h1>Box dieline structures — {{ struct_n }} genuinely different silhouettes, parametric &amp; 3D preview</h1>
+    <p class="lede">One card = one unmistakably different structure: different silhouette, different fold mechanism, different dieline. No size-variation padding. Every structure is fully parametric — tweak L×W×H and the whole blank recalculates — with 2D dieline, live 3D fold preview and 1:1 SVG, vector PDF, DXF and AI (Illustrator-compatible PDF) export. <strong>{{ struct_n }} distinct structures · Wave 1 of our 100 unique structures.</strong></p>
+    <p>Need a ready-made industry size? <a href="/dielines?view=templates">Browse the 100 ready-to-customize size templates →</a></p>
+  </div>
+</section>
+{% endif %}
 <section class="section catalog-section">
   <div class="wrap">
     {% include "_catalog.html" %}
@@ -15,17 +28,27 @@
 <section class="section alt">
   <div class="wrap grid-3">
     <div>
+      {% if view == 'templates' %}
       <h3>Pick by product</h3>
       <p><strong>E-commerce mailers:</strong> roll-end mailers with windows, side handles, thumb notches and tear strips for D2C unboxing.</p>
-      <p><strong>Food &amp; bakery:</strong> pizza boxes, cake and pastry boxes with windows, donut boxes, gable bakery carriers and burger clamshells.</p>
+      <p><strong>Food &amp; bakery:</strong> pizza boxes, cake and pastry boxes, donut boxes, gable bakery carriers and burger clamshells.</p>
       <p><strong>Cosmetics &amp; wellness:</strong> tuck cartons with hang tabs, auto-lock and 1-2-3 snap-lock jars, soap sleeves with cut-out windows.</p>
       <p><strong>Apparel &amp; retail:</strong> shirt mailers, sleeves, pillow boxes and two-piece boxes.</p>
       <p><strong>Gifting &amp; events:</strong> lid &amp; base boxes, hexagon and octagon gift boxes, rigid drawer boxes and suitcase carry boxes.</p>
       <p><strong>Shipping &amp; heavy-duty:</strong> RSC cartons from small parcels to pallet-size master cases, plus half-slotted HSC trays.</p>
       <p><strong>Display &amp; counter:</strong> open-top display trays, pegboard cartons with euro slots and shelf-ready flip-top displays.</p>
+      {% else %}
+      <h3>What is in the {{ struct_n }} structures</h3>
+      <p><strong>Food, beverage &amp; takeout:</strong> burger clamshell, fry scoop, tapered cup sleeve, noodle pail, cake-slice wedge box, 4-pack and 6-pack bottle carriers.</p>
+      <p><strong>Bags, totes &amp; pouches:</strong> gusseted paper shopping bag, tapered carry tote, pyramid favour box, stand-up pouch.</p>
+      <p><strong>Mailers, envelopes &amp; media:</strong> rigid document mailer, vinyl LP mailer, CD pocket sleeve, cross-wrap book mailer, triangular poster tube box.</p>
+      <p><strong>Luxury, gift &amp; retail display:</strong> magnetic book box, shoulder-neck 3-part box, heart box, pentagon box, cone wrap, PDQ counter display, pegboard hang card.</p>
+      <p><strong>Cartons, industrial &amp; specialty:</strong> five-panel folder, full-overlap RSC, octagonal bulk bin, gravity dispenser box, tall hex gift tube.</p>
+      <p><strong>Classic core:</strong> mailer box, RSC, tuck-end, straight tuck, sleeve, two-piece, auto-lock bottom, snap-lock bottom, pillow, gable, display tray, hexagon, octagon, flip-top, drawer, HSC and suitcase boxes.</p>
+      {% endif %}
     </div>
     <div>
-      <h3>What every template includes</h3>
+      <h3>What every structure includes</h3>
       <ul class="tick-list">
         <li>Real parametric geometry, not a scaled image</li>
         <li>Board-thickness allowance (0.4 – 4.0 mm presets or custom)</li>
@@ -39,7 +62,11 @@
       <h3>Not sure which box?</h3>
       <p>Start with the <a href="/dim-weight-calculator">DIM weight calculator</a>: it recommends the inner size, then hands your numbers straight to the right generator.</p>
       <p>Buying one box at a time is <a href="/pricing">$7 once</a> — no subscription, no auto-renewal, commercial use included.</p>
-      <p><a href="/dielines">Back to all {{ presets|length }} templates ↑</a></p>
+      {% if view == 'templates' %}
+      <p><a href="/dielines">Back to all {{ struct_n }} unique structures ↑</a></p>
+      {% else %}
+      <p><a href="/dielines?view=templates">Browse all 100 ready-size templates →</a></p>
+      {% endif %}
     </div>
   </div>
 </section>

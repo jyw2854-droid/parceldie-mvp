@@ -89,6 +89,11 @@ def _fold_face_points(model, face, pts_yup, by_id=None, offs=None):
         n = _newell(base)
         shift = (n[0] * lift + nd[0], n[1] * lift + nd[1], n[2] * lift + nd[2])
     out = [(q[0] + shift[0], q[1] + shift[1], q[2] + shift[2]) for q in fold(pts_yup)]
+    tilt = model.get("tiltX") or 0.0
+    if tilt:
+        th = math.radians(tilt)
+        ct, st = math.cos(th), math.sin(th)
+        out = [(q[0], q[1] * ct - q[2] * st, q[1] * st + q[2] * ct) for q in out]
     if tube:
         # same upright turn the 3D viewer applies: box height (flat y) up, front panel facing -y
         out = [(-q[0], q[2], q[1]) for q in out]

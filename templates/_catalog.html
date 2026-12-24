@@ -1,15 +1,26 @@
-{# 100-template catalog with category tabs + instant search — expects `presets`, `categories`, `cat_counts`, `preselect_cat`, `q` #}
-<div class="catalog" id="catalog">
+{# Catalog with category tabs + instant search — `view` is either 'structures' (45 unique
+   base structures, default) or 'templates' (100 ready-size presets) #}
+<div class="catalog" id="catalog" data-view="{{ view }}">
   <div class="catalog-toolbar">
+    {% if view == 'templates' %}
     <div class="catalog-count" id="catalogCount">
-      <strong>{{ presets|length }}</strong> ready-to-customize box templates · 100% parametric
+      <strong>{{ presets|length }}</strong> ready-to-customize size templates · built on {{ structures|length }} unique structures
     </div>
     <label class="catalog-search" for="catalogSearch">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
       <input id="catalogSearch" type="search" placeholder="Search 100 templates — pizza, window, handle, hang tab, tear strip, FEFCO 0427…" autocomplete="off" aria-label="Search box templates" value="{{ q }}">
     </label>
+    {% else %}
+    <div class="catalog-count" id="catalogCount">
+      <strong>{{ structures|length }}</strong> genuinely distinct box structures · Wave 1 of 100 unique silhouettes
+    </div>
+    <label class="catalog-search" for="catalogSearch">
+      <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+      <input id="catalogSearch" type="search" placeholder="Search {{ structures|length }} structures — clamshell, cone, tote, octagon, FEFCO 0203…" autocomplete="off" aria-label="Search box structures" value="{{ q }}">
+    </label>
+    {% endif %}
   </div>
-  <div class="cat-tabs" role="tablist" aria-label="Filter box templates by category">
+  <div class="cat-tabs" role="tablist" aria-label="Filter box structures by category">
     {% for c in categories %}
     <button type="button" role="tab" class="cat-tab{{ ' is-active' if c.id == preselect_cat }}" data-cat="{{ c.id }}"
             aria-selected="{{ 'true' if c.id == preselect_cat else 'false' }}">
@@ -18,6 +29,7 @@
     </button>
     {% endfor %}
   </div>
+  {% if view == 'templates' %}
   <div class="struct-grid tpl-grid" id="structGrid">
     {% for p in presets %}
     <article class="struct-card tpl-card" data-cat="{{ p.category }}" data-slug="{{ p.slug }}" data-search="{{ p.search }}">
@@ -43,4 +55,27 @@
     {% endfor %}
   </div>
   <p class="catalog-empty" id="catalogEmpty" hidden>No templates match that search. Try “mailer”, “window”, “handle”, “pizza” or clear the filters.</p>
+  {% else %}
+  <div class="struct-grid" id="structGrid">
+    {% for s in structures %}
+    <article class="struct-card" data-cat="{{ s.category }}" data-slug="{{ s.slug }}" data-search="{{ s.search }}">
+      <a class="struct-thumb" href="{{ s.href }}" aria-label="{{ s.name }} preview: flat 2D dieline and folded 3D box" tabindex="-1">
+        <img class="thumb-img" src="{{ s.thumb }}" alt="{{ s.name }} — real 2D dieline and 3D folded box preview" width="264" height="168" loading="lazy" decoding="async">
+      </a>
+      <div class="struct-meta">
+        <span class="struct-code">{{ s.code }}</span>
+        <span class="tpl-cat">{{ s.category_label }}</span>
+        <h3><a href="{{ s.href }}">{{ s.name }}</a></h3>
+        <p class="struct-sub">{{ s.sub }}</p>
+        <p class="struct-uses">{{ s.uses }}</p>
+        <div class="struct-foot">
+          <span class="struct-default">{{ s.default.L }}×{{ s.default.W }}×{{ s.default.H }} mm · {{ s.board_label }}</span>
+          <a class="struct-link" href="{{ s.href }}">Open generator →</a>
+        </div>
+      </div>
+    </article>
+    {% endfor %}
+  </div>
+  <p class="catalog-empty" id="catalogEmpty" hidden>No structures match that search. Try “clamshell”, “cone”, “tote”, “mailer”, “FEFCO” or clear the filters.</p>
+  {% endif %}
 </div>

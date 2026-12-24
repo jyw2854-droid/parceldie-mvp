@@ -113,14 +113,24 @@ def _rate_limit(bucket: str, limit: int, window_s: int) -> bool:
 
 
 def _structures_public():
+    cat_labels = {c["id"]: c["label"] for c in geo.CATEGORIES}
     out = []
     for slug in geo.STRUCTURE_ORDER:
         m = geo.STRUCTURES[slug]
+        d0 = m["default"]
+        board_label = geo.BOARD_BY_KEY[m["board"]]["short"] if m["board"] in geo.BOARD_BY_KEY else m["board"]
+        search = " ".join([
+            m["name"], slug.replace("-", " "), m["code"], m["sub"], m["blurb"], m["uses"],
+            m["category"], cat_labels.get(m["category"], m["category"]), board_label,
+            "%g x %g x %g mm" % (d0["L"], d0["W"], d0["H"]),
+        ]).lower()
         out.append({
             "slug": slug, "name": m["name"], "code": m["code"], "category": m["category"], "sub": m["sub"],
             "blurb": m["blurb"], "uses": m["uses"], "default": m["default"], "board": m["board"],
+            "board_label": board_label, "category_label": cat_labels.get(m["category"], m["category"]),
             "fields": m.get("fields", ["L", "W", "H"]), "labels": m["labels"], "presets": m["presets"],
             "formulas": m["formulas"], "options": geo.structure_options(slug),
+            "href": "/dieline/%s" % slug, "thumb": "/thumb/%s.svg" % slug, "search": search,
         })
     return out
 
@@ -228,7 +238,7 @@ def security_headers(resp):
 @app.route("/")
 def home():
     return render_template("index.html", page="home", title="%s — Free DIM Weight Calculator + Parametric Box Dieline Generator" % BRAND,
-                           meta_desc="Right-size your box for free: DIM weight calculator + 17 parametric box structures and 100 ready-to-customize templates with 3D fold preview. Print-ready SVG, vector PDF, DXF & Illustrator-compatible AI (PDF) for a $7 one-time pass — no subscription, no auto-renewal.",
+                           meta_desc="Right-size your box for free: DIM weight calculator + 45 genuinely distinct parametric box structures (Wave 1 of 100) and 100 ready-to-customize templates with 3D fold preview. Print-ready SVG, vector PDF, DXF & Illustrator-compatible AI (PDF) for a $7 one-time pass — no subscription, no auto-renewal.",
                            preselect_cat=request.args.get("category", "all"))
 
 
@@ -263,10 +273,21 @@ def catalog():
     cat = request.args.get("category", "all")
     if cat not in cp.CATEGORY_LABELS:
         cat = "all"
-    return render_template("catalog.html", page="dielines", preselect_cat=cat, presets=cp.PRESETS,
-                           cat_counts=cp.category_counts(), q=request.args.get("q", "")[:120],
-                           title="Box Dieline Templates — 100 Ready-to-Customize Boxes with 3D Preview | %s" % BRAND,
-                           meta_desc="Browse 100 parametric box templates across 7 categories — mailer boxes, pizza and cake boxes, tuck cartons, drawer boxes, hexagon and octagon gift boxes, shipping cartons and counter displays. Search by feature, filter by industry, open in the 3D generator.")
+    view = "templates" if request.args.get("view") == "templates" else "structures"
+    q = request.args.get("q", "")[:120]
+    if view == "templates":
+        return render_template("catalog.html", page="dielines", view="templates", preselect_cat=cat, presets=cp.PRESETS,
+                               cat_counts=cp.category_counts(), q=q,
+                               title="Box Dieline Templates — 100 Ready-to-Customize Boxes with 3D Preview | %s" % BRAND,
+                               meta_desc="Browse 100 ready-to-customize box templates across 7 categories, each built on one of 45 distinct parametric structures — mailer boxes, pizza and cake boxes, tuck cartons, drawer boxes, polygon gift boxes, shipping cartons and counter displays.")
+    struct_counts = {"all": len(geo.STRUCTURE_ORDER)}
+    for c in geo.CATEGORIES:
+        if c["id"] != "all":
+            struct_counts[c["id"]] = sum(1 for sl in geo.STRUCTURE_ORDER if geo.STRUCTURES[sl]["category"] == c["id"])
+    return render_template("catalog.html", page="dielines", view="structures", preselect_cat=cat, presets=cp.PRESETS,
+                           cat_counts=struct_counts, q=q,
+                           title="%d Unique Box Structures — Parametric Dielines with 3D Fold Preview | %s" % (len(geo.STRUCTURE_ORDER), BRAND),
+                           meta_desc="Browse %d genuinely distinct box structures — every card is a different silhouette and fold mechanism (mailers, clamshells, frustum sleeves, polygon gift boxes, bottles carriers, tubes, bins and more). Wave 1 of 100 unique structures, all parametric with 2D dieline and 3D fold preview." % len(geo.STRUCTURE_ORDER))
 
 
 OPTION_KEYS = ("handle_style", "window_style", "window_size", "thumb_notch", "hang_tab", "tear_strip")
@@ -624,7 +645,7 @@ def api_export_print(slug):
     """
     if slug not in geo.STRUCTURES:
         return jsonify({"ok": False, "error": "unknown_structure", "message": "Unknown box structure."}), 404
-    if not _rate_limit("printpdf", 90, 600):
+    if not _rate_limit("printpdf", 300, 600):
         return jsonify({"ok": False, "error": "rate_limited", "message": "Too many PDF exports — try again in a minute."}), 429
     doc = _doc_from_query(slug)  # validation first: bad dimensions -> 400
     body = request.get_json(silent=True)

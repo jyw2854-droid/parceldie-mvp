@@ -1,4 +1,4 @@
-/* Catalog: category filter tabs + instant search for the 100 templates (and the home structure grid). */
+/* Catalog: category filter tabs + instant search for the unique box structures, the 100-template view and the home structure grid. */
 (function () {
   'use strict';
   var tabs = Array.prototype.slice.call(document.querySelectorAll('.cat-tab'));
@@ -6,6 +6,8 @@
   var empty = document.getElementById('catalogEmpty');
   var search = document.getElementById('catalogSearch');
   var countEl = document.getElementById('catalogCount');
+  var catalogEl = document.getElementById('catalog');
+  var noun = (catalogEl && catalogEl.dataset.view === 'templates') ? 'templates' : (catalogEl ? 'structures' : 'structures');
   var total = cards.length;
   var curCat = 'all';
   var curQ = search ? (search.value || '').trim().toLowerCase() : '';
@@ -32,7 +34,7 @@
       if (!base) { base = countEl.innerHTML; countEl.dataset.base = base; }
       countEl.innerHTML = (curCat === 'all' && !curQ)
         ? base
-        : '<strong>' + shown + '</strong> of ' + total + ' templates shown' + (curQ ? ' for “' + escapeHtml(curQ) + '”' : '');
+        : '<strong>' + shown + '</strong> of ' + total + ' ' + noun + ' shown' + (curQ ? ' for “' + escapeHtml(curQ) + '”' : '');
     }
     if (push) {
       try {

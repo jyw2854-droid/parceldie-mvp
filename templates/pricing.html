@@ -20,7 +20,7 @@
       <ul>
         <li>Full DIM weight &amp; box-size optimizer</li>
         <li>2D dieline preview — Cut, Fold, Bleed, dimensions</li>
-        <li>Interactive 3D fold preview · 12 structures</li>
+        <li>Interactive 3D fold preview · {{ structures|length }} unique structures</li>
         <li>Panel Editor: finish colours, per-panel text &amp; logos (preview)</li>
         <li>Copy 3D share link · no login for the viewer</li>
         <li>Free tile count (e.g. 2×2 = 4 A4 pages) + watermarked PNG (box L×W×H only)</li>
@@ -48,7 +48,7 @@
         <li>Commercial use licence included</li>
         {% else %}
         <li><strong>Unlimited dielines for 30 days</strong></li>
-        <li>All 12 structures, all formats</li>
+        <li>All {{ structures|length }} structures &amp; 100 templates, all formats</li>
         <li>One payment — <strong>does NOT auto-renew</strong></li>
         <li>Commercial use licence included</li>
         {% endif %}

@@ -400,14 +400,18 @@ class OptionApiTests(unittest.TestCase):
         gable = self.c.get("/thumb/gable-box.svg").data.decode()
         self.assertIn("#e11d48", gable.lower())
         self.assertGreater(gable.lower().count("#2563eb"), 0)  # blue fold lines present
-        # home embeds every base structure thumbnail; /dielines embeds every preset thumbnail
+        # home embeds every base structure thumbnail; /dielines (default) embeds every unique structure
+        # thumbnail; the ?view=templates catalog embeds every preset thumbnail
         html = self.c.get("/").data.decode()
         for slug in g.STRUCTURE_ORDER:
             self.assertIn('src="/thumb/%s.svg"' % slug, html)
-        from dieline import catalog_presets as cp
         cat = self.c.get("/dielines").data.decode()
+        for slug in g.STRUCTURE_ORDER:
+            self.assertIn('src="/thumb/%s.svg"' % slug, cat)
+        from dieline import catalog_presets as cp
+        cat_t = self.c.get("/dielines?view=templates").data.decode()
         for p in cp.PRESETS:
-            self.assertIn('src="/thumb/p/%s.svg"' % p["slug"], cat)
+            self.assertIn('src="/thumb/p/%s.svg"' % p["slug"], cat_t)
             r = self.c.get("/thumb/p/%s.svg" % p["slug"])
             self.assertEqual(r.status_code, 200, p["slug"])
             self.assertTrue(r.data.startswith(b"<svg"), p["slug"])
