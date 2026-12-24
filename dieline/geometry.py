@@ -2437,6 +2437,9 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
     res.setdefault("perf", [])
     opts = _resolve_options(structure, options)
     _apply_options(structure, opts, res, Lin, Win, Hin, t)
+    # receiving lock slits (CUT layer, kind='lock_slit') for lock tabs/wings/ears/clasps that fold
+    # over a wall — see dieline/lock_slits.py LOCK_SLIT_AUDIT for the 29-structure classification
+    _lock_slits.add_receiving_slits(structure, res, Lin, Win, Hin, t)
     faces = res["faces"]
     # ---- glue metadata: every adhesive / bond face carries is_glue=True (explicit kw or GLUE/SEAM/PASTE label)
     for _fc in faces:
@@ -2522,6 +2525,13 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             meta["name"], meta["code"], meta.get("derived_label", "ACROSS CORNERS"), Lin, Hin, t,
             BOARD_BY_KEY[board_key]["short"] if board_key else ("%.2f mm board" % t), bleed)
     ann.append({"kind": "title", "x": r3(minx), "y": r3(miny - margin + 4.0), "text": title})
+    # receiving lock-slit boxes per face: used below so panel labels never sit on top of a slit line
+    _slits_by_face = {}
+    for _h in res.get("holes", []):
+        if isinstance(_h, dict) and _h.get("kind") == _lock_slits.SLIT_KIND and _h.get("face"):
+            _hx = [p[0] for p in _h["points"]]
+            _hy = [p[1] for p in _h["points"]]
+            _slits_by_face.setdefault(_h["face"], []).append((min(_hx), min(_hy), max(_hx), max(_hy)))
     glue_layer = []
     for fc in faces:
         if fc.get("is_glue"):
@@ -2547,6 +2557,9 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             continue
         cx, cy = poly_centroid(fc["poly"])
         size = max(2.0, min(4.2, min(w, h) * 0.12))
+        _fsl = _slits_by_face.get(fc["id"])
+        if _fsl:
+            cx, cy, size = _lock_slits.clear_label_position(fc["poly"], fc["label"], size, cx, cy, _fsl)
         ann.append({"kind": "text", "x": r3(cx), "y": r3(cy - size * 0.15), "text": fc["label"],
                     "sub": "%.1f × %.1f" % (w, h), "size": r3(size)})
     ann.append({"kind": "dim", "x1": r3(minx), "y1": r3(maxy + margin * 0.60), "x2": r3(maxx), "y2": r3(maxy + margin * 0.60),
@@ -2902,3 +2915,7 @@ from . import structures_wave4 as _wave4  # noqa: E402
 
 if hasattr(_wave4, "SPECS"):
     _wave4.register()
+
+# --------------------------------------------------------------------------- receiving lock slits (29-box audit)
+
+from . import lock_slits as _lock_slits  # noqa: E402
