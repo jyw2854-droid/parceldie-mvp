@@ -55,6 +55,11 @@ class Recorder:
     def unexpected_http(self):
         return [r for r in self.bad_responses if not (r.startswith("402") and "/api/export/" in r)]
 
+    def unexpected_failed(self):
+        # ERR_ABORTED = the browser cancelled a pending lazy image when scrolled away / navigating;
+        # that is normal lazy-loading behaviour, not a broken request.
+        return [r for r in self.failed_requests if "net::ERR_ABORTED" not in r]
+
 
 def shot(page, name, full=False):
     path = os.path.join(OUT_DIR, name)
@@ -238,7 +243,7 @@ def run_local():
         check(page.get_attribute("#catalog", "data-layout") == "3d", "going back keeps the 3D Grid view")
         check(not rec.unexpected_console(), "desktop default/3D grid: zero console errors %s" % rec.unexpected_console()[:2])
         check(not rec.page_errors, "desktop: zero page errors %s" % rec.page_errors[:2])
-        check(not rec.failed_requests, "desktop: zero failed requests %s" % rec.failed_requests[:2])
+        check(not rec.unexpected_failed(), "desktop: zero failed requests %s" % rec.unexpected_failed()[:2])
         check(not rec.unexpected_http(), "desktop: zero unexpected HTTP errors %s" % rec.unexpected_http()[:2])
 
         # ---------------------------------------------------------------- 5. refresh / shared URL persistence
@@ -346,7 +351,7 @@ def run_local():
         no_overflow(mp, "mobile 390 generator")
         check(not mrec.unexpected_console(), "mobile: zero console errors %s" % mrec.unexpected_console()[:2])
         check(not mrec.page_errors, "mobile: zero page errors %s" % mrec.page_errors[:2])
-        check(not mrec.failed_requests, "mobile: zero failed requests %s" % mrec.failed_requests[:2])
+        check(not mrec.unexpected_failed(), "mobile: zero failed requests %s" % mrec.unexpected_failed()[:2])
         check(not mrec.unexpected_http(), "mobile: zero unexpected HTTP errors %s" % mrec.unexpected_http()[:2])
         mctx.close()
 
@@ -410,7 +415,7 @@ def run_live(base):
         check("/dieline/burger-clamshell" in page.url, "live: clicking a 3D card opens the generator")
         check(not rec.unexpected_console(), "live: zero console errors %s" % rec.unexpected_console()[:2])
         check(not rec.page_errors, "live: zero page errors %s" % rec.page_errors[:2])
-        check(not rec.failed_requests, "live: zero failed requests %s" % rec.failed_requests[:2])
+        check(not rec.unexpected_failed(), "live: zero failed requests %s" % rec.unexpected_failed()[:2])
         check(not rec.unexpected_http(), "live: zero unexpected HTTP errors %s" % rec.unexpected_http()[:2])
 
         # live mobile spot check
