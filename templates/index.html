@@ -1,4 +1,9 @@
 {% extends "base.html" %}
+{% block head_extra %}
+  <link rel="alternate" hreflang="en" href="{{ canonical_base }}/">
+  <link rel="alternate" hreflang="ko" href="{{ canonical_base }}/ko">
+  <link rel="alternate" hreflang="x-default" href="{{ canonical_base }}/">
+{% endblock %}
 {% block content %}
 <section class="hero">
   <div class="wrap hero-grid">

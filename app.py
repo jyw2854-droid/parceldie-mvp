@@ -316,6 +316,35 @@ def home():
                            preselect_cat=request.args.get("category", "all"))
 
 
+# Korean SEO landing (/ko): curated examples with natural Korean labels.
+KO_FEATURED = [
+    {"slug": "mailer-box", "code": "FEFCO 0427", "ko": "우체통형 메일러 박스",
+     "desc": "앞면 텅크로 여닫는 쇼핑몰 택배·선물 포장용 박스. 접착 없이 조립됩니다."},
+    {"slug": "long-carry-mailer", "code": "Carry mailer", "ko": "손잡이 일체형 캐리 메일러",
+     "desc": "보강 손잡이 슬롯과 측면 거셋이 있는 길쭉한 크라프트 휴대용 박스."},
+    {"slug": "tuck-end-carton", "code": "ECMA A20.20.03.01", "ko": "리버스 텍 끝단 카톤 (단상자)",
+     "desc": "위는 앞면, 아래는 뒷면으로 여닫는 화장품·영양제·차 단상자."},
+    {"slug": "gable-box", "code": "Gable carry box", "ko": "게이블 손잡이 박스",
+     "desc": "손잡이가 일체로 접히는 베이커리·컵케이크·답례품 박스."},
+    {"slug": "rsc-shipping-box", "code": "FEFCO 0201", "ko": "RSC 택배 박스",
+     "desc": "가장 흔한 일반 슬롯형 택배 상자. 출고·FBA 발송용."},
+    {"slug": "phone-box-telescope", "code": "Rigid telescope box", "ko": "텔레스코프 폰박스",
+     "desc": "깊은 덮개와 안쪽 크래들 트레이가 있는 타이트한 휴대폰 박스."},
+]
+
+
+@app.route("/ko")
+def home_ko():
+    _track_landing()
+    return render_template(
+        "ko.html", page="ko",
+        title="ParcelDie — 무료 3D 박스 도면·패키지 전개도 생성기 (101종 칼선)",
+        meta_desc="박스 패키징·칼선 제작을 위한 무료 박스 도면·패키지 전개도 생성기. 택배 박스 도면부터 화장품 단상자까지 101종 고유 구조와 100종 템플릿, 3D 박스 목업 접기 미리보기, E/B/C/BC 골판지 전개도 두께 반영, 부피무게 계산기까지. 인쇄소용 1:1 SVG·PDF·DXF·AI 파일은 $5 1회 결제(런칭 특가, 2027년 1월 24일까지 · 정가 $7).",
+        meta_keywords="박스 도면, 패키지 전개도, 박스 패키징, 칼선 제작, 택배 박스 도면, 택배 박스 도면 생성기, 3D 박스 목업, 부피무게 계산기, 골판지 전개도, 박스 칼선, 패키징 박스, 인쇄소 1:1 PDF, SVG, DXF, AI",
+        ko_featured=KO_FEATURED,
+    )
+
+
 @app.route("/dim-weight-calculator")
 def calculator_page():
     return render_template("calculator.html", page="calculator",
@@ -622,7 +651,7 @@ def robots():
 @app.route("/sitemap.xml")
 def sitemap():
     base = _base_url()
-    urls = [("/", "1.0"), ("/dim-weight-calculator", "0.9"), ("/sheet-calculator", "0.8"),
+    urls = [("/", "1.0"), ("/ko", "0.9"), ("/dim-weight-calculator", "0.9"), ("/sheet-calculator", "0.8"),
             ("/dielines", "0.9"), ("/pricing", "0.8"),
             ("/terms", "0.3"), ("/privacy", "0.3")]
     for slug in geo.STRUCTURE_ORDER:
@@ -632,10 +661,21 @@ def sitemap():
     for p in cp.PRESETS:
         urls.append(("/template/%s" % p["slug"], "0.8"))
     parts = ['<?xml version="1.0" encoding="UTF-8"?>',
-             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
+             '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
     today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    # English home and the Korean landing are hreflang alternates of each other.
+    alternates = {
+        "/": [("en", "/"), ("ko", "/ko"), ("x-default", "/")],
+        "/ko": [("ko", "/ko"), ("en", "/"), ("x-default", "/")],
+    }
     for path, prio in urls:
-        parts.append("  <url><loc>%s%s</loc><lastmod>%s</lastmod><priority>%s</priority></url>" % (base, path, today, prio))
+        if path in alternates:
+            parts.append("  <url><loc>%s%s</loc><lastmod>%s</lastmod><priority>%s</priority>" % (base, path, today, prio))
+            for hl, hp in alternates[path]:
+                parts.append('    <xhtml:link rel="alternate" hreflang="%s" href="%s%s"/>' % (hl, base, hp))
+            parts.append("  </url>")
+        else:
+            parts.append("  <url><loc>%s%s</loc><lastmod>%s</lastmod><priority>%s</priority></url>" % (base, path, today, prio))
     parts.append("</urlset>")
     return Response("\n".join(parts) + "\n", mimetype="application/xml")
 

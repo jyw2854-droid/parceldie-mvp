@@ -1,0 +1,488 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{{ title }}</title>
+  <meta name="description" content="{{ meta_desc }}">
+  <meta name="keywords" content="{{ meta_keywords }}">
+  <link rel="canonical" href="{{ canonical }}">
+  <link rel="alternate" hreflang="ko" href="{{ canonical_base }}/ko">
+  <link rel="alternate" hreflang="en" href="{{ canonical_base }}/">
+  <link rel="alternate" hreflang="x-default" href="{{ canonical_base }}/">
+  <meta property="og:title" content="{{ title }}">
+  <meta property="og:description" content="{{ meta_desc }}">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ brand }}">
+  <meta property="og:url" content="{{ canonical }}">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:locale:alternate" content="en_US">
+  <meta name="theme-color" content="#f6f2e9">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231b2a33'/%3E%3Cpath d='M7 11l9-4 9 4v10l-9 4-9-4z' fill='none' stroke='%23f6f2e9' stroke-width='1.8'/%3E%3Cpath d='M7 11l9 4 9-4M16 15v10' fill='none' stroke='%23e11d48' stroke-width='1.6' stroke-dasharray='2.2 2'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v={{ asset_v }}">
+  <style>
+    /* Korean landing (/ko) — keeps ParcelDie's warm kraft/cream editorial look */
+    .page-ko { font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Pretendard", "Noto Sans KR", "Malgun Gothic", "Segoe UI", Roboto, Arial, sans-serif; word-break: keep-all; overflow-wrap: anywhere; }
+    .page-ko h1 { line-height: 1.2; letter-spacing: -0.035em; }
+    .page-ko h2, .page-ko h3 { letter-spacing: -0.03em; line-height: 1.25; }
+    .page-ko .eyebrow { letter-spacing: .06em; }
+    .ko-hero { padding: 44px 0 34px; }
+    .ko-hero-grid { display: grid; grid-template-columns: 1.08fr .92fr; gap: 40px; align-items: center; }
+    .ko-hero .lede { font-size: 1.08rem; color: var(--ink-2); max-width: 590px; }
+    .ko-hero-visual { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 16px; box-shadow: var(--shadow); }
+    .ko-hero-main { display: block; border-radius: 12px; overflow: hidden; background: #f7f0e3; border: 1px solid var(--line); }
+    .ko-hero-main img { display: block; width: 100%; height: auto; aspect-ratio: 360 / 270; object-fit: cover; }
+    .ko-hero-mini { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
+    .ko-hero-mini a { display: block; border-radius: 10px; overflow: hidden; background: #f7f0e3; border: 1px solid var(--line); text-decoration: none; }
+    .ko-hero-mini img { display: block; width: 100%; height: auto; aspect-ratio: 360 / 270; object-fit: cover; }
+    .ko-hero-cap { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; margin-top: 10px; font-size: .8rem; color: var(--muted); }
+    .ko-hero-cap strong { color: var(--ink); font-size: .92rem; }
+    .ko-cta-row { display: flex; gap: 10px; flex-wrap: wrap; }
+    .ko-tool-links { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .ko-tool-link { display: inline-flex; align-items: center; gap: 6px; padding: 8px 12px; border-radius: 99px; border: 1px solid var(--line-2); background: var(--card); color: var(--ink-2); font-size: .86rem; font-weight: 650; text-decoration: none; }
+    .ko-tool-link:hover { border-color: var(--kraft); color: var(--ink); background: var(--kraft-soft); }
+    .ko-tool-link b { color: var(--kraft-2); }
+    .ko-feature-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 22px; }
+    .ko-feature { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; display: flex; flex-direction: column; }
+    .ko-feature .step-num { display: inline-block; margin-bottom: 6px; }
+    .ko-feature h3 { font-size: 1.06rem; margin: 0 0 6px; }
+    .ko-feature p { margin: 0; font-size: .9rem; color: var(--ink-2); }
+    .ko-showcase-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; margin-top: 22px; }
+    .ko-card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; text-decoration: none; color: var(--ink); transition: box-shadow .15s ease, transform .15s ease, border-color .15s ease; }
+    .ko-card:hover { box-shadow: var(--shadow); border-color: var(--line-2); transform: translateY(-1px); color: var(--ink); }
+    .ko-card-thumb { display: block; background: #f7f0e3; border-bottom: 1px solid var(--line); aspect-ratio: 360 / 270; overflow: hidden; }
+    .ko-card-thumb img { display: block; width: 100%; height: 100%; object-fit: cover; }
+    .ko-card-meta { padding: 13px 15px 15px; display: flex; flex-direction: column; flex: 1; }
+    .ko-card-meta h3 { font-size: 1.02rem; margin: 3px 0 5px; }
+    .ko-card-meta p { margin: 0 0 10px; font-size: .84rem; color: var(--muted); flex: 1; }
+    .ko-card-link { font-size: .84rem; font-weight: 750; color: var(--kraft-2); }
+    .ko-steps .step p { line-height: 1.6; }
+    .ko-price-note { margin-top: 14px; font-size: .86rem; color: var(--muted); }
+    .ko-ko-pricing .tier-card ul li { line-height: 1.5; }
+    .ko-faq details { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 0 16px; margin-bottom: 10px; }
+    .ko-faq summary { cursor: pointer; font-weight: 750; padding: 14px 0; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+    .ko-faq summary::-webkit-details-marker { display: none; }
+    .ko-faq summary::after { content: "+"; font-weight: 400; color: var(--kraft-2); font-size: 1.2rem; line-height: 1; }
+    .ko-faq details[open] summary::after { content: "–"; }
+    .ko-faq details p { margin: 0 0 14px; color: var(--ink-2); font-size: .94rem; }
+    .ko-cta-band { background: var(--ink); color: #fff; border-radius: 18px; padding: 30px 32px; display: flex; align-items: center; justify-content: space-between; gap: 22px; flex-wrap: wrap; }
+    .ko-cta-band h2 { color: #fff; margin: 0 0 6px; font-size: 1.5rem; }
+    .ko-cta-band p { margin: 0; color: #b9c6ce; font-size: .94rem; }
+    .ko-cta-band .btn-kraft { border-color: var(--kraft); }
+    .ko-footer-grid { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 28px; }
+    .ko-lang { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; font-weight: 650; }
+    @media (max-width: 1080px) {
+      .ko-hero-grid { grid-template-columns: 1fr; gap: 26px; }
+      .ko-feature-grid, .ko-showcase-grid { grid-template-columns: repeat(2, 1fr); }
+      .ko-footer-grid { grid-template-columns: 1.2fr 1fr 1fr; }
+    }
+    @media (max-width: 640px) {
+      .ko-hero { padding: 26px 0 22px; }
+      .ko-feature-grid, .ko-showcase-grid, .ko-footer-grid { grid-template-columns: 1fr; }
+      .ko-cta-band { padding: 22px 18px; }
+      .ko-cta-band .btn { width: 100%; }
+      .ko-hero .lede { font-size: 1rem; }
+      .ko-cta-row .btn { flex: 1 1 100%; }
+    }
+  </style>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "ParcelDie",
+    "alternateName": "ParcelDie — 무료 3D 박스 도면·패키지 전개도 생성기",
+    "url": "https://parceldie.com/ko",
+    "applicationCategory": "DesignApplication",
+    "operatingSystem": "Web browser (Chrome, Safari, Edge, Firefox)",
+    "browserRequirements": "Requires JavaScript for the interactive 3D fold preview",
+    "inLanguage": "ko",
+    "isAccessibleForFree": true,
+    "description": "치수만 입력하면 101종 고유 박스 구조와 100종 규격 템플릿의 박스 도면·패키지 전개도(칼선)를 자동으로 그려 주는 무료 생성기. 2D 전개도와 3D 박스 목업 접기 미리보기는 가입 없이 무료이며, 인쇄소용 1:1 SVG·PDF·DXF·AI 파일은 1회 결제로 내려받습니다.",
+    "featureList": [
+      "101종 고유 박스 구조 · 100종 바로 쓰는 규격 템플릿",
+      "2D 전개도(칼선)와 3D 접기 미리보기 — 무료, 가입 없음",
+      "실제 골판지·박스지 두께 반영 (E/B/C/BC 플루트, 300–400g 접지 박스지)",
+      "손잡이·창 구멍 크기와 위치 조절, 플라스틱 손잡이 고정용 2구 홀 옵션",
+      "76종 접착 탭 및 GLUE 빗금 표시",
+      "원지 수율(네스팅) 계산기",
+      "부피무게(DIM) 계산기 — UPS·FedEx·USPS·DHL·Amazon FBA 2026 배수",
+      "인쇄소 1:1 SVG·벡터 PDF·DXF·AI(일러스트레이터 호환 PDF) 내보내기",
+      "가정용 A4/Letter 분할 출력 PDF"
+    ],
+    "offers": [
+      {
+        "@type": "Offer",
+        "name": "단건 칼선 1회권 (런칭 특가)",
+        "price": "5.00",
+        "priceCurrency": "USD",
+        "description": "도면 1개 디자인 — 1:1 SVG·PDF·DXF·AI 파일, 치수·스펙 시트, 상업 이용 포함. 2027년 1월 24일까지 런칭 특가(정가 $7). 1회 결제, 자동 갱신 없음.",
+        "priceValidUntil": "2027-01-24",
+        "availability": "https://schema.org/InStock"
+      },
+      {
+        "@type": "Offer",
+        "name": "5건 팩",
+        "price": "19.00",
+        "priceCurrency": "USD",
+        "description": "도면 5건 크레딧(개당 $3.80), 크레딧 만료 없음, 상업 이용 포함. 1회 결제.",
+        "availability": "https://schema.org/InStock"
+      },
+      {
+        "@type": "Offer",
+        "name": "30일 무제한 이용권",
+        "price": "29.00",
+        "priceCurrency": "USD",
+        "description": "30일 동안 101종 구조·100종 템플릿의 모든 형식 무제한 내려받기. 1회 결제, 자동 갱신 없음.",
+        "availability": "https://schema.org/InStock"
+      }
+    ],
+    "publisher": {"@type": "Organization", "name": "ParcelDie", "url": "https://parceldie.com/"}
+  }
+  </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {"@type": "Question", "name": "무료로 어디까지 할 수 있나요?", "acceptedAnswer": {"@type": "Answer", "text": "부피무게 계산기, 2D 박스 도면(칼선·접는선·재단 여유·치수) 전체 보기, 3D 접기 미리보기, 워터마크가 있는 PNG 미리보기는 계정과 결제 없이 무료입니다. 인쇄소에 넘길 깨끗한 1:1 파일(SVG·PDF·DXF·AI)은 1회권으로 내려받습니다."}},
+      {"@type": "Question", "name": "일러스트레이터(.ai)나 PDF로 바로 열 수 있나요?", "acceptedAnswer": {"@type": "Answer", "text": "네. AI 파일은 일러스트레이터에서 바로 열리는 일러스트레이터 호환 PDF(.ai) 형식이며, PDF·AI 모두 1:1 mm 크기로 CUT(재단)·FOLD(접기)·BLEED(재단 여유) 레이어가 분리되어 있습니다. 벡터 PDF는 별도로 제공됩니다."}},
+      {"@type": "Question", "name": "인쇄소에 바로 넘겨도 되나요?", "acceptedAnswer": {"@type": "Answer", "text": "모든 선은 입력한 가로×세로×높이와 보드 두께로 계산한 생산용 도면입니다. 다만 실제 골판지·박지의 두께와 접힘 보정은 지종과 결 방향에 따라 달라지므로, 발주 전에 실제 보드로 흰색 더미(가접기)를 먼저 떠 보시길 권합니다."}},
+      {"@type": "Question", "name": "국내 택배와 해외 배송 박스 모두 되나요? 치수 단위는요?", "acceptedAnswer": {"@type": "Answer", "text": "국내 택배 상자(RSC·택배 박스·손잡이 캐리 메일러)부터 화장품 단상자, 베이커리 박스, 선물함, 진열대까지 101종 구조를 제공합니다. 치수는 mm·cm·in를 지원하고 안치수(내경)·바깥치수(외경) 기준을 고를 수 있습니다."}},
+      {"@type": "Question", "name": "3D 박스 목업은 어떻게 쓸 수 있나요?", "acceptedAnswer": {"@type": "Answer", "text": "전개도에서 닫힌 박스까지 슬라이더로 접어 보고 드래그해서 회전할 수 있으며, 패널별 색상·문구·로고를 얹어 미리보기도 할 수 있습니다. 3D 공유 링크를 복사하면 로그인 없이 고객이나 인쇄소에 보여 줄 수 있습니다."}},
+      {"@type": "Question", "name": "부피무게 계산기와 원지 수율 계산기는 무엇인가요?", "acceptedAnswer": {"@type": "Answer", "text": "부피무게(DIM) 계산기는 UPS·FedEx·USPS·DHL·Amazon FBA의 2026년 배수를 적용해 실제 무게와 부피무게를 비교하고, 과금 무게를 줄이는 가장 작은 박스 치수를 찾아 드립니다. 원지 수율 계산기는 SRA3·A2·A1·B2·B1·700×1000mm 원지에 전개도가 몇 장 들어가는지(업수)와 활용률·폐지율·필요 원지 수를 계산합니다."}},
+      {"@type": "Question", "name": "결제는 어떻게 되고 자동 갱신은 없나요?", "acceptedAnswer": {"@type": "Answer", "text": "모든 결제는 1회 결제이며 구독이나 자동 갱신이 없습니다. 단건 $5(런칭 특가, 2027년 1월 24일까지 · 정가 $7), 5건 팩 $19, 30일 무제한 $29 중 골라 쓰면 됩니다. 상업적 이용이 포함됩니다."}}
+    ]
+  }
+  </script>
+</head>
+<body class="page-{{ page }}{% if demo_mode %} is-demo{% endif %}">
+<a class="skip-link" href="#main">본문으로 건너뛰기</a>
+{% if demo_mode %}
+<div class="demo-banner" role="status">
+  <div class="wrap"><strong>DEMO / SANDBOX CHECKOUT</strong> — 이 배포에는 결제 키가 연결되어 있지 않아 체크아웃이 시뮬레이션으로 동작하며 <u>카드가 청구되지 않습니다</u>.</div>
+</div>
+{% endif %}
+<header class="site-header">
+  <div class="wrap header-inner">
+    <a class="brand" href="/ko" aria-label="{{ brand }} 한국어 홈">
+      <svg class="brand-mark" viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+        <rect x="1" y="1" width="34" height="34" rx="8" fill="#1b2a33"/>
+        <path d="M8 12.5l10-4.5 10 4.5v11l-10 4.5-10-4.5z" fill="none" stroke="#f6f2e9" stroke-width="2"/>
+        <path d="M8 12.5l10 4.5 10-4.5M18 17v11" fill="none" stroke="#e11d48" stroke-width="1.8" stroke-dasharray="2.6 2.2"/>
+      </svg>
+      <span class="brand-name">Parcel<em>Die</em></span>
+    </a>
+    <nav class="site-nav" aria-label="주요 메뉴">
+      <a href="/dielines?layout=3d">박스 도면</a>
+      <a href="/dim-weight-calculator">부피무게 계산기</a>
+      <a href="/sheet-calculator">원지 수율</a>
+      <a href="/pricing">요금</a>
+      <a href="/" lang="en" hreflang="en">EN</a>
+    </nav>
+    <div class="header-right">
+      <span class="pass-badge {{ 'is-active' if pass_info.active }}" data-tier="{{ pass_info.tier or '' }}">
+        {% if pass_info.active %}{% if pass_info.unlimited %}무제한 이용권 사용 중{% else %}크레딧 {{ pass_info.credits_remaining }}건 남음{% endif %}{% else %}무료 미리보기{% endif %}
+      </span>
+      <a class="btn btn-sm btn-ink" href="/dielines?layout=3d">박스 도면 만들기</a>
+    </div>
+  </div>
+</header>
+
+<main id="main">
+  <!-- Hero -->
+  <section class="ko-hero">
+    <div class="wrap ko-hero-grid">
+      <div class="hero-copy">
+        <p class="eyebrow">무료 박스 도면 · 패키지 전개도 생성기</p>
+        <h1>박스 도면·패키지 전개도, <span class="hl">치수만 넣으면</span> 3D로 접혀요.</h1>
+        <p class="lede">택배 박스부터 화장품 단상자, 베이커리·선물 박스까지 — <strong>101종 고유 박스 구조</strong>와 <strong>100종 규격 템플릿</strong>의 칼선을 내 제품 치수에 맞춰 자동으로 계산합니다. 2D 전개도 확인과 3D 박스 목업 접기는 계정 없이 무료, 인쇄소에 바로 넘기는 1:1 <strong>SVG·PDF·DXF·AI</strong> 파일은 <strong>$5 1회 결제</strong> <span class="launch-inline">· 런칭 특가, 2027년 1월 24일까지 (정가 $7)</span>.</p>
+        <ul class="hero-points">
+          <li>부피무게 계산기, 2D 칼선 전체, 3D 접기 미리보기 — <strong>가입 없이 무료</strong></li>
+          <li>101종 고유 구조 · 100종 바로 쓰는 규격 템플릿 · 실제 골판지 두께(E/B/C/BC) 반영</li>
+          <li>인쇄소용 1:1 SVG + 벡터 PDF + DXF + AI(일러스트레이터 호환 PDF) · Cut / Fold / Bleed 레이어 분리 · 상업 이용 포함</li>
+          <li><strong>구독 없음, 자동 갱신 없음.</strong> 파일이 필요할 때만 1회 결제.</li>
+        </ul>
+        <div class="ko-cta-row">
+          <a class="btn btn-ink btn-lg" href="/dielines?layout=3d">3D 박스 도면 만들기 — 무료</a>
+          <a class="btn btn-ghost btn-lg" href="/dieline/mailer-box">택배 박스 도면 예시 보기</a>
+        </div>
+        <div class="ko-tool-links">
+          <a class="ko-tool-link" href="/dieline/long-carry-mailer"><b>손잡이 박스</b> 캐리 메일러 도면</a>
+          <a class="ko-tool-link" href="/dim-weight-calculator"><b>부피무게 계산기</b> DIM 무게 절감</a>
+          <a class="ko-tool-link" href="/sheet-calculator"><b>원지 수율 계산기</b> 업수·폐지율</a>
+        </div>
+      </div>
+      <div class="ko-hero-visual">
+        <a class="ko-hero-main" href="/dieline/mailer-box" aria-label="우체통형 메일러 박스 3D 접기 미리보기 열기">
+          <img src="/thumb3d/mailer-box.svg" alt="메일러 박스 3D 접기 미리보기 — 박스 도면 생성기 ParcelDie" width="360" height="270" decoding="async">
+        </a>
+        <div class="ko-hero-mini">
+          <a href="/dieline/long-carry-mailer" aria-label="손잡이 캐리 메일러 3D 도면"><img src="/thumb3d/long-carry-mailer.svg" alt="손잡이 일체형 캐리 메일러 3D 박스 도면" width="360" height="270" loading="lazy" decoding="async"></a>
+          <a href="/dieline/tuck-end-carton" aria-label="단상자 3D 도면"><img src="/thumb3d/tuck-end-carton.svg" alt="화장품 단상자 리버스 텍 카톤 3D 박스 도면" width="360" height="270" loading="lazy" decoding="async"></a>
+          <a href="/dieline/gable-box" aria-label="게이블 손잡이 박스 3D 도면"><img src="/thumb3d/gable-box.svg" alt="게이블 손잡이 베이커리 박스 3D 박스 도면" width="360" height="270" loading="lazy" decoding="async"></a>
+        </div>
+        <div class="ko-hero-cap"><strong>실제 3D 접기 미리보기</strong><span>클릭해서 치수 바꿔 보기 →</span></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="trust-strip" aria-label="ParcelDie 핵심 수치">
+    <div class="wrap trust-grid">
+      <div><strong>101종</strong><span>고유 박스 구조 (칼선)</span></div>
+      <div><strong>100종</strong><span>바로 쓰는 규격 템플릿</span></div>
+      <div><strong>$0</strong><span>전개도·3D 미리보기 무료</span></div>
+      <div><strong>$5 1회</strong><span>런칭 특가 · 2027.1.24까지 (정가 $7)</span></div>
+      <div><strong>4종</strong><span>SVG · PDF · DXF · AI 내보내기</span></div>
+    </div>
+  </section>
+
+  <!-- Features -->
+  <section class="section" id="features">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">주요 기능</p>
+          <h2 class="section-title">박스 패키징에 필요한 기능을 한 곳에</h2>
+          <p class="section-sub">장난감 수준의 템플릿이 아니라, 실제 칼선 제작과 인쇄소 발주를 염두에 두고 만든 파라메트릭 박스 도면 생성기입니다.</p>
+        </div>
+        <a class="btn btn-ghost" href="/dielines">101종 구조 모두 보기 →</a>
+      </div>
+      <div class="ko-feature-grid">
+        <div class="ko-feature">
+          <span class="step-num">01</span>
+          <h3>101종 고유 박스 구조</h3>
+          <p>메일러 박스, 자동잠금 바닥, 리버스 텍 단상자, 육각·팔각 선물함, 케이크·피자 박스, 게이블 손잡이 박스, 병 캐리어, 카운터 진열대까지. 카드 하나하나가 정말 다른 실루엣과 접는 방식입니다.</p>
+        </div>
+        <div class="ko-feature">
+          <span class="step-num">02</span>
+          <h3>3D 접기 &amp; 실제 골판지 두께</h3>
+          <p>E/B/C/BC 플루트 골판지와 300–400g 접지 박스지의 실제 두께를 반영합니다. 펴진 전개도에서 슬라이더를 움직여 닫힌 박스까지 접어 보고 드래그로 돌려 볼 수 있습니다.</p>
+        </div>
+        <div class="ko-feature">
+          <span class="step-num">03</span>
+          <h3>손잡이·창 구멍 크기와 위치 조절</h3>
+          <p>손잡이 슬롯, 사각·원형 창, 행잉 탭, 절취선을 구조별로 켜고 크기·위치를 조절합니다. 플라스틱 손잡이 고정용 2구 홀(dual lock) 옵션도 지원합니다.</p>
+        </div>
+        <div class="ko-feature">
+          <span class="step-num">04</span>
+          <h3>76종 접착 탭 · GLUE 빗금 표시</h3>
+          <p>101종 중 76종 구조에 접착면을 명확히 표시합니다. 접착할 곳은 호박색 45° 빗금과 GLUE 표기로 구분되어 2D·SVG·PDF·AI·DXF에 모두 반영되니 인쇄소가 헷갈리지 않습니다.</p>
+        </div>
+        <div class="ko-feature">
+          <span class="step-num">05</span>
+          <h3>원지 수율(네스팅) 계산기</h3>
+          <p>SRA3, A2, A1, B2, B1, 700×1000mm 원지에 박스 전개도가 몇 장 들어가는지(업수), 활용률·폐지율·필요 원지 수를 실시간 배치도와 함께 계산합니다.</p>
+        </div>
+        <div class="ko-feature">
+          <span class="step-num">06</span>
+          <h3>인쇄소 1:1 파일 &amp; A4 분할 출력</h3>
+          <p>SVG·벡터 PDF·DXF·AI(일러스트레이터 호환 PDF)를 1:1 mm로 내보내고 Cut/Fold/Bleed 레이어를 분리합니다. 가정용 A4/Letter 프린터로 나눠 찍는 타일 분할 출력 PDF도 제공합니다.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Showcase -->
+  <section class="section alt" id="showcase">
+    <div class="wrap">
+      <div class="section-head">
+        <div>
+          <p class="eyebrow">인기 박스 도면</p>
+          <h2 class="section-title">많이 찾는 박스 구조 6가지</h2>
+          <p class="section-sub">카드를 누르면 치수를 바꿔 가며 2D 전개도와 3D 박스 목업을 바로 확인할 수 있습니다. 모두 무료입니다.</p>
+        </div>
+        <a class="btn btn-ghost" href="/dielines?layout=3d">3D 그리드로 전체 보기 →</a>
+      </div>
+      <div class="ko-showcase-grid">
+        {% for f in ko_featured %}
+        <a class="ko-card" href="/dieline/{{ f.slug }}">
+          <span class="ko-card-thumb"><img src="/thumb3d/{{ f.slug }}.svg" alt="{{ f.ko }} 3D 박스 도면 미리보기" width="360" height="270" loading="lazy" decoding="async"></span>
+          <span class="ko-card-meta">
+            <span class="struct-code">{{ f.code }}</span>
+            <h3>{{ f.ko }}</h3>
+            <p>{{ f.desc }}</p>
+            <span class="ko-card-link">박스 도면 만들기 →</span>
+          </span>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+  </section>
+
+  <!-- How it works -->
+  <section class="section ko-steps">
+    <div class="wrap">
+      <p class="eyebrow">이용 방법</p>
+      <h2 class="section-title">제품 치수에서 인쇄소용 칼선까지, 세 단계</h2>
+      <div class="steps-grid">
+        <div class="step">
+          <span class="step-num">01</span>
+          <h3>치수와 보드 두께 입력</h3>
+          <p>제품의 가로×세로×높이를 mm·cm·in로 입력하고, E-플루트·B-플루트·C-플루트·BC-플루트 골판지나 300–400g 박스지 중 맞는 재료를 고릅니다. 부피무게 계산기와도 바로 연결됩니다.</p>
+        </div>
+        <div class="step">
+          <span class="step-num">02</span>
+          <h3>2D 전개도와 3D 접기 확인</h3>
+          <p>101종 고유 구조나 100종 규격 템플릿 중 하나를 고르면 재단선·접는선·재단 여유·손잡이·창·접착 탭까지 모든 치수가 입력값에 맞춰 다시 계산됩니다. 슬라이더로 접어 3D 박스 목업을 확인하세요.</p>
+        </div>
+        <div class="step">
+          <span class="step-num">03</span>
+          <h3>1:1 파일 내려받기 — $5 1회</h3>
+          <p>모양이 맞으면 1회권으로 깨끗한 1:1 SVG·벡터 PDF·DXF·AI 파일과 치수·스펙 시트를 받습니다. Cut/Fold/Bleed 레이어가 분리되어 인쇄소에 그대로 넘길 수 있고, 상업 이용도 포함입니다.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Pricing -->
+  <section class="section alt ko-ko-pricing" id="pricing">
+    <div class="wrap">
+      <p class="eyebrow">투명한 요금</p>
+      <h2 class="section-title">한 번 결제, 구독은 없습니다.</h2>
+      <p class="section-sub">미리보기와 3D 접기는 영원히 무료. 파일이 필요할 때만 1회 결제하세요. 가격은 미국 달러(USD) 기준입니다.</p>
+      <div class="tier-grid">
+        <div class="tier-card">
+          <h3>무료 미리보기</h3>
+          <p class="tier-price">$0 <small>영원히 무료</small></p>
+          <ul>
+            <li>부피무게(DIM) 계산기</li>
+            <li>2D 박스 도면 전체 레이어 보기</li>
+            <li>3D 접기 미리보기 · 101종 구조</li>
+            <li>워터마크 PNG 미리보기</li>
+            <li>가입·결제 없음</li>
+          </ul>
+          <a class="btn btn-ghost" href="/dielines?layout=3d">무료로 만들어 보기</a>
+        </div>
+        <div class="tier-card is-featured">
+          <span class="tier-flag">가장 인기</span>
+          <h3>단건 칼선 1회권</h3>
+          <span class="launch-badge">런칭 특가 · 2027년 1월 24일까지</span>
+          <p class="tier-price"><s class="was-price">$7</s> $5 <small>1회 결제</small></p>
+          <ul>
+            <li><strong>도면 1개</strong> — 1:1 SVG + 벡터 PDF + DXF + AI(일러스트레이터 호환 PDF)</li>
+            <li>아트워크 + 도면 1:1 인쇄 PDF</li>
+            <li>가정용 A4/Letter 분할 출력 PDF</li>
+            <li>Cut / Fold / Bleed 레이어 분리, 1:1 mm</li>
+            <li>치수·스펙 시트 · 상업 이용 포함</li>
+          </ul>
+          <a class="btn btn-kraft" href="/pricing#single">$5 1회권 자세히 보기</a>
+        </div>
+        <div class="tier-card">
+          <h3>5건 팩</h3>
+          <p class="tier-price">$19 <small>1회 결제</small></p>
+          <ul>
+            <li>도면 5건 크레딧 (개당 $3.80)</li>
+            <li>건당 SVG·PDF·DXF·AI 모두 포함</li>
+            <li>크레딧 만료 없음</li>
+            <li>상업 이용 포함</li>
+          </ul>
+          <a class="btn btn-ghost" href="/pricing#pack5">5건 팩 보기</a>
+        </div>
+        <div class="tier-card">
+          <h3>30일 무제한 이용권</h3>
+          <p class="tier-price">$29 <small>1회 결제</small></p>
+          <ul>
+            <li>30일 동안 도면 무제한</li>
+            <li>101종 구조 · 100종 템플릿 · 모든 형식</li>
+            <li>1회 결제 — 자동 갱신 없음</li>
+            <li>상업 이용 포함</li>
+          </ul>
+          <a class="btn btn-ghost" href="/pricing#day30">30일권 보기</a>
+        </div>
+      </div>
+      <p class="ko-price-note">모든 결제는 1회 결제이며 구독·자동 갱신이 없습니다. 런칭 특가는 2027년 1월 24일까지 적용되며 이후 정가 $7로 돌아갑니다. 자세한 비교는 <a href="/pricing">요금 안내 페이지</a>에서 확인하세요.</p>
+    </div>
+  </section>
+
+  <!-- FAQ -->
+  <section class="section ko-faq" id="faq">
+    <div class="wrap narrow">
+      <p class="eyebrow">자주 묻는 질문</p>
+      <h2 class="section-title">궁금한 점을 먼저 정리했습니다</h2>
+      <details open>
+        <summary>무료로 어디까지 할 수 있나요?</summary>
+        <p>부피무게 계산기, 2D 박스 도면(칼선·접는선·재단 여유·치수) 전체 보기, 3D 접기 미리보기, 워터마크가 있는 PNG 미리보기는 계정과 결제 없이 무료입니다. 인쇄소에 넘길 깨끗한 1:1 파일(SVG·PDF·DXF·AI)은 1회권으로 내려받습니다.</p>
+      </details>
+      <details>
+        <summary>일러스트레이터(.ai)나 PDF로 바로 열 수 있나요?</summary>
+        <p>네. AI 파일은 일러스트레이터에서 바로 열리는 <strong>일러스트레이터 호환 PDF(.ai)</strong> 형식이며, PDF·AI 모두 1:1 mm 크기로 CUT(재단)·FOLD(접기)·BLEED(재단 여유) 레이어가 분리되어 있습니다. 벡터 PDF는 별도로 제공됩니다.</p>
+      </details>
+      <details>
+        <summary>인쇄소에 바로 넘겨도 되나요?</summary>
+        <p>모든 선은 입력한 가로×세로×높이와 보드 두께로 계산한 생산용 도면입니다. 다만 실제 골판지·박지의 두께와 접힘 보정은 지종과 결 방향에 따라 달라지므로, 발주 전에 실제 보드로 흰색 더미(가접기)를 먼저 떠 보시길 권합니다.</p>
+      </details>
+      <details>
+        <summary>국내 택배와 해외 배송 박스 모두 되나요? 치수 단위는요?</summary>
+        <p>국내 택배 상자(RSC·택배 박스·손잡이 캐리 메일러)부터 화장품 단상자, 베이커리 박스, 선물함, 진열대까지 101종 구조를 제공합니다. 치수는 <strong>mm·cm·in</strong>를 지원하고 안치수(내경)·바깥치수(외경) 기준을 고를 수 있습니다.</p>
+      </details>
+      <details>
+        <summary>3D 박스 목업은 어떻게 쓸 수 있나요?</summary>
+        <p>전개도에서 닫힌 박스까지 슬라이더로 접어 보고 드래그해서 회전할 수 있으며, 패널별 색상·문구·로고를 얹어 미리보기도 할 수 있습니다. 3D 공유 링크를 복사하면 로그인 없이 고객이나 인쇄소에 보여 줄 수 있습니다.</p>
+      </details>
+      <details>
+        <summary>부피무게 계산기와 원지 수율 계산기는 무엇인가요?</summary>
+        <p>부피무게(DIM) 계산기는 UPS·FedEx·USPS·DHL·Amazon FBA의 2026년 배수를 적용해 실제 무게와 부피무게를 비교하고, 과금 무게를 줄이는 가장 작은 박스 치수를 찾아 드립니다. 원지 수율 계산기는 SRA3·A2·A1·B2·B1·700×1000mm 원지에 전개도가 몇 장 들어가는지(업수)와 활용률·폐지율·필요 원지 수를 계산합니다.</p>
+      </details>
+      <details>
+        <summary>결제는 어떻게 되고 자동 갱신은 없나요?</summary>
+        <p>모든 결제는 1회 결제이며 구독이나 자동 갱신이 없습니다. 단건 $5(런칭 특가, 2027년 1월 24일까지 · 정가 $7), 5건 팩 $19, 30일 무제한 $29 중 골라 쓰면 됩니다. 상업적 이용이 포함됩니다.</p>
+      </details>
+    </div>
+  </section>
+
+  <!-- CTA band -->
+  <section class="section" style="padding-top: 0;">
+    <div class="wrap">
+      <div class="ko-cta-band">
+        <div>
+          <h2>지금 박스 도면을 만들어 보세요.</h2>
+          <p>101종 구조 · 100종 템플릿 · 3D 접기 미리보기까지 가입 없이 무료입니다.</p>
+        </div>
+        <a class="btn btn-kraft btn-lg" href="/dielines?layout=3d">3D 박스 도면 만들기 — 무료</a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap ko-footer-grid">
+    <div class="footer-brand">
+      <div class="brand-name footer-logo">Parcel<em>Die</em></div>
+      <p>제품에 딱 맞는 박스, 브라우저에서 접어 보고 1회 결제로 내 것으로. 무료 부피무게 계산기, {{ structures|length }}종 파라메트릭 박스 도면과 3D 접기 미리보기 — 구독이 아닌 1회권.</p>
+      <p class="fine">문의: <a href="mailto:{{ support_email }}">{{ support_email }}</a>{% if demo_mode %} · 데모 모드: 체크아웃 시뮬레이션, 실제 결제 없음{% endif %}</p>
+    </div>
+    <div>
+      <h4>도구</h4>
+      <ul class="footer-links">
+        <li><a href="/dielines?layout=3d">박스 도면 생성기</a></li>
+        <li><a href="/dielines">101종 박스 구조</a></li>
+        <li><a href="/dielines?view=templates">100종 규격 템플릿</a></li>
+        <li><a href="/dim-weight-calculator">부피무게 계산기</a></li>
+        <li><a href="/sheet-calculator">원지 수율 계산기</a></li>
+        <li><a href="/pricing">요금 안내</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>인기 박스 구조</h4>
+      <ul class="footer-links">
+        {% for f in ko_featured %}
+        <li><a href="/dieline/{{ f.slug }}">{{ f.ko }}</a></li>
+        {% endfor %}
+      </ul>
+    </div>
+    <div>
+      <h4>안내</h4>
+      <ul class="footer-links">
+        <li><a href="/terms">이용약관</a></li>
+        <li><a href="/privacy">개인정보 처리방침</a></li>
+        <li><a class="ko-lang" href="/" hreflang="en" lang="en">English version ↗</a></li>
+      </ul>
+    </div>
+  </div>
+  <div class="wrap footer-bottom">
+    <p class="tolerance">주의: 칼선 제작이나 양산 발주 전에는 반드시 실제 보드로 흰색 더미(가접기)를 먼저 떠 보세요. 골판지 압착과 접힘 보정은 지종과 결 방향에 따라 달라집니다. 부피무게 계산은 공개된 택배사 정가 배수를 사용하며 계약 요율에 따라 달라질 수 있습니다.</p>
+    <p>© {{ year }} {{ brand }}. 자동 갱신 없음. 추적 쿠키 없음.</p>
+  </div>
+</footer>
+</body>
+</html>

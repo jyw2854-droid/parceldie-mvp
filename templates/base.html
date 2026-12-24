@@ -6,6 +6,7 @@
   <title>{{ title }}</title>
   <meta name="description" content="{{ meta_desc }}">
   {% if canonical %}<link rel="canonical" href="{{ canonical }}">{% endif %}
+  {% block head_extra %}{% endblock %}
   <meta property="og:title" content="{{ title }}">
   <meta property="og:description" content="{{ meta_desc }}">
   <meta property="og:type" content="website">
@@ -80,6 +81,7 @@
         <li><a href="/dim-weight-calculator">DIM weight calculator</a></li>
         <li><a href="/sheet-calculator">Sheet yield / nesting calculator</a></li>
         <li><a href="/pricing">Pricing</a></li>
+        <li><a href="/ko" hreflang="ko" lang="ko">한국어</a></li>
         <li><a href="/terms">Terms of use</a></li>
         <li><a href="/privacy">Privacy</a></li>
       </ul>
