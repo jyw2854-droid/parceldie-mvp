@@ -1392,7 +1392,8 @@
       if (this.model.faces[i].id === ch.face) { fi = i; break; }
     }
     if (fi < 0) return null;
-    return { fi: fi, faceId: ch.face, cx: ch.cx, cy: ch.cy, w: ch.w, h: ch.h, style: this.carryHandle };
+    return { fi: fi, faceId: ch.face, cx: ch.cx, cy: ch.cy, w: ch.w, h: ch.h, style: this.carryHandle,
+      mount: ch.mount || 'slot', span: ch.span, holeW: ch.hole_w };
   };
 
   // World-space frame of the handle's host panel: origin at the slot centre, ex along the slot
@@ -1408,14 +1409,21 @@
     var n = newellNormal(face.poly.map(function (pt) { return fp(pt); }));
     var os = (this.faceOuterSign && this.faceOuterSign[fi]) || 1;
     var nOut = vScale(n, os);
-    return { fi: fi, C: C, ex: ex, ey: ey, nOut: nOut, w: info.w, h: info.h, style: info.style };
+    return { fi: fi, C: C, ex: ex, ey: ey, nOut: nOut, w: info.w, h: info.h, style: info.style,
+      mount: info.mount || 'slot', span: info.span, holeW: info.holeW };
   };
 
-  FoldView.prototype._carryHandleDims = function (w, holeH) {
+  FoldView.prototype._carryHandleDims = function (w, holeH, holeW, spanOverride, mount) {
     var tabLen = clamp(w * 0.16, 10, 20);
     var tabW = clamp(holeH + 5.4, 14, 34);
+    if (mount === 'dual_lock') {
+      // tabs seat into the two real lock holes: slightly smaller than the cut hole so the
+      // pierced board rim stays visible around each locking foot
+      if (holeW) tabLen = clamp(holeW * 0.74, 8, 24);
+      tabW = clamp(holeH * 0.74, 8, 24);
+    }
     var tabTh = 2.4;
-    var span = Math.max(8, w / 2 - tabLen * 0.52);
+    var span = (spanOverride != null) ? spanOverride : Math.max(8, w / 2 - tabLen * 0.52);
     var archH = clamp(w * 0.29, 20, 36);
     var sw = clamp(holeH * 0.58, 8, 16);
     var st = 2.6;
@@ -1425,7 +1433,7 @@
   // Extra world points fed to the camera fit so the rising arch is never clipped at the top.
   FoldView.prototype._carryHandleBounds = function (fr, hT) {
     var pts = [];
-    var dims = this._carryHandleDims(fr.w, fr.h);
+    var dims = this._carryHandleDims(fr.w, fr.h, fr.holeW, fr.mount === 'dual_lock' ? fr.span : null, fr.mount);
     var baseZ = hT + 0.18;
     for (var i = 0; i <= 6; i++) {
       var u = -1 + 2 * i / 6;
@@ -1601,7 +1609,7 @@
   // seated at the ends of the pierced top slot. Folds with the lid (world frame at draw time).
   FoldView.prototype._drawCarryHandle = function (ctx, cam, d, LP, light, fr) {
     var tH = d.slabH;
-    var dims = this._carryHandleDims(fr.w, fr.h);
+    var dims = this._carryHandleDims(fr.w, fr.h, fr.holeW, fr.mount === 'dual_lock' ? fr.span : null, fr.mount);
     var nOut = fr.nOut, ex = fr.ex, ey = fr.ey, C0 = fr.C;
     var baseZ = tH + 0.18;   // lid outer surface
     var style = fr.style;
@@ -1618,18 +1626,31 @@
       var S0 = P(0, 0, 0.06), Sx = P(1, 0, 0.06), Sy = P(0, 1, 0.06);
       ctx.save();
       ctx.transform(Sx[0] - S0[0], Sx[1] - S0[1], Sy[0] - S0[0], Sy[1] - S0[1], S0[0], S0[1]);
-      var rx = dims.span * 1.08, ry = dims.sw * 1.25;
-      var g1 = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
-      g1.addColorStop(0, 'rgba(16,12,8,0.20)');
-      g1.addColorStop(0.62, 'rgba(16,12,8,0.10)');
-      g1.addColorStop(1, 'rgba(16,12,8,0)');
-      ctx.fillStyle = g1;
-      ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
-      var g2 = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(rx * 0.55, 1));
-      g2.addColorStop(0, 'rgba(12,9,6,0.24)');
-      g2.addColorStop(1, 'rgba(12,9,6,0)');
-      ctx.fillStyle = g2;
-      ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.62, ry * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+      if (fr.mount === 'dual_lock' && fr.span != null) {
+        // two separate foot shadows right under the two lock holes (never a slot-like band)
+        [-fr.span, fr.span].forEach(function (cx) {
+          var rx0 = Math.max(dims.tabLen * 1.15, 6), ry0 = Math.max(dims.tabW * 1.05, 6);
+          var g0 = ctx.createRadialGradient(cx, 0, 0, cx, 0, rx0);
+          g0.addColorStop(0, 'rgba(12,9,6,0.30)');
+          g0.addColorStop(0.6, 'rgba(12,9,6,0.12)');
+          g0.addColorStop(1, 'rgba(12,9,6,0)');
+          ctx.fillStyle = g0;
+          ctx.beginPath(); ctx.ellipse(cx, 0, rx0, ry0, 0, 0, Math.PI * 2); ctx.fill();
+        });
+      } else {
+        var rx = dims.span * 1.08, ry = dims.sw * 1.25;
+        var g1 = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+        g1.addColorStop(0, 'rgba(16,12,8,0.20)');
+        g1.addColorStop(0.62, 'rgba(16,12,8,0.10)');
+        g1.addColorStop(1, 'rgba(16,12,8,0)');
+        ctx.fillStyle = g1;
+        ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2); ctx.fill();
+        var g2 = ctx.createRadialGradient(0, 0, 0, 0, 0, Math.max(rx * 0.55, 1));
+        g2.addColorStop(0, 'rgba(12,9,6,0.24)');
+        g2.addColorStop(1, 'rgba(12,9,6,0)');
+        ctx.fillStyle = g2;
+        ctx.beginPath(); ctx.ellipse(0, 0, rx * 0.62, ry * 0.6, 0, 0, Math.PI * 2); ctx.fill();
+      }
       ctx.restore();
     } catch (e) { /* ignore */ }
 
@@ -1711,8 +1732,13 @@
       ctx.moveTo(sp0[0], sp0[1]); ctx.lineTo(sp1[0], sp1[1]);
       ctx.strokeStyle = 'rgba(12,9,6,0.30)'; ctx.lineWidth = 1.1; ctx.stroke();
     }
-    drawTab(-(fr.w / 2 - dims.tabLen / 2));
-    drawTab(fr.w / 2 - dims.tabLen / 2);
+    if (fr.mount === 'dual_lock' && fr.span != null) {
+      drawTab(-fr.span);
+      drawTab(fr.span);
+    } else {
+      drawTab(-(fr.w / 2 - dims.tabLen / 2));
+      drawTab(fr.w / 2 - dims.tabLen / 2);
+    }
 
     // ---- arched strap rising from tab to tab
     var N = 14;

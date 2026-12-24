@@ -7,7 +7,7 @@
   var $ = function (id) { return document.getElementById(id); };
 
   var UNIT_MM = { mm: 1, cm: 10, 'in': 25.4 };
-  var OPT_KEYS = ['handle_style', 'window_style', 'window_size', 'thumb_notch', 'hang_tab', 'tear_strip', 'carry_handle'];
+  var OPT_KEYS = ['handle_style', 'window_style', 'window_size', 'thumb_notch', 'hang_tab', 'tear_strip', 'carry_handle', 'handle_mount'];
   // Numeric cutout controls (mm): size + centre offset of handle / window / hang-tab holes
   var NUM_KEYS = ['handle_w', 'handle_h', 'handle_x', 'handle_y',
     'window_w', 'window_h', 'window_x', 'window_y', 'hang_hole_x', 'hang_hole_w'];
@@ -20,7 +20,7 @@
   function defaultOptions() {
     var o = {};
     OPT_KEYS.forEach(function (k) {
-      o[k] = (OPT_SPEC[k] && OPT_SPEC[k].default) || (k === 'window_size' ? 'medium' : (k === 'thumb_notch' || k === 'tear_strip' ? 'off' : 'none'));
+      o[k] = (OPT_SPEC[k] && OPT_SPEC[k].default) || (k === 'window_size' ? 'medium' : (k === 'thumb_notch' || k === 'tear_strip' ? 'off' : (k === 'handle_mount' ? 'slot' : 'none')));
     });
     NUM_KEYS.forEach(function (k) { o[k] = null; });
     return o;
@@ -90,6 +90,7 @@
     optHandle: $('optHandleStyle'), optWindow: $('optWindowStyle'), optWindowSize: $('optWindowSize'),
     optHang: $('optHangTab'), optThumb: $('optThumbNotch'), optTear: $('optTearStrip'),
     optCarry: $('optCarryHandle'), fCarry: $('optFieldCarryHandle'),
+    optMount: $('optHandleMount'), fMount: $('optFieldHandleMount'),
     fHandle: $('optFieldHandle'), fWindow: $('optFieldWindow'), fHang: $('optFieldHang'),
     fThumb: $('optFieldThumb'), fTear: $('optFieldTear'), optChips: $('optPresetChips'),
     optHandleW: $('optHandleW'), optHandleH: $('optHandleH'), optHandleX: $('optHandleX'), optHandleY: $('optHandleY'),
@@ -369,6 +370,15 @@
     svg.appendChild(svgEl('rect', { x: 0, y: 0, width: pageW, height: pageH, fill: '#fffdf8', stroke: '#e3dac9', 'stroke-width': u * 0.6 }));
     var defsEl = svgEl('defs', { 'data-layer': 'panelDefs' });
     svg.appendChild(defsEl);
+    // Glue hatch pattern lives in its own <defs> so the panel editor's defs reset never wipes it
+    var glueDefsEl = svgEl('defs', { 'data-layer': 'glueDefs' });
+    svg.appendChild(glueDefsEl);
+    var glueFaces = (d.layers && d.layers.glue) || [];
+    if (glueFaces.length) {
+      var gpat = svgEl('pattern', { id: 'glueHatch2d', patternUnits: 'userSpaceOnUse', width: 3.2, height: 3.2, patternTransform: 'rotate(45)' });
+      gpat.appendChild(svgEl('line', { x1: 0, y1: 0, x2: 0, y2: 3.2, stroke: '#FFE3B8', 'stroke-width': 0.55, 'stroke-opacity': 0.9 }));
+      glueDefsEl.appendChild(gpat);
+    }
     // geometry is in sheet coordinates -> page coordinates (same transform as the SVG/PDF exporters)
     var root = svgEl('g', { transform: 'translate(' + (margin - minx) + ' ' + (margin - miny) + ')' });
     svg.appendChild(root);
@@ -396,6 +406,14 @@
     artImg.setAttribute('data-art-img', '1');
     gArt.appendChild(artImg);
     root.appendChild(gArt);
+
+    // glue / adhesive area: faint 45° amber hatch + dashed outline, under the fold / cut lines
+    var gGlue = svgEl('g', { 'data-layer': 'glueArea', 'aria-label': 'Glue areas' });
+    glueFaces.forEach(function (gf) {
+      gGlue.appendChild(svgEl('path', { d: pathD(gf.points, true), fill: '#FFF1D6', 'fill-opacity': 0.42, stroke: 'none' }));
+      gGlue.appendChild(svgEl('path', { d: pathD(gf.points, true), fill: 'url(#glueHatch2d)', stroke: '#FFD699', 'stroke-width': 0.3, 'stroke-dasharray': '1.2 1.0', 'stroke-opacity': 0.95 }));
+    });
+    root.appendChild(gGlue);
 
     var gFold = svgEl('g', { 'data-layer': 'fold', fill: 'none', stroke: '#2563EB', 'stroke-width': 0.5 * u, 'stroke-dasharray': (2.6 * u) + ' ' + (1.3 * u), 'stroke-linecap': 'butt' });
     d.layers.fold.forEach(function (lp) {
@@ -425,6 +443,10 @@
           t2.textContent = a.sub;
           gAnn.appendChild(t2);
         }
+      } else if (a.kind === 'glue_label') {
+        var tgl = svgEl('text', { x: a.x, y: a.y, 'font-size': Math.max(1.2, (a.size || 2.2) * ts * 0.82), 'text-anchor': 'middle', fill: '#B45309', 'font-weight': '700', 'letter-spacing': '0.2' });
+        tgl.textContent = a.text;
+        gAnn.appendChild(tgl);
       } else if (a.kind === 'dim') {
         gAnn.appendChild(svgEl('line', { x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2, stroke: '#475569', 'stroke-width': 0.4 * u }));
         if (a.vertical) {
@@ -445,6 +467,11 @@
       }
     });
     root.appendChild(gAnn);
+    if (glueFaces.length) {
+      var leg = svgEl('text', { x: sh.minx, y: sh.maxy + sh.margin - 1.6, 'font-size': 2.3 * ts, fill: '#B45309' });
+      leg.textContent = 'GLUE hatch = adhesive bonding area — fold & bond (not a cut line) · ' + glueFaces.length + ' glue face(s)';
+      gAnn.appendChild(leg);
+    }
     root.appendChild(gPanelSel);
 
     // ---- INSERT / DIVIDER section: labelled extra section below the main blank (paid exports too)
@@ -488,7 +515,7 @@
     if (els.legendInsert) els.legendInsert.hidden = !(ins && ins.active);
 
     host.appendChild(svg);
-    layerEls = { defs: defsEl, bleed: gBleed, perf: gPerf, art: gArt, artImg: artImg, fold: gFold, cut: gCut, annotations: gAnn, panels: gPanels, panelSel: gPanelSel };
+    layerEls = { defs: defsEl, bleed: gBleed, glue: gGlue, perf: gPerf, art: gArt, artImg: artImg, fold: gFold, cut: gCut, annotations: gAnn, panels: gPanels, panelSel: gPanelSel };
     var hasPerf = (d.layers.perf || []).length > 0;
     if (els.layerPerfToggle) els.layerPerfToggle.hidden = !hasPerf;
     if (els.legendPerf) els.legendPerf.hidden = !hasPerf;
@@ -1808,13 +1835,15 @@
   }
 
   function syncOptionInputs() {
-    if (state.options.handle_style !== 'top_slot') state.options.carry_handle = 'none';
+    if (state.options.handle_style !== 'top_slot') { state.options.carry_handle = 'none'; state.options.handle_mount = 'slot'; }
     if (els.optHandle) els.optHandle.value = state.options.handle_style;
     if (els.optWindow) els.optWindow.value = state.options.window_style;
     if (els.optWindowSize) els.optWindowSize.value = state.options.window_size;
     if (els.optHang) els.optHang.value = state.options.hang_tab;
     if (els.optCarry) els.optCarry.value = state.options.carry_handle || 'none';
     if (els.fCarry) els.fCarry.hidden = !(state.options.handle_style === 'top_slot' && optValid('carry_handle', 'white'));
+    if (els.optMount) els.optMount.value = state.options.handle_mount || 'slot';
+    if (els.fMount) els.fMount.hidden = !(state.options.handle_style === 'top_slot' && optValid('handle_mount', 'dual_lock'));
     if (els.optThumb) els.optThumb.checked = state.options.thumb_notch === 'on';
     if (els.optTear) els.optTear.checked = state.options.tear_strip === 'on';
     [['optHandleW', 'handle_w'], ['optHandleH', 'handle_h'], ['optHandleX', 'handle_x'], ['optHandleY', 'handle_y'],
@@ -1875,6 +1904,7 @@
     }
     showField('handle_style', els.fHandle);
     showField('carry_handle', els.fCarry);
+    showField('handle_mount', els.fMount);
     showField('window_style', els.fWindow);
     showField('hang_tab', els.fHang);
     showField('thumb_notch', els.fThumb);
@@ -1896,7 +1926,8 @@
     }
     filterSelect(els.optHandle, 'handle_style');
     filterSelect(els.optCarry, 'carry_handle');
-    if (state.options.handle_style !== 'top_slot') state.options.carry_handle = 'none';
+    filterSelect(els.optMount, 'handle_mount');
+    if (state.options.handle_style !== 'top_slot') { state.options.carry_handle = 'none'; state.options.handle_mount = 'slot'; }
     filterSelect(els.optWindow, 'window_style');
     filterSelect(els.optWindowSize, 'window_size');
     filterSelect(els.optHang, 'hang_tab');
@@ -1950,12 +1981,13 @@
       els.optHandle.addEventListener('change', function () {
         state.options.handle_style = els.optHandle.value;
         // The plastic handle only fits a top slot: switching to a side oval clears it.
-        if (state.options.handle_style !== 'top_slot') state.options.carry_handle = 'none';
+        if (state.options.handle_style !== 'top_slot') { state.options.carry_handle = 'none'; state.options.handle_mount = 'slot'; }
         syncOptionInputs();
         fetchDoc();
       });
     }
     onSel(els.optCarry, 'carry_handle');
+    onSel(els.optMount, 'handle_mount');
     onSel(els.optWindow, 'window_style');
     onSel(els.optHang, 'hang_tab');
     if (els.optWindowSize) {

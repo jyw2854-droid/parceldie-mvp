@@ -587,14 +587,59 @@ def _build_cake_slice(L, W, H, t):
             nx, ny = -nx, -ny
         poly = [a, b, (b[0] + nx * Hm, b[1] + ny * Hm), (a[0] + nx * Hm, a[1] + ny * Hm)]
         faces.append(_f("wall_" + side, "SIDE WALL", poly, parent="base", hinge=(a, b), angle=90.0))
+        # glue tab along this slanted wall's top (outer) edge — folds under the lid to bond it
+        gtw = max(4.0, min(14.0, 0.22 * min(Hm, Lm)))
+        p1 = (a[0] + nx * Hm, a[1] + ny * Hm)
+        p2 = (b[0] + nx * Hm, b[1] + ny * Hm)
+        p3 = (b[0] + nx * (Hm + gtw), b[1] + ny * (Hm + gtw))
+        p4 = (a[0] + nx * (Hm + gtw), a[1] + ny * (Hm + gtw))
+        faces.append(_f("glue_" + side, "GLUE TAB", [p1, p2, p3, p4], parent="wall_" + side,
+                        hinge=(p1, p2), angle=90.0, small=True, is_glue=True, lift=_gap(t) * 1.5))
     return {"faces": faces, "holes": [], "extra_folds": []}
 
 
 # ---------------------------------------------------------------- 6/7. bottle carriers
 
 
+def _corner_glue_tabs(prefix, x0, y0, Lm, Wm, hb, hf, sign, t, part="main"):
+    """Chamfered corner glue tabs on the side walls' back & front edges.
+
+    Every tab hinges on a side wall's end edge and folds 90° with the same sign as the walls to
+    bond just inside the back / front wall (nudged one layer gap inward so nothing z-fights).
+    hb = wall height at the back edge (y0), hf = wall height at the front edge (y0 + Wm).
+    """
+    faces = []
+    gap = g._layer_gap(t)
+    if Lm < 8.0 or Wm < 8.0 or min(hb, hf) < 3.0:
+        return faces
+
+    def tab(fid, parent, pts, hinge, nx, ny):
+        faces.append(_f(prefix + fid, "GLUE TAB", pts, parent=parent, part=part, hinge=hinge,
+                        angle=sign, small=True, is_glue=True, nudge=(nx, ny, 0.0)))
+
+    tw_b = max(3.0, min(22.0, 0.4 * hb, 0.45 * Lm, 0.45 * Wm))
+    ch_b = min(4.0, tw_b * 0.3, hb * 0.35)
+    tw_f = max(3.0, min(22.0, 0.4 * hf, 0.45 * Lm, 0.45 * Wm))
+    ch_f = min(4.0, tw_f * 0.3, hf * 0.35)
+    # left wall: back edge tab (y < y0) and front edge tab (y > y0 + Wm)
+    tab("tab_lt", prefix + "left",
+        [(x0 - hb, y0), (x0 - hb, y0 - tw_b + ch_b), (x0 - hb + ch_b, y0 - tw_b), (x0 - ch_b, y0 - tw_b), (x0, y0)],
+        ((x0 - hb, y0), (x0, y0)), 0.0, -gap)
+    tab("tab_lb", prefix + "left",
+        [(x0 - hf, y0 + Wm), (x0 - hf, y0 + Wm + tw_f - ch_f), (x0 - hf + ch_f, y0 + Wm + tw_f), (x0 - ch_f, y0 + Wm + tw_f), (x0, y0 + Wm)],
+        ((x0 - hf, y0 + Wm), (x0, y0 + Wm)), 0.0, gap)
+    # right wall
+    tab("tab_rt", prefix + "right",
+        [(x0 + Lm + hb, y0), (x0 + Lm + hb, y0 - tw_b + ch_b), (x0 + Lm + hb - ch_b, y0 - tw_b), (x0 + Lm + ch_b, y0 - tw_b), (x0 + Lm, y0)],
+        ((x0 + Lm, y0), (x0 + Lm + hb, y0)), 0.0, -gap)
+    tab("tab_rb", prefix + "right",
+        [(x0 + Lm + hf, y0 + Wm), (x0 + Lm + hf, y0 + Wm + tw_f - ch_f), (x0 + Lm + hf - ch_f, y0 + Wm + tw_f), (x0 + Lm + ch_f, y0 + Wm + tw_f), (x0 + Lm, y0 + Wm)],
+        ((x0 + Lm, y0 + Wm), (x0 + Lm + hf, y0 + Wm)), 0.0, gap)
+    return faces
+
+
 def _tray_walls(prefix, x0, y0, Lm, Wm, h, t, part="main"):
-    """Open-top tray faces in flat: base + 4 plain walls (no tabs)."""
+    """Open-top tray faces in flat: base + 4 walls + corner glue tabs."""
     faces = []
     faces.append(_f(prefix + "base", "BOTTOM", _rect(x0, y0, x0 + Lm, y0 + Wm), part=part))
     faces.append(_f(prefix + "back", "BACK WALL", _rect(x0, y0 - h, x0 + Lm, y0), parent=prefix + "base",
@@ -605,6 +650,7 @@ def _tray_walls(prefix, x0, y0, Lm, Wm, h, t, part="main"):
                     hinge=((x0, y0), (x0, y0 + Wm)), angle=90.0, part=part))
     faces.append(_f(prefix + "right", "RIGHT WALL", _rect(x0 + Lm, y0, x0 + Lm + h, y0 + Wm), parent=prefix + "base",
                     hinge=((x0 + Lm, y0), (x0 + Lm, y0 + Wm)), angle=90.0, part=part))
+    faces += _corner_glue_tabs(prefix, x0, y0, Lm, Wm, h, h, 90.0, t, part=part)
     return faces
 
 
@@ -1122,8 +1168,8 @@ def _build_magnetic_book_box(L, W, H, t):
 # ---------------------------------------------------------------- 18. shoulder-neck box
 
 
-def _open_tray(outer_L, outer_W, wall_h, sign, part, prefix):
-    """Simple tray: base panel + 4 walls of height wall_h (no tabs)."""
+def _open_tray(outer_L, outer_W, wall_h, sign, part, prefix, t=0.4):
+    """Tray: base panel + 4 walls of height wall_h + corner glue tabs."""
     faces = []
     x0, y0 = 0.0, 0.0
     faces.append(_f(prefix + "base", "LID PANEL" if sign < 0 else "BASE PANEL",
@@ -1136,6 +1182,7 @@ def _open_tray(outer_L, outer_W, wall_h, sign, part, prefix):
                     part=part, hinge=((x0, y0), (x0, y0 + outer_W)), angle=sign))
     faces.append(_f(prefix + "right", "SIDE WALL", _rect(x0 + outer_L, y0, x0 + outer_L + wall_h, y0 + outer_W),
                     parent=prefix + "base", part=part, hinge=((x0 + outer_L, y0), (x0 + outer_L, y0 + outer_W)), angle=sign))
+    faces += _corner_glue_tabs(prefix, x0, y0, outer_L, outer_W, wall_h, wall_h, sign, t, part=part)
     return faces
 
 
@@ -1154,11 +1201,11 @@ def _build_shoulder_neck(L, W, H, t):
     hc = 0.97 * Hm
     hl = 0.30 * Hm
     # base tray
-    bf = _open_tray(L + t, W + t, hb, 90.0, "base", "b_")
+    bf = _open_tray(L + t, W + t, hb, 90.0, "base", "b_", t)
     # collar tray slightly inset so it sits inside the base walls
-    cfaces = _open_tray(max(10.0, L - 0.6), max(10.0, W - 0.6), hc, 90.0, "collar", "c_")
+    cfaces = _open_tray(max(10.0, L - 0.6), max(10.0, W - 0.6), hc, 90.0, "collar", "c_", t)
     # lid: inverted tray slightly larger than the base walls
-    lfaces = _open_tray(L + t + 2.2, W + t + 2.2, hl, -90.0, "lid", "l_")
+    lfaces = _open_tray(L + t + 2.2, W + t + 2.2, hl, -90.0, "lid", "l_", t)
     # place tiles side by side with generous gaps
     def bbox(fs):
         return g._faces_bbox(fs)
@@ -1312,22 +1359,54 @@ def _poly_overlap(a, b):
     return False
 
 
-def _hull_walls(prefix, outline, wall_h, sign, part, parent_id):
+def _hull_walls(prefix, outline, wall_h, sign, part, parent_id, glue=False, t=0.4):
     """Walls along the edges of the convex hull of the outline (free of flat overlaps)."""
     hull = _convex_hull(outline)
     faces = []
     n = len(hull)
+    info = []
     for i in range(n):
         a = hull[i]
         b = hull[(i + 1) % n]
         dx, dy = b[0] - a[0], b[1] - a[1]
         ln = math.hypot(dx, dy)
         if ln < 1e-3:
+            info.append(None)
             continue
         nx, ny = dy / ln, -dx / ln
         quad = [a, b, (b[0] + nx * wall_h, b[1] + ny * wall_h), (a[0] + nx * wall_h, a[1] + ny * wall_h)]
-        faces.append(_f("%swall%d" % (prefix, i), "WALL", quad, parent=parent_id, part=part,
+        wid = "%swall%d" % (prefix, i)
+        faces.append(_f(wid, "WALL", quad, parent=parent_id, part=part,
                         hinge=(a, b), angle=sign))
+        info.append({"a": a, "b": b, "dx": dx, "dy": dy, "ln": ln, "n": (nx, ny), "id": wid})
+    if glue:
+        gap = g._layer_gap(t)
+        for i in range(n):
+            cur = info[i]
+            nxt = info[(i + 1) % n]
+            if not cur or not nxt:
+                continue
+            e1 = (cur["dx"], cur["dy"])
+            e2 = (nxt["dx"], nxt["dy"])
+            cross = e1[0] * e2[1] - e1[1] * e2[0]
+            dot = e1[0] * e2[0] + e1[1] * e2[1]
+            turn = math.degrees(math.atan2(cross, dot))
+            if abs(turn) < 20.0 or cur["ln"] < 12.0 or nxt["ln"] < 12.0:
+                continue
+            tw = max(4.0, min(14.0, 0.30 * wall_h, 0.30 * nxt["ln"]))
+            if tw < 4.0:
+                continue
+            h_t = max(wall_h * 0.5, wall_h - 0.7 * tw)
+            b = cur["b"]
+            n1 = cur["n"]
+            n2 = nxt["n"]
+            tab_poly = [b, (b[0] + n2[0] * tw, b[1] + n2[1] * tw),
+                        (b[0] + n2[0] * tw + n1[0] * h_t, b[1] + n2[1] * tw + n1[1] * h_t),
+                        (b[0] + n1[0] * h_t, b[1] + n1[1] * h_t)]
+            ang = -turn * (1.0 if sign > 0 else -1.0)
+            faces.append(_f(prefix + "gtab%d" % i, "GLUE TAB", tab_poly, parent=cur["id"], part=part,
+                            hinge=(b, (b[0] + n1[0] * h_t, b[1] + n1[1] * h_t)), angle=ang,
+                            small=True, is_glue=True, nudge=(-n2[0] * gap, n2[1] * gap, 0.0)))
     return faces
 
 
@@ -1342,9 +1421,9 @@ def _build_heart_box(L, W, H, t):
     lx0, ly0, lx1, ly1 = g.poly_bbox(lid_outline)
     lid_outline = [(x - lx0, y - ly0) for x, y in lid_outline]
     bfaces = [_f("b_base", "HEART BASE", list(base_outline), part="base")]
-    bfaces += _hull_walls("b_", base_outline, Hm, 90.0, "base", "b_base")
+    bfaces += _hull_walls("b_", base_outline, Hm, 90.0, "base", "b_base", glue=True, t=t)
     lfaces = [_f("l_base", "HEART LID", list(lid_outline), part="lid", print=True)]
-    lfaces += _hull_walls("l_", lid_outline, 0.48 * Hm, -90.0, "lid", "l_base")
+    lfaces += _hull_walls("l_", lid_outline, 0.48 * Hm, -90.0, "lid", "l_base", glue=True, t=t)
     bminx, bminy, bmaxx, bmaxy = g._faces_bbox(bfaces)
     lminx, lminy, lmaxx, lmaxy = g._faces_bbox(lfaces)
     _shift_faces(lfaces, bmaxx + max(26.0, 0.08 * (bmaxx - bminx)) - lminx, bminy - lminy)
@@ -1380,6 +1459,8 @@ def _build_pdq_display(L, W, H, t):
                     hinge=((0, 0), (0, Wm)), angle=90.0))
     faces.append(_f("right", "SIDE WALL", [(Lm, 0), (Lm + hb, 0), (Lm + hf, Wm), (Lm, Wm)], parent="base",
                     hinge=((Lm, 0), (Lm, Wm)), angle=90.0))
+    # corner glue tabs bond the display walls to the back wall / low front lip
+    faces += _corner_glue_tabs("", 0.0, 0.0, Lm, Wm, hb, hf, 90.0, t)
     # shaped die-cut header continuing the back wall
     rc = min(18.0, hh * 0.35, Lm * 0.1)
     sh = min(hh * 0.22, Lm * 0.06)

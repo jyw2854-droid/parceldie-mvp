@@ -173,7 +173,7 @@ def _build_macaron_sleeve_tray(L, W, H, t):
               "face": "s_top", "kind": "window"}]
 
     # ---- tray tile ----
-    tf = _open_tray(Lm, Wm, ht, 90.0, "tray", "t_")
+    tf = _open_tray(Lm, Wm, ht, 90.0, "tray", "t_", t)
     for f in tf:
         f["part"] = "tray"
     for f in tf:
@@ -233,6 +233,9 @@ def _build_cupcake_carrier_4(L, W, H, t):
     Wl = Wm + 2 * clr
     sd = 0.34 * hb
     lid = _rect(-clr, -hb - Wl, Lm + clr, -hb)
+    # corner glue tabs bond the base side walls to the front / back walls
+    facing_tabs = w1._corner_glue_tabs("", 0.0, 0.0, Lm, Wm, hb, hb, 90.0, t)
+    faces += facing_tabs
     faces.append(_f("lid", "DOME LID", lid, parent="back", hinge=((0, -hb), (Lm, -hb)), angle=90.0, print=True))
     # front skirt hangs outside the front wall (with clr clearance)
     faces.append(_f("sk_front", "LID SKIRT", _rect(-clr, -hb - Wl - sd, Lm + clr, -hb - Wl), parent="lid",
@@ -430,6 +433,12 @@ def _build_sandwich_wedge(L, W, H, t):
     wh = 0.54 * Wm
     holes = [{"points": _rrect(cx - ww / 2.0, cy - wh / 2.0, cx + ww / 2.0, cy + wh / 2.0,
                                min(12.0, ww * 0.12), n=4), "face": "front", "kind": "window"}]
+    # glue tab along the sloped front's bottom edge — folds onto the base underside seam
+    gx = -Hm - slant
+    gts = min(14.0, max(5.0, 0.3 * Lm))
+    faces.append(_f("front_glue", "GLUE TAB", _rect(gx - gts, 0, gx, Wm), parent="front",
+                    hinge=((gx, 0), (gx, Wm)), angle=-90.0, small=True, is_glue=True,
+                    lift=_gap(t) * 1.5))
     return {"faces": faces, "holes": holes, "extra_folds": []}
 
 
@@ -493,10 +502,18 @@ def _build_wine_neck_carrier(L, W, H, t):
                     hinge=((0, 0), (0, Wm)), angle=90.0))
     faces.append(_f("right", "SIDE WALL", _p([(Lm, 0), (Lm + Hm, 0), (Lm + hf, Wm), (Lm, Wm)]), parent="base",
                     hinge=((Lm, 0), (Lm, Wm)), angle=90.0))
+    # corner glue tabs bond the side walls to the back / sloped front walls
+    faces += w1._corner_glue_tabs("", 0.0, 0.0, Lm, Wm, Hm, hf, 90.0, t)
     # sloped roof from back top down to front top
     ang = 90.0 + phi
-    faces.append(_f("roof", "SLOPED ROOF", _rect(0, -Hm - slant, Lm, -Hm), parent="back",
+    y_roof = -Hm - slant
+    faces.append(_f("roof", "SLOPED ROOF", _rect(0, y_roof, Lm, -Hm), parent="back",
                     hinge=((0, -Hm), (Lm, -Hm)), angle=ang))
+    # glue tab at the roof's far edge — folds down inside the front wall to close the seam
+    gts = min(14.0, max(5.0, 0.3 * hf))
+    faces.append(_f("roof_glue", "GLUE TAB", _rect(0, y_roof - gts, Lm, y_roof), parent="roof",
+                    hinge=((0, y_roof), (Lm, y_roof)), angle=90.0, small=True, is_glue=True,
+                    lift=_gap(t) * 1.5))
     # die-cut finger grip in the roof
     cy = -Hm - slant * 0.46
     gw = min(Lm * 0.52, 70.0)
@@ -709,9 +726,9 @@ def _build_steep_collar_jar_box(L, W, H, t):
     clr = 3.2
     ho = 0.62 * Hm
     # outer double-wall base tray (wider, low)
-    of = _open_tray(Lm + 2 * clr, Wm + 2 * clr, ho, 90.0, "base", "b_")
+    of = _open_tray(Lm + 2 * clr, Wm + 2 * clr, ho, 90.0, "base", "b_", t)
     # inner tall tray (the locking collar) with a lid + round display window
-    inf = _open_tray(Lm, Wm, Hm, 90.0, "inner", "i_")
+    inf = _open_tray(Lm, Wm, Hm, 90.0, "inner", "i_", t)
     y_lid = -Hm - Wm
     inf.append(_f("i_lid", "WINDOW LID", _rect(0, y_lid, Lm, -Hm), parent="i_back",
                   hinge=((0, -Hm), (Lm, -Hm)), angle=90.0, print=True, part="inner"))
@@ -878,13 +895,13 @@ def _build_garment_flat_box(L, W, H, t):
     r = min(0.13 * min(Lm, Wm), 42.0)
     base_out = g.rounded_rect(0, 0, Lm, Wm, r, n=4)
     bfaces = [_f("b_base", "BASE PANEL", base_out, part="base")]
-    bfaces += _hull_walls("b_", base_out, Hm, 90.0, "base", "b_base")
+    bfaces += _hull_walls("b_", base_out, Hm, 90.0, "base", "b_base", glue=True, t=t)
     for f in bfaces:
         if f["id"] == "b_base":
             f["print"] = True
     lid_out = g.rounded_rect(0, 0, Lm + 2 * clr, Wm + 2 * clr, r + clr, n=4)
     lfaces = [_f("l_base", "LID PANEL", lid_out, part="lid", print=True)]
-    lfaces += _hull_walls("l_", lid_out, 0.42 * Hm, -90.0, "lid", "l_base")
+    lfaces += _hull_walls("l_", lid_out, 0.42 * Hm, -90.0, "lid", "l_base", glue=True, t=t)
     _tile_after(lfaces, bfaces, gap=max(30.0, 0.06 * Lm))
     parts = [
         {"id": "base", "root": "b_base", "assembled": [0.0, 0.0, 0.0]},
@@ -1005,6 +1022,8 @@ def _build_petal_top_box(L, W, H, t):
                     hinge=_base_edge(pet_back, 1, yb), angle=90.0, nudge=(0.0, 0.0, dp * 3.0)))
     faces.append(_f("petal_left", "PETAL", pet_left, parent="left",
                     hinge=_base_edge(pet_left, 0, xl), angle=90.0, nudge=(0.0, 0.0, dp * 4.0)))
+    # corner glue tabs bond the four walls at the box corners (under the interlocking petals)
+    faces += w1._corner_glue_tabs("", 0.0, 0.0, Lm, Wm, Hm, Hm, 90.0, t)
     return {"faces": faces, "holes": [], "extra_folds": []}
 
 
@@ -1051,6 +1070,8 @@ def _build_treasure_chest_box(L, W, H, t):
                     hinge=((-hb, 0.0), (-hb, Wm)), angle=0.0))
     faces.append(_f("cap_r", "ARCH SIDE", cap_r, parent="right",
                     hinge=((Lm + hb, 0.0), (Lm + hb, Wm)), angle=0.0))
+    # corner glue tabs bond the base walls at all four corners
+    faces += w1._corner_glue_tabs("", 0.0, 0.0, Lm, Wm, hb, hb, 90.0, t)
     return {"faces": faces, "holes": [], "extra_folds": []}
 
 
@@ -1357,6 +1378,8 @@ def _build_magazine_file_holder(L, W, H, t):
                     hinge=((0, 0), (0, Wm)), angle=90.0))
     faces.append(_f("right", "SLOPED SIDE", _p([(Lm, 0), (Lm + hb, 0), (Lm + hf, Wm), (Lm, Wm)]), parent="base",
                     hinge=((Lm, 0), (Lm, Wm)), angle=90.0))
+    # corner glue tabs bond the sloped side walls to the back / low front walls
+    faces += w1._corner_glue_tabs("", 0.0, 0.0, Lm, Wm, hb, hf, 90.0, t)
     # oval hand-hold cut-outs on both sloped sides
     holes = []
     for fid, xw in (("left", -hb / 2.0), ("right", Lm + hb / 2.0)):
@@ -1430,6 +1453,8 @@ def _build_bin_divider_tote(L, W, H, t):
                     hinge=((0, 0), (0, Wm)), angle=90.0))
     faces.append(_f("right", "SIDE WALL", _p([(Lm, 0), (Lm + hb, 0), (Lm + hf, Wm), (Lm, Wm)]), parent="base",
                     hinge=((Lm, 0), (Lm, Wm)), angle=90.0))
+    # corner glue tabs bond the sloped side walls to the back / scoop front walls
+    faces += w1._corner_glue_tabs("", 0.0, 0.0, Lm, Wm, hb, hf, 90.0, t)
     # side hand-hold cut-outs
     holes = []
     for fid, xw in (("left", -hb * 0.55), ("right", Lm + hb * 0.55)):

@@ -852,6 +852,8 @@ OPTION_VALUES = {
     "tear_strip": ["off", "on"],
     # Snap-in plastic carry handle rendered in the 3D preview on top-slot boxes (none = card slot only)
     "carry_handle": ["none", "white", "black", "clear"],
+    # Top carry cutout mounting style: single long slot (default) or two snap-in lock holes
+    "handle_mount": ["slot", "dual_lock"],
 }
 
 # Numeric cutout controls (mm): size and centre offset of handle / window / hang-tab holes.
@@ -905,6 +907,7 @@ def default_options(structure):
         "hang_tab": "none",
         "tear_strip": "off",
         "carry_handle": "none",
+        "handle_mount": "slot",
     }
 
 
@@ -921,6 +924,7 @@ def structure_options(structure):
         "hang_tab": {"values": ["none", "round", "euro"] if structure in _HANG_STRUCTURES else ["none"], "default": d["hang_tab"]},
         "tear_strip": {"values": ["off", "on"] if structure in _TEAR_STRUCTURES else ["off"], "default": d["tear_strip"]},
         "carry_handle": {"values": ["none", "white", "black", "clear"] if structure in _HANDLE_TOP else ["none"], "default": d["carry_handle"]},
+        "handle_mount": {"values": ["slot", "dual_lock"] if structure in _HANDLE_TOP else ["slot"], "default": d["handle_mount"]},
     }
 
 
@@ -976,6 +980,8 @@ def _resolve_options(structure, raw):
     # signatures and the 3D model stay consistent.
     if out.get("carry_handle", "none") != "none" and out.get("handle_style") != "top_slot":
         out["carry_handle"] = "none"
+    if out.get("handle_mount", "slot") != "slot" and out.get("handle_style") != "top_slot":
+        out["handle_mount"] = "slot"
     return out
 
 
@@ -1086,6 +1092,7 @@ def _apply_options(structure, opts, res, L, W, H, t):
              "handle_x": opts.get("handle_x"), "handle_y": opts.get("handle_y")}
     h_custom = any(v is not None for v in h_req.values())
     h_entries = []
+    dual_info = None
     if structure in _HANDLE_TOP and hs == "top_slot":
         target_ids = _HANDLE_TOP_FACES.get(structure, ("handle_front", "handle_back"))
         for fid in target_ids:
@@ -1098,6 +1105,44 @@ def _apply_options(structure, opts, res, L, W, H, t):
             bc = ((x0 + x1) / 2.0, (y0 + y1) / 2.0)
             def_w = max(12.0, min(max(24.0, min(w - 25.0, 120.0)), w - 16.0))
             def_h = max(6.0, min(20.0, h - 8.0, def_w * 0.6))
+            if opts.get("handle_mount") == "dual_lock":
+                # Two symmetric snap-in lock holes: each one receives a plastic handle foot.
+                # The pair spans the requested handle width (outer edge to outer edge).
+                req_w = h_req["handle_w"] if h_req["handle_w"] is not None else def_w
+                req_h = h_req["handle_h"] if h_req["handle_h"] is not None else def_h
+                m = _cut_margin(w, h)
+                max_group_w = max(4.0, w - 2.0 * m)
+                g_w = max(2.0, min(req_w, max_group_w))
+                hole_h = max(2.0, min(req_h, h - 2.0 * m, g_w * 0.9))
+                hole_w = max(3.0, min(max(hole_h * 1.35, 5.0), g_w * 0.44))
+                if g_w < hole_w * 2.05:
+                    g_w = min(max_group_w, max(g_w, hole_w * 2.05))
+                    hole_w = min(hole_w, g_w * 0.44)
+                span = (g_w - hole_w) / 2.0
+                dx_req = h_req["handle_x"] or 0.0
+                dy_req = -(h_req["handle_y"] or 0.0)
+                lo = (m + g_w / 2.0) - w / 2.0
+                hi = (w / 2.0 - m - g_w / 2.0)
+                dx = max(lo, min(hi, dx_req)) if lo <= hi else 0.0
+                my = max(1.0, m) + hole_h / 2.0
+                dlo = my - h / 2.0
+                dhi = (h / 2.0) - my
+                dy = max(dlo, min(dhi, dy_req)) if dlo <= dhi else 0.0
+                clamped = (abs(dx - dx_req) > 1e-6 or abs(dy - dy_req) > 1e-6 or
+                           abs(g_w - req_w) > 1e-6 or abs(hole_h - req_h) > 1e-6)
+                cxg, cyg = bc[0] + dx, bc[1] + dy
+                for sgn in (-1.0, 1.0):
+                    loop = stadium_loop(cxg + sgn * span, cyg, hole_w, hole_h, n=10)
+                    add_hole(fid, loop, "handle_mount")
+                eff = {"w": g_w, "h": hole_h, "x": dx, "y": -dy,
+                       "clamped": clamped, "margin": m, "max_w": w, "max_h": h}
+                h_entries.append((fid, eff))
+                dual_info = {"hole_w": hole_w, "hole_h": hole_h, "span": span,
+                             "clamped": clamped, "req": {"w": req_w, "h": req_h, "x": dx_req, "y": -dy_req}}
+                if clamped:
+                    note("Handle mount holes clamped to fit the panel: span %.1f mm, hole %.1f × %.1f mm at offset (%.1f, %.1f) mm — panel-safe with %.1f mm edge margin."
+                         % (g_w, hole_w, hole_h, dx, -dy, m))
+                continue
             if not h_custom:
                 cx, cy = bc
                 loop = _fit_loop_in_poly(lambda k, cx=cx, cy=cy, hw=def_w, hh=def_h: stadium_loop(cx, cy, hw * k, hh * k, n=10),
@@ -1176,6 +1221,14 @@ def _apply_options(structure, opts, res, L, W, H, t):
                     h_entries.append((fid, eff))
     if h_entries:
         summarize("handle", h_entries, h_req if h_custom else None, "Handle cutout", hs)
+        if dual_info is not None and cut.get("handle"):
+            cut["handle"]["mount"] = "dual_lock"
+            cut["handle"]["holes"] = len(h_entries) * 2
+            cut["handle"]["hole_w"] = r3(dual_info["hole_w"])
+            cut["handle"]["hole_h"] = r3(dual_info["hole_h"])
+            cut["handle"]["span"] = r3(dual_info["span"])
+            note("Handle mount: 2-hole snap-in lock (two %.1f × %.1f mm lock holes, %.1f mm centre span)."
+                 % (dual_info["hole_w"], dual_info["hole_h"], dual_info["span"] * 2.0))
 
     # ---- window_style -------------------------------------------------------
     ws = opts["window_style"]
@@ -1706,13 +1759,13 @@ def _build_flip_top(L, W, H, t):
     tw = min(22.0, max(8.0, 0.4 * Hm))
     ch = min(4.0, tw * 0.3)
     x0, y0, Li, Wi = 0.0, 0.0, Lm, Wm
-    faces.append(_f("tab_lt", "TAB", [(-Hm, 0), (-Hm, -tw + ch), (-Hm + ch, -tw), (-ch, -tw), (0, 0)], parent="left",
+    faces.append(_f("tab_lt", "GLUE TAB", [(-Hm, 0), (-Hm, -tw + ch), (-Hm + ch, -tw), (-ch, -tw), (0, 0)], parent="left",
                     hinge=((-Hm, 0), (0, 0)), angle=90.0, small=True, nudge=(0.0, -gap, 0.0)))
-    faces.append(_f("tab_lb", "TAB", [(-Hm, Wm), (-Hm, Wm + tw - ch), (-Hm + ch, Wm + tw), (-ch, Wm + tw), (0, Wm)],
+    faces.append(_f("tab_lb", "GLUE TAB", [(-Hm, Wm), (-Hm, Wm + tw - ch), (-Hm + ch, Wm + tw), (-ch, Wm + tw), (0, Wm)],
                     parent="left", hinge=((-Hm, Wm), (0, Wm)), angle=90.0, small=True, nudge=(0.0, gap, 0.0)))
-    faces.append(_f("tab_rt", "TAB", [(Lm + Hm, 0), (Lm + Hm, -tw + ch), (Lm + Hm - ch, -tw), (Lm + ch, -tw), (Lm, 0)],
+    faces.append(_f("tab_rt", "GLUE TAB", [(Lm + Hm, 0), (Lm + Hm, -tw + ch), (Lm + Hm - ch, -tw), (Lm + ch, -tw), (Lm, 0)],
                     parent="right", hinge=((Lm, 0), (Lm + Hm, 0)), angle=90.0, small=True, nudge=(0.0, -gap, 0.0)))
-    faces.append(_f("tab_rb", "TAB", [(Lm + Hm, Wm), (Lm + Hm, Wm + tw - ch), (Lm + Hm - ch, Wm + tw), (Lm + ch, Wm + tw), (Lm, Wm)],
+    faces.append(_f("tab_rb", "GLUE TAB", [(Lm + Hm, Wm), (Lm + Hm, Wm + tw - ch), (Lm + Hm - ch, Wm + tw), (Lm + ch, Wm + tw), (Lm, Wm)],
                     parent="right", hinge=((Lm, Wm), (Lm + Hm, Wm)), angle=90.0, small=True, nudge=(0.0, gap, 0.0)))
     return {"faces": faces, "holes": [], "extra_folds": []}
 
@@ -1788,18 +1841,18 @@ def _tray_faces(x0, y0, Li, Wi, h_in, t, part, sign, prefix):
     ch = min(4.0, tw * 0.3)
     gap = _layer_gap(t)
     # tabs on left wall top/bottom ends (locked just inside the front/back walls)
-    faces.append(_f(prefix + "tab_lt", "TAB", [(x0 - wall_h, y0), (x0 - wall_h, y0 - tw + ch), (x0 - wall_h + ch, y0 - tw),
+    faces.append(_f(prefix + "tab_lt", "GLUE TAB", [(x0 - wall_h, y0), (x0 - wall_h, y0 - tw + ch), (x0 - wall_h + ch, y0 - tw),
                                                  (x0 - ch, y0 - tw), (x0, y0)], parent=prefix + "left", part=part,
                     hinge=((x0 - wall_h, y0), (x0, y0)), angle=sign, small=True, nudge=(0.0, -gap, 0.0)))
-    faces.append(_f(prefix + "tab_lb", "TAB", [(x0 - wall_h, y0 + Wm), (x0 - wall_h, y0 + Wm + tw - ch),
+    faces.append(_f(prefix + "tab_lb", "GLUE TAB", [(x0 - wall_h, y0 + Wm), (x0 - wall_h, y0 + Wm + tw - ch),
                                                  (x0 - wall_h + ch, y0 + Wm + tw), (x0 - ch, y0 + Wm + tw), (x0, y0 + Wm)],
                     parent=prefix + "left", part=part, hinge=((x0 - wall_h, y0 + Wm), (x0, y0 + Wm)), angle=sign, small=True,
                     nudge=(0.0, gap, 0.0)))
-    faces.append(_f(prefix + "tab_rt", "TAB", [(x0 + Lm + wall_h, y0), (x0 + Lm + wall_h, y0 - tw + ch),
+    faces.append(_f(prefix + "tab_rt", "GLUE TAB", [(x0 + Lm + wall_h, y0), (x0 + Lm + wall_h, y0 - tw + ch),
                                                  (x0 + Lm + wall_h - ch, y0 - tw), (x0 + Lm + ch, y0 - tw), (x0 + Lm, y0)],
                     parent=prefix + "right", part=part, hinge=((x0 + Lm, y0), (x0 + Lm + wall_h, y0)), angle=sign, small=True,
                     nudge=(0.0, -gap, 0.0)))
-    faces.append(_f(prefix + "tab_rb", "TAB", [(x0 + Lm + wall_h, y0 + Wm), (x0 + Lm + wall_h, y0 + Wm + tw - ch),
+    faces.append(_f(prefix + "tab_rb", "GLUE TAB", [(x0 + Lm + wall_h, y0 + Wm), (x0 + Lm + wall_h, y0 + Wm + tw - ch),
                                                  (x0 + Lm + wall_h - ch, y0 + Wm + tw), (x0 + Lm + ch, y0 + Wm + tw), (x0 + Lm, y0 + Wm)],
                     parent=prefix + "right", part=part, hinge=((x0 + Lm, y0 + Wm), (x0 + Lm + wall_h, y0 + Wm)), angle=sign, small=True,
                     nudge=(0.0, gap, 0.0)))
@@ -1870,13 +1923,13 @@ def _build_display_tray(L, W, H, t):
     ch = min(4.0, tw * 0.3)
     gap = _layer_gap(t)
     # left wall tabs (back edge & front edge) fold just inside the back/front walls
-    faces.append(_f("tab_lb", "TAB", [(-hb, 0), (-hb, -tw + ch), (-hb + ch, -tw), (-ch, -tw), (0, 0)], parent="left",
+    faces.append(_f("tab_lb", "GLUE TAB", [(-hb, 0), (-hb, -tw + ch), (-hb + ch, -tw), (-ch, -tw), (0, 0)], parent="left",
                     hinge=((-hb, 0), (0, 0)), angle=90.0, small=True, nudge=(0.0, -gap, 0.0)))
-    faces.append(_f("tab_lf", "TAB", [(-hf, Wm), (-hf, Wm + tw - ch), (-hf + ch, Wm + tw), (-ch, Wm + tw), (0, Wm)],
+    faces.append(_f("tab_lf", "GLUE TAB", [(-hf, Wm), (-hf, Wm + tw - ch), (-hf + ch, Wm + tw), (-ch, Wm + tw), (0, Wm)],
                     parent="left", hinge=((-hf, Wm), (0, Wm)), angle=90.0, small=True, nudge=(0.0, gap, 0.0)))
-    faces.append(_f("tab_rb", "TAB", [(Lm + hb, 0), (Lm + hb, -tw + ch), (Lm + hb - ch, -tw), (Lm + ch, -tw), (Lm, 0)],
+    faces.append(_f("tab_rb", "GLUE TAB", [(Lm + hb, 0), (Lm + hb, -tw + ch), (Lm + hb - ch, -tw), (Lm + ch, -tw), (Lm, 0)],
                     parent="right", hinge=((Lm, 0), (Lm + hb, 0)), angle=90.0, small=True, nudge=(0.0, -gap, 0.0)))
-    faces.append(_f("tab_rf", "TAB", [(Lm + hf, Wm), (Lm + hf, Wm + tw - ch), (Lm + hf - ch, Wm + tw), (Lm + ch, Wm + tw), (Lm, Wm)],
+    faces.append(_f("tab_rf", "GLUE TAB", [(Lm + hf, Wm), (Lm + hf, Wm + tw - ch), (Lm + hf - ch, Wm + tw), (Lm + ch, Wm + tw), (Lm, Wm)],
                     parent="right", hinge=((Lm, Wm), (Lm + hf, Wm)), angle=90.0, small=True, nudge=(0.0, gap, 0.0)))
     faces[2]["print"] = True
     return {"faces": faces, "holes": [], "extra_folds": []}
@@ -1992,7 +2045,7 @@ def _hex_part(cx, cy, R, h, t, sign, tab_sign, part, prefix):
         hinge_b = (b[0] + n[0] * h_t, b[1] + n[1] * h_t)
         tab_poly = [b, (b[0] + n2[0] * tw, b[1] + n2[1] * tw),
                     (b[0] + n2[0] * tw + n[0] * h_t, b[1] + n2[1] * tw + n[1] * h_t), hinge_b]
-        faces.append(_f(prefix + "tab%d" % k, "TAB", tab_poly, parent=wall_id, part=part,
+        faces.append(_f(prefix + "tab%d" % k, "GLUE TAB", tab_poly, parent=wall_id, part=part,
                         hinge=(hinge_a, hinge_b), angle=tab_sign, small=True,
                         nudge=(-n2[0] * gap, n2[1] * gap, 0.0)))
     return faces
@@ -2021,7 +2074,7 @@ def _ngon_part(cx, cy, R, h, t, sign, tab_sign, part, prefix, n=6):
         hinge_b = (b[0] + nn[0] * h_t, b[1] + nn[1] * h_t)
         tab_poly = [b, (b[0] + n2[0] * tw, b[1] + n2[1] * tw),
                     (b[0] + n2[0] * tw + nn[0] * h_t, b[1] + n2[1] * tw + nn[1] * h_t), hinge_b]
-        faces.append(_f(prefix + "tab%d" % k, "TAB", tab_poly, parent=wall_id, part=part,
+        faces.append(_f(prefix + "tab%d" % k, "GLUE TAB", tab_poly, parent=wall_id, part=part,
                         hinge=(hinge_a, hinge_b), angle=tab_sign, small=True,
                         nudge=(-n2[0] * gap, n2[1] * gap, 0.0)))
     return faces
@@ -2301,6 +2354,11 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
     opts = _resolve_options(structure, options)
     _apply_options(structure, opts, res, Lin, Win, Hin, t)
     faces = res["faces"]
+    # ---- glue metadata: every adhesive / bond face carries is_glue=True (explicit kw or GLUE/SEAM/PASTE label)
+    for _fc in faces:
+        _lb = (_fc.get("label") or "").upper()
+        if _fc.get("is_glue") or ("GLUE" in _lb) or ("PASTE" in _lb) or ("SEAM" in _lb):
+            _fc["is_glue"] = True
     holes = res.get("holes", [])
     extra_folds = res.get("extra_folds", [])
     perf = res.get("perf", [])
@@ -2380,7 +2438,23 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             meta["name"], meta["code"], meta.get("derived_label", "ACROSS CORNERS"), Lin, Hin, t,
             BOARD_BY_KEY[board_key]["short"] if board_key else ("%.2f mm board" % t), bleed)
     ann.append({"kind": "title", "x": r3(minx), "y": r3(miny - margin + 4.0), "text": title})
+    glue_layer = []
     for fc in faces:
+        if fc.get("is_glue"):
+            glue_layer.append({"face": fc["id"], "label": fc["label"], "part": fc["part"],
+                               "points": [[r3(x), r3(y)] for x, y in fc["poly"]],
+                               "area_mm2": round(abs(poly_area(fc["poly"])), 1)})
+    for fc in faces:
+        if fc.get("is_glue"):
+            # dedicated crisp GLUE marker (amber, no numbers so free PNG stays dimension-clean)
+            x0, y0, x1, y1 = poly_bbox(fc["poly"])
+            w, h = x1 - x0, y1 - y0
+            if min(w, h) >= 4.0:
+                cx, cy = poly_centroid(fc["poly"])
+                gsize = max(1.5, min(4.0, min(w, h) * 0.26))
+                ann.append({"kind": "glue_label", "x": r3(cx), "y": r3(cy - gsize * 0.15), "text": "GLUE",
+                            "size": r3(gsize), "w": r3(w), "h": r3(h), "glue": True})
+            continue
         if fc.get("small"):
             continue
         x0, y0, x1, y1 = poly_bbox(fc["poly"])
@@ -2415,6 +2489,7 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
         # flat panel polygons for the panel editor (the pillow outline is a single curved loop now)
         model["panels"] = {fc["id"]: [[r3(x), r3(y)] for x, y in fc["poly"]]
                            for fc in faces if fc["id"] in ("front", "back")}
+        model["glue_faces"] = [fc["id"] for fc in faces if fc.get("is_glue")]
         center = [r3(Lin / 2.0 + pillow["E"]), r3(-pillow["P"]), r3(Hin / 4.0)]
         model["sheet"] = {"minx": r3(minx), "miny": r3(miny), "maxx": r3(maxx), "maxy": r3(maxy)}
     else:
@@ -2440,6 +2515,8 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
                 "lift": r3(fc.get("lift", 0.0)),
                 "hinge2d": fc["hinge"],
             }
+            if fc.get("is_glue"):
+                mf["is_glue"] = True
             if fc.get("nudge") and any(abs(v) > 1e-9 for v in fc["nudge"]):
                 nd = fc["nudge"]
                 mf["nudge"] = [r3(nd[0]), r3(nd[1]), r3(nd[2])]
@@ -2501,23 +2578,46 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
         # Snap-in plastic carry handle anchor: the first pierced top handle slot (face + hole box,
         # face-local y-up mm). Only present when the user picked a plastic handle.
         if opts.get("carry_handle", "none") != "none" and opts.get("handle_style") == "top_slot":
+            mount_style = opts.get("handle_mount") or "slot"
             for mf in mfaces:
-                for hh in (mf.get("holes") or []):
-                    if hh.get("kind") != "handle":
-                        continue
-                    hpts = hh.get("points") or []
-                    if len(hpts) < 3:
-                        continue
-                    hx0 = min(p[0] for p in hpts); hx1 = max(p[0] for p in hpts)
-                    hy0 = min(p[1] for p in hpts); hy1 = max(p[1] for p in hpts)
-                    model["carryHandle"] = {
-                        "face": mf["id"], "style": opts["carry_handle"],
-                        "cx": r3((hx0 + hx1) / 2.0), "cy": r3((hy0 + hy1) / 2.0),
-                        "w": r3(hx1 - hx0), "h": r3(hy1 - hy0),
-                    }
-                    break
-                if model.get("carryHandle"):
-                    break
+                mh = [hh for hh in (mf.get("holes") or []) if hh.get("kind") == ("handle_mount" if mount_style == "dual_lock" else "handle")]
+                if not mh:
+                    continue
+                if mount_style == "dual_lock" and len(mh) >= 2:
+                    boxes = []
+                    for hh in mh:
+                        hpts = hh.get("points") or []
+                        if len(hpts) < 3:
+                            continue
+                        boxes.append((min(p[0] for p in hpts), max(p[0] for p in hpts),
+                                      min(p[1] for p in hpts), max(p[1] for p in hpts)))
+                    if len(boxes) >= 2:
+                        boxes.sort(key=lambda b: (b[0] + b[1]) / 2.0)
+                        lx = (boxes[0][0] + boxes[0][1]) / 2.0
+                        rx = (boxes[-1][0] + boxes[-1][1]) / 2.0
+                        hcx = (lx + rx) / 2.0
+                        all_x0 = min(b[0] for b in boxes); all_x1 = max(b[1] for b in boxes)
+                        all_y0 = min(b[2] for b in boxes); all_y1 = max(b[3] for b in boxes)
+                        model["carryHandle"] = {
+                            "face": mf["id"], "style": opts["carry_handle"],
+                            "cx": r3(hcx), "cy": r3((all_y0 + all_y1) / 2.0),
+                            "w": r3(all_x1 - all_x0), "h": r3(all_y1 - all_y0),
+                            "mount": "dual_lock", "span": r3(abs(rx - lx) / 2.0),
+                            "hole_w": r3(abs(boxes[0][1] - boxes[0][0])),
+                            "hole_h": r3(abs(boxes[0][3] - boxes[0][2])),
+                        }
+                        break
+                hpts = mh[0].get("points") or []
+                if len(hpts) < 3:
+                    continue
+                hx0 = min(p[0] for p in hpts); hx1 = max(p[0] for p in hpts)
+                hy0 = min(p[1] for p in hpts); hy1 = max(p[1] for p in hpts)
+                model["carryHandle"] = {
+                    "face": mf["id"], "style": opts["carry_handle"],
+                    "cx": r3((hx0 + hx1) / 2.0), "cy": r3((hy0 + hy1) / 2.0),
+                    "w": r3(hx1 - hx0), "h": r3(hy1 - hy0),
+                }
+                break
 
     # ---- insert / divider section (own board, labelled section below the main blank)
     insert_doc = _inserts.build_insert(
@@ -2571,6 +2671,9 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
         # Plastic handle is a 3D mockup accessory only: keep the die-cut signature unchanged
         # when carry_handle == none, and tag the chosen handle colour when one is mounted.
         sig_obj["ch"] = opts["carry_handle"]
+    if opts.get("handle_mount") == "dual_lock" and opts.get("handle_style") == "top_slot":
+        # 2-hole snap-in lock changes the die-cut holes themselves (slot default keeps old signatures)
+        sig_obj["hm"] = "dual_lock"
     if insert_doc.get("active"):
         ip = insert_doc["params"]
         if ip["mode"] == "cross":
@@ -2611,7 +2714,13 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             "fold": fold_lines,
             "bleed": bleed_lines,
             "perf": perf_lines,
+            "glue": glue_layer,
             "annotations": ann,
+        },
+        "glue": {
+            "count": len(glue_layer),
+            "faces": [g_f["face"] for g_f in glue_layer],
+            "area_mm2": round(sum(g_f["area_mm2"] for g_f in glue_layer), 1),
         },
         "face_labels": [
             {"id": fc["id"], "label": fc["label"], "part": fc["part"],

@@ -19,6 +19,61 @@ BLEED_COLOR = "#10B981"
 PERF_COLOR = "#7C3AED"
 ANN_COLOR = "#334155"
 SLOT_COLOR = "#B45309"
+GLUE_COLOR = "#B45309"
+GLUE_HATCH_COLOR = "#D99A4E"
+GLUE_FILL_RGB = (0.988, 0.953, 0.886)
+GLUE_HATCH_RGB = (0.851, 0.604, 0.306)
+
+
+def glue_faces(doc):
+    """Adhesive / glue-tab faces of the blank (non-cutting annotation layer)."""
+    return (doc.get("layers") or {}).get("glue") or []
+
+
+def hatch_segments(poly, spacing=3.0, angle_deg=45.0):
+    """Clip parallel 45° hatch lines to a simple polygon (flat sheet coords).
+
+    Returns a list of ((x1, y1), (x2, y2)) segments that lie inside the polygon.
+    Used for vector PDF / DXF / raster PNG glue-area hatching (never on the CUT layer).
+    """
+    pts = [(float(x), float(y)) for x, y in poly]
+    n = len(pts)
+    if n < 3:
+        return []
+    th = math.radians(angle_deg)
+    ux, uy = math.cos(th), math.sin(th)   # direction along the hatch line
+    nx, ny = -uy, ux                      # normal used to space the lines
+    ds = [p[0] * nx + p[1] * ny for p in pts]
+    d0, d1 = min(ds), max(ds)
+    out = []
+    d = math.ceil(d0 / spacing) * spacing
+    guard = 0
+    while d <= d1 + 1e-9 and guard < 4000:
+        guard += 1
+        hits = []
+        for i in range(n):
+            a, b = pts[i], pts[(i + 1) % n]
+            da = a[0] * nx + a[1] * ny
+            db = b[0] * nx + b[1] * ny
+            if (da - d) * (db - d) < 0:
+                t = (d - da) / (db - da)
+                x = a[0] + (b[0] - a[0]) * t
+                y = a[1] + (b[1] - a[1]) * t
+                hits.append(x * ux + y * uy)
+        hits.sort()
+        for k in range(0, len(hits) - 1, 2):
+            s, e = hits[k], hits[k + 1]
+            if e - s > 1e-6:
+                out.append(((nx * d + ux * s, ny * d + uy * s), (nx * d + ux * e, ny * d + uy * e)))
+        d += spacing
+    return out
+
+
+def glue_legend_text(doc):
+    n = len(glue_faces(doc))
+    if not n:
+        return ""
+    return "GLUE hatch = adhesive bonding area — fold & bond (not a cut line) · %d glue face(s)" % n
 
 FOLD_DASH_MM = (3.0, 1.5)
 BLEED_DASH_MM = (1.2, 1.6)
@@ -99,6 +154,17 @@ def to_svg(doc) -> bytes:
         out.append('    <path d="%s"/>' % d)
     out.append("  </g>")
 
+    # glue / adhesive area layer (annotation only — never cut)
+    glues = glue_faces(doc)
+    if glues:
+        out.insert(2, '  <defs><pattern id="glueHatch" patternUnits="userSpaceOnUse" width="3.2" height="3.2" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="3.2" stroke="%s" stroke-width="0.45" stroke-opacity="0.8"/></pattern></defs>' % GLUE_HATCH_COLOR)
+        out.append('  <g id="glue-area" data-layer="GLUE_AREA">')
+        for gf in glues:
+            pts = gf["points"]
+            d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts) + " Z"
+            out.append('    <path d="%s" fill="url(#glueHatch)" stroke="%s" stroke-width="0.22" stroke-dasharray="1.2 1.0" stroke-opacity="0.75"/>' % (d, GLUE_COLOR))
+        out.append("  </g>")
+
     # fold layer
     out.append('  <g id="fold" fill="none" stroke="%s" stroke-width="0.25" stroke-dasharray="3 1.5" stroke-linecap="butt" stroke-linejoin="round">' % FOLD_COLOR)
     for lp in doc["layers"]["fold"]:
@@ -140,6 +206,9 @@ def to_svg(doc) -> bytes:
             if a.get("sub"):
                 out.append('    <text x="%s" y="%s" font-size="%s" text-anchor="middle" fill-opacity="0.8">%s</text>' % (
                     _fmt(x(a["x"]), 2), _fmt(y(a["y"] + size * 0.9), 2), _fmt(size * 0.6, 2), escape(a["sub"])))
+        elif a["kind"] == "glue_label":
+            out.append('    <text x="%s" y="%s" font-size="%s" text-anchor="middle" fill="%s" font-weight="bold" letter-spacing="0.2">%s</text>' % (
+                _fmt(x(a["x"]), 2), _fmt(y(a["y"]), 2), _fmt(max(1.2, a.get("size", 2.2) * 0.82), 2), GLUE_COLOR, escape(a["text"])))
         elif a["kind"] == "dim":
             x1, y1, x2, y2 = x(a["x1"]), y(a["y1"]), x(a["x2"]), y(a["y2"])
             out.append('    <line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="0.18"/>' % (
@@ -158,6 +227,12 @@ def to_svg(doc) -> bytes:
                 out.append('    <text x="%s" y="%s" font-size="2.6" text-anchor="middle" stroke="#FFFFFF" stroke-width="0.8" paint-order="stroke">%s</text>' % (
                     _fmt((x1 + x2) / 2.0, 2), _fmt(y1 - 1.0, 2), escape(a["text"])))
     out.append("  </g>")
+    legend = glue_legend_text(doc)
+    if legend:
+        lx = x(doc["sheet"]["minx"])
+        ly = y(doc["sheet"]["maxy"] + doc["sheet"]["margin"] - 1.6)
+        out.append('  <text id="glue-legend" x="%s" y="%s" font-size="2.3" fill="%s" font-family="Helvetica, Arial, sans-serif">%s</text>' % (
+            _fmt(lx, 2), _fmt(ly, 2), GLUE_COLOR, escape(legend)))
 
     # insert / divider section (paid exports only — the free PNG ignores doc["insert"])
     ins = doc.get("insert") or {}
@@ -223,6 +298,39 @@ def _pdf_draw_geometry(c, doc, labels=True):
 
     def P(px, py):
         return x(px) * RL_MM, ph_pt - y(py) * RL_MM
+
+    # glue / adhesive area layer: soft amber fill + 45° hatch (annotation only, never cut)
+    glues = glue_faces(doc)
+    if glues:
+        for gf in glues:
+            pts = gf["points"]
+            if len(pts) < 3:
+                continue
+            c.saveState()
+            c.setFillColorRGB(*GLUE_FILL_RGB)
+            c.setStrokeColorRGB(*GLUE_HATCH_RGB)
+            p = c.beginPath()
+            p.moveTo(*P(*pts[0]))
+            for q in pts[1:]:
+                p.lineTo(*P(*q))
+            p.close()
+            c.drawPath(p, stroke=0, fill=1)
+            c.clipPath(p, stroke=0, fill=0)
+            c.setLineWidth(0.5)
+            for (ax, ay), (bx, by) in hatch_segments(pts, 3.2, 45.0):
+                c.line(*P(ax, ay), *P(bx, by))
+            c.restoreState()
+            c.saveState()
+            c.setStrokeColorRGB(*GLUE_HATCH_RGB)
+            c.setLineWidth(0.5)
+            c.setDash([1.2 * RL_MM, 1.0 * RL_MM])
+            p2 = c.beginPath()
+            p2.moveTo(*P(*pts[0]))
+            for q in pts[1:]:
+                p2.lineTo(*P(*q))
+            p2.close()
+            c.drawPath(p2, stroke=1, fill=0)
+            c.restoreState()
 
     # bleed
     c.saveState()
@@ -312,6 +420,12 @@ def _pdf_draw_geometry(c, doc, labels=True):
                 c.setFont("Helvetica", max(3.5, size * 0.6 * RL_MM))
                 px2, py2 = P(a["x"], a["y"] + size * 0.9)
                 c.drawCentredString(px2, py2, a["sub"])
+        elif a["kind"] == "glue_label":
+            c.setFillColorRGB(0.71, 0.33, 0.04)
+            c.setFont("Helvetica-Bold", max(4.2, a.get("size", 2.2) * 0.82 * RL_MM))
+            px, py = P(a["x"], a["y"])
+            c.drawCentredString(px, py, a["text"])
+            c.setFillColorRGB(r, g, b)
         elif a["kind"] == "dim":
             c.setLineWidth(0.5)
             px1, py1 = P(a["x1"], a["y1"])
@@ -332,6 +446,17 @@ def _pdf_draw_geometry(c, doc, labels=True):
                 c.setFont("Helvetica", 7.0)
                 c.drawCentredString((px1 + px2) / 2.0, py1 - 2.8 * RL_MM - 2, a["text"])
     c.restoreState()
+    legend = glue_legend_text(doc)
+    if legend:
+        try:
+            c.saveState()
+            c.setFillColorRGB(0.71, 0.33, 0.04)
+            c.setFont("Helvetica", 6.4)
+            lx, ly = P(doc["sheet"]["minx"], doc["sheet"]["maxy"] + doc["sheet"]["margin"] - 1.6)
+            c.drawString(lx, ly, legend)
+            c.restoreState()
+        except Exception:
+            pass
 
     # ---- insert / divider section (cuts, interlocking slots, folds, labels)
     ins = doc.get("insert") or {}
@@ -427,9 +552,17 @@ def _pdf_spec_page(c, doc, extra_rows=None, extra_note=None):
         ("Signature", doc["signature"]),
     ]
     ch = (doc.get("options") or {}).get("carry_handle") or "none"
+    hm = (doc.get("options") or {}).get("handle_mount") or "slot"
+    hcut = (doc.get("cutouts") or {}).get("handle") or {}
     if ch != "none":
         ch_label = {"white": "White", "black": "Black", "clear": "Clear"}.get(ch, ch.title())
-        rows.append(("Plastic carry handle", "%s snap-in carry handle in the 3D mockup — mounts through the top slot cutout (handle piece not cut; use the slot as drawn)" % ch_label))
+        if hm == "dual_lock":
+            rows.append(("Plastic carry handle", "%s snap-in carry handle in the 3D mockup — seats into the two 2-hole lock cutouts (handle piece not cut; use the holes as drawn)" % ch_label))
+        else:
+            rows.append(("Plastic carry handle", "%s snap-in carry handle in the 3D mockup — mounts through the top slot cutout (handle piece not cut; use the slot as drawn)" % ch_label))
+    if hm == "dual_lock" and hcut:
+        rows.append(("Handle mount", "2-hole snap-in lock — two %.1f × %.1f mm lock holes, %.1f mm centre span" % (
+            hcut.get("hole_w", 0.0), hcut.get("hole_h", 0.0), float(hcut.get("span", 0.0)) * 2.0)))
     ins = doc.get("insert") or {}
     if ins.get("active"):
         sm = ins.get("summary") or {}
@@ -616,6 +749,9 @@ def to_dxf(doc) -> bytes:
     ins_dxf = doc.get("insert") or {}
     dxf_layers = [("CUT", 1, "CONTINUOUS"), ("FOLD", 5, "DASHED"), ("BLEED", 3, "DOTTED"),
                   ("PERF", 6, "PERFO"), ("ANNOTATIONS", 8, "CONTINUOUS")]
+    if glue_faces(doc):
+        # GLUE is an informative annotation layer: hatch reads as bond area, never a cut contour
+        dxf_layers += [("GLUE", 30, "DASHED")]
     if ins_dxf.get("active"):
         dxf_layers += [("INSERT_CUT", 1, "CONTINUOUS"), ("INSERT_SLOT", 30, "CONTINUOUS"),
                        ("INSERT_FOLD", 5, "DASHED")]
@@ -663,6 +799,16 @@ def to_dxf(doc) -> bytes:
         for i in range(len(pts)):
             a = pts[i]; b = pts[(i + 1) % len(pts)]
             seg("CUT", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
+    for gf in glue_faces(doc):
+        pts = gf["points"]
+        if len(pts) < 3:
+            continue
+        # dashed bond-area boundary on its own GLUE layer (kept off CUT/FOLD)
+        for i in range(len(pts)):
+            a = pts[i]; b = pts[(i + 1) % len(pts)]
+            seg("GLUE", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
+        for (ax, ay), (bx, by) in hatch_segments(pts, 3.2, 45.0):
+            seg("GLUE", dx(ax), dy(ay), dx(bx), dy(by))
     if ins_dxf.get("active"):
         for lp in ins_dxf.get("cut", []) + ins_dxf.get("holes", []):
             pts = lp["points"]
@@ -693,6 +839,8 @@ def to_dxf(doc) -> bytes:
             text(dx(a["x"]) - 1.5, dy(a["y"]), max(1.8, a.get("size", 3.0) * 0.8), a["text"])
             if a.get("sub"):
                 text(dx(a["x"]) - 1.5, dy(a["y"] + a.get("size", 3.0) * 0.9), 1.6, a["sub"])
+        elif a["kind"] == "glue_label":
+            text(dx(a["x"]) - 2.5, dy(a["y"]), max(1.4, a.get("size", 2.2) * 0.75), "GLUE")
         elif a["kind"] == "dim":
             seg("ANNOTATIONS", dx(a["x1"]), dy(a["y1"]), dx(a["x2"]), dy(a["y2"]))
             text((dx(a["x1"]) + dx(a["x2"])) / 2.0 - 8, dy(a["y1"]) + 1.5, 2.2, a["text"])
@@ -800,6 +948,10 @@ def preview_annotations(doc):
         elif a["kind"] == "text":
             out.append({"kind": "text", "x": a["x"], "y": a["y"], "text": a["text"],
                         "size": a.get("size", 3.0)})
+        elif a["kind"] == "glue_label":
+            # crisp GLUE marker only — no numbers, so the free PNG stays dimension-clean
+            out.append({"kind": "glue_label", "x": a["x"], "y": a["y"], "text": "GLUE",
+                        "size": a.get("size", 2.0)})
         # "dim" annotations (FLAT width / height lines, arrows and labels) are intentionally skipped
     return out
 
@@ -822,6 +974,16 @@ def to_preview_png(doc, max_px=1400) -> bytes:
 
     def P(px, py):
         return (x(px) * scale, y(py) * scale)
+
+    # glue / adhesive areas: soft amber fill + faint 45° hatch (no dimensions added)
+    for gf in glue_faces(doc):
+        pts = [P(px, py) for px, py in gf["points"]]
+        if len(pts) < 3:
+            continue
+        d.polygon(pts, fill=(252, 245, 231))
+        for (ax, ay), (bx, by) in hatch_segments(gf["points"], 3.6, 45.0):
+            d.line([P(ax, ay), P(bx, by)], fill=(226, 178, 118), width=1)
+        d.line(pts + [pts[0]], fill=(200, 140, 70), width=1)
 
     for lp in doc["layers"]["bleed"]:
         pts = [P(px, py) for px, py in lp["points"]]
@@ -850,6 +1012,11 @@ def to_preview_png(doc, max_px=1400) -> bytes:
             px, py = P(a["x"], a["y"])
             tw = d.textlength(a["text"], font=f) if f else 0
             d.text((px - tw / 2, py - 8), a["text"], fill=(71, 85, 105), font=f)
+        elif a["kind"] == "glue_label":
+            f = _font(max(7, a.get("size", 1.8) * scale * 0.85))
+            px, py = P(a["x"], a["y"])
+            tw = d.textlength(a["text"], font=f) if f else 0
+            d.text((px - tw / 2, py - 6), a["text"], fill=(180, 83, 9), font=f)
 
     # ---- watermark: diagonal repeated text + bottom banner
     wm = Image.new("RGBA", (W, H), (0, 0, 0, 0))

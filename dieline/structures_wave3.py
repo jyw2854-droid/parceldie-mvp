@@ -118,8 +118,8 @@ def _arch_window(cx, y_bot, y_top, hw, rb, n=18):
     return pts
 
 
-def _base_walls(prefix, Lm, Wm, Hm, part="main", print_front=True):
-    """Base panel + four walls of equal height Hm (base on the floor at z=0)."""
+def _base_walls(prefix, Lm, Wm, Hm, part="main", print_front=True, t=0.4):
+    """Base panel + four walls of equal height Hm (base on the floor at z=0) + corner glue tabs."""
     faces = []
     faces.append(_f(prefix + "base", "BASE", _rect(0, 0, Lm, Wm), part=part))
     faces.append(_f(prefix + "back", "BACK WALL", _rect(0, -Hm, Lm, 0), parent=prefix + "base",
@@ -130,6 +130,7 @@ def _base_walls(prefix, Lm, Wm, Hm, part="main", print_front=True):
                     hinge=((0, 0), (0, Wm)), angle=90.0, part=part))
     faces.append(_f(prefix + "right", "SIDE WALL", _rect(Lm, 0, Lm + Hm, Wm), parent=prefix + "base",
                     hinge=((Lm, 0), (Lm, Wm)), angle=90.0, part=part))
+    faces += w1._corner_glue_tabs(prefix, 0.0, 0.0, Lm, Wm, Hm, Hm, 90.0, t, part=part)
     return faces
 
 
@@ -161,7 +162,7 @@ def _build_phone_box_telescope(L, W, H, t):
     gap = _gap(t)
     clr = 1.2
     # ---- body: tall tight fit open tray ----
-    body = _open_tray(Lm, Wm, Hm, 90.0, "base", "b_")
+    body = _open_tray(Lm, Wm, Hm, 90.0, "base", "b_", t)
     for fc in body:
         if fc["id"] == "b_front":
             fc["print"] = True
@@ -169,13 +170,13 @@ def _build_phone_box_telescope(L, W, H, t):
     Lc = max(10.0, Lm - 2 * t - 1.4)
     Wc = max(10.0, Wm - 2 * t - 1.4)
     hc = max(6.0, 0.20 * Hm)
-    cradle = _open_tray(Lc, Wc, hc, 90.0, "cradle", "c_")
+    cradle = _open_tray(Lc, Wc, hc, 90.0, "cradle", "c_", t)
     _tile_after(cradle, body)
     # ---- lid: deep-skirted telescope cover (slightly larger, slides over the top) ----
     hl = max(8.0, 0.34 * Hm)
     Ll = Lm + 2 * t + clr
     Wl = Wm + 2 * t + clr
-    lid = _open_tray(Ll, Wl, hl, -90.0, "lid", "l_")
+    lid = _open_tray(Ll, Wl, hl, -90.0, "lid", "l_", t)
     for fc in lid:
         if fc["id"] == "l_base":
             fc["print"] = True
@@ -202,7 +203,7 @@ def _build_phone_box_telescope(L, W, H, t):
 def _build_watch_pillow_box(L, W, H, t):
     Lm, Wm, Hm = L + t, W + t, H + t
     gap = _gap(t)
-    main = _base_walls("", Lm, Wm, Hm)
+    main = _base_walls("", Lm, Wm, Hm, t=t)
     # hinged lid on the back wall top with a rounded display window + clasp + front tuck
     y0 = -Hm
     y1 = y0 - Wm
@@ -220,7 +221,7 @@ def _build_watch_pillow_box(L, W, H, t):
     Lp = 0.56 * L
     Wp = 0.56 * W
     hp = max(8.0, 0.44 * Hm)
-    plinth = _open_tray(Lp + t, Wp + t, hp, 90.0, "plinth", "p_")
+    plinth = _open_tray(Lp + t, Wp + t, hp, 90.0, "plinth", "p_", t)
     for fc in plinth:
         if fc["id"] == "p_base":
             fc["print"] = True
@@ -255,6 +256,8 @@ def _build_eyeglasses_case_box(L, W, H, t):
                     hinge=((0, 0), (0, Wm)), angle=90.0))
     faces.append(_f("right", "SIDE WALL", _rect(Lm, 0, Lm + Hm, Wm), parent="base",
                     hinge=((Lm, 0), (Lm, Wm)), angle=90.0))
+    # corner glue tabs bond the walls at all four corners
+    faces += w1._corner_glue_tabs("", 0.0, 0.0, Lm, Wm, Hm, Hm, 90.0, t)
     y0 = -Hm
     y1 = y0 - Wm
     faces.append(_f("lid", "LID", _rect(0, y1, Lm, y0), parent="back",
@@ -275,7 +278,7 @@ def _build_eyeglasses_case_box(L, W, H, t):
 
 def _build_double_lid_mailer(L, W, H, t):
     Lm, Wm, Hm = L + t, W + t, H + t
-    faces = _base_walls("", Lm, Wm, Hm)
+    faces = _base_walls("", Lm, Wm, Hm, t=t)
     y0 = -Hm
     y1 = y0 - Wm
     faces.append(_f("lid", "LID", _rect(0, y1, Lm, y0), parent="back",
@@ -311,7 +314,7 @@ def _build_cube_gift_box(L, W, H, t):
     Lm, Wm, Hm = L + t, W + t, H + t
     gap = _gap(t)
     clr = 1.0
-    base = _open_tray(Lm, Wm, Hm, 90.0, "base", "b_")
+    base = _open_tray(Lm, Wm, Hm, 90.0, "base", "b_", t)
     for fc in base:
         if fc["id"] == "b_front":
             fc["print"] = True
@@ -319,7 +322,7 @@ def _build_cube_gift_box(L, W, H, t):
     hl = max(8.0, 0.42 * Hm)
     Ll = Lm + 2 * t + clr
     Wl = Wm + 2 * t + clr
-    lid = _open_tray(Ll, Wl, hl, -90.0, "lid", "l_")
+    lid = _open_tray(Ll, Wl, hl, -90.0, "lid", "l_", t)
     for fc in lid:
         if fc["id"] == "l_base":
             fc["print"] = True
@@ -370,6 +373,8 @@ def _build_frame_window_box(L, W, H, t):
                    hinge=((0, 0), (0, Wm)), angle=90.0))
     main.append(_f("right", "SIDE WALL", _rect(Lm, 0, Lm + Hm, Wm), parent="base",
                    hinge=((Lm, 0), (Lm, Wm)), angle=90.0))
+    # corner glue tabs bond the frame-box walls at all four corners
+    main += w1._corner_glue_tabs("", 0.0, 0.0, Lm, Wm, Hm, Hm, 90.0, t)
     y0 = -Hm
     y1 = y0 - Wm
     main.append(_f("lid", "FRAME BEZEL", _rect(0, y1, Lm, y0), parent="back",
@@ -402,7 +407,7 @@ def _build_frame_window_box(L, W, H, t):
 def _build_cake_carrier_tall(L, W, H, t):
     Lm, Wm, Hm = L + t, W + t, H + t
     gap = _gap(t)
-    faces = _base_walls("", Lm, Wm, Hm)
+    faces = _base_walls("", Lm, Wm, Hm, t=t)
     y0 = -Hm
     y1 = y0 - Wm
     faces.append(_f("lid", "LID", _rect(0, y1, Lm, y0), parent="back",
@@ -432,7 +437,7 @@ def _build_cake_carrier_tall(L, W, H, t):
 def _build_bento_lunch_box(L, W, H, t):
     Lm, Wm, Hm = L + t, W + t, H + t
     gap = _gap(t)
-    faces = _base_walls("", Lm, Wm, Hm)
+    faces = _base_walls("", Lm, Wm, Hm, t=t)
     y1 = -Hm
     y0 = y1 - Wm
     faces.append(_f("lid", "LID", _rect(0, y0, Lm, y1), parent="back",
@@ -691,7 +696,7 @@ def _build_gift_set_duo_tray(L, W, H, t):
     Lm, Wm, Hm = L + t, W + t, H + t
     gap = _gap(t)
     clr = 1.1
-    tray = _open_tray(Lm, Wm, Hm, 90.0, "tray", "t_")
+    tray = _open_tray(Lm, Wm, Hm, 90.0, "tray", "t_", t)
     for fc in tray:
         if fc["id"] == "t_front":
             fc["print"] = True
@@ -702,7 +707,7 @@ def _build_gift_set_duo_tray(L, W, H, t):
     hl = max(8.0, 0.40 * Hm)
     Ll = Lm + 2 * t + clr
     Wl = Wm + 2 * t + clr
-    lid = _open_tray(Ll, Wl, hl, -90.0, "lid", "l_")
+    lid = _open_tray(Ll, Wl, hl, -90.0, "lid", "l_", t)
     for fc in lid:
         if fc["id"] == "l_base":
             fc["print"] = True
@@ -731,7 +736,7 @@ def _build_gift_set_duo_tray(L, W, H, t):
 
 def _build_shoe_box_hinged(L, W, H, t):
     Lm, Wm, Hm = L + t, W + t, H + t
-    faces = _base_walls("", Lm, Wm, Hm)
+    faces = _base_walls("", Lm, Wm, Hm, t=t)
     y0 = -Hm
     y1 = y0 - Wm
     faces.append(_f("lid", "LID", _rect(0, y1, Lm, y0), parent="back",
@@ -873,7 +878,7 @@ def _build_envelope_clasp_mailer(L, W, H, t):
 
 def _build_pallet_tray_collar(L, W, H, t):
     Lm, Wm, Hm = L + t, W + t, H + t
-    faces = _base_walls("", Lm, Wm, Hm)
+    faces = _base_walls("", Lm, Wm, Hm, t=t)
     d = min(0.24 * Hm, 55.0)
     d2 = 0.80 * d
     eps = 1.2
@@ -910,7 +915,7 @@ def _build_pallet_tray_collar(L, W, H, t):
 def _build_shipping_divider_box(L, W, H, t):
     Lm, Wm, Hm = L + t, W + t, H + t
     gap = _gap(t)
-    faces = _base_walls("", Lm, Wm, Hm)
+    faces = _base_walls("", Lm, Wm, Hm, t=t)
     fd = max(12.0, 0.5 * Wm - 1.0)
     md = max(12.0, 0.5 * Lm - 1.0)
     zsep = 2.0 * gap + 0.4
@@ -970,6 +975,8 @@ def _build_tier_step_display(L, W, H, t):
     right = _p([(Lm, 0.0), (Lm + Hm, 0.0), (Lm + Hm, d2), (Lm + h1, d2), (Lm + h1, Wm), (Lm, Wm)])
     faces.append(_f("left", "STEPPED SIDE", left, parent="base", hinge=((0, 0), (0, Wm)), angle=90.0))
     faces.append(_f("right", "STEPPED SIDE", right, parent="base", hinge=((Lm, 0), (Lm, Wm)), angle=90.0))
+    # corner glue tabs bond the stepped side walls to the back / low front walls
+    faces += w1._corner_glue_tabs("", 0.0, 0.0, Lm, Wm, Hm, h1, 90.0, t)
     faces.append(_f("shelf1", "LOWER SHELF", _rect(0, Wm + h1, Lm, Wm + h1 + d1), parent="front",
                     hinge=((0, Wm + h1), (Lm, Wm + h1)), angle=90.0, print=True))
     faces.append(_f("shelf2", "TOP SHELF", _rect(0, -Hm - d2, Lm, -Hm), parent="back",
