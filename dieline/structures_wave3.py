@@ -763,7 +763,10 @@ def _build_shoe_box_hinged(L, W, H, t):
 def _build_tie_belt_sleeve(L, W, H, t):
     clr = max(1.2, 0.8 * t + 0.6)
     gap = _gap(t)
-    bfaces, _bgeo = g._tray_faces(0.0, 0.0, L, W, H, t, "base", 90.0, "b_")
+    # The outer sleeve is a tube whose axis runs along the flat sheet's y (the L side), so the
+    # inner tray is built with its length on y as well — both share one axis and the tray slides
+    # straight out of the sleeve's open ends instead of crossing it at 90 degrees.
+    bfaces, _bgeo = g._tray_faces(0.0, 0.0, W, L, H, t, "base", 90.0, "b_")
     bminx, bminy, bmaxx, bmaxy = g._faces_bbox(bfaces)
     for fc in bfaces:
         if fc["id"] == "b_front":

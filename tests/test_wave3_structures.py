@@ -215,6 +215,34 @@ class Wave3GeometryTests(unittest.TestCase):
                     hits = _coplanar_overlaps(_world_faces(d2))
                     self.assertEqual(hits, [], "%s %s %s coplanar overlap %s" % (slug, board, (L, W, Hh), hits[:3]))
 
+    def test_tie_belt_sleeve_tray_and_sleeve_are_coaxial(self):
+        # Regression: the inner tray and the outer window sleeve must share one slide axis at the
+        # closed state (the tray sits inside the sleeve), never cross each other at 90 degrees.
+        for (L, W, H) in ((400, 90, 40), (430, 100, 44), (360, 82, 36), (480, 110, 50)):
+            doc = g.build_dieline("tie-belt-sleeve", L, W, H)
+            folded = g.fold_check(doc, 1.0)
+            part_of = {f["id"]: f["part"] for f in doc["model"]["faces"]}
+            boxes = {}
+            for pid in ("base", "lid"):
+                pts = [p for fid, ps in folded.items() if part_of[fid] == pid for p in ps]
+                boxes[pid] = (min(p[0] for p in pts), max(p[0] for p in pts),
+                              min(p[1] for p in pts), max(p[1] for p in pts))
+            bx0, bx1, by0, by1 = boxes["base"]
+            sx0, sx1, sy0, sy1 = boxes["lid"]
+            # both run long along the sleeve tube axis (y here): L along y, W across x
+            self.assertGreater(by1 - by0, (bx1 - bx0) * 1.5, (L, W, H))
+            self.assertGreater(sy1 - sy0, (sx1 - sx0) * 1.5, (L, W, H))
+            # sleeve wraps the tray on every side with clearance, centred on the same axis
+            self.assertLess(sx0, bx0 + 0.01, (L, W, H))
+            self.assertGreater(sx1, bx1 - 0.01, (L, W, H))
+            self.assertLess(sy0, by0 + 0.01, (L, W, H))
+            self.assertGreater(sy1, by1 - 0.01, (L, W, H))
+            self.assertAlmostEqual((sx0 + sx1) / 2.0, (bx0 + bx1) / 2.0, delta=1.5, msg="%s" % ((L, W, H),))
+            self.assertAlmostEqual((sy0 + sy1) / 2.0, (by0 + by1) / 2.0, delta=1.5, msg="%s" % ((L, W, H),))
+            # clearance stays small (sleeve hugs the tray, not a loose box 90 degrees off)
+            self.assertLess((sy1 - sy0) - (by1 - by0), 12.0, (L, W, H))
+            self.assertLess((sx1 - sx0) - (bx1 - bx0), 12.0, (L, W, H))
+
     def test_wave3_thumbs_accurate_for_presets_and_defaults(self):
         for slug in WAVE3_25:
             m = g.STRUCTURES[slug]
