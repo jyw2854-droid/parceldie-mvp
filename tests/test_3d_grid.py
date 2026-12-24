@@ -56,8 +56,8 @@ class Thumb3dEndpointTests(unittest.TestCase):
             self.assertNotIn("3D FOLDED", body, slug)
             self.assertIn("max-age", r.headers.get("Cache-Control", ""), slug)
             svgs.append(body)
-        self.assertEqual(len(svgs), 100)
-        self.assertEqual(len(set(svgs)), 100, "3D thumbnails must be unique per structure")
+        self.assertEqual(len(svgs), 101)
+        self.assertEqual(len(set(svgs)), 101, "3D thumbnails must be unique per structure")
 
     def test_pillow_box_has_smooth_3d_mesh_and_shadow(self):
         svg = th.thumb3d_svg("pillow-box")
@@ -105,21 +105,21 @@ class CatalogToggleTests(unittest.TestCase):
         self.assertIn("2D + 3D", html)
         self.assertIn("3D Grid", html)
         # default view is unchanged: 2D+3D thumbnails, with the 3D-only URL ready for the toggle
-        self.assertEqual(html.count('class="struct-card"'), 100)
-        self.assertEqual(html.count('loading="lazy"'), 100)
+        self.assertEqual(html.count('class="struct-card"'), 101)
+        self.assertEqual(html.count('loading="lazy"'), 101)
         for slug in g.STRUCTURE_ORDER:
             self.assertIn('src="/thumb/%s.svg"' % slug, html)
             self.assertIn('data-src-3d="/thumb3d/%s.svg"' % slug, html)
-        self.assertEqual(len(re.findall(r'src="/thumb/[^"]+\.svg"', html)), 100)
+        self.assertEqual(len(re.findall(r'src="/thumb/[^"]+\.svg"', html)), 101)
 
     def test_layout_3d_renders_big_3d_only_thumbnails(self):
         html = self.c.get("/dielines?layout=3d").data.decode()
         self.assertIn('data-layout="3d"', html)
         self.assertIn('data-layout="3d" aria-pressed="true"', html)
         self.assertIn('data-layout="both" aria-pressed="false"', html)
-        self.assertEqual(html.count('class="struct-card"'), 100)
-        self.assertEqual(html.count('loading="lazy"'), 100)
-        self.assertEqual(len(re.findall(r'src="/thumb3d/[^"]+\.svg"', html)), 100)
+        self.assertEqual(html.count('class="struct-card"'), 101)
+        self.assertEqual(html.count('loading="lazy"'), 101)
+        self.assertEqual(len(re.findall(r'src="/thumb3d/[^"]+\.svg"', html)), 101)
         self.assertEqual(len(re.findall(r'src="/thumb/[^"]+\.svg"', html)), 0)
         for slug in g.STRUCTURE_ORDER:
             self.assertIn('src="/thumb3d/%s.svg"' % slug, html)
@@ -141,7 +141,7 @@ class CatalogToggleTests(unittest.TestCase):
         html = self.c.get("/dielines?layout=3d&category=food&q=clamshell").data.decode()
         self.assertIn('data-layout="3d"', html)
         self.assertIn('class="cat-tab is-active" data-cat="food"', html)
-        self.assertEqual(html.count('class="struct-card"'), 100)
+        self.assertEqual(html.count('class="struct-card"'), 101)
         m = re.search(r'id="catalogSearch"[^>]*value="([^"]*)"', html)
         self.assertIsNotNone(m)
         self.assertEqual(m.group(1), "clamshell")
@@ -175,7 +175,7 @@ class CatalogToggleTests(unittest.TestCase):
 
     def test_health_still_100_after_change(self):
         j = self.c.get("/api/health").get_json()
-        self.assertEqual(j["structures"], 100)
+        self.assertEqual(j["structures"], 101)
         self.assertEqual(j["templates"], 100)
 
 

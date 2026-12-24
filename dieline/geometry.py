@@ -852,6 +852,19 @@ OPTION_VALUES = {
     "tear_strip": ["off", "on"],
 }
 
+# Numeric cutout controls (mm): size and centre offset of handle / window / hang-tab holes.
+# They override the preset sizes when supplied and are clamped to the safe panel area.
+NUMERIC_OPTION_KEYS = ("handle_w", "handle_h", "handle_x", "handle_y",
+                       "window_w", "window_h", "window_x", "window_y",
+                       "hang_hole_x", "hang_hole_w")
+NUMERIC_OPTION_LIMITS = {
+    "handle_w": (2.0, 1000.0), "handle_h": (2.0, 1000.0),
+    "handle_x": (-1000.0, 1000.0), "handle_y": (-1000.0, 1000.0),
+    "window_w": (2.0, 1000.0), "window_h": (2.0, 1000.0),
+    "window_x": (-1000.0, 1000.0), "window_y": (-1000.0, 1000.0),
+    "hang_hole_x": (-500.0, 500.0), "hang_hole_w": (1.0, 500.0),
+}
+
 _WINDOW_FACE = {
     "mailer-box": "lid",
     "rsc-shipping-box": "p1",
@@ -868,8 +881,13 @@ _WINDOW_FACE = {
     "drawer-box": "l_top",
     "suitcase-box": "front",
 }
-_HANDLE_TOP = {"gable-box", "suitcase-box"}
-_HANDLE_SIDE = {"rsc-shipping-box", "mailer-box", "two-piece-box", "display-tray", "flip-top-box"}
+_HANDLE_TOP = {"gable-box", "suitcase-box", "long-carry-mailer"}
+_HANDLE_TOP_FACES = {
+    "gable-box": ("handle_front", "handle_back"),
+    "suitcase-box": ("handle_front", "handle_back"),
+    "long-carry-mailer": ("lid",),
+}
+_HANDLE_SIDE = {"rsc-shipping-box", "mailer-box", "two-piece-box", "display-tray", "flip-top-box", "long-carry-mailer"}
 _THUMB_STRUCTURES = {"tuck-end-carton", "straight-tuck-end", "auto-lock-bottom", "snap-lock-bottom",
                      "mailer-box", "sleeve-box", "two-piece-box", "display-tray", "flip-top-box", "suitcase-box"}
 _HANG_STRUCTURES = {"tuck-end-carton", "straight-tuck-end", "auto-lock-bottom", "snap-lock-bottom"}
@@ -902,6 +920,35 @@ def structure_options(structure):
     }
 
 
+def cutout_options(structure):
+    """Which cutouts accept numeric size / position controls (mm) on this structure."""
+    return {
+        "handle": {"available": bool(structure in _HANDLE_TOP or structure in _HANDLE_SIDE),
+                   "keys": ["handle_w", "handle_h", "handle_x", "handle_y"]},
+        "window": {"available": bool(structure in _WINDOW_FACE),
+                   "keys": ["window_w", "window_h", "window_x", "window_y"]},
+        "hang": {"available": bool(structure in _HANG_STRUCTURES),
+                 "keys": ["hang_hole_x", "hang_hole_w"]},
+    }
+
+
+def _parse_num_option(key, value):
+    if value is None:
+        return None
+    if isinstance(value, str) and value.strip() == "":
+        return None
+    if isinstance(value, bool):
+        raise GeometryError("bad_option", "Option '%s' must be a number in mm." % key)
+    try:
+        v = float(value)
+    except (TypeError, ValueError):
+        raise GeometryError("bad_option", "Option '%s' must be a number in mm." % key)
+    if not math.isfinite(v):
+        raise GeometryError("bad_option", "Option '%s' must be a finite number in mm." % key)
+    lo, hi = NUMERIC_OPTION_LIMITS[key]
+    return max(lo, min(hi, v))
+
+
 def _resolve_options(structure, raw):
     spec = structure_options(structure)
     raw = raw or {}
@@ -919,7 +966,75 @@ def _resolve_options(structure, raw):
         if v not in OPTION_VALUES[k]:
             raise GeometryError("bad_option", "Unknown value for option '%s'." % k)
         out[k] = v if v in sp["values"] else sp["default"]
+    for k in NUMERIC_OPTION_KEYS:
+        out[k] = _parse_num_option(k, raw.get(k))
     return out
+
+
+def _cut_margin(w, h):
+    """Clear edge margin (mm): 8 mm on normal panels, shrinking proportionally on tiny ones."""
+    return max(1.0, min(8.0, 0.12 * min(w, h)))
+
+
+def _clamp_axis(c_base, half, lo_edge, hi_edge, m, offset):
+    """Clamp a centre offset so a hole of half-size `half` keeps margin `m` from both edges."""
+    lo = (lo_edge + m + half) - c_base
+    hi = (hi_edge - m - half) - c_base
+    if lo > hi:
+        return c_base, 0.0, True
+    v = max(lo, min(hi, offset))
+    return c_base + v, v, abs(v - offset) > 1e-6
+
+
+def _measure_loop(loop, base_c):
+    lx0, ly0, lx1, ly1 = poly_bbox(loop)
+    return {"w": lx1 - lx0, "h": ly1 - ly0,
+            "x": (lx0 + lx1) / 2.0 - base_c[0],
+            "y": -((ly0 + ly1) / 2.0 - base_c[1])}   # reported +Y is up on the dieline view
+
+
+def _fit_box_loop(poly, base_c, req_hw, req_hh, dx, dy, make, margin):
+    """Clamp a symmetric loop (half-sizes + centre offset) inside the panel bbox, then fit.
+
+    make(cx, cy, hw, hh) -> closed point loop.  dx / dy are flat-sheet offsets (y grows down).
+    Returns (loop, effective dict) or (None, None).
+    """
+    x0, y0, x1, y1 = poly_bbox(poly)
+    w, h = x1 - x0, y1 - y0
+    m = min(margin, max(0.5, 0.45 * w), max(0.5, 0.45 * h))
+    max_hw = max(0.5, w / 2.0 - m)
+    max_hh = max(0.5, h / 2.0 - m)
+    hw = max(0.5, min(req_hw, max_hw))
+    hh = max(0.5, min(req_hh, max_hh))
+    size_clamped = (hw < req_hw - 1e-6) or (hh < req_hh - 1e-6)
+    cx, ex, ox = _clamp_axis(base_c[0], hw, x0, x1, m, dx)
+    cy, ey, oy = _clamp_axis(base_c[1], hh, y0, y1, m, dy)
+    loop = _fit_loop_in_poly(lambda k: make(cx, cy, hw * k, hh * k), poly, margin=min(m, 3.0), min_scale=0.12)
+    if loop is None:
+        return None, None
+    lx0, ly0, lx1, ly1 = poly_bbox(loop)
+    shrunk = abs((lx1 - lx0) - 2.0 * hw) > 0.05 or abs((ly1 - ly0) - 2.0 * hh) > 0.05
+    eff = {
+        "w": lx1 - lx0, "h": ly1 - ly0,
+        "x": ((lx0 + lx1) / 2.0) - base_c[0],
+        "y": -(((ly0 + ly1) / 2.0) - base_c[1]),
+        "clamped": bool(size_clamped or ox or oy or shrunk),
+        "margin": m, "max_w": 2.0 * max_hw, "max_h": 2.0 * max_hh,
+    }
+    return loop, eff
+
+
+def _flag_request_clamps(eff, req_w, req_h, req_x, req_y):
+    """Mark clamped=True when an explicitly requested size / offset was not met exactly."""
+    if req_w is not None and abs(eff["w"] - req_w) > 0.05:
+        eff["clamped"] = True
+    if req_h is not None and abs(eff["h"] - req_h) > 0.05:
+        eff["clamped"] = True
+    if req_x is not None and abs(eff["x"] - req_x) > 0.05:
+        eff["clamped"] = True
+    if req_y is not None and abs(eff["y"] - req_y) > 0.05:
+        eff["clamped"] = True
+    return eff
 
 
 def _apply_options(structure, opts, res, L, W, H, t):
@@ -928,26 +1043,75 @@ def _apply_options(structure, opts, res, L, W, H, t):
     by_id = {f["id"]: f for f in faces}
     res.setdefault("holes", [])
     res.setdefault("perf", [])
+    cut = {"handle": None, "window": None, "hang": None, "notes": []}
 
     def add_hole(face_id, loop, kind):
         res["holes"].append({"points": loop, "face": face_id, "kind": kind})
 
+    def note(text):
+        if text and text not in cut["notes"]:
+            cut["notes"].append(text)
+
+    def summarize(kind, entries, requested, label, style_value):
+        if not entries:
+            return
+        primary = entries[0][1]
+        clamped = any(e.get("clamped") for _, e in entries)
+        info = {
+            "style": style_value, "faces": [fid for fid, _ in entries],
+            "w": r3(primary["w"]), "h": r3(primary["h"]),
+            "x": r3(primary["x"]), "y": r3(primary["y"]),
+            "clamped": bool(clamped), "custom": requested is not None,
+            "requested": requested or {},
+            "max_w": r3(min(e.get("max_w", 0.0) for _, e in entries)),
+            "max_h": r3(min(e.get("max_h", 0.0) for _, e in entries)),
+            "margin": r3(primary.get("margin", 0.0)),
+        }
+        cut[kind] = info
+        if clamped:
+            note("%s clamped to fit the panel: %.1f × %.1f mm at offset (%.1f, %.1f) mm — panel-safe max %.1f × %.1f mm with %.1f mm edge margin."
+                 % (label, info["w"], info["h"], info["x"], info["y"], info["max_w"], info["max_h"], info["margin"]))
+
     # ---- handle_style -------------------------------------------------------
     hs = opts["handle_style"]
+    h_req = {"handle_w": opts.get("handle_w"), "handle_h": opts.get("handle_h"),
+             "handle_x": opts.get("handle_x"), "handle_y": opts.get("handle_y")}
+    h_custom = any(v is not None for v in h_req.values())
+    h_entries = []
     if structure in _HANDLE_TOP and hs == "top_slot":
-        for fid in ("handle_front", "handle_back"):
+        target_ids = _HANDLE_TOP_FACES.get(structure, ("handle_front", "handle_back"))
+        for fid in target_ids:
             f = by_id.get(fid)
             if not f:
                 continue
             poly = f["poly"]
             x0, y0, x1, y1 = poly_bbox(poly)
             w, h = x1 - x0, y1 - y0
-            cx, cy = (x0 + x1) / 2.0, (y0 + y1) / 2.0
-            hole_w = max(12.0, min(max(24.0, min(w - 25.0, 120.0)), w - 16.0))
-            hole_h = max(6.0, min(20.0, h - 8.0, hole_w * 0.6))
-            loop = _fit_loop_in_poly(lambda k: stadium_loop(cx, cy, hole_w * k, hole_h * k, n=10), poly, margin=1.5)
-            if loop is not None:
-                add_hole(fid, loop, "handle")
+            bc = ((x0 + x1) / 2.0, (y0 + y1) / 2.0)
+            def_w = max(12.0, min(max(24.0, min(w - 25.0, 120.0)), w - 16.0))
+            def_h = max(6.0, min(20.0, h - 8.0, def_w * 0.6))
+            if not h_custom:
+                cx, cy = bc
+                loop = _fit_loop_in_poly(lambda k, cx=cx, cy=cy, hw=def_w, hh=def_h: stadium_loop(cx, cy, hw * k, hh * k, n=10),
+                                         poly, margin=1.5)
+                if loop is not None:
+                    add_hole(fid, loop, "handle")
+                    eff = _measure_loop(loop, bc)
+                    eff.update({"clamped": False, "margin": 1.5, "max_w": w, "max_h": h})
+                    h_entries.append((fid, eff))
+            else:
+                req_w = h_req["handle_w"] if h_req["handle_w"] is not None else def_w
+                req_h = h_req["handle_h"] if h_req["handle_h"] is not None else def_h
+                dx = h_req["handle_x"] or 0.0
+                dy = -(h_req["handle_y"] or 0.0)
+                m = _cut_margin(w, h)
+                loop, eff = _fit_box_loop(
+                    poly, bc, req_w / 2.0, req_h / 2.0, dx, dy,
+                    lambda cx, cy, hw, hh: stadium_loop(cx, cy, 2.0 * hw, 2.0 * hh, n=10), m)
+                if loop is not None:
+                    add_hole(fid, loop, "handle")
+                    _flag_request_clamps(eff, h_req["handle_w"], h_req["handle_h"], h_req["handle_x"], h_req["handle_y"])
+                    h_entries.append((fid, eff))
     elif hs == "side_oval":
         targets = []
         if structure == "rsc-shipping-box":
@@ -960,6 +1124,8 @@ def _apply_options(structure, opts, res, L, W, H, t):
             targets = [("left", "y"), ("right", "y")]
         elif structure == "flip-top-box":
             targets = [("left", "y"), ("right", "y")]
+        elif structure == "long-carry-mailer":
+            targets = [("left", "y"), ("right", "y")]
         for fid, axis in targets:
             f = by_id.get(fid)
             if not f:
@@ -968,6 +1134,7 @@ def _apply_options(structure, opts, res, L, W, H, t):
             x0, y0, x1, y1 = poly_bbox(poly)
             w, h = x1 - x0, y1 - y0
             cx, cy = poly_centroid(poly)
+            bc = (cx, cy)
             if axis == "x":
                 rx = max(10.0, min(45.0, w * 0.30))
                 ry = max(6.0, min(14.0, h * 0.14))
@@ -978,13 +1145,36 @@ def _apply_options(structure, opts, res, L, W, H, t):
             ry = min(ry, h / 2.0 - 5.0)
             if rx < 4.0 or ry < 4.0:
                 continue
-            loop = _fit_loop_in_poly(lambda k, cx=cx, cy=cy, rx=rx, ry=ry: ellipse_loop(cx, cy, rx * k, ry * k, n=20),
-                                     poly, margin=2.0)
-            if loop is not None:
-                add_hole(fid, loop, "handle")
+            if not h_custom:
+                loop = _fit_loop_in_poly(lambda k, cx=cx, cy=cy, rx=rx, ry=ry: ellipse_loop(cx, cy, rx * k, ry * k, n=20),
+                                         poly, margin=2.0)
+                if loop is not None:
+                    add_hole(fid, loop, "handle")
+                    eff = _measure_loop(loop, bc)
+                    eff.update({"clamped": False, "margin": 2.0, "max_w": w, "max_h": h})
+                    h_entries.append((fid, eff))
+            else:
+                req_rx = (h_req["handle_w"] / 2.0) if h_req["handle_w"] is not None else rx
+                req_ry = (h_req["handle_h"] / 2.0) if h_req["handle_h"] is not None else ry
+                dx = h_req["handle_x"] or 0.0
+                dy = -(h_req["handle_y"] or 0.0)
+                m = _cut_margin(w, h)
+                loop, eff = _fit_box_loop(
+                    poly, bc, req_rx, req_ry, dx, dy,
+                    lambda cx, cy, hw, hh: ellipse_loop(cx, cy, hw, hh, n=24), m)
+                if loop is not None:
+                    add_hole(fid, loop, "handle")
+                    _flag_request_clamps(eff, h_req["handle_w"], h_req["handle_h"], h_req["handle_x"], h_req["handle_y"])
+                    h_entries.append((fid, eff))
+    if h_entries:
+        summarize("handle", h_entries, h_req if h_custom else None, "Handle cutout", hs)
 
     # ---- window_style -------------------------------------------------------
     ws = opts["window_style"]
+    w_req = {"window_w": opts.get("window_w"), "window_h": opts.get("window_h"),
+             "window_x": opts.get("window_x"), "window_y": opts.get("window_y")}
+    w_custom = any(v is not None for v in w_req.values())
+    w_entries = []
     if ws != "none" and structure in _WINDOW_FACE:
         fid = _WINDOW_FACE[structure]
         f = by_id.get(fid)
@@ -993,25 +1183,69 @@ def _apply_options(structure, opts, res, L, W, H, t):
             x0, y0, x1, y1 = poly_bbox(poly)
             w, h = x1 - x0, y1 - y0
             cx, cy = poly_centroid(poly)
+            bc = (cx, cy)
             frac = {"small": 0.36, "medium": 0.5, "large": 0.64}[opts["window_size"]]
             base = frac * min(w, h)
-            m = max(4.0, min(w, h) * 0.08)
-            if ws == "rect":
-                rw = max(16.0, min(w - 2 * m, base * 1.25))
-                rh = max(12.0, min(h - 2 * m, base * 0.82))
-                rad = min(rw, rh) * 0.14
-                make = lambda k, cx=cx, cy=cy, rw=rw, rh=rh, rad=rad: rounded_rect(
-                    cx - rw * k / 2.0, cy - rh * k / 2.0, cx + rw * k / 2.0, cy + rh * k / 2.0, rad * k, n=5)
-            elif ws == "circle":
-                r = max(6.0, base * 0.5)
-                make = lambda k, cx=cx, cy=cy, r=r: ellipse_loop(cx, cy, r * k, r * k, n=24)
-            else:  # oval
-                rx = max(8.0, base * 0.62)
-                ry = max(6.0, base * 0.42)
-                make = lambda k, cx=cx, cy=cy, rx=rx, ry=ry: ellipse_loop(cx, cy, rx * k, ry * k, n=24)
-            loop = _fit_loop_in_poly(make, poly, margin=3.0)
-            if loop is not None:
-                add_hole(fid, loop, "window")
+            if not w_custom:
+                m0 = max(4.0, min(w, h) * 0.08)
+                if ws == "rect":
+                    rw = max(16.0, min(w - 2 * m0, base * 1.25))
+                    rh = max(12.0, min(h - 2 * m0, base * 0.82))
+                    rad = min(rw, rh) * 0.14
+                    make = lambda k, cx=cx, cy=cy, rw=rw, rh=rh, rad=rad: rounded_rect(
+                        cx - rw * k / 2.0, cy - rh * k / 2.0, cx + rw * k / 2.0, cy + rh * k / 2.0, rad * k, n=5)
+                elif ws == "circle":
+                    r = max(6.0, base * 0.5)
+                    make = lambda k, cx=cx, cy=cy, r=r: ellipse_loop(cx, cy, r * k, r * k, n=24)
+                else:  # oval
+                    rx = max(8.0, base * 0.62)
+                    ry = max(6.0, base * 0.42)
+                    make = lambda k, cx=cx, cy=cy, rx=rx, ry=ry: ellipse_loop(cx, cy, rx * k, ry * k, n=24)
+                loop = _fit_loop_in_poly(make, poly, margin=3.0)
+                if loop is not None:
+                    add_hole(fid, loop, "window")
+                    eff = _measure_loop(loop, bc)
+                    eff.update({"clamped": False, "margin": 3.0, "max_w": w, "max_h": h})
+                    w_entries.append((fid, eff))
+            else:
+                m = _cut_margin(w, h)
+                dx = w_req["window_x"] or 0.0
+                dy = -(w_req["window_y"] or 0.0)
+                if ws == "rect":
+                    def_w = max(16.0, min(w - 2 * m, base * 1.25))
+                    def_h = max(12.0, min(h - 2 * m, base * 0.82))
+                    rw = w_req["window_w"] if w_req["window_w"] is not None else def_w
+                    rh = w_req["window_h"] if w_req["window_h"] is not None else def_h
+                    loop, eff = _fit_box_loop(
+                        poly, bc, rw / 2.0, rh / 2.0, dx, dy,
+                        lambda cx, cy, hw, hh: rounded_rect(cx - hw, cy - hh, cx + hw, cy + hh,
+                                                            min(hw, hh) * 0.28, n=5), m)
+                elif ws == "circle":
+                    def_d = 2.0 * max(6.0, base * 0.5)
+                    given = [v for v in (w_req["window_w"], w_req["window_h"]) if v is not None]
+                    d_req = min(given) if given else def_d
+                    max_half = max(0.5, min(w, h) / 2.0 - m)
+                    half = max(0.5, min(d_req / 2.0, max_half))
+                    loop, eff = _fit_box_loop(
+                        poly, bc, half, half, dx, dy,
+                        lambda cx, cy, hw, hh: ellipse_loop(cx, cy, hw, hh, n=24), m)
+                    if loop is not None:
+                        eff["w"] = min(eff["w"], eff["h"])
+                        eff["h"] = eff["w"]
+                else:  # oval
+                    def_rx = max(8.0, base * 0.62)
+                    def_ry = max(6.0, base * 0.42)
+                    rx = (w_req["window_w"] / 2.0) if w_req["window_w"] is not None else def_rx
+                    ry = (w_req["window_h"] / 2.0) if w_req["window_h"] is not None else def_ry
+                    loop, eff = _fit_box_loop(
+                        poly, bc, rx, ry, dx, dy,
+                        lambda cx, cy, hw, hh: ellipse_loop(cx, cy, hw, hh, n=24), m)
+                if loop is not None:
+                    add_hole(fid, loop, "window")
+                    _flag_request_clamps(eff, w_req["window_w"], w_req["window_h"], w_req["window_x"], w_req["window_y"])
+                    w_entries.append((fid, eff))
+    if w_entries:
+        summarize("window", w_entries, w_req if w_custom else None, "Window", ws)
 
     # ---- thumb_notch --------------------------------------------------------
     if opts["thumb_notch"] == "on":
@@ -1054,9 +1288,14 @@ def _apply_options(structure, opts, res, L, W, H, t):
         elif structure == "suitcase-box":
             if "front" in by_id:
                 _notch_rect(by_id["front"], ["top"])
+        elif structure == "long-carry-mailer":
+            if "front" in by_id:
+                _notch_rect(by_id["front"], ["top"])
 
     # ---- hang_tab -----------------------------------------------------------
     ht = opts["hang_tab"]
+    hang_req = {"hang_hole_x": opts.get("hang_hole_x"), "hang_hole_w": opts.get("hang_hole_w")}
+    hang_custom = any(v is not None for v in hang_req.values())
     if ht != "none" and structure in _HANG_STRUCTURES and "back" in by_id:
         back = by_id["back"]
         x0, y0, x1, y1 = poly_bbox(back["poly"])
@@ -1077,15 +1316,74 @@ def _apply_options(structure, opts, res, L, W, H, t):
         faces.append(tab)
         by_id["hang_tab"] = tab
         hcy = y0 - tab_h * 0.58
-        if ht == "round":
-            r = max(2.0, min(3.5, tab_h * 0.2, hw * 0.45))
-            loop = _fit_loop_in_poly(lambda k: ellipse_loop(cx, hcy, r * k, r * k, n=20), pts, margin=1.5)
-        else:  # euro slot
-            sw = max(12.0, min(hw * 2.0 - 10.0, 26.0))
-            sh = max(5.0, min(8.0, tab_h * 0.36))
-            loop = _fit_loop_in_poly(lambda k: stadium_loop(cx, hcy, sw * k, sh * k, n=8), pts, margin=1.5)
+        tbb = poly_bbox(pts)
+        tab_cx = (tbb[0] + tbb[2]) / 2.0
+        tab_w = tbb[2] - tbb[0]
+        loop = None
+        eff = None
+        if not hang_custom:
+            if ht == "round":
+                r = max(2.0, min(3.5, tab_h * 0.2, hw * 0.45))
+                loop = _fit_loop_in_poly(lambda k: ellipse_loop(cx, hcy, r * k, r * k, n=20), pts, margin=1.5)
+            else:  # euro slot
+                sw = max(12.0, min(hw * 2.0 - 10.0, 26.0))
+                sh = max(5.0, min(8.0, tab_h * 0.36))
+                loop = _fit_loop_in_poly(lambda k: stadium_loop(cx, hcy, sw * k, sh * k, n=8), pts, margin=1.5)
+            if loop is not None:
+                lx0, ly0, lx1, ly1 = poly_bbox(loop)
+                eff = {"w": lx1 - lx0, "h": ly1 - ly0, "x": (lx0 + lx1) / 2.0 - tab_cx,
+                       "y": -((ly0 + ly1) / 2.0 - hcy), "clamped": False, "margin": 1.5,
+                       "max_w": tab_w, "max_h": tab_h}
+        else:
+            m = _cut_margin(tab_w, tab_h)
+            xoff = hang_req["hang_hole_x"] or 0.0
+            if ht == "round":
+                def_d = 2.0 * max(2.0, min(3.5, tab_h * 0.2, hw * 0.45))
+                d_req = hang_req["hang_hole_w"] if hang_req["hang_hole_w"] is not None else def_d
+                max_half = max(0.5, min(tab_w, tab_h) / 2.0 - m)
+                half = max(0.5, min(d_req / 2.0, max_half))
+                cxc, _, ox = _clamp_axis(tab_cx, half, tbb[0], tbb[2], m, xoff)
+                cyc, _, oy = _clamp_axis(hcy, half, tbb[1], tbb[3], m, 0.0)
+                loop = _fit_loop_in_poly(lambda k: ellipse_loop(cxc, cyc, half * k, half * k, n=20),
+                                         pts, margin=min(m, 3.0), min_scale=0.12)
+                if loop is not None:
+                    lx0, ly0, lx1, ly1 = poly_bbox(loop)
+                    eff = {"w": lx1 - lx0, "h": ly1 - ly0, "x": (lx0 + lx1) / 2.0 - tab_cx,
+                           "y": -((ly0 + ly1) / 2.0 - hcy),
+                           "clamped": bool(ox or oy or abs(d_req / 2.0 - half) > 1e-6 or abs((lx1 - lx0) - 2.0 * half) > 0.05),
+                           "margin": m, "max_w": 2.0 * max_half, "max_h": 2.0 * max_half}
+                    if hang_req["hang_hole_w"] is not None and abs(eff["w"] - d_req) > 0.05:
+                        eff["clamped"] = True
+                    if hang_req["hang_hole_x"] is not None and abs(eff["x"] - xoff) > 0.05:
+                        eff["clamped"] = True
+            else:  # euro slot
+                def_sw = max(12.0, min(hw * 2.0 - 10.0, 26.0))
+                sw_req = hang_req["hang_hole_w"] if hang_req["hang_hole_w"] is not None else def_sw
+                sh = max(2.0, min(8.0, tab_h * 0.36))
+                max_sw = max(2.0, tab_w - 2.0 * m)
+                sw = max(2.0, min(sw_req, max_sw))
+                max_sh = max(1.0, tab_h - 2.0 * m)
+                sh = max(1.0, min(sh, max_sh))
+                half_w, half_h = sw / 2.0, sh / 2.0
+                cxc, _, ox = _clamp_axis(tab_cx, half_w, tbb[0], tbb[2], m, xoff)
+                cyc, _, oy = _clamp_axis(hcy, half_h, tbb[1], tbb[3], m, 0.0)
+                loop = _fit_loop_in_poly(lambda k: stadium_loop(cxc, cyc, sw * k, sh * k, n=8),
+                                         pts, margin=min(m, 3.0), min_scale=0.12)
+                if loop is not None:
+                    lx0, ly0, lx1, ly1 = poly_bbox(loop)
+                    eff = {"w": lx1 - lx0, "h": ly1 - ly0, "x": (lx0 + lx1) / 2.0 - tab_cx,
+                           "y": -((ly0 + ly1) / 2.0 - hcy),
+                           "clamped": bool(ox or oy or abs(sw - sw_req) > 0.05 or abs((lx1 - lx0) - sw) > 0.05),
+                           "margin": m, "max_w": max_sw, "max_h": max_sh}
+                    if hang_req["hang_hole_w"] is not None and abs(eff["w"] - sw_req) > 0.05:
+                        eff["clamped"] = True
+                    if hang_req["hang_hole_x"] is not None and abs(eff["x"] - xoff) > 0.05:
+                        eff["clamped"] = True
         if loop is not None:
             add_hole("hang_tab", loop, "hang")
+            if eff is not None:
+                summarize("hang", [("hang_tab", eff)], hang_req if hang_custom else None,
+                          "Hang-tab hole", ht)
 
     # ---- tear_strip ---------------------------------------------------------
     if opts["tear_strip"] == "on" and structure in _TEAR_STRUCTURES:
@@ -1110,6 +1408,8 @@ def _apply_options(structure, opts, res, L, W, H, t):
         elif structure in ("tuck-end-carton", "straight-tuck-end") and "front" in by_id:
             x0, y0, x1, y1 = poly_bbox(by_id["front"]["poly"])
             add_perf("front", y0 + (y1 - y0) * 0.18)
+
+    res["cutouts"] = cut
 
 
 # --------------------------------------------------------------------------- builders
@@ -1918,7 +2218,14 @@ def fold_transforms(model_faces, s=1.0):
         guard = 0
         while cur is not None and cur.get("hinge") and cur.get("parent") and guard < 64:
             h = cur["hinge"]
-            p = rot_about_axis(p, (h["a"][0], h["a"][1], 0.0), (h["b"][0], h["b"][1], 0.0), math.radians(h["angle"]) * s)
+            fs = cur.get("fold_s")
+            fe = cur.get("fold_e")
+            local = s
+            if fs is not None or fe is not None:
+                a0 = 0.0 if fs is None else float(fs)
+                a1 = 1.0 if fe is None else float(fe)
+                local = 1.0 if a1 <= a0 else max(0.0, min(1.0, (s - a0) / (a1 - a0)))
+            p = rot_about_axis(p, (h["a"][0], h["a"][1], 0.0), (h["b"][0], h["b"][1], 0.0), math.radians(h["angle"]) * local)
             cur = by_id.get(cur["parent"])
             guard += 1
         return p
@@ -2128,6 +2435,9 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             if fc.get("nudge") and any(abs(v) > 1e-9 for v in fc["nudge"]):
                 nd = fc["nudge"]
                 mf["nudge"] = [r3(nd[0]), r3(nd[1]), r3(nd[2])]
+            if fc.get("fold_s") is not None or fc.get("fold_e") is not None:
+                mf["fold_s"] = r3(fc.get("fold_s", 0.0) or 0.0)
+                mf["fold_e"] = r3(fc.get("fold_e", 1.0))
             fh = face_holes.get(fc["id"])
             if fh:
                 mf["holes"] = [{"points": [[r3(x), r3(-y)] for x, y in h["points"]], "kind": h.get("kind", "")} for h in fh]
@@ -2215,11 +2525,20 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             insert_doc["hint3d"] = None
 
     # ---- signature (stable across formats; drives export unlocks)
+    cut_info = res.get("cutouts") or {}
     sig_obj = {
         "v": 2, "s": structure, "L": round(Lin, 2), "W": round(Win, 2), "H": round(Hin, 2),
         "m": mode, "t": round(t, 3), "b": round(bleed, 2),
         "o": [opts[k] for k in ("handle_style", "window_style", "window_size", "thumb_notch", "hang_tab", "tear_strip")],
     }
+    cut_sig = []
+    for kind in ("handle", "window", "hang"):
+        inf = cut_info.get(kind)
+        if inf and inf.get("custom"):
+            cut_sig.extend([kind, round(inf["w"], 2), round(inf["h"], 2),
+                            round(inf.get("x", 0.0), 2), round(inf.get("y", 0.0), 2)])
+    if cut_sig:
+        sig_obj["cut"] = cut_sig
     if insert_doc.get("active"):
         ip = insert_doc["params"]
         if ip["mode"] == "cross":
@@ -2252,7 +2571,8 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             "w": r3(flat_w), "h": r3(flat_h), "minx": r3(minx), "miny": r3(miny), "maxx": r3(maxx), "maxy": r3(maxy),
             "margin": r3(margin), "page_w": r3(page_w), "page_h": r3(page_h),
         },
-        "options": opts,
+        "options": {k: opts[k] for k in OPTION_VALUES},
+        "cutouts": cut_info,
         "layers": {
             "cut": cut_lines,
             "holes": hole_lines,
@@ -2324,3 +2644,10 @@ from . import structures_wave3 as _wave3  # noqa: E402
 
 if hasattr(_wave3, "SPECS"):
     _wave3.register()
+
+# --------------------------------------------------------------------------- wave 4 expansion (#101)
+
+from . import structures_wave4 as _wave4  # noqa: E402
+
+if hasattr(_wave4, "SPECS"):
+    _wave4.register()

@@ -82,10 +82,12 @@ TUBE_W3 = {"cookie-window-carton", "juice-tetra-gable", "dropper-serum-box", "li
 
 class Wave3CatalogTests(unittest.TestCase):
     def test_100_unique_base_structures(self):
-        self.assertEqual(len(g.STRUCTURES), 100)
-        self.assertEqual(len(g.STRUCTURE_ORDER), 100)
-        self.assertEqual(len(set(g.STRUCTURE_ORDER)), 100)
-        self.assertEqual(list(g.STRUCTURE_ORDER), ALL_100)
+        self.assertEqual(len(g.STRUCTURES), 101)
+        self.assertEqual(len(g.STRUCTURE_ORDER), 101)
+        self.assertEqual(len(set(g.STRUCTURE_ORDER)), 101)
+        # the historic 100 completed base structures keep their order; Wave 4 appends #101
+        self.assertEqual(list(g.STRUCTURE_ORDER[:100]), ALL_100)
+        self.assertEqual(list(g.STRUCTURE_ORDER[100:]), ["long-carry-mailer"])
         for slug in ALL_100:
             self.assertIn(slug, g.STRUCTURES, slug)
             m = g.STRUCTURES[slug]
@@ -96,7 +98,7 @@ class Wave3CatalogTests(unittest.TestCase):
             self.assertGreaterEqual(len(m["presets"]), 4, slug)
             self.assertTrue(m["name"] and m["blurb"] and m["uses"], slug)
         names = [g.STRUCTURES[s]["name"] for s in g.STRUCTURE_ORDER]
-        self.assertEqual(len(set(names)), 100, "two structures share a name")
+        self.assertEqual(len(set(names)), 101, "two structures share a name")
         codes = [g.STRUCTURES[s]["code"] for s in WAVE3_25]
         self.assertEqual(len(set(codes)), 25, "two Wave 3 structures share a code")
 
@@ -337,10 +339,10 @@ class Wave3WebTests(unittest.TestCase):
 
     def test_catalog_default_100_is_honest_final_view(self):
         html = self.c.get("/dielines").data.decode()
-        self.assertEqual(html.count('class="struct-card"'), 100)
+        self.assertEqual(html.count('class="struct-card"'), 101)
         self.assertEqual(html.count('class="struct-card tpl-card"'), 0)
-        self.assertIn("<strong>100</strong>", html)
-        self.assertIn("All 100 unique silhouettes", html)
+        self.assertIn("<strong>101</strong>", html)
+        self.assertIn("All 101 unique silhouettes", html)
         for slug in g.STRUCTURE_ORDER:
             self.assertIn('src="/thumb/%s.svg"' % slug, html)
         # templates view still holds 100 presets and legacy template URLs still work
@@ -351,7 +353,7 @@ class Wave3WebTests(unittest.TestCase):
         self.assertEqual(self.c.get("/template/mailer-classic-200").status_code, 200)
         self.assertEqual(self.c.get("/dieline/mailer-box").status_code, 200)
         j = self.c.get("/api/health").get_json()
-        self.assertEqual(j["structures"], 100)
+        self.assertEqual(j["structures"], 101)
         self.assertEqual(j["templates"], 100)
 
     def test_sitemap_covers_all_100_structures(self):

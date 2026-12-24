@@ -192,7 +192,7 @@ def _structures_public():
             "blurb": m["blurb"], "uses": m["uses"], "default": m["default"], "board": m["board"],
             "board_label": board_label, "category_label": cat_labels.get(m["category"], m["category"]),
             "fields": m.get("fields", ["L", "W", "H"]), "labels": m["labels"], "presets": m["presets"],
-            "formulas": m["formulas"], "options": geo.structure_options(slug),
+            "formulas": m["formulas"], "options": geo.structure_options(slug), "cutouts": geo.cutout_options(slug),
             "href": "/dieline/%s" % slug, "thumb": "/thumb/%s.svg" % slug,
             "thumb3d": "/thumb3d/%s.svg" % slug, "search": search,
         })
@@ -206,6 +206,7 @@ def _structure_meta(slug):
         "blurb": m["blurb"], "uses": m["uses"], "default": m["default"], "board": m["board"],
         "fields": m.get("fields", ["L", "W", "H"]), "labels": m["labels"], "presets": m["presets"],
         "formulas": m["formulas"], "w_derived": m.get("w_derived"), "options": geo.structure_options(slug),
+        "cutouts": geo.cutout_options(slug),
     }
 
 
@@ -233,7 +234,10 @@ def _doc_from_query(slug: str):
     else:
         t = None
     bleed = args.get("bleed", "3")
-    options = {k: args.get(k) for k in ("handle_style", "window_style", "window_size", "thumb_notch", "hang_tab", "tear_strip")}
+    options = {k: args.get(k) for k in OPTION_KEYS}
+    for k in geo.NUMERIC_OPTION_KEYS:
+        if args.get(k) not in (None, ""):
+            options[k] = args.get(k)
     insert_params = ins_mod.insert_from_query(args)
     doc = geo.build_dieline(
         slug, args.get("L"), args.get("W"), args.get("H"),
@@ -308,7 +312,7 @@ def security_headers(resp):
 def home():
     _track_landing()
     return render_template("index.html", page="home", title="%s — Free DIM Weight Calculator + Parametric Box Dieline Generator" % BRAND,
-                           meta_desc="Right-size your box for free: DIM weight calculator + 100 genuinely distinct parametric box structures (the complete 100-structure collection) and 100 ready-to-customize templates with 3D fold preview. Print-ready SVG, vector PDF, DXF & Illustrator-compatible AI (PDF) for a $5 one-time pass (Launch Event through Jan 24, 2027 — normally $7) — no subscription, no auto-renewal.",
+                           meta_desc="Right-size your box for free: DIM weight calculator + 101 genuinely distinct parametric box structures (the complete collection) and 100 ready-to-customize templates with 3D fold preview. Print-ready SVG, vector PDF, DXF & Illustrator-compatible AI (PDF) for a $5 one-time pass (Launch Event through Jan 24, 2027 — normally $7) — no subscription, no auto-renewal.",
                            preselect_cat=request.args.get("category", "all"))
 
 
@@ -350,7 +354,7 @@ def catalog():
         return render_template("catalog.html", page="dielines", view="templates", preselect_cat=cat, presets=cp.PRESETS,
                                cat_counts=cp.category_counts(), q=q, layout=layout,
                                title="Box Dieline Templates — 100 Ready-to-Customize Boxes with 3D Preview | %s" % BRAND,
-                               meta_desc="Browse 100 ready-to-customize box templates across 7 categories, each built on one of 100 distinct parametric structures — mailer boxes, pizza and cake boxes, tuck cartons, drawer boxes, polygon gift boxes, shipping cartons and counter displays.")
+                               meta_desc="Browse 100 ready-to-customize box templates across 7 categories, each built on one of 101 distinct parametric structures — mailer boxes, pizza and cake boxes, tuck cartons, drawer boxes, polygon gift boxes, shipping cartons and counter displays.")
     struct_counts = {"all": len(geo.STRUCTURE_ORDER)}
     for c in geo.CATEGORIES:
         if c["id"] != "all":
@@ -358,7 +362,7 @@ def catalog():
     return render_template("catalog.html", page="dielines", view="structures", preselect_cat=cat, presets=cp.PRESETS,
                            cat_counts=struct_counts, q=q, layout=layout,
                            title="%d Unique Box Structures — Parametric Dielines with 3D Fold Preview | %s" % (len(geo.STRUCTURE_ORDER), BRAND),
-                           meta_desc="Browse %d genuinely distinct box structures — every card is a different silhouette and fold mechanism (mailers, clamshells, frustum sleeves, polygon gift boxes, bottles carriers, tubes, bins and more). All 100 distinct parametric box structures — the complete collection — each with 2D dieline and 3D fold preview." % len(geo.STRUCTURE_ORDER))
+                           meta_desc="Browse %d genuinely distinct box structures — every card is a different silhouette and fold mechanism (mailers, clamshells, frustum sleeves, polygon gift boxes, bottles carriers, tubes, bins and more). All %d distinct parametric box structures — the complete collection — each with 2D dieline and 3D fold preview." % (len(geo.STRUCTURE_ORDER), len(geo.STRUCTURE_ORDER)))
 
 
 OPTION_KEYS = ("handle_style", "window_style", "window_size", "thumb_notch", "hang_tab", "tear_strip")
@@ -491,6 +495,9 @@ def dieline_page(slug):
     pre = _clean_pre(slug, q)
     opt_spec = geo.structure_options(slug)
     options = {k: q.get(k) for k in OPTION_KEYS if q.get(k) in (opt_spec.get(k) or {}).get("values", [])}
+    for k in geo.NUMERIC_OPTION_KEYS:
+        if q.get(k) not in (None, ""):
+            options[k] = q.get(k)
     canonical = "%s/dieline/%s" % (SITE_URL or "", slug)
     title = "%s Dieline Generator (%s) — Free 3D Fold Preview & 1:1 Export | %s" % (m["name"], m["code"], BRAND)
     meta_desc = "%s Free parametric %s dieline at your exact L×W×H with board-thickness allowance, Cut/Fold/Bleed layers, live 3D fold preview and 1:1 SVG/PDF/DXF/AI export." % (

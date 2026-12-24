@@ -201,7 +201,7 @@ def run_local():
         check(trig["thumbW"] >= 50 and trig["thumbH"] >= 36, "desktop: trigger thumbnail rendered %dx%d px" % (trig["thumbW"], trig["thumbH"]))
         check(trig["chev"] == "▾", "desktop: trigger has chevron")
         check(trig["h"] >= 44, "desktop: trigger height %dpx >= 44px touch target" % trig["h"])
-        check(trig["selW"] <= 2 and trig["selH"] <= 2 and trig["selOpts"] == 100 and trig["selVal"] == "vinyl-lp-mailer",
+        check(trig["selW"] <= 2 and trig["selH"] <= 2 and trig["selOpts"] == 101 and trig["selVal"] == "vinyl-lp-mailer",
               "desktop: native select is hidden (sr-only %dx%d) but kept synced (%d options, value %s)" % (trig["selW"], trig["selH"], trig["selOpts"], trig["selVal"]))
         no_overflow(page, "desktop generator")
         shot(page, "01-desktop-sidebar-trigger.png")
@@ -214,10 +214,10 @@ def run_local():
         check(st["x"] >= 0 and st["x"] + st["w"] <= 1280 and st["y"] >= 0 and st["y"] + st["h"] <= 800, "desktop: dialog fits viewport (%d,%d %dx%d)" % (st["x"], st["y"], st["w"], st["h"]))
         check(st["activeId"] == "structurePickerSearch", "desktop: focus lands in live search input (%s)" % st["activeId"])
         check(st["bodyScrollW"] <= st["bodyClientW"] + 1, "desktop: dialog body has no horizontal overflow")
-        check(page.eval_on_selector_all("#structurePickerGrid .sp-card", "els => els.length") == 100, "desktop: 100 structure cards rendered")
+        check(page.eval_on_selector_all("#structurePickerGrid .sp-card", "els => els.length") == 101, "desktop: 101 structure cards rendered")
 
         vis = visible_cards(page)
-        check(len(vis) == 100, "desktop: all 100 cards visible before filtering (%d)" % len(vis))
+        check(len(vis) == 101, "desktop: all 101 cards visible before filtering (%d)" % len(vis))
         act = active_slug_in_view(page)
         check(act and act["slug"] == "vinyl-lp-mailer" and act["inView"], "desktop: active card highlighted and scrolled into view (%s)" % act)
         check(page.eval_on_selector(".sp-card.is-active", "el => el.getAttribute('aria-current')") == "page", "desktop: active card has aria-current=page")
@@ -236,7 +236,7 @@ def run_local():
         check(len(vis) >= 5 and hay_ok, "desktop: search 'mailer' filters live (%d results, all match)" % len(vis))
         check("vinyl-lp-mailer" in vis, "desktop: search 'mailer' keeps current Vinyl LP Mailer")
         cnt = page.inner_text("#structurePickerCount")
-        check(cnt == "Showing %d of 100 structures for “mailer”" % len(vis), "desktop: live count text updates (%s)" % cnt)
+        check(cnt == "Showing %d of 101 structures for “mailer”" % len(vis), "desktop: live count text updates (%s)" % cnt)
         wait_visible_thumbs(page, 4)
         ts = visible_thumb_stats(page, 4)
         check(all(s["nw"] > 0 and s["w"] >= 150 for s in ts), "desktop: filtered result thumbnails load sharply")
@@ -247,7 +247,7 @@ def run_local():
         check(len(visible_cards(page)) == 0 and page.is_visible("#structurePickerEmpty"), "desktop: no-match search shows empty state")
         page.fill("#structurePickerSearch", "")
         page.wait_for_timeout(200)
-        check(len(visible_cards(page)) == 100, "desktop: clearing search restores all 100 cards")
+        check(len(visible_cards(page)) == 101, "desktop: clearing search restores all 101 cards")
 
         # category filter
         page.click('.sp-tab[data-cat="food"]')
@@ -452,7 +452,7 @@ def run_live(base):
         check(True, "live: trigger 3D thumb loaded")
         shot(page, "09-live-desktop-sidebar-trigger.png")
         open_picker(page)
-        check(page.eval_on_selector_all("#structurePickerGrid .sp-card", "els => els.length") == 100, "live: 100 picker cards")
+        check(page.eval_on_selector_all("#structurePickerGrid .sp-card", "els => els.length") == 101, "live: 101 picker cards")
         wait_visible_thumbs(page, 6, timeout=40000)
         ts = visible_thumb_stats(page, 6)
         check(all(s["nw"] > 0 for s in ts), "live: picker 3D thumbnails load")

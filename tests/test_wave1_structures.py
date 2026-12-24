@@ -60,9 +60,9 @@ TUBE = {"cup-sleeve", "noodle-takeout", "paper-bag", "tote-box", "stand-up-pouch
 
 class Wave1CatalogTests(unittest.TestCase):
     def test_100_unique_base_structures(self):
-        self.assertEqual(len(g.STRUCTURES), 100)
-        self.assertEqual(len(g.STRUCTURE_ORDER), 100)
-        self.assertEqual(len(set(g.STRUCTURE_ORDER)), 100)
+        self.assertEqual(len(g.STRUCTURES), 101)
+        self.assertEqual(len(g.STRUCTURE_ORDER), 101)
+        self.assertEqual(len(set(g.STRUCTURE_ORDER)), 101)
         for slug in CORE_17 + WAVE1_28:
             self.assertIn(slug, g.STRUCTURES, slug)
             m = g.STRUCTURES[slug]
@@ -74,7 +74,7 @@ class Wave1CatalogTests(unittest.TestCase):
             self.assertTrue(m["name"] and m["blurb"] and m["uses"], slug)
             # no padded clones: every new structure has its own name and code
         names = [g.STRUCTURES[s]["name"] for s in g.STRUCTURE_ORDER]
-        self.assertEqual(len(set(names)), 100)
+        self.assertEqual(len(set(names)), 101)
 
     def test_every_wave1_structure_has_distinct_thumbnail(self):
         svgs = {}
@@ -246,7 +246,7 @@ class Wave1WebTests(unittest.TestCase):
 
     def test_catalog_default_47_is_honest_45_unique_structures(self):
         html = self.c.get("/dielines").data.decode()
-        self.assertEqual(html.count('class="struct-card"'), 100)
+        self.assertEqual(html.count('class="struct-card"'), 101)
         self.assertEqual(html.count('class="struct-card tpl-card"'), 0)
         for slug in g.STRUCTURE_ORDER:
             self.assertIn('src="/thumb/%s.svg"' % slug, html)
@@ -258,7 +258,7 @@ class Wave1WebTests(unittest.TestCase):
         self.assertEqual(self.c.get("/template/mailer-classic-200").status_code, 200)
         self.assertEqual(self.c.get("/dieline/mailer-box").status_code, 200)
         j = self.c.get("/api/health").get_json()
-        self.assertEqual(j["structures"], 100)
+        self.assertEqual(j["structures"], 101)
         self.assertEqual(j["templates"], 100)
 
     def test_sitemap_covers_all_45_structures(self):

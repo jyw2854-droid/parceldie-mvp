@@ -165,7 +165,7 @@ def run_local():
         check(page.eval_on_selector_all(".layout-btn", "els => els.map(e => e.textContent.trim())") == ["2D + 3D", "3D Grid"], "toggle buttons read '2D + 3D' and '3D Grid'")
         check(page.get_attribute('.layout-btn[data-layout="both"]', "aria-pressed") == "true", "2D + 3D is pressed by default")
         check(page.get_attribute('.layout-btn[data-layout="3d"]', "aria-pressed") == "false", "3D Grid is not pressed by default")
-        check(page.eval_on_selector_all("#structGrid .struct-card", "els => els.length") == 100, "default view renders 100 structure cards")
+        check(page.eval_on_selector_all("#structGrid .struct-card", "els => els.length") == 101, "default view renders 101 structure cards")
         check(page.eval_on_selector_all("img.thumb-img", "els => els.every(e => e.getAttribute('src').startsWith('/thumb/') && !e.getAttribute('src').startsWith('/thumb3d/'))"), "default view uses 2D+3D thumbnails (/thumb/<slug>.svg)")
         check(page.eval_on_selector_all("img.thumb-img", "els => els.every(e => e.getAttribute('data-src-3d').startsWith('/thumb3d/'))"), "every card carries its 3D-only URL for the toggle")
         scroll_catalog(page)
@@ -179,7 +179,7 @@ def run_local():
         check(page.get_attribute('.layout-btn[data-layout="3d"]', "aria-pressed") == "true", "3D Grid button now pressed")
         check(page.get_attribute('.layout-btn[data-layout="both"]', "aria-pressed") == "false", "2D + 3D button released")
         srcs = page.eval_on_selector_all("img.thumb-img", "els => els.map(e => e.getAttribute('src'))")
-        check(len(srcs) == 100 and all(s == "/thumb3d/%s.svg" % sl for s, sl in zip(srcs, g.STRUCTURE_ORDER)), "all 100 card images swap to /thumb3d/<slug>.svg")
+        check(len(srcs) == 101 and all(s == "/thumb3d/%s.svg" % sl for s, sl in zip(srcs, g.STRUCTURE_ORDER)), "all 101 card images swap to /thumb3d/<slug>.svg")
         check(page.eval_on_selector_all("img.thumb-img", "els => els.every(e => e.getAttribute('loading') === 'lazy')"), "3D grid images stay loading=lazy")
         check(col_count(page) == 4, "desktop 1280: 3D grid has 4 columns (got %s)" % col_count(page))
         hidden_meta = page.evaluate("""() => ['.struct-sub', '.struct-uses', '.struct-foot', '.struct-code'].map(s => {
@@ -193,11 +193,11 @@ def run_local():
         scroll_catalog(page)
         load_lazy_thumbs(page)
         stats = img_stats(page)
-        check(len(stats) == 100 and all(s["nw"] > 0 and s["nh"] > 0 for s in stats), "all 100 3D-only images loaded")
+        check(len(stats) == 101 and all(s["nw"] > 0 and s["nh"] > 0 for s in stats), "all 101 3D-only images loaded")
         check(all(abs(s["nw"] / float(s["nh"]) - 360.0 / 270.0) < 0.02 for s in stats), "3D-only images have 4:3 intrinsic ratio (360×270 viewBox)")
         check(all(s["w"] >= 250 and s["h"] >= 185 for s in stats), "3D cards render big on desktop (min %dx%d px, expected ≥250×185)" % (min(s["w"] for s in stats), min(s["h"] for s in stats)))
         check(all(abs(s["w"] / float(s["h"]) - 4.0 / 3.0) < 0.03 for s in stats), "3D image box is 4:3 (no letterboxing/cropping)")
-        check(len(set(s["src"] for s in stats)) == 100, "100 unique 3D-only image URLs")
+        check(len(set(s["src"] for s in stats)) == 101, "101 unique 3D-only image URLs")
         # confirm the served SVG really is 3D-only
         svg_txt = page.request.get(BASE + "/thumb3d/mailer-box.svg").text()
         check("pd-studio" in svg_txt and "2D DIELINE" not in svg_txt and "#e11d48" not in svg_txt.lower(), "served 3D-only SVG has studio backdrop and no 2D dieline")
@@ -219,7 +219,7 @@ def run_local():
         shot(page, "06-desktop-3d-grid-search.png")
         page.fill("#catalogSearch", "")
         page.wait_for_timeout(150)
-        check(visible_cards(page) == 100, "clearing search restores 100 cards in 3D Grid")
+        check(visible_cards(page) == 101, "clearing search restores 101 cards in 3D Grid")
 
         page.click('.cat-tab[data-cat="food"]')
         page.wait_for_timeout(200)
@@ -229,7 +229,7 @@ def run_local():
         shot(page, "06b-desktop-3d-grid-food.png")
         page.click('.cat-tab[data-cat="all"]')
         page.wait_for_timeout(150)
-        check(visible_cards(page) == 100, "resetting category restores 100 cards in 3D Grid")
+        check(visible_cards(page) == 101, "resetting category restores 101 cards in 3D Grid")
 
         # ---------------------------------------------------------------- 4. click into a structure from 3D Grid
         page.click('.struct-card[data-slug="burger-clamshell"] h3 a')
@@ -323,7 +323,7 @@ def run_local():
         check(mp.get_attribute("#catalog", "data-layout") == "3d", "mobile: ?layout=3d renders 3D Grid")
         check(col_count(mp) == 2, "mobile 390: 3D grid has 2 columns (got %s)" % col_count(mp))
         check(mp.is_visible("#layoutToggle"), "mobile: toggle visible")
-        check(mp.eval_on_selector_all("#structGrid .struct-card", "els => els.length") == 100, "mobile: 100 cards in 3D Grid")
+        check(mp.eval_on_selector_all("#structGrid .struct-card", "els => els.length") == 101, "mobile: 101 cards in 3D Grid")
         load_lazy_thumbs(mp, timeout=60000)
         mstats = img_stats(mp)
         check(all(s["nw"] > 0 for s in mstats), "mobile: all 3D-only images loaded")
@@ -366,7 +366,7 @@ def run_live(base):
     import urllib.request
     with urllib.request.urlopen(base + "/api/health", timeout=60) as r:
         health = json.loads(r.read().decode())
-    check(health.get("structures") == 100 and health.get("templates") == 100, "live /api/health reports structures: 100, templates: 100 (%s)" % health)
+    check(health.get("structures") == 101 and health.get("templates") == 100, "live /api/health reports structures: 101, templates: 100 (%s)" % health)
     with urllib.request.urlopen(base + "/thumb3d/mailer-box.svg", timeout=60) as r:
         code = r.status
         body = r.read().decode()
@@ -382,7 +382,7 @@ def run_live(base):
         page.goto(base + "/dielines", wait_until="networkidle", timeout=90000)
         page.wait_for_timeout(500)
         check(page.get_attribute("#catalog", "data-layout") == "both", "live: default is 2D + 3D")
-        check(page.eval_on_selector_all("#structGrid .struct-card", "els => els.length") == 100, "live: 100 structure cards")
+        check(page.eval_on_selector_all("#structGrid .struct-card", "els => els.length") == 101, "live: 101 structure cards")
         check(page.is_visible("#layoutToggle"), "live: toggle visible")
         no_overflow(page, "live desktop default")
         page.click('.layout-btn[data-layout="3d"]')
@@ -390,7 +390,7 @@ def run_live(base):
         check("layout=3d" in page.url, "live: URL gets ?layout=3d")
         check(col_count(page) == 4, "live: 4 columns at 1280")
         srcs = page.eval_on_selector_all("img.thumb-img", "els => els.map(e => e.getAttribute('src'))")
-        check(len(srcs) == 100 and all(s.startswith("/thumb3d/") for s in srcs), "live: all 100 images swapped to /thumb3d/<slug>.svg")
+        check(len(srcs) == 101 and all(s.startswith("/thumb3d/") for s in srcs), "live: all 101 images swapped to /thumb3d/<slug>.svg")
         page.evaluate("""async () => {
             const step = 600;
             for (let y = 0; y <= 3200; y += step) { window.scrollTo(0, y); await new Promise(r => setTimeout(r, 120)); }

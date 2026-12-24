@@ -8,13 +8,27 @@
 
   var UNIT_MM = { mm: 1, cm: 10, 'in': 25.4 };
   var OPT_KEYS = ['handle_style', 'window_style', 'window_size', 'thumb_notch', 'hang_tab', 'tear_strip'];
+  // Numeric cutout controls (mm): size + centre offset of handle / window / hang-tab holes
+  var NUM_KEYS = ['handle_w', 'handle_h', 'handle_x', 'handle_y',
+    'window_w', 'window_h', 'window_x', 'window_y', 'hang_hole_x', 'hang_hole_w'];
+  var KIND_NUM_KEYS = {
+    handle: ['handle_w', 'handle_h', 'handle_x', 'handle_y'],
+    window: ['window_w', 'window_h', 'window_x', 'window_y'],
+    hang: ['hang_hole_x', 'hang_hole_w']
+  };
   var OPT_SPEC = (PAGE.meta && PAGE.meta.options) || {};
   function defaultOptions() {
     var o = {};
     OPT_KEYS.forEach(function (k) {
       o[k] = (OPT_SPEC[k] && OPT_SPEC[k].default) || (k === 'window_size' ? 'medium' : (k === 'thumb_notch' || k === 'tear_strip' ? 'off' : 'none'));
     });
+    NUM_KEYS.forEach(function (k) { o[k] = null; });
     return o;
+  }
+  function numOpt(v) {
+    if (v === null || v === undefined || v === '') return null;
+    var n = typeof v === 'number' ? v : parseFloat(v);
+    return isFinite(n) ? n : null;
   }
   var state = {
     slug: PAGE.slug, meta: PAGE.meta,
@@ -77,6 +91,12 @@
     optHang: $('optHangTab'), optThumb: $('optThumbNotch'), optTear: $('optTearStrip'),
     fHandle: $('optFieldHandle'), fWindow: $('optFieldWindow'), fHang: $('optFieldHang'),
     fThumb: $('optFieldThumb'), fTear: $('optFieldTear'), optChips: $('optPresetChips'),
+    optHandleW: $('optHandleW'), optHandleH: $('optHandleH'), optHandleX: $('optHandleX'), optHandleY: $('optHandleY'),
+    optWindowW: $('optWindowW'), optWindowH: $('optWindowH'), optWindowX: $('optWindowX'), optWindowY: $('optWindowY'),
+    optHangW: $('optHangW'), optHangX: $('optHangX'),
+    handleCutoutControls: $('handleCutoutControls'), windowCutoutControls: $('windowCutoutControls'), hangCutoutControls: $('hangCutoutControls'),
+    handleClampNote: $('handleClampNote'), windowClampNote: $('windowClampNote'), hangClampNote: $('hangClampNote'),
+    optHandleReset: $('optHandleReset'), optWindowReset: $('optWindowReset'), optHangReset: $('optHangReset'),
     artUpload: $('artworkUpload'), artControls: $('artControls'), artName: $('artFileName'),
     artOpacity: $('artOpacity'), artOpacityVal: $('artOpacityVal'),
     artScale: $('artScale'), artScaleVal: $('artScaleVal'),
@@ -182,6 +202,10 @@
       var v = state.options[k];
       var def = OPT_SPEC[k] && OPT_SPEC[k].default;
       if (v != null && v !== def) s += '&' + k + '=' + encodeURIComponent(v);
+    });
+    NUM_KEYS.forEach(function (k) {
+      var v = numOpt(state.options[k]);
+      if (v !== null) s += '&' + k + '=' + encodeURIComponent(v);
     });
     return s + insertQs();
   }
@@ -293,6 +317,7 @@
     }
     render2D(doc);
     renderStats(doc);
+    syncCutoutNotes();
     renderInsertInfo();
     fetchPrintPlan();
     scheduleYieldRefresh();
@@ -1564,6 +1589,10 @@
       var def = OPT_SPEC[k] && OPT_SPEC[k].default;
       if (v != null && v !== def) cfg.o[k] = v;
     });
+    NUM_KEYS.forEach(function (k) {
+      var v = numOpt(state.options[k]);
+      if (v !== null) cfg.o[k] = v;
+    });
     if (doc) {
       panelsFor(doc).forEach(function (def) {
         var f = state.design.panels[def.faceId];
@@ -1626,6 +1655,10 @@
       OPT_KEYS.forEach(function (k) {
         var v = cfg.o[k];
         if (typeof v === 'string' && optValid(k, v)) { state.options[k] = v; changed = true; }
+      });
+      NUM_KEYS.forEach(function (k) {
+        var v = cfg.o[k];
+        if (numOk(v) && Math.abs(v) <= 1000) { state.options[k] = v; changed = true; }
       });
     }
     var f = (cfg.f && typeof cfg.f === 'object') ? cfg.f : {};
@@ -1778,7 +1811,40 @@
     if (els.optHang) els.optHang.value = state.options.hang_tab;
     if (els.optThumb) els.optThumb.checked = state.options.thumb_notch === 'on';
     if (els.optTear) els.optTear.checked = state.options.tear_strip === 'on';
+    [['optHandleW', 'handle_w'], ['optHandleH', 'handle_h'], ['optHandleX', 'handle_x'], ['optHandleY', 'handle_y'],
+      ['optWindowW', 'window_w'], ['optWindowH', 'window_h'], ['optWindowX', 'window_x'], ['optWindowY', 'window_y'],
+      ['optHangW', 'hang_hole_w'], ['optHangX', 'hang_hole_x']].forEach(function (pair) {
+      var el = els[pair[0]];
+      if (!el) return;
+      var v = numOpt(state.options[pair[1]]);
+      el.value = v === null ? '' : String(v);
+    });
+    if (els.handleCutoutControls) els.handleCutoutControls.hidden = state.options.handle_style === 'none';
+    if (els.windowCutoutControls) els.windowCutoutControls.hidden = state.options.window_style === 'none';
+    if (els.hangCutoutControls) els.hangCutoutControls.hidden = state.options.hang_tab === 'none';
     syncWindowSizeEnabled();
+  }
+
+  // Show the effective cutout size as the input placeholder + any server clamp note.
+  function syncCutoutNotes() {
+    var c = (doc && doc.cutouts) || {};
+    function fmt(v) { return (Math.round(v * 10) / 10) + ' mm'; }
+    function ph(el, txt) { if (el) el.placeholder = txt; }
+    var h = c.handle, w = c.window, g = c.hang;
+    ph(els.optHandleW, h ? ('Auto ' + fmt(h.w)) : 'Auto');
+    ph(els.optHandleH, h ? ('Auto ' + fmt(h.h)) : 'Auto');
+    ph(els.optWindowW, w ? ('Auto ' + fmt(w.w)) : 'Auto');
+    ph(els.optWindowH, w ? ('Auto ' + fmt(w.h)) : 'Auto');
+    ph(els.optHangW, g ? ('Auto ' + fmt(g.w)) : 'Auto');
+    var notes = (c.notes || []);
+    function noteFor(prefix) { return notes.filter(function (n) { return String(n).indexOf(prefix) === 0; }).join(' '); }
+    [['handleClampNote', 'Handle cutout'], ['windowClampNote', 'Window'], ['hangClampNote', 'Hang-tab hole']].forEach(function (pair) {
+      var el = els[pair[0]];
+      if (!el) return;
+      var txt = noteFor(pair[1]);
+      el.textContent = txt;
+      el.hidden = !txt;
+    });
   }
 
   function setupOptionsUI() {
@@ -1788,6 +1854,10 @@
       OPT_KEYS.forEach(function (k) {
         var v = q.get(k);
         if (v != null && optValid(k, v)) state.options[k] = v;
+      });
+      NUM_KEYS.forEach(function (k) {
+        var v = q.get(k);
+        if (v != null && v !== '') { var n = parseFloat(v); if (isFinite(n)) state.options[k] = n; }
       });
     } catch (e) { /* ignore */ }
 
@@ -1837,6 +1907,9 @@
           var set = p.set;
           if (p.id === 'handle') set = { handle_style: state.slug === 'gable-box' ? 'top_slot' : 'side_oval' };
           Object.keys(set).forEach(function (k) { if (optValid(k, set[k])) state.options[k] = set[k]; });
+          if (p.id === 'gift') KIND_NUM_KEYS.window.forEach(function (k) { state.options[k] = null; });
+          if (p.id === 'handle') KIND_NUM_KEYS.handle.forEach(function (k) { state.options[k] = null; });
+          if (p.id === 'hang') KIND_NUM_KEYS.hang.forEach(function (k) { state.options[k] = null; });
           syncOptionInputs();
           fetchDoc();
         });
@@ -1860,14 +1933,54 @@
       if (!el) return;
       el.addEventListener('change', function () {
         state.options[key] = el.value;
-        syncWindowSizeEnabled();
+        syncOptionInputs();
         fetchDoc();
       });
     }
     onSel(els.optHandle, 'handle_style');
     onSel(els.optWindow, 'window_style');
-    onSel(els.optWindowSize, 'window_size');
     onSel(els.optHang, 'hang_tab');
+    if (els.optWindowSize) {
+      els.optWindowSize.addEventListener('change', function () {
+        state.options.window_size = els.optWindowSize.value;
+        // a size preset populates W / H again (offset X / Y stay)
+        state.options.window_w = null;
+        state.options.window_h = null;
+        syncWindowSizeEnabled();
+        syncOptionInputs();
+        fetchDoc();
+      });
+    }
+    function bindCutoutNum(el, key) {
+      if (!el) return;
+      el.addEventListener('change', function () {
+        var raw = String(el.value == null ? '' : el.value).trim();
+        if (raw === '') { state.options[key] = null; }
+        else {
+          var n = parseFloat(raw);
+          if (!isFinite(n)) { syncOptionInputs(); return; }
+          state.options[key] = n;
+        }
+        syncOptionInputs();
+        fetchDoc();
+      });
+    }
+    bindCutoutNum(els.optHandleW, 'handle_w'); bindCutoutNum(els.optHandleH, 'handle_h');
+    bindCutoutNum(els.optHandleX, 'handle_x'); bindCutoutNum(els.optHandleY, 'handle_y');
+    bindCutoutNum(els.optWindowW, 'window_w'); bindCutoutNum(els.optWindowH, 'window_h');
+    bindCutoutNum(els.optWindowX, 'window_x'); bindCutoutNum(els.optWindowY, 'window_y');
+    bindCutoutNum(els.optHangW, 'hang_hole_w'); bindCutoutNum(els.optHangX, 'hang_hole_x');
+    function bindReset(el, kind) {
+      if (!el) return;
+      el.addEventListener('click', function () {
+        KIND_NUM_KEYS[kind].forEach(function (k) { state.options[k] = null; });
+        syncOptionInputs();
+        fetchDoc();
+      });
+    }
+    bindReset(els.optHandleReset, 'handle');
+    bindReset(els.optWindowReset, 'window');
+    bindReset(els.optHangReset, 'hang');
     if (els.optThumb) {
       els.optThumb.addEventListener('change', function () {
         state.options.thumb_notch = els.optThumb.checked ? 'on' : 'off';
@@ -2508,6 +2621,10 @@
       if (cfg.options && typeof cfg.options === 'object') {
         OPT_KEYS.forEach(function (k) {
           if (typeof cfg.options[k] === 'string' && optValid(k, cfg.options[k])) state.options[k] = cfg.options[k];
+        });
+        NUM_KEYS.forEach(function (k) {
+          var v = numOpt(cfg.options[k]);
+          if (v !== null && Math.abs(v) <= 1000) state.options[k] = v;
         });
       }
       var f = cfg.finish || {};

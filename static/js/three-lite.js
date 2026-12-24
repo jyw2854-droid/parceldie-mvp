@@ -415,7 +415,8 @@
         var chain = [];
         var cur = f, guard = 0;
         while (cur && cur.hinge && cur.parent && byId[cur.parent] && guard < 64) {
-          chain.push({ a: cur.hinge.a, b: cur.hinge.b, angle: cur.hinge.angle * Math.PI / 180 });
+          chain.push({ a: cur.hinge.a, b: cur.hinge.b, angle: cur.hinge.angle * Math.PI / 180,
+            fs: (cur.fold_s != null ? cur.fold_s : 0), fe: (cur.fold_e != null ? cur.fold_e : 1) });
           cur = byId[cur.parent];
           guard++;
         }
@@ -967,7 +968,10 @@
     var p = [pt[0], pt[1], 0];
     for (var i = 0; i < chain.length; i++) {
       var hg = chain[i];
-      p = rotHinge(p, hg.a, hg.b, hg.angle * s);
+      // staggered hinge windows give a sequential fold (side flaps -> walls -> lid -> tuck);
+      // hinges without fold_s / fold_e keep local = s
+      var local = (hg.fe <= hg.fs) ? s : Math.max(0, Math.min(1, (s - hg.fs) / (hg.fe - hg.fs)));
+      p = rotHinge(p, hg.a, hg.b, hg.angle * local);
     }
     p[0] += off[0] * s; p[1] += off[1] * s; p[2] += off[2] * s;
     return p;

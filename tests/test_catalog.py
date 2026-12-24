@@ -217,14 +217,14 @@ class CatalogPageTests(unittest.TestCase):
     def test_default_catalog_shows_100_unique_structures(self):
         html = self.c.get("/dielines").data.decode()
         self.assertIn("genuinely distinct box structures", html)
-        self.assertIn("<strong>100</strong>", html)
-        self.assertIn("All 100 unique silhouettes", html)
+        self.assertIn("<strong>101</strong>", html)
+        self.assertIn("All 101 unique silhouettes", html)
         self.assertIn('id="catalogSearch"', html)
-        self.assertEqual(html.count('class="struct-card"'), 100)
+        self.assertEqual(html.count('class="struct-card"'), 101)
         self.assertEqual(html.count('class="struct-card tpl-card"'), 0)
         self.assertEqual(html.count('role="tab" class="cat-tab'), 8)  # All + 7 categories
         self.assertIn('loading="lazy"', html)
-        self.assertEqual(html.count('loading="lazy"'), 100)
+        self.assertEqual(html.count('loading="lazy"'), 101)
         for cat in [c["id"] for c in g.CATEGORIES]:
             self.assertIn('data-cat="%s"' % cat, html)
         # every structure card links to its own /dieline/<slug> generator and uses its own thumbnail
@@ -233,7 +233,7 @@ class CatalogPageTests(unittest.TestCase):
             self.assertIn('src="/thumb/%s.svg"' % slug, html)
             self.assertIn(g.STRUCTURES[slug]["name"].replace("&", "&amp;"), html)
         # all 100 thumbnails are unique
-        self.assertEqual(len(re.findall(r'src="(/thumb/[^"]+\.svg)"', html)), 100)
+        self.assertEqual(len(re.findall(r'src="(/thumb/[^"]+\.svg)"', html)), 101)
 
     def test_templates_view_keeps_100_ready_size_templates(self):
         html = self.c.get("/dielines?view=templates").data.decode()
@@ -316,7 +316,7 @@ class CatalogPageTests(unittest.TestCase):
     def test_health_reports_catalog(self):
         j = self.c.get("/api/health").get_json()
         self.assertEqual(j["templates"], 100)
-        self.assertEqual(j["structures"], 100)
+        self.assertEqual(j["structures"], 101)
         self.assertEqual(j["structures"], len(g.STRUCTURES))
 
 
