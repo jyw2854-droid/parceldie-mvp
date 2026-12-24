@@ -25,13 +25,33 @@
     options: defaultOptions(),
     art: { img: null, url: null, name: '', opacity: 0.85, scale: 1, ox: 0, oy: 0, flip: false, mode: '2d' },
     // Outside / inside board finish (independent colours) + surface gloss (0 matte .. 1 gloss)
-    finish: { outer: '#ba8c62', outerKey: 'kraft', inner: '#ba8c62', innerKey: 'kraft', gloss: 0 },
+    finish: { outer: '#ba8c62', outerKey: 'kraft', inner: '#ba8c62', innerKey: 'kraft', gloss: 0,
+      sheen: 'matte', foil: null, texture: 'kraft', fluteEdge: true },
+    // Insert / divider generator (synced to box inside L × W × H minus clearance)
+    insert: { mode: 'none', rows: 2, cols: 2, height: 80, t: 0.5, clearance: 1, shape: 'circle',
+      diameter: 40, cw: 50, ch: 40, count: 4, show3d: true },
+    // 3D studio backdrop / lighting / material boost
+    studio: { backdrop: 'warm', lighting: 'softbox', material: 'auto' },
+    // Quick cost + weight estimator inputs (estimates only)
+    cost: { productG: 250, qty: 1000, paperM2: '', printBox: 0.10, setup: 35, die: 120, shipPct: 8, gsm: '' },
+    // Sheet yield tab inputs
+    yieldCfg: { sheet: 'mm700x1000', sheetW: 700, sheetH: 1000, margin: 10, gripper: 12, gap: 4, qty: 1000, makeready: 5 },
+    // Local projects (localStorage)
+    projects: { list: [], name: '' },
     // Panel-by-panel design: mode 'panel' (Panel Editor) or 'full' (Full Sheet artwork)
     design: { mode: 'panel', editSide: 'outer', selectedFace: null, panels: {} },
     // Print PDF options (gated $7 export) + free tile-count plan + 3D share link state
     print: { mode: 'dieline', sheet: 'single', sharedView: false },
     plan: null
   };
+  // Server-embedded insert pre-fill (?insert=cross&ins_rows=…&ins_cols=…)
+  if (PAGE.pre && PAGE.pre.insert && PAGE.pre.insert.mode && PAGE.pre.insert.mode !== 'none') {
+    var pi = PAGE.pre.insert;
+    ['rows', 'cols', 'height_pct', 't', 'clearance', 'shape', 'diameter', 'cw', 'ch', 'count'].forEach(function (k) {
+      if (pi[k] != null) state.insert[k === 'height_pct' ? 'height' : k] = pi[k];
+    });
+    state.insert.mode = pi.mode;
+  }
   if (PAGE.pre.t != null && PAGE.pre.t !== '') {
     var preT = parseFloat(PAGE.pre.t);
     if (isFinite(preT) && preT >= 0.1 && preT <= 12) { state.t = preT; state.board = 'custom'; }
@@ -82,7 +102,37 @@
     ppLogoRot: $('ppLogoRot'), ppLogoRotVal: $('ppLogoRotVal'),
     ppLogoReset: $('ppLogoReset'), ppLogoRemove: $('ppLogoRemove'), ppResetPanel: $('ppResetPanel'),
     printModeSeg: $('printModeSeg'), printSheetSeg: $('printSheetSeg'), printPlanBadge: $('printPlanBadge'),
-    btnShare3d: $('btnShare3d'), share3dBtn: $('share3dBtn')
+    btnShare3d: $('btnShare3d'), share3dBtn: $('share3dBtn'),
+    // insert / divider
+    insertMode: $('insertMode'), insertCrossFields: $('insertCrossFields'), insertTrayFields: $('insertTrayFields'),
+    insertCommonFields: $('insertCommonFields'), insertInfo: $('insertInfo'),
+    insertShow3dWrap: $('insertShow3dWrap'), insertShow3d: $('insertShow3d'),
+    insRows: $('insRows'), insCols: $('insCols'), insShape: $('insShape'), insCount: $('insCount'),
+    insDiam: $('insDiam'), insCw: $('insCw'), insCh: $('insCh'), insHeight: $('insHeight'),
+    insHeightUnit: $('insHeightUnit'), insT: $('insT'), insClear: $('insClear'),
+    insCircleRow: $('insCircleRow'), insRectRow: $('insRectRow'), legendInsert: $('legendInsert'),
+    // studio + mockup
+    studioBackdrop: $('studioBackdrop'), studioLighting: $('studioLighting'), studioMaterial: $('studioMaterial'),
+    saveSheetPng: $('saveSheetPng'), exampleStrip: $('exampleStrip'),
+    // sheen + flute edge
+    sheenSeg: $('sheenSeg'), fluteEdgeChk: $('fluteEdgeChk'), fluteEdgeWrap: $('fluteEdgeWrap'),
+    // sheet yield tab
+    viewYield: $('viewYield'), yieldSheet: $('yieldSheet'), yieldCustomRow: $('yieldCustomRow'),
+    yieldSheetW: $('yieldSheetW'), yieldSheetH: $('yieldSheetH'), yieldMargin: $('yieldMargin'),
+    yieldGripper: $('yieldGripper'), yieldGap: $('yieldGap'), yieldQty: $('yieldQty'),
+    yieldMakeready: $('yieldMakeready'), yieldStats: $('yieldStats'), yieldSvg: $('yieldSvg'),
+    yieldBlankSize: $('yieldBlankSize'), yieldOpenPage: $('yieldOpenPage'), yieldNote: $('yieldNote'),
+    // cost estimator
+    costPanel: $('costPanel'), costReadout: $('costReadout'), costShipReadout: $('costShipReadout'),
+    costProductG: $('costProductG'), costQty: $('costQty'), costPaperM2: $('costPaperM2'),
+    costPrintBox: $('costPrintBox'), costSetup: $('costSetup'), costDie: $('costDie'),
+    costShipPct: $('costShipPct'), costGsm: $('costGsm'), costSheetLink: $('costSheetLink'),
+    // projects + examples
+    projectsCount: $('projectsCount'), projectName: $('projectName'), saveDraftBtn: $('saveDraftBtn'),
+    openProjectsBtn: $('openProjectsBtn'), projectsDialog: $('projectsDialog'), projectsList: $('projectsList'),
+    projectsClose: $('projectsClose'), projectsDoneBtn: $('projectsDoneBtn'),
+    exportProjectsBtn: $('exportProjectsBtn'), importProjectsBtn: $('importProjectsBtn'),
+    projectImportInput: $('projectImportInput')
   };
 
   var doc = null, seq = 0, timer = null;
@@ -133,6 +183,20 @@
       var def = OPT_SPEC[k] && OPT_SPEC[k].default;
       if (v != null && v !== def) s += '&' + k + '=' + encodeURIComponent(v);
     });
+    return s + insertQs();
+  }
+
+  function insertQs() {
+    var i = state.insert;
+    if (!i || i.mode === 'none') return '';
+    var s = '&insert=' + encodeURIComponent(i.mode) + '&ins_t=' + encodeURIComponent(i.t) +
+      '&ins_clear=' + encodeURIComponent(i.clearance) + '&ins_h=' + encodeURIComponent(i.height);
+    if (i.mode === 'cross') {
+      s += '&ins_rows=' + encodeURIComponent(i.rows) + '&ins_cols=' + encodeURIComponent(i.cols);
+    } else {
+      s += '&ins_shape=' + encodeURIComponent(i.shape) + '&ins_count=' + encodeURIComponent(i.count) +
+        '&ins_diam=' + encodeURIComponent(i.diameter) + '&ins_cw=' + encodeURIComponent(i.cw) + '&ins_ch=' + encodeURIComponent(i.ch);
+    }
     return s;
   }
 
@@ -192,7 +256,7 @@
     timer = setTimeout(fetchDoc, 200);
   }
 
-  function fetchDoc() {
+  function fetchDoc(after) {
     var my = ++seq;
     syncUrl();
     updateThickLabel();
@@ -207,6 +271,8 @@
         hideError();
         doc = res.body;
         renderAll();
+        if (typeof after === 'function') after();
+        else if (after && typeof after.after === 'function') after.after();
       })
       .catch(function () {
         if (my !== seq) return;
@@ -220,11 +286,17 @@
     if (foldView) {
       foldView.setModel(doc.model);
       applyFinish();
+      applyStudio();
+      foldView.setInsertHint(doc.insert && doc.insert.active ? doc.insert.hint3d : null);
+      foldView.setShowInsertHint(state.insert.show3d !== false);
       foldView.setFold(state.fold);
     }
     render2D(doc);
     renderStats(doc);
+    renderInsertInfo();
     fetchPrintPlan();
+    scheduleYieldRefresh();
+    scheduleCostRefresh();
     // Refresh the panel editor for this structure/size
     var defs = panelsFor(doc);
     if (!state.design.selectedFace || !defs.some(function (x) { return x.faceId === state.design.selectedFace; })) {
@@ -257,8 +329,10 @@
     var host = els.dielineSvg;
     host.innerHTML = '';
     var sh = d.sheet;
-    var pageW = sh.page_w, pageH = sh.page_h;
-    var minx = sh.minx, miny = sh.miny, margin = sh.margin;
+    var ins = d.insert;
+    var pg = (ins && ins.active && ins.page) ? ins.page : null;
+    var pageW = pg ? pg.page_w : sh.page_w, pageH = pg ? pg.page_h : sh.page_h;
+    var minx = pg ? pg.minx : sh.minx, miny = pg ? pg.miny : sh.miny, margin = pg ? pg.margin : sh.margin;
     var svg = svgEl('svg', { viewBox: '0 0 ' + pageW + ' ' + pageH, preserveAspectRatio: 'xMidYMid meet', role: 'img', 'aria-label': d.name + ' 2D dieline preview' });
     var u = pageW / 560;
     var ts = Math.max(1.5, pageW / 300);
@@ -345,6 +419,46 @@
     root.appendChild(gAnn);
     root.appendChild(gPanelSel);
 
+    // ---- INSERT / DIVIDER section: labelled extra section below the main blank (paid exports too)
+    if (ins && ins.active) {
+      var gIns = svgEl('g', { 'data-layer': 'insert', fill: 'none' });
+      (ins.cut || []).concat(ins.holes || []).forEach(function (lp) {
+        gIns.appendChild(svgEl('path', { d: pathD(lp.points, true), stroke: '#E11D48', 'stroke-width': 0.66 * u, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      });
+      (ins.slots || []).forEach(function (lp) {
+        gIns.appendChild(svgEl('path', { d: pathD(lp.points, !!lp.closed), stroke: '#B45309', 'stroke-width': 0.78 * u, 'stroke-linejoin': 'round', 'stroke-linecap': 'round' }));
+      });
+      (ins.fold || []).forEach(function (lp) {
+        gIns.appendChild(svgEl('path', { d: pathD(lp.points, !!lp.closed), stroke: '#2563EB', 'stroke-width': 0.5 * u, 'stroke-dasharray': (2.6 * u) + ' ' + (1.3 * u), 'stroke-linecap': 'butt' }));
+      });
+      var insAnn = svgEl('g', { 'data-layer': 'insertAnnotations', fill: '#334155', stroke: 'none', 'font-family': 'Helvetica, Arial, sans-serif' });
+      (ins.annotations || []).forEach(function (a) {
+        if (a.kind === 'section') {
+          var t = svgEl('text', { x: a.x, y: a.y, 'font-size': (a.size || 3.6) * ts, 'font-weight': '800', fill: '#7c2d12' });
+          t.textContent = a.text;
+          insAnn.appendChild(t);
+          if (a.sub) {
+            var t2 = svgEl('text', { x: a.x, y: a.y + (a.size || 3.6) * ts * 1.2, 'font-size': 2.5 * ts, fill: '#64748b' });
+            t2.textContent = a.sub;
+            insAnn.appendChild(t2);
+          }
+        } else {
+          var size = (a.size || 2.6) * ts;
+          var tt = svgEl('text', { x: a.x, y: a.y, 'font-size': size * 0.86, 'text-anchor': 'middle', 'font-weight': a.kind === 'part' ? '700' : '600' });
+          tt.textContent = a.text;
+          insAnn.appendChild(tt);
+          if (a.sub) {
+            var ts2 = svgEl('text', { x: a.x, y: a.y + size * 1.0, 'font-size': size * 0.62, 'text-anchor': 'middle', fill: '#64748b' });
+            ts2.textContent = a.sub;
+            insAnn.appendChild(ts2);
+          }
+        }
+      });
+      gIns.appendChild(insAnn);
+      root.appendChild(gIns);
+    }
+    if (els.legendInsert) els.legendInsert.hidden = !(ins && ins.active);
+
     host.appendChild(svg);
     layerEls = { defs: defsEl, bleed: gBleed, perf: gPerf, art: gArt, artImg: artImg, fold: gFold, cut: gCut, annotations: gAnn, panels: gPanels, panelSel: gPanelSel };
     var hasPerf = (d.layers.perf || []).length > 0;
@@ -356,6 +470,7 @@
     // keep the readable caption for screen readers / tests
     host.setAttribute('data-signature', d.signature);
     host.setAttribute('data-sheet', sh.w + 'x' + sh.h);
+    host.setAttribute('data-has-insert', (ins && ins.active) ? (ins.mode || '1') : '0');
   }
 
   // ------------------------------------------------------------------ panel editor (per-panel design)
@@ -773,20 +888,80 @@
     if (els.innerColorHex) els.innerColorHex.textContent = hexLabel(state.finish.inner);
     state.material = state.finish.outerKey === 'black' ? 'charcoal' : state.finish.outerKey;
     if (foldView) foldView.setFinish({ outer: state.finish.outer, inner: state.finish.inner, gloss: state.finish.gloss });
+    applyStudio();
+  }
+
+  // Board family of the current selection (corrugated → flute edge shading)
+  function boardFamily() {
+    if (state.board === 'custom') return currentThickness() >= 1.2 ? 'corrugated' : 'folding';
+    var opt = els.board.querySelector('option[value="' + state.board + '"]');
+    return opt && opt.dataset.family ? opt.dataset.family : (currentThickness() >= 1.2 ? 'corrugated' : 'folding');
+  }
+
+  function boardGsm() {
+    if (state.board === 'custom') return null;
+    var opt = els.board.querySelector('option[value="' + state.board + '"]');
+    return opt && opt.dataset.gsm ? parseFloat(opt.dataset.gsm) : null;
+  }
+
+  // Push backdrop / lighting / texture / sheen / flute-edge settings into the 3D renderer
+  function applyStudio() {
+    if (!foldView) return;
+    var st = state.studio || {};
+    var mat = st.material || 'auto';
+    var sheen = state.finish.sheen || 'matte';
+    var foil = state.finish.foil || null;
+    var texture = state.finish.texture || 'kraft';
+    if (mat && mat !== 'auto') {
+      if (mat === 'kraft_corrugated') { sheen = 'matte'; texture = 'kraft'; state.finish.sheen = 'matte'; state.finish.foil = null; state.finish.gloss = 0; }
+      else if (mat === 'uncoated_matte') { sheen = 'matte'; state.finish.sheen = 'matte'; state.finish.foil = null; state.finish.gloss = 0; }
+      else if (mat === 'silk_satin') { sheen = 'satin'; state.finish.sheen = 'satin'; state.finish.foil = null; state.finish.gloss = 0.45; }
+      else if (mat === 'spot_gloss') { sheen = 'spot'; state.finish.sheen = 'spot'; state.finish.foil = null; state.finish.gloss = 1; }
+      else if (mat === 'foil_gold') { sheen = 'foil_gold'; state.finish.sheen = 'foil_gold'; state.finish.foil = '#e2b857'; state.finish.gloss = 0.65; }
+      else if (mat === 'foil_silver') { sheen = 'foil_silver'; state.finish.sheen = 'foil_silver'; state.finish.foil = '#cfd6dd'; state.finish.gloss = 0.6; }
+    }
+    var corr = boardFamily() === 'corrugated';
+    foldView.setFinish({ outer: state.finish.outer, inner: state.finish.inner, gloss: state.finish.gloss });
+    foldView.setStudio({
+      backdrop: st.backdrop || 'warm', lighting: st.lighting || 'softbox',
+      sheen: sheen, foil: foil, texture: texture,
+      corrugated: corr,
+      fluteEdge: state.finish.fluteEdge !== false
+    });
+    if (els.studioBackdrop) els.studioBackdrop.value = st.backdrop || 'warm';
+    if (els.studioLighting) els.studioLighting.value = st.lighting || 'softbox';
+    if (els.studioMaterial) els.studioMaterial.value = mat;
+    if (els.view3d) els.view3d.setAttribute('data-backdrop', st.backdrop || 'warm');
+    if (els.fluteEdgeChk) els.fluteEdgeChk.checked = state.finish.fluteEdge !== false;
+    syncSheenButtons();
+  }
+
+  function syncSheenButtons() {
+    if (!els.sheenSeg) return;
+    els.sheenSeg.querySelectorAll('.chip-btn').forEach(function (b) {
+      b.classList.toggle('is-active', b.dataset.sheen === (state.finish.sheen || 'matte'));
+    });
+    if (els.glossSeg) {
+      els.glossSeg.querySelectorAll('.seg-btn').forEach(function (b) {
+        b.classList.toggle('is-active', (parseFloat(b.dataset.gloss) || 0) === (state.finish.gloss >= 0.5 ? 1 : 0));
+      });
+    }
   }
 
   function markFinishRow(row, key, color) {
     if (!row) return;
     row.querySelectorAll('.swatch').forEach(function (b) {
-      b.classList.toggle('is-active', key !== 'custom' && b.dataset.finish === key);
+      var bk = b.dataset.finish || b.dataset.preset || '';
+      b.classList.toggle('is-active', key !== 'custom' && bk === key);
     });
     var pick = row.parentNode ? row.parentNode.querySelector('.color-pick') : null;
     if (pick) pick.classList.toggle('is-custom', key === 'custom');
   }
 
-  function setFinishColor(side, color, key) {
+  function setFinishColor(side, color, key, texture) {
     state.finish[side] = color;
     state.finish[side + 'Key'] = key;
+    if (texture) state.finish.texture = texture;
     var row = side === 'outer' ? els.outerFinishRow : els.innerFinishRow;
     var inp = side === 'outer' ? els.outerColor : els.innerColor;
     if (inp) inp.value = color;
@@ -812,18 +987,46 @@
     // Outside / inside finish swatches + custom colour pickers
     document.querySelectorAll('.swatch[data-side]').forEach(function (b) {
       b.addEventListener('click', function () {
-        setFinishColor(b.dataset.side, b.dataset.color, b.dataset.finish);
+        var key = b.dataset.finish || b.dataset.preset || 'custom';
+        setFinishColor(b.dataset.side, b.dataset.color, key, b.dataset.texture || null);
       });
     });
-    if (els.outerColor) els.outerColor.addEventListener('input', function () { setFinishColor('outer', els.outerColor.value, 'custom'); });
-    if (els.innerColor) els.innerColor.addEventListener('input', function () { setFinishColor('inner', els.innerColor.value, 'custom'); });
+    if (els.outerColor) els.outerColor.addEventListener('input', function () { setFinishColor('outer', els.outerColor.value, 'custom', 'custom'); });
+    if (els.innerColor) els.innerColor.addEventListener('input', function () { setFinishColor('inner', els.innerColor.value, 'custom', 'custom'); });
     if (els.glossSeg) {
       els.glossSeg.querySelectorAll('.seg-btn').forEach(function (b) {
         b.addEventListener('click', function () {
           state.finish.gloss = parseFloat(b.dataset.gloss) || 0;
-          els.glossSeg.querySelectorAll('.seg-btn').forEach(function (x) { x.classList.toggle('is-active', x === b); });
+          state.finish.sheen = state.finish.gloss >= 0.5 ? 'spot' : 'matte';
+          state.finish.foil = null;
+          if (state.studio && state.studio.material && state.studio.material !== 'auto') {
+            state.studio.material = 'auto';
+            if (els.studioMaterial) els.studioMaterial.value = 'auto';
+          }
           applyFinish();
         });
+      });
+    }
+    if (els.sheenSeg) {
+      els.sheenSeg.querySelectorAll('.chip-btn').forEach(function (b) {
+        b.addEventListener('click', function () {
+          var sh = b.dataset.sheen;
+          var table = { matte: 0, satin: 0.45, spot: 1, foil_gold: 0.65, foil_silver: 0.6 };
+          state.finish.sheen = sh;
+          state.finish.gloss = table[sh] != null ? table[sh] : 0;
+          state.finish.foil = sh === 'foil_gold' ? '#e2b857' : (sh === 'foil_silver' ? '#cfd6dd' : null);
+          if (state.studio) {
+            state.studio.material = sh === 'matte' ? 'uncoated_matte' : (sh === 'satin' ? 'silk_satin' : (sh === 'spot' ? 'spot_gloss' : sh));
+            if (els.studioMaterial) els.studioMaterial.value = state.studio.material;
+          }
+          applyFinish();
+        });
+      });
+    }
+    if (els.fluteEdgeChk) {
+      els.fluteEdgeChk.addEventListener('change', function () {
+        state.finish.fluteEdge = els.fluteEdgeChk.checked;
+        applyStudio();
       });
     }
     // Panel Editor / Full Sheet tabs
@@ -1344,9 +1547,17 @@
       v: 1, vw: '3d',
       L: state.L, W: state.W, H: state.H, u: state.units, m: state.mode,
       b: state.board, bl: state.bleed,
-      f: { o: state.finish.outer, i: state.finish.inner, g: state.finish.gloss ? 1 : 0 },
+      f: { o: state.finish.outer, i: state.finish.inner, g: state.finish.gloss ? 1 : 0,
+           sh: state.finish.sheen || 'matte', tx: state.finish.texture || 'kraft',
+           fo: state.finish.foil || null },
+      st: { b: state.studio.backdrop || 'warm', l: state.studio.lighting || 'softbox',
+            m: state.studio.material || 'auto' },
       o: {}, p: {}
     };
+    if (state.insert && state.insert.mode && state.insert.mode !== 'none') {
+      cfg.ins = Object.assign({}, state.insert);
+      delete cfg.ins.show3d;
+    }
     if (state.board === 'custom') cfg.t = state.t != null ? state.t : currentThickness();
     OPT_KEYS.forEach(function (k) {
       var v = state.options[k];
@@ -1421,6 +1632,31 @@
     if (hexOk(f.o)) { state.finish.outer = f.o.toLowerCase(); state.finish.outerKey = keyForColor(state.finish.outer); changed = true; }
     if (hexOk(f.i)) { state.finish.inner = f.i.toLowerCase(); state.finish.innerKey = keyForColor(state.finish.inner); changed = true; }
     if (f.g === 1 || f.g === 0) { state.finish.gloss = f.g; changed = true; }
+    if (typeof f.sh === 'string' && ['matte', 'satin', 'spot', 'foil_gold', 'foil_silver'].indexOf(f.sh) >= 0) {
+      state.finish.sheen = f.sh;
+      state.finish.foil = f.sh === 'foil_gold' ? '#e2b857' : (f.sh === 'foil_silver' ? '#cfd6dd' : null);
+      changed = true;
+    }
+    if (hexOk(f.fo)) { state.finish.foil = f.fo.toLowerCase(); changed = true; }
+    if (typeof f.tx === 'string' && f.tx) { state.finish.texture = f.tx; changed = true; }
+    if (cfg.st && typeof cfg.st === 'object') {
+      var st = cfg.st;
+      if (['warm', 'white', 'gradient', 'dark', 'kraftdesk'].indexOf(st.b) >= 0) { state.studio.backdrop = st.b; changed = true; }
+      if (['softbox', 'dramatic', 'topflatlay'].indexOf(st.l) >= 0) { state.studio.lighting = st.l; changed = true; }
+      if (typeof st.m === 'string') { state.studio.material = st.m; changed = true; }
+    }
+    if (cfg.ins && typeof cfg.ins === 'object' && (cfg.ins.mode === 'cross' || cfg.ins.mode === 'tray')) {
+      var si = state.insert;
+      si.mode = cfg.ins.mode;
+      ['rows', 'cols', 'height', 't', 'clearance', 'diameter', 'cw', 'ch', 'count'].forEach(function (k) {
+        if (numOk(cfg.ins[k])) si[k] = cfg.ins[k];
+      });
+      if (cfg.ins.shape === 'circle' || cfg.ins.shape === 'rect') si.shape = cfg.ins.shape;
+      si.rows = Math.max(1, Math.min(6, Math.round(si.rows)));
+      si.cols = Math.max(1, Math.min(6, Math.round(si.cols)));
+      si.count = Math.max(1, Math.min(12, Math.round(si.count)));
+      changed = true;
+    }
     if (cfg.p && typeof cfg.p === 'object') {
       var n = 0;
       Object.keys(cfg.p).slice(0, 60).forEach(function (fid) {
@@ -1720,9 +1956,823 @@
       });
     }
     syncOptionInputs();
+    syncInsertInputs();
     refreshLabels();
     showHexFields();
     updateThickLabel();
+  }
+
+  // ------------------------------------------------------------------ insert / divider UI
+
+  function escHtml(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+  function insertActive() { return !!(state.insert && state.insert.mode && state.insert.mode !== 'none'); }
+
+  function syncInsertInputs() {
+    var i = state.insert;
+    if (!els.insertMode) return;
+    els.insertMode.value = i.mode || 'none';
+    var cross = i.mode === 'cross', tray = i.mode === 'tray';
+    if (els.insertCrossFields) els.insertCrossFields.hidden = !cross;
+    if (els.insertTrayFields) els.insertTrayFields.hidden = !tray;
+    if (els.insertCommonFields) els.insertCommonFields.hidden = !(cross || tray);
+    if (els.insertShow3dWrap) els.insertShow3dWrap.hidden = !(cross || tray);
+    if (els.insertShow3d) els.insertShow3d.checked = i.show3d !== false;
+    if (els.insRows) els.insRows.value = i.rows;
+    if (els.insCols) els.insCols.value = i.cols;
+    if (els.insShape) els.insShape.value = i.shape;
+    if (els.insCount) els.insCount.value = i.count;
+    if (els.insDiam) els.insDiam.value = i.diameter;
+    if (els.insCw) els.insCw.value = i.cw;
+    if (els.insCh) els.insCh.value = i.ch;
+    if (els.insHeight) els.insHeight.value = i.height;
+    if (els.insT) els.insT.value = i.t;
+    if (els.insClear) els.insClear.value = i.clearance;
+    if (els.insCircleRow) els.insCircleRow.hidden = i.shape !== 'circle';
+    if (els.insRectRow) els.insRectRow.hidden = i.shape !== 'rect';
+    if (els.insHeightUnit) els.insHeightUnit.textContent = tray ? '(% of H · skirt)' : '(% of H)';
+  }
+
+  function bindInsert() {
+    if (!els.insertMode) return;
+    els.insertMode.addEventListener('change', function () {
+      state.insert.mode = els.insertMode.value;
+      if (state.insert.mode === 'tray' && state.insert.height === 80) state.insert.height = 50;
+      else if (state.insert.mode === 'cross' && state.insert.height === 50) state.insert.height = 80;
+      syncInsertInputs();
+      fetchDoc();
+    });
+    function bindNum(el, key, isInt) {
+      if (!el) return;
+      el.addEventListener('change', function () {
+        var v = parseFloat(el.value);
+        if (!isFinite(v)) { syncInsertInputs(); return; }
+        state.insert[key] = isInt ? Math.round(v) : v;
+        syncInsertInputs();
+        fetchDoc();
+      });
+    }
+    bindNum(els.insRows, 'rows', true); bindNum(els.insCols, 'cols', true);
+    bindNum(els.insCount, 'count', true); bindNum(els.insDiam, 'diameter', false);
+    bindNum(els.insCw, 'cw', false); bindNum(els.insCh, 'ch', false);
+    bindNum(els.insHeight, 'height', false); bindNum(els.insT, 't', false); bindNum(els.insClear, 'clearance', false);
+    if (els.insShape) els.insShape.addEventListener('change', function () {
+      state.insert.shape = els.insShape.value; syncInsertInputs(); fetchDoc();
+    });
+    if (els.insertShow3d) els.insertShow3d.addEventListener('change', function () {
+      state.insert.show3d = els.insertShow3d.checked;
+      if (foldView) foldView.setShowInsertHint(state.insert.show3d);
+    });
+  }
+
+  function renderInsertInfo() {
+    var host = els.insertInfo;
+    if (!host) return;
+    var ins = doc && doc.insert;
+    if (!ins || !ins.active) {
+      host.innerHTML = '<span class="fine">No insert — the box ships empty. Pick Cross-grid divider or Die-cut tray insert for a cut-ready divider on its own board.</span>';
+      if (els.legendInsert) els.legendInsert.hidden = true;
+      return;
+    }
+    var sm = ins.summary || {};
+    var cells = sm.cells || {};
+    var html = '<div class="insert-summary"><strong>' + escHtml(sm.label || '') + '</strong></div><div class="insert-facts">';
+    if (ins.mode === 'cross') {
+      html += '<span>Cell <b>' + cells.L + ' × ' + cells.W + ' mm</b></span>';
+      html += '<span>Strips <b>' + (sm.strips_long || 0) + ' long + ' + (sm.strips_short || 0) + ' short</b></span>';
+      html += '<span>Divider H <b>' + sm.height + ' mm</b></span>';
+    } else {
+      var cavTxt = sm.shape === 'circle' ? ('Ø' + (sm.cavity || {}).diameter + ' mm') : ((sm.cavity || {}).w + ' × ' + (sm.cavity || {}).h + ' mm');
+      html += '<span>Cavities <b>' + sm.cavities + ' × ' + cavTxt + '</b></span>';
+      html += '<span>Cell <b>' + cells.L + ' × ' + cells.W + ' mm</b></span>';
+      html += '<span>Skirt <b>' + sm.skirt + ' mm</b></span>';
+    }
+    html += '<span>Parts <b>' + ((ins.stats || {}).part_count || 0) + '</b></span></div>';
+    (ins.warnings || []).forEach(function (w) { html += '<div class="insert-warn">⚠ ' + escHtml(w) + '</div>'; });
+    host.innerHTML = html;
+    if (els.legendInsert) els.legendInsert.hidden = false;
+  }
+
+  // ------------------------------------------------------------------ 3D studio + mockup sheet
+
+  function bindStudio() {
+    if (els.studioBackdrop) els.studioBackdrop.addEventListener('change', function () {
+      state.studio.backdrop = els.studioBackdrop.value; applyStudio();
+    });
+    if (els.studioLighting) els.studioLighting.addEventListener('change', function () {
+      state.studio.lighting = els.studioLighting.value; applyStudio();
+    });
+    if (els.studioMaterial) els.studioMaterial.addEventListener('change', function () {
+      state.studio.material = els.studioMaterial.value;
+      if (state.studio.material && state.studio.material !== 'auto') {
+        var map = { kraft_corrugated: 'matte', uncoated_matte: 'matte', silk_satin: 'satin', spot_gloss: 'spot', foil_gold: 'foil_gold', foil_silver: 'foil_silver' };
+        var sh = map[state.studio.material] || 'matte';
+        state.finish.sheen = sh;
+        var table = { matte: 0, satin: 0.45, spot: 1, foil_gold: 0.65, foil_silver: 0.6 };
+        state.finish.gloss = table[sh] != null ? table[sh] : 0;
+        state.finish.foil = sh === 'foil_gold' ? '#e2b857' : (sh === 'foil_silver' ? '#cfd6dd' : null);
+        if (state.studio.material === 'kraft_corrugated') state.finish.texture = 'kraft';
+      }
+      applyStudio();
+    });
+    if (els.saveSheetPng) els.saveSheetPng.addEventListener('click', saveMockupSheet);
+  }
+
+  function saveMockupSheet() {
+    if (!foldView) return;
+    var title = (state.projects.name || '').trim();
+    foldView.renderMockupSheet({ title: title ? ('ParcelDie · ' + title) : 'ParcelDie · Studio Mockup Sheet' }).then(function (blob) {
+      if (!blob) { if (window.PD) window.PD.toast('Could not create the mockup sheet.', true); return; }
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'parceldie-mockup-sheet-' + state.slug + '.png';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+      window.PD_LAST_SHEET_BLOB = blob;
+      if (window.PD) window.PD.toast('Downloaded 2×2 studio mockup sheet (free PNG — no internal dimensions).');
+    });
+  }
+
+  // ------------------------------------------------------------------ sheet yield tab
+
+  var yieldSeq = 0, yieldTimer = null, yieldRes = null;
+  function syncYieldCustom() {
+    if (els.yieldCustomRow && els.yieldSheet) els.yieldCustomRow.hidden = els.yieldSheet.value !== 'custom';
+  }
+  function collectYield() {
+    var y = state.yieldCfg;
+    return {
+      blank_w: doc ? doc.stats.flat_w : 300, blank_h: doc ? doc.stats.flat_h : 200,
+      sheet: y.sheet, sheet_w: y.sheetW, sheet_h: y.sheetH, margin: y.margin,
+      gripper: y.gripper, gap: y.gap, qty: y.qty, makeready: y.makeready
+    };
+  }
+  function yieldRefresh() {
+    if (!window.PDNest || !els.yieldSvg) return;
+    var q = collectYield();
+    var my = ++yieldSeq;
+    if (els.yieldBlankSize) els.yieldBlankSize.textContent = q.blank_w + ' × ' + q.blank_h + ' mm';
+    if (els.yieldOpenPage) {
+      els.yieldOpenPage.href = '/sheet-calculator?blank_w=' + encodeURIComponent(q.blank_w) + '&blank_h=' + encodeURIComponent(q.blank_h) +
+        '&sheet=' + encodeURIComponent(q.sheet) + '&qty=' + encodeURIComponent(q.qty);
+    }
+    window.PDNest.calculate(q).then(function (res) {
+      if (my !== yieldSeq) return;
+      yieldRes = res;
+      if (els.yieldStats) els.yieldStats.innerHTML = window.PDNest.statsHtml(res);
+      window.PDNest.render(els.yieldSvg, res);
+      if (els.yieldNote) els.yieldNote.textContent = (res && res.ok ? res.message : (res && res.message) || '') + ' · Rotation, mixed rows and makeready are evaluated automatically.';
+    }).catch(function () { /* keep last diagram */ });
+  }
+  function scheduleYieldRefresh() { clearTimeout(yieldTimer); yieldTimer = setTimeout(yieldRefresh, 140); }
+  function bindYield() {
+    if (!els.yieldSheet) return;
+    els.yieldSheet.addEventListener('change', function () {
+      state.yieldCfg.sheet = els.yieldSheet.value;
+      var opt = els.yieldSheet.options[els.yieldSheet.selectedIndex];
+      if (opt && opt.dataset && opt.dataset.w) { state.yieldCfg.sheetW = parseFloat(opt.dataset.w); if (els.yieldSheetW) els.yieldSheetW.value = state.yieldCfg.sheetW; }
+      if (opt && opt.dataset && opt.dataset.h) { state.yieldCfg.sheetH = parseFloat(opt.dataset.h); if (els.yieldSheetH) els.yieldSheetH.value = state.yieldCfg.sheetH; }
+      syncYieldCustom();
+      yieldRefresh();
+    });
+    [['yieldSheetW', 'sheetW'], ['yieldSheetH', 'sheetH'], ['yieldMargin', 'margin'], ['yieldGripper', 'gripper'],
+      ['yieldGap', 'gap'], ['yieldQty', 'qty'], ['yieldMakeready', 'makeready']].forEach(function (pair) {
+      var el = els[pair[0]];
+      if (!el) return;
+      el.addEventListener('input', function () {
+        var v = parseFloat(el.value);
+        if (!isFinite(v)) return;
+        state.yieldCfg[pair[1]] = v;
+        scheduleYieldRefresh();
+      });
+    });
+    syncYieldCustom();
+  }
+
+  // ------------------------------------------------------------------ quick weight & cost estimator
+
+  var costSeq = 0, costTimer = null, costArmed = false;
+
+  // The estimator panel sits below the preview: only fetch once it is actually on screen, so a page
+  // that is left before scrolling never sends a request.
+  function armCostObserver() {
+    if (!els.costPanel) { costArmed = true; return; }
+    if (!("IntersectionObserver" in window)) {
+      setTimeout(function () { costArmed = true; costRefresh(); }, 700);
+      return;
+    }
+    try {
+      var io = new IntersectionObserver(function (entries) {
+        entries.forEach(function (en) {
+          if (en.isIntersecting && !costArmed) {
+            costArmed = true;
+            costRefresh();
+            io.disconnect();
+          }
+        });
+      }, { rootMargin: '120px' });
+      io.observe(els.costPanel);
+    } catch (e) { costArmed = true; costRefresh(); }
+  }
+
+  function collectCost() {
+    var c = state.cost;
+    var payload = {
+      product_weight_g: c.productG, qty: c.qty, print_usd_box: c.printBox,
+      print_setup_usd: c.setup, die_plate_usd: c.die, shipping_pct: c.shipPct
+    };
+    if (c.paperM2 !== '' && isFinite(parseFloat(c.paperM2))) payload.paper_usd_m2 = parseFloat(c.paperM2);
+    if (c.gsm !== '' && isFinite(parseFloat(c.gsm))) payload.gsm = parseFloat(c.gsm);
+    return payload;
+  }
+  function costRefresh() {
+    if (!doc || !els.costReadout) return;
+    var my = ++costSeq;
+    var body = collectCost();
+    fetch('/api/costing/' + state.slug + '?' + qs(), {
+      method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body)
+    }).then(function (r) { return r.ok ? r.json() : null; }).then(function (res) {
+      if (my !== costSeq || !res || !res.ok) return;
+      var w = res.weight, cs = res.cost, sh = res.shipping;
+      els.costReadout.innerHTML =
+        '<div class="cost-kv"><span>Blank area</span><strong>' + res.area.blank_m2 + ' m²</strong></div>' +
+        '<div class="cost-kv"><span>Net board area</span><strong>' + res.area.net_m2 + ' m²</strong></div>' +
+        '<div class="cost-kv"><span>Empty box weight</span><strong>' + w.empty_g + ' g · ' + w.empty_oz + ' oz</strong></div>' +
+        '<div class="cost-kv"><span>Est. cost / box</span><strong>$' + Number(cs.unit_usd).toFixed(3) + '</strong></div>' +
+        '<div class="cost-kv"><span>Est. batch cost</span><strong>$' + Number(cs.batch_usd).toFixed(2) + ' <small>(' + cs.qty + ' pcs)</small></strong></div>' +
+        '<div class="cost-kv"><span>Board grammage</span><strong>' + w.gsm + ' gsm</strong></div>';
+      if (els.costPaperM2 && els.costPaperM2.value === '') els.costPaperM2.placeholder = '$' + cs.paper_usd_m2 + '/m²';
+      var rows = (sh.carriers || []).map(function (c) {
+        return '<tr><td>' + escHtml(c.short) + '</td><td>' + c.actual_lb + ' lb</td><td>' + (c.dim_lb != null ? c.dim_lb + ' lb' : '—') + '</td><td><b>' + c.billable_lb + ' lb</b></td></tr>';
+      }).join('');
+      els.costShipReadout.innerHTML =
+        '<div class="cost-ship-head"><span class="ctrl-label">Effective shipping weight (product ' + sh.product_g + ' g + empty box ' + w.empty_g + ' g)</span><strong>' + sh.effective_g + ' g · ' + sh.effective_oz + ' oz</strong></div>' +
+        (rows ? '<div class="table-scroll"><table class="div-table cost-dim-table"><thead><tr><th>Carrier</th><th>Actual</th><th>DIM</th><th>Billable</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '');
+      if (els.costSheetLink && doc) els.costSheetLink.href = '/sheet-calculator?blank_w=' + encodeURIComponent(doc.stats.flat_w) + '&blank_h=' + encodeURIComponent(doc.stats.flat_h) + '&qty=' + encodeURIComponent(cs.qty);
+    }).catch(function () { /* keep last estimate */ });
+  }
+  function scheduleCostRefresh() {
+    if (!costArmed) return;
+    clearTimeout(costTimer); costTimer = setTimeout(costRefresh, 180);
+  }
+  function bindCost() {
+    [['costProductG', 'productG'], ['costQty', 'qty'], ['costPrintBox', 'printBox'], ['costSetup', 'setup'],
+      ['costDie', 'die'], ['costShipPct', 'shipPct']].forEach(function (pair) {
+      var el = els[pair[0]];
+      if (!el) return;
+      el.addEventListener('input', function () {
+        var v = parseFloat(el.value);
+        if (!isFinite(v)) return;
+        state.cost[pair[1]] = v;
+        scheduleCostRefresh();
+      });
+    });
+    [['costPaperM2', 'paperM2'], ['costGsm', 'gsm']].forEach(function (pair) {
+      var el = els[pair[0]];
+      if (!el) return;
+      el.addEventListener('input', function () { state.cost[pair[1]] = el.value; scheduleCostRefresh(); });
+    });
+  }
+
+  // ------------------------------------------------------------------ one-click design mockup examples
+
+  var EXAMPLES = {
+    coffee_kraft: {
+      label: 'Minimal Coffee Kraft', structure: 'mailer-box',
+      dims: { L: 220, W: 160, H: 70 }, units: 'mm', mode: 'inner', board: 'eflute', bleed: 3, options: {},
+      finish: { outer: '#b98a5c', outerKey: 'kraft', inner: '#f3efe4', innerKey: 'white', gloss: 0, sheen: 'matte', foil: null, texture: 'uncoated_kraft' },
+      studio: { backdrop: 'warm', lighting: 'softbox', material: 'uncoated_matte' },
+      panels: {
+        front: { outer: { bg: null, text1: 'ROAST & CO.', text2: 'DARK ROAST · 250 g', textColor: '#2b1a0f', size: 18, bold: true, align: 'center' } },
+        lid: { outer: { bg: null, text1: 'ROAST & CO.', text2: 'Single origin espresso beans', textColor: '#2b1a0f', size: 14, bold: true, align: 'center' } },
+        back: { outer: { bg: null, text1: 'Roasted in small batches', text2: 'roastandco.example', textColor: '#3d2a1c', size: 11, bold: false, align: 'center' } }
+      }
+    },
+    black_gold_candle: {
+      label: 'Luxury Black & Gold Candle', structure: 'straight-tuck-end',
+      dims: { L: 80, W: 60, H: 140 }, units: 'mm', mode: 'inner', board: 'fc350', bleed: 3, options: {},
+      finish: { outer: '#1e2125', outerKey: 'black', inner: '#15171a', innerKey: 'black', gloss: 0.65, sheen: 'foil_gold', foil: '#e2b857', texture: 'matte_black' },
+      studio: { backdrop: 'dark', lighting: 'dramatic', material: 'foil_gold' },
+      panels: {
+        front: { outer: { bg: null, text1: 'NOIR ATELIER', text2: 'AMBER & OUD · 220 g', textColor: '#e2b857', size: 16, bold: true, align: 'center' } },
+        back: { outer: { bg: null, text1: 'Hand-poured soy wax', text2: 'NOIR ATELIER · PARIS', textColor: '#d8b45a', size: 10, bold: false, align: 'center' } },
+        side_l: { outer: { bg: null, text1: 'Nº 07', text2: '', textColor: '#d8b45a', size: 18, bold: true, align: 'center' } }
+      }
+    },
+    pastel_skincare: {
+      label: 'Pastel Skincare Tuck', structure: 'tuck-end-carton',
+      dims: { L: 70, W: 50, H: 150 }, units: 'mm', mode: 'inner', board: 'fc350', bleed: 3, options: {},
+      finish: { outer: '#e9d8d3', outerKey: 'custom', inner: '#dfe9df', innerKey: 'custom', gloss: 0, sheen: 'matte', foil: null, texture: 'coated_white' },
+      studio: { backdrop: 'gradient', lighting: 'softbox', material: 'uncoated_matte' },
+      panels: {
+        front: { outer: { bg: '#e9d8d3', text1: 'LUNE', text2: 'daily barrier serum', textColor: '#4a5a52', size: 18, bold: true, align: 'center' } },
+        back: { outer: { bg: '#dfe9df', text1: 'SAGE + HYALURONIC', text2: '30 ml · gentle formula', textColor: '#4a5a52', size: 10, bold: false, align: 'center' } },
+        side_l: { outer: { bg: '#f3e8e3', text1: 'LUNE', text2: '', textColor: '#4a5a52', size: 14, bold: true, align: 'center' } }
+      }
+    },
+    bakery_window: {
+      label: 'Bakery Window Box', structure: 'flip-top-box',
+      dims: { L: 260, W: 220, H: 70 }, units: 'mm', mode: 'inner', board: 'eflute', bleed: 3,
+      options: { window_style: 'rect', window_size: 'medium' },
+      finish: { outer: '#f6f1e6', outerKey: 'custom', inner: '#ffffff', innerKey: 'white', gloss: 0, sheen: 'matte', foil: null, texture: 'coated_white' },
+      studio: { backdrop: 'white', lighting: 'topflatlay', material: 'uncoated_matte' },
+      panels: {
+        lid: { outer: { bg: null, text1: 'Golden Crumb Bakery', text2: 'FRESH FROM THE OVEN', textColor: '#6b4a2b', size: 16, bold: true, align: 'center' } },
+        front: { outer: { bg: null, text1: 'Golden Crumb', text2: 'Butter Croissant Box', textColor: '#6b4a2b', size: 12, bold: true, align: 'center' } }
+      }
+    }
+  };
+
+  function applyExampleInPlace(ex, fromLoad) {
+    state.L = ex.dims.L; state.W = ex.dims.W; state.H = ex.dims.H;
+    state.units = ex.units || 'mm'; state.mode = ex.mode || 'inner';
+    state.board = ex.board || state.board; state.t = null;
+    state.bleed = ex.bleed != null ? ex.bleed : 3;
+    state.options = defaultOptions();
+    OPT_KEYS.forEach(function (k) { if (ex.options && ex.options[k] != null) state.options[k] = ex.options[k]; });
+    var f = ex.finish || {};
+    state.finish.outer = f.outer || state.finish.outer; state.finish.outerKey = f.outerKey || 'custom';
+    state.finish.inner = f.inner || state.finish.inner; state.finish.innerKey = f.innerKey || 'custom';
+    state.finish.gloss = f.gloss != null ? f.gloss : 0;
+    state.finish.sheen = f.sheen || 'matte'; state.finish.foil = f.foil || null;
+    state.finish.texture = f.texture || 'kraft';
+    state.studio = {
+      backdrop: (ex.studio && ex.studio.backdrop) || 'warm',
+      lighting: (ex.studio && ex.studio.lighting) || 'softbox',
+      material: (ex.studio && ex.studio.material) || 'auto'
+    };
+    state.design.panels = {};
+    var panels = ex.panels || {};
+    Object.keys(panels).forEach(function (fid) {
+      ['outer', 'inner'].forEach(function (side) {
+        var src = panels[fid][side];
+        if (!src) return;
+        var p = newPanelState();
+        p.bg = src.bg || null; p.text1 = src.text1 || ''; p.text2 = src.text2 || '';
+        p.textColor = src.textColor || '#1b2a33'; p.size = src.size || 16;
+        p.bold = src.bold !== false; p.align = src.align || 'center';
+        state.design.panels[fid] = state.design.panels[fid] || {};
+        state.design.panels[fid][side] = p;
+      });
+    });
+    state.projects.name = ex.label || '';
+    if (els.projectName) els.projectName.value = state.projects.name;
+    syncControlsFromState();
+    applyFinish();
+    syncDesignTo3D();
+    if (fromLoad && doc) {
+      renderAll();
+      switchView('3d');
+      if (foldView) foldView.resize();
+    } else {
+      fetchDoc({ after: function () { switchView('3d'); if (foldView) foldView.resize(); } });
+      if (window.PD) window.PD.toast('Applied mockup example: ' + (ex.label || '') + ' — tweak any panel, colour or studio setting.');
+    }
+  }
+
+  function applyExample(id) {
+    var ex = EXAMPLES[id];
+    if (!ex) return;
+    if (state.slug !== ex.structure) {
+      var p = new URLSearchParams();
+      p.set('L', ex.dims.L); p.set('W', ex.dims.W); p.set('H', ex.dims.H);
+      p.set('units', ex.units || 'mm'); p.set('mode', ex.mode || 'inner');
+      p.set('board', ex.board || 'eflute'); p.set('bleed', ex.bleed != null ? ex.bleed : 3);
+      if (ex.options) Object.keys(ex.options).forEach(function (k) { p.set(k, ex.options[k]); });
+      p.set('example', id);
+      window.location.href = '/dieline/' + ex.structure + '?' + p.toString();
+      return;
+    }
+    applyExampleInPlace(ex, false);
+  }
+
+  function bindExamples() {
+    document.querySelectorAll('.example-chip[data-example]').forEach(function (b) {
+      b.addEventListener('click', function () { applyExample(b.dataset.example); });
+    });
+  }
+
+  // ------------------------------------------------------------------ local projects (localStorage)
+
+  var PROJECT_KEY = 'parceldie.projects.v1';
+
+  function updateProjectsCount() {
+    if (els.projectsCount) els.projectsCount.textContent = state.projects.list.length + ' saved';
+    if (els.openProjectsBtn) els.openProjectsBtn.textContent = 'Saved Projects (' + state.projects.list.length + ')';
+  }
+
+  function loadProjectsFromStorage() {
+    var arr = [];
+    try {
+      var raw = localStorage.getItem(PROJECT_KEY);
+      var parsed = raw ? JSON.parse(raw) : [];
+      if (Array.isArray(parsed)) arr = parsed;
+    } catch (e) { arr = []; }
+    state.projects.list = arr.filter(function (p) { return p && typeof p === 'object' && p.config && p.config.slug; });
+    if (els.projectName && !els.projectName.value) {
+      // suggest the last used name for convenience
+      els.projectName.value = state.projects.list.length ? '' : '';
+    }
+    updateProjectsCount();
+    renderProjectsList();
+  }
+
+  function stripLogosFromConfig(cfg) {
+    if (!cfg || !cfg.panels) return;
+    Object.keys(cfg.panels).forEach(function (fid) {
+      ['outer', 'inner'].forEach(function (side) {
+        var o = cfg.panels[fid] && cfg.panels[fid][side];
+        if (o && o.logo) { delete o.logo; o.logoStripped = true; }
+      });
+    });
+  }
+
+  function persistProjects() {
+    try {
+      localStorage.setItem(PROJECT_KEY, JSON.stringify(state.projects.list));
+      return { ok: true };
+    } catch (e) {
+      var stripped = JSON.parse(JSON.stringify(state.projects.list));
+      stripped.forEach(function (p) { stripLogosFromConfig(p.config); });
+      try {
+        localStorage.setItem(PROJECT_KEY, JSON.stringify(stripped));
+        state.projects.list = stripped;
+        return { ok: true, strippedLogos: true };
+      } catch (e2) {
+        return { ok: false, error: e2 };
+      }
+    }
+  }
+
+  function captureProjectConfig() {
+    var panels = {};
+    if (doc) {
+      panelsFor(doc).forEach(function (def) {
+        var f = state.design.panels[def.faceId];
+        if (!f) return;
+        var entry = {};
+        ['outer', 'inner'].forEach(function (side) {
+          var p = f[side];
+          if (!p) return;
+          var hasContent = p.bg || (p.text1 && p.text1.trim()) || (p.text2 && p.text2.trim()) || p.img;
+          if (!hasContent) return;
+          var o = { bg: p.bg || null, text1: (p.text1 || '').slice(0, 40), text2: (p.text2 || '').slice(0, 40),
+            textColor: p.textColor || '#1b2a33', size: p.size || 16, bold: p.bold !== false, align: p.align || 'center' };
+          if (p.url) {
+            o.logo = p.url; o.logoName = p.name || 'logo'; o.logoScale = p.scale || 100;
+            o.logoX = p.ox || 0; o.logoY = p.oy || 0; o.logoRot = p.rot || 0;
+          }
+          entry[side] = o;
+        });
+        if (entry.outer || entry.inner) panels[def.faceId] = entry;
+      });
+    }
+    return {
+      v: 1, slug: state.slug,
+      L: state.L, W: state.W, H: state.H, units: state.units, mode: state.mode,
+      board: state.board, t: state.t, bleed: state.bleed,
+      options: JSON.parse(JSON.stringify(state.options)),
+      finish: JSON.parse(JSON.stringify(state.finish)),
+      studio: JSON.parse(JSON.stringify(state.studio)),
+      insert: JSON.parse(JSON.stringify(state.insert)),
+      designMode: state.design.mode,
+      panels: panels,
+      print: JSON.parse(JSON.stringify(state.print))
+    };
+  }
+
+  function loadLogoIntoPanel(p, url) {
+    return new Promise(function (resolve) {
+      if (!url) return resolve(false);
+      try {
+        var img = new Image();
+        img.onload = function () { p.img = img; p.url = url; p.imgTok = (p.imgTok || 0) + 1; resolve(true); };
+        img.onerror = function () { resolve(false); };
+        img.src = url;
+      } catch (e) { resolve(false); }
+    });
+  }
+
+  function loadProjectIntoState(cfg) {
+    return new Promise(function (resolve) {
+      if (!cfg || !cfg.slug) return resolve(false);
+      var logoJobs = [];
+      state.design.panels = {};
+      var panelsSrc = cfg.panels || {};
+      Object.keys(panelsSrc).forEach(function (fid) {
+        if (!/^[a-z0-9_]{1,32}$/i.test(fid)) return;
+        var e = panelsSrc[fid];
+        if (!e || typeof e !== 'object') return;
+        ['outer', 'inner'].forEach(function (side) {
+          var src = e[side];
+          if (!src || typeof src !== 'object') return;
+          var p = newPanelState();
+          if (hexOk(src.bg)) p.bg = src.bg;
+          p.text1 = String(src.text1 || '').slice(0, 40);
+          p.text2 = String(src.text2 || '').slice(0, 40);
+          if (hexOk(src.textColor)) p.textColor = src.textColor;
+          if (numOk(src.size)) p.size = Math.max(6, Math.min(36, src.size));
+          if (src.bold === false) p.bold = false;
+          if (src.align === 'left' || src.align === 'right' || src.align === 'center') p.align = src.align;
+          if (typeof src.logo === 'string' && /^data:image\//.test(src.logo)) {
+            p.scale = numOk(src.logoScale) ? src.logoScale : 100;
+            p.ox = numOk(src.logoX) ? src.logoX : 0;
+            p.oy = numOk(src.logoY) ? src.logoY : 0;
+            p.rot = numOk(src.logoRot) ? src.logoRot : 0;
+            p.name = src.logoName || 'logo';
+            logoJobs.push(loadLogoIntoPanel(p, src.logo));
+          }
+          state.design.panels[fid] = state.design.panels[fid] || {};
+          state.design.panels[fid][side] = p;
+        });
+      });
+      if (numOk(cfg.L) && numOk(cfg.W) && numOk(cfg.H) && cfg.L > 0 && cfg.W > 0 && cfg.H > 0) {
+        state.L = cfg.L; state.W = cfg.W; state.H = cfg.H;
+      }
+      if (cfg.units === 'mm' || cfg.units === 'cm' || cfg.units === 'in') state.units = cfg.units;
+      if (cfg.mode === 'inner' || cfg.mode === 'outer') state.mode = cfg.mode;
+      if (numOk(cfg.bleed)) state.bleed = Math.max(0, Math.min(20, cfg.bleed));
+      var boards = {};
+      (PAGE.boards || []).forEach(function (b) { boards[b.key] = b; });
+      if (cfg.board === 'custom') {
+        if (numOk(cfg.t) && cfg.t >= 0.1 && cfg.t <= 12) { state.board = 'custom'; state.t = cfg.t; }
+      } else if (typeof cfg.board === 'string' && boards[cfg.board]) {
+        state.board = cfg.board; state.t = null;
+      }
+      state.options = defaultOptions();
+      if (cfg.options && typeof cfg.options === 'object') {
+        OPT_KEYS.forEach(function (k) {
+          if (typeof cfg.options[k] === 'string' && optValid(k, cfg.options[k])) state.options[k] = cfg.options[k];
+        });
+      }
+      var f = cfg.finish || {};
+      if (hexOk(f.outer)) { state.finish.outer = f.outer.toLowerCase(); state.finish.outerKey = keyForColor(state.finish.outer); }
+      if (hexOk(f.inner)) { state.finish.inner = f.inner.toLowerCase(); state.finish.innerKey = keyForColor(state.finish.inner); }
+      if (f.outerKey) state.finish.outerKey = f.outerKey;
+      if (f.innerKey) state.finish.innerKey = f.innerKey;
+      state.finish.gloss = numOk(f.gloss) ? f.gloss : 0;
+      state.finish.sheen = (typeof f.sheen === 'string' && ['matte', 'satin', 'spot', 'foil_gold', 'foil_silver'].indexOf(f.sheen) >= 0) ? f.sheen : 'matte';
+      state.finish.foil = hexOk(f.foil) ? f.foil.toLowerCase() : (state.finish.sheen === 'foil_gold' ? '#e2b857' : (state.finish.sheen === 'foil_silver' ? '#cfd6dd' : null));
+      state.finish.texture = typeof f.texture === 'string' && f.texture ? f.texture : 'kraft';
+      state.finish.fluteEdge = f.fluteEdge !== false;
+      var st = cfg.studio || {};
+      state.studio = {
+        backdrop: ['warm', 'white', 'gradient', 'dark', 'kraftdesk'].indexOf(st.backdrop) >= 0 ? st.backdrop : 'warm',
+        lighting: ['softbox', 'dramatic', 'topflatlay'].indexOf(st.lighting) >= 0 ? st.lighting : 'softbox',
+        material: typeof st.material === 'string' ? st.material : 'auto'
+      };
+      var si = cfg.insert || {};
+      state.insert = { mode: 'none', rows: 2, cols: 2, height: 80, t: 0.5, clearance: 1, shape: 'circle', diameter: 40, cw: 50, ch: 40, count: 4, show3d: true };
+      if (si && (si.mode === 'cross' || si.mode === 'tray')) {
+        state.insert.mode = si.mode;
+        ['rows', 'cols', 'height', 't', 'clearance', 'diameter', 'cw', 'ch', 'count'].forEach(function (k) {
+          if (numOk(si[k])) state.insert[k] = si[k];
+        });
+        state.insert.rows = Math.max(1, Math.min(6, Math.round(state.insert.rows)));
+        state.insert.cols = Math.max(1, Math.min(6, Math.round(state.insert.cols)));
+        state.insert.count = Math.max(1, Math.min(12, Math.round(state.insert.count)));
+        if (si.shape === 'circle' || si.shape === 'rect') state.insert.shape = si.shape;
+      }
+      if (cfg.print && typeof cfg.print === 'object') {
+        state.print.mode = cfg.print.mode === 'artwork' ? 'artwork' : 'dieline';
+        state.print.sheet = (cfg.print.sheet === 'a4' || cfg.print.sheet === 'letter') ? cfg.print.sheet : 'single';
+      }
+      state.design.mode = cfg.designMode === 'full' ? 'full' : 'panel';
+      Promise.all(logoJobs).then(function () { resolve(true); });
+    });
+  }
+
+  function applyProject(proj) {
+    if (!proj || !proj.config) return;
+    var cfg = proj.config;
+    if (cfg.slug !== state.slug) {
+      try { sessionStorage.setItem('parceldie.pendingLoad', JSON.stringify(cfg)); } catch (e) { /* ignore */ }
+      window.location.href = '/dieline/' + cfg.slug;
+      return;
+    }
+    loadProjectIntoState(cfg).then(function () {
+      state.projects.name = proj.name || '';
+      state.projects.currentId = proj.id;
+      if (els.projectName) els.projectName.value = state.projects.name;
+      syncControlsFromState();
+      syncInsertInputs();
+      applyFinish();
+      setDesignMode(state.design.mode);
+      fetchDoc({ after: function () {
+        if (els.projectsDialog && els.projectsDialog.open) els.projectsDialog.close();
+        if (window.PD) window.PD.toast('Loaded "' + (proj.name || 'project') + '".');
+      } });
+    });
+  }
+
+  function saveDraft() {
+    var name = (els.projectName && els.projectName.value || '').trim();
+    if (!name) name = ((state.meta && state.meta.name) || state.slug) + ' ' + state.L + '×' + state.W + '×' + state.H;
+    var cfg = captureProjectConfig();
+    var now = new Date();
+    var id = 'p' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 6);
+    var idx = -1;
+    if (state.projects.currentId) {
+      idx = state.projects.list.findIndex(function (p) { return p.id === state.projects.currentId; });
+    }
+    var entry = {
+      id: idx >= 0 ? state.projects.currentId : id, name: name, savedAt: now.toISOString(),
+      slug: state.slug, structureName: (state.meta && state.meta.name) || state.slug,
+      dims: state.L + '×' + state.W + '×' + state.H + ' ' + state.units, config: cfg
+    };
+    if (idx >= 0) state.projects.list[idx] = entry; else state.projects.list.unshift(entry);
+    var res = persistProjects();
+    if (!res.ok) {
+      if (window.PD) window.PD.toast('Could not save — browser storage is full. Export a .parceldie.json backup instead.', true);
+      return;
+    }
+    state.projects.currentId = entry.id;
+    state.projects.name = name;
+    updateProjectsCount();
+    renderProjectsList();
+    if (window.PD) window.PD.toast('Saved draft "' + name + '" on this device' + (res.strippedLogos ? ' (large logos were left out to fit storage).' : '.'));
+  }
+
+  function duplicateProject(id) {
+    var src = state.projects.list.filter(function (p) { return p.id === id; })[0];
+    if (!src) return;
+    var copy = JSON.parse(JSON.stringify(src));
+    var now = new Date();
+    copy.id = 'p' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 6);
+    copy.name = (src.name || 'Project') + ' copy';
+    copy.savedAt = now.toISOString();
+    state.projects.list.unshift(copy);
+    persistProjects();
+    updateProjectsCount();
+    renderProjectsList();
+    if (window.PD) window.PD.toast('Duplicated "' + (src.name || 'project') + '".');
+  }
+
+  function deleteProject(id) {
+    var before = state.projects.list.length;
+    state.projects.list = state.projects.list.filter(function (p) { return p.id !== id; });
+    if (state.projects.list.length === before) return;
+    if (state.projects.currentId === id) state.projects.currentId = null;
+    persistProjects();
+    updateProjectsCount();
+    renderProjectsList();
+    if (window.PD) window.PD.toast('Deleted a saved draft.');
+  }
+
+  function fmtProjectTime(iso) {
+    try {
+      var d = new Date(iso);
+      if (isNaN(d.getTime())) return '';
+      function pad(n) { return n < 10 ? '0' + n : '' + n; }
+      return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()) + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+    } catch (e) { return ''; }
+  }
+
+  function renderProjectsList() {
+    if (!els.projectsList) return;
+    var list = state.projects.list;
+    if (!list.length) {
+      els.projectsList.innerHTML = '<div class="project-empty">No saved drafts yet. Set a name above and press <strong>Save Draft</strong> — it stays in this browser, no login needed.</div>';
+      return;
+    }
+    els.projectsList.innerHTML = list.map(function (p) {
+      var c = p.config || {};
+      var fname = p.name || ((c.slug || 'box') + ' draft');
+      var f = c.finish || {};
+      var swatch = hexOk(f.outer) ? f.outer : '#ba8c62';
+      return '<div class="project-item' + (p.id === state.projects.currentId ? ' is-current' : '') + '" data-project-id="' + escHtml(p.id) + '">' +
+        '<span class="project-swatch" style="background:' + swatch + '"></span>' +
+        '<div class="project-meta">' +
+          '<strong>' + escHtml(fname) + '</strong>' +
+          '<small>' + escHtml(p.structureName || c.slug || '') + ' · ' + escHtml(p.dims || (c.L + '×' + c.W + '×' + c.H)) + '</small>' +
+          '<small>' + escHtml(fmtProjectTime(p.savedAt)) + (c.insert && c.insert.mode && c.insert.mode !== 'none' ? ' · insert: ' + escHtml(c.insert.mode) : '') + '</small>' +
+        '</div>' +
+        '<div class="project-item-actions">' +
+          '<button type="button" class="mini-btn" data-project-action="load" data-id="' + escHtml(p.id) + '">Load</button>' +
+          '<button type="button" class="mini-btn" data-project-action="duplicate" data-id="' + escHtml(p.id) + '">Duplicate</button>' +
+          '<button type="button" class="mini-btn" data-project-action="delete" data-id="' + escHtml(p.id) + '">Delete</button>' +
+        '</div></div>';
+    }).join('');
+  }
+
+  function exportProjectsFile() {
+    var payload = {
+      format: 'parceldie.project', version: 1, app: 'ParcelDie', exportedAt: new Date().toISOString(),
+      projects: state.projects.list.map(function (p) {
+        return { name: p.name, savedAt: p.savedAt, slug: p.slug, structureName: p.structureName, dims: p.dims, config: p.config };
+      })
+    };
+    if (!payload.projects.length) {
+      var nm = (els.projectName && els.projectName.value || '').trim() || (((state.meta && state.meta.name) || state.slug) + ' ' + state.L + '×' + state.W + '×' + state.H);
+      payload.projects.push({ name: nm, savedAt: new Date().toISOString(), slug: state.slug,
+        structureName: (state.meta && state.meta.name) || state.slug,
+        dims: state.L + '×' + state.W + '×' + state.H + ' ' + state.units, config: captureProjectConfig() });
+    }
+    var blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'parceldie-projects.parceldie.json';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
+    if (window.PD) window.PD.toast('Exported ' + payload.projects.length + ' project(s) as .parceldie.json.');
+  }
+
+  function importProjectsText(text) {
+    var data = null;
+    try { data = JSON.parse(text); } catch (e) { data = null; }
+    if (!data || typeof data !== 'object') {
+      if (window.PD) window.PD.toast('Import failed — this is not a .parceldie.json file.', true);
+      return;
+    }
+    var items = [];
+    if (Array.isArray(data.projects)) items = data.projects;
+    else if (data.config && data.config.slug) items = [data];
+    else if (data.slug && data.L) items = [{ name: 'Imported project', config: data }];
+    var added = 0;
+    items.forEach(function (it) {
+      if (!it || typeof it !== 'object') return;
+      var cfg = it.config && it.config.slug ? it.config : (it.slug ? it : null);
+      if (!cfg || !cfg.slug) return;
+      var now = new Date();
+      state.projects.list.unshift({
+        id: 'p' + now.getTime().toString(36) + Math.random().toString(36).slice(2, 6) + (added || ''),
+        name: String(it.name || ('Imported ' + (cfg.slug || 'box'))).slice(0, 60),
+        savedAt: it.savedAt || now.toISOString(), slug: cfg.slug,
+        structureName: it.structureName || cfg.slug, dims: it.dims || (cfg.L + '×' + cfg.W + '×' + cfg.H), config: cfg
+      });
+      added++;
+    });
+    if (!added) {
+      if (window.PD) window.PD.toast('Import failed — no ParcelDie project found in that file.', true);
+      return;
+    }
+    var res = persistProjects();
+    if (!res.ok) { if (window.PD) window.PD.toast('Imported but could not be stored — browser storage is full.', true); return; }
+    updateProjectsCount();
+    renderProjectsList();
+    if (window.PD) window.PD.toast('Imported ' + added + ' project(s) into Saved Projects.' + (res.strippedLogos ? ' (large logos were left out to fit storage.)' : ''));
+  }
+
+  function bindProjects() {
+    loadProjectsFromStorage();
+    if (els.saveDraftBtn) els.saveDraftBtn.addEventListener('click', saveDraft);
+    if (els.openProjectsBtn) els.openProjectsBtn.addEventListener('click', function () {
+      renderProjectsList();
+      if (els.projectsDialog && els.projectsDialog.showModal) {
+        if (!els.projectsDialog.open) els.projectsDialog.showModal();
+      } else if (els.projectsDialog) {
+        els.projectsDialog.setAttribute('open', 'open');
+      }
+    });
+    function closeDlg() { if (els.projectsDialog && els.projectsDialog.open) els.projectsDialog.close(); }
+    if (els.projectsClose) els.projectsClose.addEventListener('click', closeDlg);
+    if (els.projectsDoneBtn) els.projectsDoneBtn.addEventListener('click', closeDlg);
+    if (els.projectsDialog) els.projectsDialog.addEventListener('click', function (e) { if (e.target === els.projectsDialog) closeDlg(); });
+    if (els.projectsList) els.projectsList.addEventListener('click', function (e) {
+      var b = e.target.closest ? e.target.closest('[data-project-action]') : null;
+      if (!b) return;
+      var id = b.dataset.id;
+      var act = b.dataset.projectAction;
+      if (act === 'load') {
+        var proj = state.projects.list.filter(function (p) { return p.id === id; })[0];
+        if (proj) applyProject(proj);
+      } else if (act === 'duplicate') duplicateProject(id);
+      else if (act === 'delete') deleteProject(id);
+    });
+    if (els.exportProjectsBtn) els.exportProjectsBtn.addEventListener('click', exportProjectsFile);
+    if (els.importProjectsBtn && els.projectImportInput) {
+      els.importProjectsBtn.addEventListener('click', function () { els.projectImportInput.value = ''; els.projectImportInput.click(); });
+      els.projectImportInput.addEventListener('change', function () {
+        var file = els.projectImportInput.files && els.projectImportInput.files[0];
+        if (!file) return;
+        var reader = new FileReader();
+        reader.onload = function () { importProjectsText(String(reader.result || '')); };
+        reader.onerror = function () { if (window.PD) window.PD.toast('Could not read that file.', true); };
+        reader.readAsText(file);
+      });
+    }
+  }
+
+  function tryPendingLoad() {
+    var raw = null;
+    try { raw = sessionStorage.getItem('parceldie.pendingLoad'); } catch (e) { raw = null; }
+    if (!raw) return false;
+    try { sessionStorage.removeItem('parceldie.pendingLoad'); } catch (e) { /* ignore */ }
+    try {
+      var cfg = JSON.parse(raw);
+      if (!cfg || cfg.slug !== state.slug) return false;
+      loadProjectIntoState(cfg).then(function () {
+        syncControlsFromState(); syncInsertInputs(); applyFinish(); setDesignMode(state.design.mode);
+        fetchDoc({ after: function () { if (window.PD) window.PD.toast('Project loaded from your local vault.'); } });
+      });
+      return true;
+    } catch (e) { return false; }
   }
 
   // ------------------------------------------------------------------ events
@@ -1731,6 +2781,7 @@
     state.view = v;
     els.view2d.hidden = v !== '2d';
     els.view3d.hidden = v !== '3d';
+    if (els.viewYield) els.viewYield.hidden = v !== 'yield';
     document.querySelectorAll('.stage-tab').forEach(function (t) {
       var on = t.dataset.view === v;
       t.classList.toggle('is-active', on);
@@ -1742,6 +2793,7 @@
       foldView.setFold(state.fold);
       syncArtworkTo3D();
     }
+    if (v === 'yield') yieldRefresh();
   }
 
   function bind() {
@@ -1855,6 +2907,8 @@
   function init() {
     // A #cfg=... 3D share link overrides the defaults before the first paint (damaged -> ignored).
     var shared = applyShareFromHash();
+    var exampleId = null;
+    try { exampleId = new URLSearchParams(window.location.search).get('example'); } catch (e) { exampleId = null; }
     // reflect state in the controls
     syncControlsFromState();
     setupOptionsUI();
@@ -1864,11 +2918,26 @@
     bindCamera();
     bindPrintOptions();
     bindShare();
+    bindInsert();
+    bindStudio();
+    bindYield();
+    bindCost();
+    bindProjects();
+    bindExamples();
+    armCostObserver();
+    syncInsertInputs();
     updateArtwork();
     bind();
     // Sync the finish / design controls with the initial state
     applyFinish();
     setDesignMode(state.design.mode);
+    function afterFirstPaint() {
+      if (exampleId && EXAMPLES[exampleId] && EXAMPLES[exampleId].structure === state.slug && !shared) {
+        applyExampleInPlace(EXAMPLES[exampleId], true);
+        return;
+      }
+      if (!shared) tryPendingLoad();
+    }
     if (shared) {
       // shared 3D link: rebuild from the shared geometry and open the 3D view directly
       syncControlsFromState();
@@ -1882,8 +2951,9 @@
     if (PAGE.doc && PAGE.doc.sheet && PAGE.doc.layers) {
       doc = PAGE.doc;
       renderAll();
+      afterFirstPaint();
     } else {
-      fetchDoc();
+      fetchDoc(afterFirstPaint);
     }
   }
 

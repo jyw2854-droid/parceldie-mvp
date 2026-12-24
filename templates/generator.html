@@ -18,6 +18,19 @@
 <section class="wrap gen-layout">
   <aside class="gen-controls" aria-label="Dieline settings">
     <form id="genForm" novalidate>
+      <div class="ctrl-group" id="projectsGroup">
+        <div class="ctrl-row">
+          <span class="ctrl-label">My projects · saved on this device</span>
+          <span class="ctrl-value" id="projectsCount">0 saved</span>
+        </div>
+        <input id="projectName" class="ctrl-input" type="text" maxlength="60" placeholder="Project name (e.g. Coffee mailer v2)" autocomplete="off">
+        <div class="project-actions">
+          <button type="button" class="btn btn-kraft btn-sm" id="saveDraftBtn">Save Draft</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="openProjectsBtn">Saved Projects</button>
+        </div>
+        <p class="ctrl-note">No login — saved in this browser only (localStorage). Export a <span class="mono">.parceldie.json</span> backup to move it to another device.</p>
+      </div>
+
       <div class="ctrl-group">
         <label class="ctrl-label" for="structureSelect">Structure</label>
         <select id="structureSelect" class="ctrl-input">
@@ -62,7 +75,7 @@
         </div>
         <select id="boardSelect" class="ctrl-input">
           {% for b in boards %}
-          <option value="{{ b.key }}" data-t="{{ b.t }}">{{ b.label }} — {{ b.t }} mm</option>
+          <option value="{{ b.key }}" data-t="{{ b.t }}" data-family="{{ b.family }}" data-gsm="{{ b.gsm or '' }}">{{ b.label }} — {{ b.t }} mm</option>
           {% endfor %}
           <option value="custom">Custom thickness…</option>
         </select>
@@ -135,15 +148,59 @@
         <div class="chip-row" id="optPresetChips"></div>
       </div>
 
+      <div class="ctrl-group" id="insertGroup">
+        <div class="ctrl-row">
+          <label class="ctrl-label" for="insertMode">Insert / Divider</label>
+          <label class="opt-check insert-3d-toggle" id="insertShow3dWrap" hidden><input type="checkbox" id="insertShow3d" checked> 3D hint</label>
+        </div>
+        <select id="insertMode" class="ctrl-input">
+          <option value="none">None</option>
+          <option value="cross">Cross-grid divider (half-lap slots)</option>
+          <option value="tray">Die-cut tray insert (product cavities)</option>
+        </select>
+        <p class="ctrl-note" id="insertSyncNote">Synced to the box <strong>inside L × W × H</strong> minus clearance (1 mm per side). Insert parts sit in their own labelled section in paid exports.</p>
+        <div id="insertCrossFields" hidden>
+          <div class="opt-grid">
+            <div><label class="opt-label" for="insRows">Rows (1–6)</label><input id="insRows" class="ctrl-input" type="number" inputmode="numeric" min="1" max="6" step="1" value="2"></div>
+            <div><label class="opt-label" for="insCols">Cols (1–6)</label><input id="insCols" class="ctrl-input" type="number" inputmode="numeric" min="1" max="6" step="1" value="2"></div>
+          </div>
+        </div>
+        <div id="insertTrayFields" hidden>
+          <div class="opt-grid">
+            <div><label class="opt-label" for="insShape">Cavity shape</label>
+              <select id="insShape" class="ctrl-input"><option value="circle">Circle</option><option value="rect">Rectangle</option></select></div>
+            <div><label class="opt-label" for="insCount">Cavities (1–12)</label><input id="insCount" class="ctrl-input" type="number" inputmode="numeric" min="1" max="12" step="1" value="4"></div>
+          </div>
+          <div class="opt-grid" id="insCircleRow">
+            <div><label class="opt-label" for="insDiam">Diameter (mm)</label><input id="insDiam" class="ctrl-input" type="number" inputmode="decimal" min="3" step="0.5" value="40"></div>
+          </div>
+          <div class="opt-grid" id="insRectRow" hidden>
+            <div><label class="opt-label" for="insCw">Cavity L (mm)</label><input id="insCw" class="ctrl-input" type="number" inputmode="decimal" min="3" step="0.5" value="50"></div>
+            <div><label class="opt-label" for="insCh">Cavity W (mm)</label><input id="insCh" class="ctrl-input" type="number" inputmode="decimal" min="3" step="0.5" value="40"></div>
+          </div>
+        </div>
+        <div id="insertCommonFields" hidden>
+          <div class="opt-grid">
+            <div><label class="opt-label" for="insHeight">Height / skirt <span id="insHeightUnit">(% of H)</span></label><input id="insHeight" class="ctrl-input" type="number" inputmode="numeric" min="20" max="100" step="5" value="80"></div>
+            <div><label class="opt-label" for="insT">Insert board t (mm)</label><input id="insT" class="ctrl-input" type="number" inputmode="decimal" min="0.2" max="6" step="0.1" value="0.5"></div>
+            <div><label class="opt-label" for="insClear">Clearance (mm/side)</label><input id="insClear" class="ctrl-input" type="number" inputmode="decimal" min="0" max="10" step="0.5" value="1"></div>
+          </div>
+        </div>
+        <div class="insert-info" id="insertInfo" aria-live="polite"></div>
+      </div>
+
       <div class="ctrl-group" id="finishGroup">
         <div class="ctrl-row">
           <span class="ctrl-label">Outside finish</span>
           <span class="ctrl-value" id="outerColorHex">#BA8C62</span>
         </div>
         <div class="swatch-row" id="outerFinishRow" role="group" aria-label="Outside finish colour">
-          <button type="button" class="swatch is-active" data-side="outer" data-material="kraft" data-finish="kraft" data-color="#ba8c62"><span style="background:#ba8c62"></span>Kraft</button>
-          <button type="button" class="swatch" data-side="outer" data-material="white" data-finish="white" data-color="#f3efe4"><span style="background:#f3efe4"></span>White</button>
-          <button type="button" class="swatch" data-side="outer" data-material="charcoal" data-finish="black" data-color="#2f353b"><span style="background:#2f353b"></span>Matte Black</button>
+          <button type="button" class="swatch is-active" data-side="outer" data-material="kraft" data-finish="kraft" data-color="#ba8c62" data-texture="kraft"><span style="background:#ba8c62"></span>Kraft</button>
+          <button type="button" class="swatch" data-side="outer" data-material="white" data-finish="white" data-color="#f3efe4" data-texture="coated_white"><span style="background:#f3efe4"></span>White</button>
+          <button type="button" class="swatch" data-side="outer" data-material="charcoal" data-finish="black" data-color="#2f353b" data-texture="matte_black"><span style="background:#2f353b"></span>Matte Black</button>
+          <button type="button" class="swatch" data-side="outer" data-material="uncoated" data-preset="uncoated_kraft" data-color="#c79a68" data-texture="uncoated_kraft"><span style="background:#c79a68"></span>Uncoated Kraft</button>
+          <button type="button" class="swatch" data-side="outer" data-material="coated" data-preset="coated_white" data-color="#fbfaf4" data-texture="coated_white"><span style="background:#fbfaf4"></span>Coated White</button>
+          <button type="button" class="swatch" data-side="outer" data-material="recycled" data-preset="recycled" data-color="#b9a98f" data-texture="recycled"><span style="background:#b9a98f"></span>Recycled Speckled</button>
           <label class="color-pick" title="Custom outside colour"><input id="outerColor" type="color" value="#ba8c62" aria-label="Custom outside colour"></label>
         </div>
         <div class="ctrl-row finish-row-gap">
@@ -151,9 +208,12 @@
           <span class="ctrl-value" id="innerColorHex">#BA8C62</span>
         </div>
         <div class="swatch-row" id="innerFinishRow" role="group" aria-label="Inside finish colour">
-          <button type="button" class="swatch is-active" data-side="inner" data-finish="kraft" data-color="#ba8c62"><span style="background:#ba8c62"></span>Kraft</button>
-          <button type="button" class="swatch" data-side="inner" data-finish="white" data-color="#f3efe4"><span style="background:#f3efe4"></span>White</button>
-          <button type="button" class="swatch" data-side="inner" data-finish="black" data-color="#2f353b"><span style="background:#2f353b"></span>Matte Black</button>
+          <button type="button" class="swatch is-active" data-side="inner" data-finish="kraft" data-color="#ba8c62" data-texture="kraft"><span style="background:#ba8c62"></span>Kraft</button>
+          <button type="button" class="swatch" data-side="inner" data-finish="white" data-color="#f3efe4" data-texture="coated_white"><span style="background:#f3efe4"></span>White</button>
+          <button type="button" class="swatch" data-side="inner" data-finish="black" data-color="#2f353b" data-texture="matte_black"><span style="background:#2f353b"></span>Matte Black</button>
+          <button type="button" class="swatch" data-side="inner" data-preset="uncoated_kraft" data-color="#c79a68" data-texture="uncoated_kraft"><span style="background:#c79a68"></span>Uncoated Kraft</button>
+          <button type="button" class="swatch" data-side="inner" data-preset="coated_white" data-color="#fbfaf4" data-texture="coated_white"><span style="background:#fbfaf4"></span>Coated White</button>
+          <button type="button" class="swatch" data-side="inner" data-preset="recycled" data-color="#b9a98f" data-texture="recycled"><span style="background:#b9a98f"></span>Recycled Speckled</button>
           <label class="color-pick" title="Custom inside colour"><input id="innerColor" type="color" value="#ba8c62" aria-label="Custom inside colour"></label>
         </div>
         <div class="ctrl-row finish-row-gap">
@@ -163,6 +223,17 @@
             <button type="button" class="seg-btn" data-gloss="1">Gloss</button>
           </div>
         </div>
+        <div class="ctrl-row finish-row-gap">
+          <span class="ctrl-label">Finish / sheen</span>
+        </div>
+        <div class="chip-row sheen-row" id="sheenSeg" role="group" aria-label="Finish and sheen">
+          <button type="button" class="chip chip-btn is-active" data-sheen="matte">Uncoated Matte</button>
+          <button type="button" class="chip chip-btn" data-sheen="satin">Silk Satin</button>
+          <button type="button" class="chip chip-btn" data-sheen="spot">Spot Gloss</button>
+          <button type="button" class="chip chip-btn" data-sheen="foil_gold">Metallic Foil · Gold</button>
+          <button type="button" class="chip chip-btn" data-sheen="foil_silver">Metallic Foil · Silver</button>
+        </div>
+        <label class="opt-check flute-edge-check" id="fluteEdgeWrap"><input type="checkbox" id="fluteEdgeChk"> Corrugated flute edge shading (auto on E/B/C/BC-Flute)</label>
       </div>
 
       <div class="ctrl-group" id="artGroup">
@@ -305,11 +376,23 @@
     <div class="stage-tabs" role="tablist" aria-label="Preview mode">
       <button type="button" role="tab" class="stage-tab is-active" data-view="2d" aria-selected="true">2D Dieline</button>
       <button type="button" role="tab" class="stage-tab" data-view="3d" aria-selected="false">3D Fold Preview</button>
+      <button type="button" role="tab" class="stage-tab" data-view="yield" aria-selected="false">Sheet Yield</button>
       <div class="stage-legend" aria-hidden="true">
         <span><i class="lg lg-cut"></i>Cut</span>
         <span><i class="lg lg-fold"></i>Fold</span>
         <span><i class="lg lg-bleed"></i>Bleed</span>
         <span id="legendPerf" hidden><i class="lg lg-perf"></i>Perf</span>
+        <span id="legendInsert" hidden><i class="lg lg-insert"></i>Insert</span>
+      </div>
+    </div>
+
+    <div class="example-strip" id="exampleStrip" aria-label="Design mockup examples">
+      <span class="example-label">Try a mockup example:</span>
+      <div class="example-chips" role="group" aria-label="One-click design mockup examples">
+        <button type="button" class="chip chip-btn example-chip" data-example="coffee_kraft">☕ Minimal Coffee Kraft</button>
+        <button type="button" class="chip chip-btn example-chip" data-example="black_gold_candle">🕯️ Luxury Black &amp; Gold Candle</button>
+        <button type="button" class="chip chip-btn example-chip" data-example="pastel_skincare">🌿 Pastel Skincare Tuck</button>
+        <button type="button" class="chip chip-btn example-chip" data-example="bakery_window">🥐 Bakery Window Box</button>
       </div>
     </div>
 
@@ -333,6 +416,39 @@
             <span class="zoom-pct" id="zoomPct">100%</span>
             <button type="button" class="cam-btn cam-zoom" id="zoomIn" aria-label="Zoom in">+</button>
             <button type="button" class="cam-btn cam-save" id="save3dPng" title="Download a free PNG mockup of this 3D view">Save 3D PNG</button>
+            <button type="button" class="cam-btn cam-save" id="saveSheetPng" title="Download a free 2×2 studio mockup sheet (Iso Closed · Open 55% · Front · Top) — no internal dimensions">Mockup Sheet</button>
+          </div>
+        </div>
+        <div class="studio-bar" id="studioBar" aria-label="Studio backdrop and lighting">
+          <div class="studio-field">
+            <label for="studioBackdrop">Backdrop</label>
+            <select id="studioBackdrop" class="ctrl-input">
+              <option value="warm">Warm Studio</option>
+              <option value="white">Clean White</option>
+              <option value="gradient">Soft Gradient</option>
+              <option value="dark">Dark Luxury</option>
+              <option value="kraftdesk">Kraft Desk</option>
+            </select>
+          </div>
+          <div class="studio-field">
+            <label for="studioLighting">Lighting</label>
+            <select id="studioLighting" class="ctrl-input">
+              <option value="softbox">Softbox</option>
+              <option value="dramatic">Dramatic Side</option>
+              <option value="topflatlay">Top Flatlay</option>
+            </select>
+          </div>
+          <div class="studio-field">
+            <label for="studioMaterial">Material / finish boost</label>
+            <select id="studioMaterial" class="ctrl-input">
+              <option value="auto">Match swatch</option>
+              <option value="kraft_corrugated">Kraft Corrugated</option>
+              <option value="uncoated_matte">Uncoated Matte</option>
+              <option value="silk_satin">Silk Satin</option>
+              <option value="spot_gloss">Spot Gloss</option>
+              <option value="foil_gold">Metallic Foil · Gold</option>
+              <option value="foil_silver">Metallic Foil · Silver</option>
+            </select>
           </div>
         </div>
         <canvas id="fold3d" tabindex="0" aria-label="3D fold preview — drag to orbit, pinch or plus/minus to zoom"></canvas>
@@ -348,11 +464,78 @@
         </div>
         <p class="canvas-hint">Drag to spin · pinch or − / + to zoom · ⟳ Auto rotates 360°</p>
       </div>
+      <div id="viewYield" class="view view-yield" hidden>
+        <div class="yield-wrap">
+          <div class="yield-head">
+            <div>
+              <h3 class="yield-title">Sheet Yield / Nesting</h3>
+              <p class="fine">Max boxes per press sheet (ups), utilisation, waste and sheets needed for this exact blank (<span class="mono" id="yieldBlankSize">—</span>).</p>
+            </div>
+            <a class="btn btn-ghost btn-sm" id="yieldOpenPage" href="/sheet-calculator">Open full calculator →</a>
+          </div>
+          <div class="yield-grid">
+            <div class="yield-controls">
+              <label class="opt-label" for="yieldSheet">Press sheet</label>
+              <select id="yieldSheet" class="ctrl-input">
+                {% for p in [{'key':'sra3','label':'SRA3 450 × 320','w':450,'h':320},{'key':'a2','label':'A2 594 × 420','w':594,'h':420},{'key':'a1','label':'A1 841 × 594','w':841,'h':594},{'key':'b2','label':'B2 707 × 500','w':707,'h':500},{'key':'b1','label':'B1 1000 × 707','w':1000,'h':707},{'key':'mm700x1000','label':'700 × 1000 mm','w':700,'h':1000},{'key':'in28x40','label':'28 × 40 in (711 × 1016 mm)','w':711,'h':1016},{'key':'custom','label':'Custom sheet…','w':'','h':''}] %}
+                <option value="{{ p.key }}" data-w="{{ p.w }}" data-h="{{ p.h }}"{% if p.key == 'mm700x1000' %} selected{% endif %}>{{ p.label }}</option>
+                {% endfor %}
+              </select>
+              <div class="yield-custom" id="yieldCustomRow" hidden>
+                <label>Sheet W (mm) <input id="yieldSheetW" type="number" inputmode="decimal" min="50" step="1" value="700"></label>
+                <label>Sheet H (mm) <input id="yieldSheetH" type="number" inputmode="decimal" min="50" step="1" value="1000"></label>
+              </div>
+              <div class="yield-row">
+                <label>Margin (mm) <input id="yieldMargin" type="number" inputmode="decimal" min="0" max="150" step="1" value="10"></label>
+                <label>Gripper (mm) <input id="yieldGripper" type="number" inputmode="decimal" min="0" max="120" step="1" value="12"></label>
+                <label>Gap (mm) <input id="yieldGap" type="number" inputmode="decimal" min="0" max="80" step="1" value="4"></label>
+              </div>
+              <div class="yield-row">
+                <label>Order qty (pcs) <input id="yieldQty" type="number" inputmode="numeric" min="50" max="50000" step="50" value="1000"></label>
+                <label>Makeready (%) <input id="yieldMakeready" type="number" inputmode="decimal" min="0" max="30" step="1" value="5"></label>
+              </div>
+              <div class="yield-stats" id="yieldStats" aria-live="polite"></div>
+            </div>
+            <div class="yield-diagram-wrap">
+              <div id="yieldSvg" class="yield-svg" role="img" aria-label="Sheet nesting diagram"></div>
+              <p class="fine" id="yieldNote">Nesting uses the blank bounding box (flat extent). Rotation, mixed rows and a 5% makeready buffer are evaluated automatically.</p>
+            </div>
+          </div>
+        </div>
+      </div>
       <div id="genError" class="gen-error" role="alert" hidden></div>
       <noscript><p class="gen-error">The live 2D dieline and 3D fold preview need JavaScript. Turn it on and reload — the DIM weight calculator works without it.</p></noscript>
     </div>
 
     <div class="stats-row" id="statsRow" aria-live="polite"></div>
+
+    <div class="cost-panel" id="costPanel">
+      <div class="cost-head">
+        <div>
+          <span class="ctrl-label">Weight &amp; quick cost estimator</span>
+          <span class="pill cost-pill">Estimates · not a factory quote</span>
+        </div>
+        <div class="cost-links">
+          <a href="/dim-weight-calculator">DIM weight calculator →</a>
+          <a href="/sheet-calculator" id="costSheetLink">Sheet yield →</a>
+        </div>
+      </div>
+      <div class="cost-grid">
+        <div class="cost-readout" id="costReadout" aria-live="polite"></div>
+        <div class="cost-inputs">
+          <label>Product weight (g) <input id="costProductG" type="number" inputmode="decimal" min="0" step="10" value="250"></label>
+          <label>Order qty <input id="costQty" type="number" inputmode="numeric" min="1" max="100000" step="100" value="1000"></label>
+          <label>Paper $/m² <input id="costPaperM2" type="number" inputmode="decimal" min="0" step="0.05" placeholder="auto"></label>
+          <label>Print $/box <input id="costPrintBox" type="number" inputmode="decimal" min="0" step="0.01" value="0.10"></label>
+          <label>Print setup $ <input id="costSetup" type="number" inputmode="decimal" min="0" step="5" value="35"></label>
+          <label>Die plate $ <input id="costDie" type="number" inputmode="decimal" min="0" step="10" value="120"></label>
+          <label>Shipping +% <input id="costShipPct" type="number" inputmode="decimal" min="0" max="100" step="1" value="8"></label>
+          <label>Board gsm override <input id="costGsm" type="number" inputmode="numeric" min="40" max="2500" step="10" placeholder="auto"></label>
+        </div>
+      </div>
+      <div class="cost-ship" id="costShipReadout"></div>
+      <p class="cost-disclaimer" id="costDisclaimer">Estimates only — paper price, print setup, die-cut plate and freight vary by mill, region and quantity. Confirm with your printer before ordering.</p>
+    </div>
 
     <div class="export-bar">
       <div class="export-copy">
@@ -498,9 +681,26 @@
 </section>
 {% endif %}
 
+<dialog id="projectsDialog" class="pay-dialog projects-dialog" aria-labelledby="projectsTitle">
+  <div class="pay-dialog-inner">
+    <button class="dialog-close" type="button" id="projectsClose" aria-label="Close">×</button>
+    <p class="eyebrow">Local project vault · no login</p>
+    <h3 id="projectsTitle">Saved Projects</h3>
+    <p class="pay-sub">Saved in this browser (localStorage). Load, duplicate or delete a box draft — or back it up as a <span class="mono">.parceldie.json</span> file.</p>
+    <div class="project-list" id="projectsList"></div>
+    <div class="project-dialog-actions">
+      <button type="button" class="btn btn-ghost btn-sm" id="exportProjectsBtn">Export .parceldie.json</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="importProjectsBtn">Import .parceldie.json</button>
+      <input type="file" id="projectImportInput" accept=".json,application/json" hidden>
+      <button type="button" class="btn btn-ink btn-sm" id="projectsDoneBtn">Done</button>
+    </div>
+  </div>
+</dialog>
+
 <script id="pageData" type="application/json">{{ {"slug": slug, "meta": meta_json, "pre": pre, "boards": boards, "demoMode": demo_mode, "paymentLabel": payment_label, "passActive": pass_info.active, "doc": initial_doc, "preset": (preset.slug if preset else none)}|tojson }}</script>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/three-lite.js') }}?v={{ asset_v }}"></script>
+<script src="{{ url_for('static', filename='js/nesting.js') }}?v={{ asset_v }}"></script>
 <script src="{{ url_for('static', filename='js/generator.js') }}?v={{ asset_v }}"></script>
 {% endblock %}

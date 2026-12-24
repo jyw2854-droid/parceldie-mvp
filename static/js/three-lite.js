@@ -21,6 +21,31 @@
     reset: { yaw: -0.72, pitch: 0.52, zoom: 1 }
   };
 
+  // Studio lighting presets: light direction, ambient base, diffuse gain and clamp range.
+  var LIGHTING = {
+    softbox: { dir: [-0.38, -0.52, 0.76], base: 0.50, gain: 0.50, min: 0.42, max: 1.08 },
+    dramatic: { dir: [0.88, -0.34, 0.34], base: 0.24, gain: 0.88, min: 0.20, max: 1.14 },
+    topflatlay: { dir: [0.04, 0.10, 0.99], base: 0.58, gain: 0.48, min: 0.52, max: 1.10 }
+  };
+
+  // Studio backdrops: name -> gradient stops (top, mid, bottom) + floor/wall tint.
+  var BACKDROPS = {
+    warm: { stops: [[0, '#fffdf8'], [0.55, '#f7f2e8'], [1, '#e9e1d2']], dark: false, text: '#334155' },
+    white: { stops: [[0, '#ffffff'], [0.62, '#fbfcfd'], [1, '#edf0f4']], dark: false, text: '#334155' },
+    gradient: { stops: [[0, '#f2f7f5'], [0.5, '#e6edf3'], [1, '#f6ece8']], dark: false, text: '#334155' },
+    dark: { stops: [[0, '#323942'], [0.55, '#1b2026'], [1, '#0b0e12']], dark: true, text: '#e8d7bf' },
+    kraftdesk: { stops: [[0, '#d8b98e'], [0.6, '#c9a374'], [1, '#b48a58']], dark: false, text: '#4b3708' }
+  };
+
+  // Finish / sheen presets: numeric gloss + metallic foil accent colour.
+  var SHEENS = {
+    matte: { gloss: 0.0, foil: null },
+    satin: { gloss: 0.45, foil: null },
+    spot: { gloss: 1.0, foil: null },
+    foil_gold: { gloss: 0.65, foil: '#e2b857' },
+    foil_silver: { gloss: 0.6, foil: '#cfd6dd' }
+  };
+
   function clamp(v, a, b) { return Math.max(a, Math.min(b, v)); }
   function nowMs() { return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now(); }
 
@@ -84,6 +109,18 @@
     this.outerColor = MATERIALS.kraft.slice();
     this.innerColor = MATERIALS.kraft.slice();
     this.gloss = 0;
+    // Studio: backdrop, lighting, finish/sheen, foil accent, procedural board texture, flute edge hint
+    this.backdrop = 'warm';
+    this.lighting = 'softbox';
+    this.sheen = 'matte';
+    this.foil = null;
+    this.texture = 'kraft';
+    this.corrugated = false;
+    this.fluteEdge = true;
+    // Insert / divider 3D hint (world-space polygons computed by the server from the closed box)
+    this.insertHint = null;
+    this.showInsertHint = true;
+    this._texTiles = {};
     // Per-panel design: { panels: { faceId: { outer: {bg, tex}, inner: {bg, tex} } } }
     this.design = null;
     this.faceOuterSign = {};
@@ -576,6 +613,135 @@
   FoldView.prototype.setAccent = function (hex) { this.accent = hex; this.draw(); };
   FoldView.prototype.setLabel = function (img) { this.labelImg = img; this.draw(); };
 
+  // Studio controls: { backdrop, lighting, sheen, foil, texture, corrugated, fluteEdge }
+  FoldView.prototype.setStudio = function (o) {
+    if (!o) return;
+    if (o.backdrop && BACKDROPS[o.backdrop]) this.backdrop = o.backdrop;
+    if (o.lighting && LIGHTING[o.lighting]) this.lighting = o.lighting;
+    if (o.texture) this.texture = o.texture;
+    if (o.sheen && SHEENS[o.sheen]) {
+      this.sheen = o.sheen;
+      this.gloss = SHEENS[o.sheen].gloss;
+      this.foil = SHEENS[o.sheen].foil;
+    }
+    if (o.foil !== undefined) this.foil = o.foil || null;
+    if (o.gloss != null && !o.sheen) this.gloss = clamp(o.gloss, 0, 1);
+    if (o.corrugated != null) this.corrugated = !!o.corrugated;
+    if (o.fluteEdge != null) this.fluteEdge = !!o.fluteEdge;
+    this.draw();
+  };
+
+  // Insert / divider hint: server-built polygons in the closed-box world frame.
+  FoldView.prototype.setInsertHint = function (hint) { this.insertHint = hint || null; this.draw(); };
+  FoldView.prototype.setShowInsertHint = function (on) { this.showInsertHint = !!on; this.draw(); };
+
+  // Procedural board texture tiles (128 px, cached): fibres / pulp flecks / crisp coated white.
+  FoldView.prototype._textureTile = function (kind) {
+    if (!kind || kind === 'custom') return null;
+    if (this._texTiles[kind]) return this._texTiles[kind];
+    var sz = 128;
+    var cv = document.createElement('canvas');
+    cv.width = sz; cv.height = sz;
+    var x = cv.getContext('2d');
+    if (kind === 'coated_white') {
+      x.fillStyle = 'rgba(255,255,255,0.05)'; x.fillRect(0, 0, sz, sz);
+      for (var i = 0; i < 26; i++) {
+        x.fillStyle = 'rgba(170,182,196,0.05)';
+        x.fillRect((i * 53) % sz, (i * 29) % sz, 2, 2);
+      }
+    } else if (kind === 'recycled') {
+      for (var r = 0; r < 240; r++) {
+        var rx = (r * 37 + 11) % sz, ry = (r * 61 + 7) % sz;
+        var dark = r % 3 !== 0;
+        x.fillStyle = dark ? 'rgba(84,72,56,' + (0.14 + (r % 5) * 0.035).toFixed(3) + ')' : 'rgba(245,238,224,0.32)';
+        var w = r % 7 === 0 ? 3 : (r % 3 === 0 ? 2 : 1);
+        x.fillRect(rx, ry, w, w);
+      }
+      for (var f = 0; f < 40; f++) {
+        x.strokeStyle = 'rgba(96,78,54,0.18)'; x.lineWidth = 0.7;
+        var fx = (f * 47) % sz, fy = (f * 73) % sz;
+        x.beginPath(); x.moveTo(fx, fy); x.lineTo(fx + 5 + (f % 5), fy + (f % 3) - 1); x.stroke();
+      }
+    } else if (kind === 'matte_black') {
+      for (var b = 0; b < 160; b++) {
+        x.fillStyle = 'rgba(255,255,255,' + (0.018 + (b % 4) * 0.006).toFixed(3) + ')';
+        x.fillRect((b * 43 + 3) % sz, (b * 71 + 5) % sz, 1, 1);
+      }
+    } else {
+      // kraft / uncoated_kraft: warm fibrous grain
+      var strong = kind === 'uncoated_kraft';
+      for (var k = 0; k < (strong ? 150 : 90); k++) {
+        var px = (k * 41 + 9) % sz, py = (k * 67 + 3) % sz;
+        x.strokeStyle = (k % 4 === 0 ? 'rgba(255,244,224,' : 'rgba(108,74,40,') + (strong ? 0.15 : 0.10) + ')';
+        x.lineWidth = k % 5 === 0 ? 1.2 : 0.7;
+        var ang = (k % 3 === 0) ? 0.25 : ((k % 3 === 1) ? -0.3 : 0.05);
+        var len = 4 + (k % 6);
+        x.beginPath(); x.moveTo(px, py);
+        x.lineTo(px + Math.cos(ang) * len, py + Math.sin(ang) * len); x.stroke();
+      }
+    }
+    this._texTiles[kind] = cv;
+    return cv;
+  };
+
+  FoldView.prototype._drawBackdrop = function (ctx, w, h) {
+    var bd = BACKDROPS[this.backdrop] || BACKDROPS.warm;
+    var g = ctx.createLinearGradient(0, 0, w * 0.25, h);
+    for (var i = 0; i < bd.stops.length; i++) g.addColorStop(bd.stops[i][0], bd.stops[i][1]);
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, w, h);
+    if (this.backdrop === 'dark') {
+      var rg = ctx.createRadialGradient(w * 0.5, h * 0.42, Math.min(w, h) * 0.08, w * 0.5, h * 0.45, Math.max(w, h) * 0.72);
+      rg.addColorStop(0, 'rgba(92,104,120,0.42)');
+      rg.addColorStop(0.55, 'rgba(32,38,46,0.18)');
+      rg.addColorStop(1, 'rgba(0,0,0,0.45)');
+      ctx.fillStyle = rg; ctx.fillRect(0, 0, w, h);
+    } else if (this.backdrop === 'kraftdesk') {
+      ctx.save();
+      for (var k = 0; k < 46; k++) {
+        ctx.strokeStyle = (k % 3 === 0) ? 'rgba(255,240,212,0.10)' : 'rgba(90,58,24,0.08)';
+        ctx.lineWidth = 0.8;
+        var yy = (k * 37) % h;
+        ctx.beginPath(); ctx.moveTo(0, yy); ctx.lineTo(w, yy + ((k % 5) - 2)); ctx.stroke();
+      }
+      ctx.restore();
+    } else if (this.backdrop === 'white') {
+      ctx.strokeStyle = 'rgba(190,198,208,0.35)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(0, h * 0.72); ctx.lineTo(w, h * 0.72); ctx.stroke();
+    }
+  };
+
+  // Subtle ribbed flute edges for corrugated board: short inward ticks along every face edge.
+  FoldView.prototype._drawFluteEdges = function (ctx, pts, isOuter) {
+    if (!pts || pts.length < 3) return;
+    var cx = 0, cy = 0;
+    for (var i = 0; i < pts.length; i++) { cx += pts[i][0]; cy += pts[i][1]; }
+    cx /= pts.length; cy /= pts.length;
+    ctx.save();
+    ctx.strokeStyle = isOuter ? 'rgba(74,48,20,0.20)' : 'rgba(74,48,20,0.13)';
+    ctx.lineWidth = 0.8;
+    ctx.lineCap = 'round';
+    for (var e = 0; e < pts.length; e++) {
+      var a = pts[e], b = pts[(e + 1) % pts.length];
+      var dx = b[0] - a[0], dy = b[1] - a[1];
+      var len = Math.sqrt(dx * dx + dy * dy);
+      if (len < 10) continue;
+      var mx = (a[0] + b[0]) / 2 - cx, my = (a[1] + b[1]) / 2 - cy;
+      // inward normal: perpendicular to the edge, pointing toward the face centroid
+      var nx = -dy / len, ny = dx / len;
+      if (nx * mx + ny * my < 0) { nx = -nx; ny = -ny; }
+      var step = 5.2;
+      var tick = Math.min(4.2, step * 0.72);
+      ctx.beginPath();
+      for (var d = step * 0.5; d < len; d += step) {
+        var px = a[0] + dx * d / len, py = a[1] + dy * d / len;
+        ctx.moveTo(px, py); ctx.lineTo(px + nx * tick, py + ny * tick);
+      }
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
   // Full-dieline artwork wrapping: { img, opacity (0..1), scale (1 = sheet fit), ox, oy (mm), flip (bool) }
   FoldView.prototype.setArtwork = function (art) { this.artwork = art || null; this.draw(); };
 
@@ -665,11 +831,7 @@
       this.draw();
       octx.save();
       octx.globalCompositeOperation = 'destination-over';
-      var g = octx.createLinearGradient(0, 0, 0, ch);
-      g.addColorStop(0, '#fffdf8');
-      g.addColorStop(1, '#efe8da');
-      octx.fillStyle = g;
-      octx.fillRect(0, 0, cw, ch);
+      this._drawBackdrop(octx, cw, ch);
       octx.restore();
       octx.save();
       octx.font = '600 11px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
@@ -681,10 +843,117 @@
       this.ctx = saveCtx; this._w = saveW; this._h = saveH;
     }
     this.draw();
-    return new Promise(function (resolve) {
-      if (off.toBlob) off.toBlob(function (blob) { resolve(blob); }, 'image/png');
-      else resolve(null);
+    var self = this;
+    // Hold a reference to the off-screen canvas until the PNG is encoded.
+    this._exportKeep = off;
+    return canvasToPngBlob(off).then(function (blob) { self._exportKeep = null; return blob; });
+  };
+
+  // Deterministic PNG encoding: toDataURL is synchronous (no async encoder queue that can stall
+  // when called from a click handler); toBlob stays as a fallback for very large canvases.
+  function canvasToPngBlob(cv) {
+    try {
+      var url = cv.toDataURL('image/png');
+      var b64 = url.slice(url.indexOf(',') + 1);
+      var bin = atob(b64);
+      var len = bin.length;
+      var bytes = new Uint8Array(len);
+      for (var i = 0; i < len; i++) bytes[i] = bin.charCodeAt(i);
+      return Promise.resolve(new Blob([bytes], { type: 'image/png' }));
+    } catch (e) {
+      return new Promise(function (resolve) {
+        if (cv.toBlob) cv.toBlob(function (blob) { resolve(blob); }, 'image/png');
+        else resolve(null);
+      });
+    }
+  }
+
+  function roundRectPath(ctx, x, y, w, h, r) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  }
+
+  // Render one tile with temporary camera / fold state into an off-screen canvas.
+  FoldView.prototype._renderTile = function (tw, th, yaw, pitch, foldV, zoom) {
+    var off = document.createElement('canvas');
+    off.width = tw; off.height = th;
+    var octx = off.getContext('2d');
+    var saveCtx = this.ctx, saveW = this._w, saveH = this._h;
+    var sYaw = this.yaw, sPitch = this.pitch, sFold = this.fold, sZoom = this.zoom;
+    this.ctx = octx; this._w = tw; this._h = th;
+    this.yaw = yaw; this.pitch = pitch; this.fold = foldV; this.zoom = zoom;
+    try {
+      this.draw();
+      // composite the studio backdrop behind the transparent render (the live canvas stays clear)
+      var bg = document.createElement('canvas'); bg.width = tw; bg.height = th;
+      var bctx = bg.getContext('2d');
+      this._drawBackdrop(bctx, tw, th);
+      octx.save();
+      octx.globalCompositeOperation = 'destination-over';
+      octx.drawImage(bg, 0, 0);
+      octx.restore();
+    } finally {
+      this.ctx = saveCtx; this._w = saveW; this._h = saveH;
+      this.yaw = sYaw; this.pitch = sPitch; this.fold = sFold; this.zoom = sZoom;
+    }
+    return off;
+  };
+
+  // Free 2×2 studio presentation sheet: Iso Closed · Open 55% · Front · Top (no internal dimensions).
+  FoldView.prototype.renderMockupSheet = function (opts) {
+    opts = opts || {};
+    var TW = 760, TH = 520, PAD = 24, GAP = 16, HEAD = 58, FOOT = 30;
+    var W = PAD * 2 + TW * 2 + GAP, H = PAD + HEAD + TH * 2 + GAP + FOOT;
+    var out = document.createElement('canvas');
+    out.width = W; out.height = H;
+    var ctx = out.getContext('2d');
+    ctx.fillStyle = '#f6f2e9'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#1b2a33';
+    ctx.font = '800 26px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText(opts.title || 'ParcelDie · Studio Mockup Sheet', PAD, PAD + 20);
+    ctx.font = '600 13px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+    ctx.fillStyle = '#5d6b75';
+    ctx.textAlign = 'right';
+    ctx.fillText(opts.subtitle || 'Free preview · procedural mockup', W - PAD, PAD + 22);
+    var tiles = [
+      { label: 'Iso Closed', yaw: -0.72, pitch: 0.52, fold: 1 },
+      { label: 'Open 55%', yaw: -0.62, pitch: 0.62, fold: 0.55 },
+      { label: 'Front', yaw: -Math.PI / 2, pitch: 0.10, fold: 1 },
+      { label: 'Top', yaw: -Math.PI / 2, pitch: 1.45, fold: 1 }
+    ];
+    var self = this;
+    tiles.forEach(function (t, i) {
+      var col = i % 2, row = Math.floor(i / 2);
+      var x = PAD + col * (TW + GAP), y = PAD + HEAD + row * (TH + GAP);
+      var tile = self._renderTile(TW, TH, t.yaw, t.pitch, t.fold, 1);
+      ctx.save();
+      roundRectPath(ctx, x, y, TW, TH, 14);
+      ctx.clip();
+      ctx.drawImage(tile, x, y, TW, TH);
+      ctx.restore();
+      ctx.save();
+      var label = t.label;
+      ctx.font = '700 14px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+      var tw = ctx.measureText(label).width + 22;
+      ctx.fillStyle = 'rgba(27,42,51,0.78)';
+      roundRectPath(ctx, x + 16, y + 16, tw, 28, 14); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+      ctx.fillText(label, x + 27, y + 31);
+      ctx.restore();
     });
+    ctx.fillStyle = '#5d6b75';
+    ctx.font = '500 12px -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif';
+    ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+    ctx.fillText('ParcelDie · right-sized boxes, folded in your browser · no dimensions drawn on mockups', PAD, H - PAD - 4);
+    this._sheetKeep = out;
+    var keepSelf = this;
+    return canvasToPngBlob(out).then(function (blob) { keepSelf._sheetKeep = null; return blob; });
   };
 
   // Fold a point given in a face's flat (y-up) coordinates into raw world space
@@ -1065,14 +1334,26 @@
     var outerCol = this.outerColor || MATERIALS[this.material] || MATERIALS.kraft;
     var innerCol = this.innerColor || MATERIALS[this.material] || MATERIALS.kraft;
     var gloss = this.gloss || 0;
+    var foilRgb = this.foil ? hexToRgb(this.foil) : null;
     var polys = this._buildPolys();
     var cam = this._camera(polys);
 
-    var light = [-0.38, -0.52, 0.76];
-    var ll = Math.sqrt(light[0] * light[0] + light[1] * light[1] + light[2] * light[2]);
+    // Insert / divider hint polygons sit in the closed-box world frame (camera stays on the box).
+    var hintPolys = [];
+    if (this.insertHint && this.insertHint.polys && this.showInsertHint !== false) {
+      this.insertHint.polys.forEach(function (hp) {
+        if (hp.pts && hp.pts.length >= 3) hintPolys.push({ pts: hp.pts, normal: newellNormal(hp.pts), hint: hp, face: null, part: 'insert' });
+      });
+    }
+    var drawPolys = hintPolys.length ? polys.concat(hintPolys) : polys;
+
+    var LP = LIGHTING[this.lighting] || LIGHTING.softbox;
+    var isDarkBackdrop = this.backdrop === 'dark';
+    var light = LP.dir;
+    var ll = Math.sqrt(light[0] * light[0] + light[1] * light[1] + light[2] * light[2]) || 1;
     light = [light[0] / ll, light[1] / ll, light[2] / ll];
     var maxScreenY = -Infinity;
-    var drawList = polys.map(function (pl) {
+    var drawList = drawPolys.map(function (pl) {
       var proj = pl.pts.map(function (p) {
         var q = cam.project(p);
         if (q[1] > maxScreenY) maxScreenY = q[1];
@@ -1083,8 +1364,8 @@
       var n = pl.normal;
       var facing = n[0] * cam.d[0] + n[1] * cam.d[1] + n[2] * cam.d[2];
       var shadeN = facing < 0 ? [-n[0], -n[1], -n[2]] : n;
-      var sh = 0.5 + 0.5 * Math.max(0, shadeN[0] * light[0] + shadeN[1] * light[1] + shadeN[2] * light[2]);
-      sh = Math.max(0.42, Math.min(1.08, sh));
+      var sh = LP.base + LP.gain * Math.max(0, shadeN[0] * light[0] + shadeN[1] * light[1] + shadeN[2] * light[2]);
+      sh = Math.max(LP.min, Math.min(LP.max, sh));
       var holes = [];
       if (pl.face && pl.face.holes && pl.face.holes.length) {
         var fp = self._faceProjector(pl.fi);
@@ -1111,6 +1392,11 @@
       var pdesign = (self.design && self.design.panels && faceId) ? self.design.panels[faceId] : null;
       var pd = (pdesign && pdesign[sideKey]) || null;
       var faceCol = pd && pd.bg ? hexToRgb(pd.bg) : (isOuter ? [outerCol[0], outerCol[1], outerCol[2]] : [innerCol[0], innerCol[1], innerCol[2]]);
+      if (pl.hint) {
+        if (pl.hint.kind === 'cavity') faceCol = mixRgb(innerCol, [26, 22, 18], 0.55);
+        else if (pl.hint.kind === 'tray') faceCol = mixRgb(innerCol, [255, 248, 236], 0.24);
+        else faceCol = mixRgb(innerCol, [255, 246, 230], 0.32);
+      }
       if (self.accent) faceCol = mixRgb(faceCol, hexToRgb(self.accent), 0.42);
       var spec = 0;
       if (gloss > 0) {
@@ -1118,16 +1404,18 @@
         var hl = Math.sqrt(hx * hx + hy * hy + hz * hz) || 1;
         var nh = Math.max(0, (shadeN[0] * hx + shadeN[1] * hy + shadeN[2] * hz) / hl);
         // broad sheen + tight hot spot: gives a lacquered look on any face angle
-        spec = (Math.pow(nh, 5) * 0.5 + Math.pow(nh, 36) * 0.5) * gloss * 0.62;
+        if (foilRgb) spec = (Math.pow(nh, 7) * 0.55 + Math.pow(nh, 46) * 0.45) * gloss * 0.78;
+        else spec = (Math.pow(nh, 5) * 0.5 + Math.pow(nh, 36) * 0.5) * gloss * 0.62;
         sh = sh + (sh - 0.75) * 0.22 * gloss;
         sh = Math.max(0.36, Math.min(1.12, sh));
       }
+      var hiRgb = foilRgb || [235, 235, 235];
       return {
         proj: proj, holes: holes, perf: perf, depth: zsum / proj.length,
         wp: pl.pts, pn: pl.normal,
-        rgb: [Math.min(255, faceCol[0] * sh + 235 * spec), Math.min(255, faceCol[1] * sh + 235 * spec), Math.min(255, faceCol[2] * sh + 235 * spec)],
+        rgb: [Math.min(255, faceCol[0] * sh + hiRgb[0] * spec), Math.min(255, faceCol[1] * sh + hiRgb[1] * spec), Math.min(255, faceCol[2] * sh + hiRgb[2] * spec)],
         shade: sh, spec: spec, face: pl.face, part: pl.part, fi: pl.fi, panel: pl.panel, pillow: pl.pillow,
-        isOuter: isOuter, sideKey: sideKey, pd: pd
+        isOuter: isOuter, sideKey: sideKey, pd: pd, hint: pl.hint || null, baseCol: faceCol
       };
     });
     drawList = this._sortDrawList(drawList, cam);
@@ -1176,6 +1464,43 @@
       for (var hi = 0; hi < d.holes.length; hi++) tracePoly(ctx, d.holes[hi].pts);
       ctx.fillStyle = 'rgb(' + Math.round(d.rgb[0]) + ',' + Math.round(d.rgb[1]) + ',' + Math.round(d.rgb[2]) + ')';
       try { ctx.fill('evenodd'); } catch (err) { ctx.fill(); }
+
+      // Procedural board grain / pulp flecks clipped to the face (cached 128 px tile)
+      var tile = (!d.hint && self.texture && self.texture !== 'custom') ? self._textureTile(self.texture) : null;
+      if (tile && !d.pd) {
+        try {
+          ctx.save();
+          ctx.beginPath();
+          tracePoly(ctx, p);
+          for (var th = 0; th < d.holes.length; th++) tracePoly(ctx, d.holes[th].pts);
+          try { ctx.clip('evenodd'); } catch (err2) { ctx.beginPath(); tracePoly(ctx, p); ctx.clip(); }
+          ctx.fillStyle = ctx.createPattern(tile, 'repeat');
+          ctx.globalAlpha = isDarkBackdrop && d.isOuter ? 0.85 : 0.95;
+          ctx.fillRect(0, 0, w, h);
+          ctx.restore();
+        } catch (err3) { /* ignore pattern failure */ }
+      }
+
+      // Corrugated flute edge hint: subtle ribbed ticks along the board edges
+      if (d.face && self.corrugated && self.fluteEdge !== false) {
+        self._drawFluteEdges(ctx, p, d.isOuter);
+      }
+
+      // Metallic foil accent: warm/cool sheen wash over the face highlight
+      if (d.spec > 0.02 && d.baseCol) {
+        try {
+          var hiRgb2 = foilRgb || [235, 235, 235];
+          ctx.save();
+          ctx.beginPath();
+          tracePoly(ctx, p);
+          for (var fh = 0; fh < d.holes.length; fh++) tracePoly(ctx, d.holes[fh].pts);
+          try { ctx.clip('evenodd'); } catch (err4) { ctx.beginPath(); tracePoly(ctx, p); ctx.clip(); }
+          var sheenCol = foilRgb ? 'rgba(' + hiRgb2[0] + ',' + hiRgb2[1] + ',' + hiRgb2[2] + ',' : 'rgba(255,255,255,';
+          ctx.fillStyle = sheenCol + Math.min(0.62, d.spec * 0.55).toFixed(3) + ')';
+          ctx.fillRect(0, 0, w, h);
+          ctx.restore();
+        } catch (err5) { /* ignore */ }
+      }
 
       // Per-panel text / logo texture (Panel Editor)
       var ptex = d.pd && d.pd.tex;
@@ -1318,6 +1643,9 @@
   window.PDFold = {
     create: function (canvas) { return new FoldView(canvas); },
     MATERIALS: MATERIALS,
-    CAM_PRESETS: CAM_PRESETS
+    CAM_PRESETS: CAM_PRESETS,
+    BACKDROPS: BACKDROPS,
+    LIGHTING: LIGHTING,
+    SHEENS: SHEENS
   };
 })();

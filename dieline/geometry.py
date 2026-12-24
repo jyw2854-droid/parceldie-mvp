@@ -30,14 +30,18 @@ import json
 import math
 from typing import Optional
 
+from . import inserts as _inserts
+
 # --------------------------------------------------------------------------- constants
 
 BOARDS = [
-    {"key": "fc300", "label": "Folding carton 300 gsm", "short": "300 gsm board", "t": 0.4, "family": "folding"},
-    {"key": "fc350", "label": "Folding carton 350 gsm", "short": "350 gsm board", "t": 0.5, "family": "folding"},
-    {"key": "eflute", "label": "E-Flute corrugated", "short": "E-Flute", "t": 1.5, "family": "corrugated"},
-    {"key": "bflute", "label": "B-Flute corrugated", "short": "B-Flute", "t": 3.0, "family": "corrugated"},
-    {"key": "cflute", "label": "C-Flute corrugated", "short": "C-Flute", "t": 4.0, "family": "corrugated"},
+    {"key": "fc300", "label": "Folding carton 300 gsm", "short": "300 gsm board", "t": 0.4, "family": "folding", "gsm": 300},
+    {"key": "fc350", "label": "Folding carton 350 gsm", "short": "350 gsm board", "t": 0.5, "family": "folding", "gsm": 350},
+    {"key": "fc400", "label": "Folding carton 400 gsm", "short": "400 gsm board", "t": 0.55, "family": "folding", "gsm": 400},
+    {"key": "eflute", "label": "E-Flute corrugated", "short": "E-Flute", "t": 1.5, "family": "corrugated", "gsm": 390},
+    {"key": "bflute", "label": "B-Flute corrugated", "short": "B-Flute", "t": 3.0, "family": "corrugated", "gsm": 480},
+    {"key": "cflute", "label": "C-Flute corrugated", "short": "C-Flute", "t": 4.0, "family": "corrugated", "gsm": 560},
+    {"key": "bcflute", "label": "BC-Flute double wall", "short": "BC-Flute", "t": 6.0, "family": "corrugated", "gsm": 820},
 ]
 BOARD_BY_KEY = {b["key"]: b for b in BOARDS}
 
@@ -1928,7 +1932,7 @@ def fold_transforms(model_faces, s=1.0):
 # --------------------------------------------------------------------------- main entry
 
 
-def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=None, bleed=3.0, options=None):
+def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=None, bleed=3.0, options=None, insert=None):
     if structure not in STRUCTURES:
         raise GeometryError("unknown_structure", "Unknown box structure.")
     meta = STRUCTURES[structure]
@@ -2175,12 +2179,51 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             "sheet": {"minx": r3(minx), "miny": r3(miny), "maxx": r3(maxx), "maxy": r3(maxy)},
         }
 
+    # ---- insert / divider section (own board, labelled section below the main blank)
+    insert_doc = _inserts.build_insert(
+        Lin, Win, Hin, t, insert,
+        {"minx": minx, "miny": miny, "maxx": maxx, "maxy": maxy,
+         "flat_w": flat_w, "flat_h": flat_h, "margin": margin},
+    )
+    if insert_doc.get("active"):
+        world_faces = []
+        tube = structure in _TUBE_STRUCTURES
+        if model and model.get("type") == "rig":
+            for mf in model["faces"]:
+                ox, oy, oz = offs.get(mf["part"], (0.0, 0.0, 0.0))
+                wpts = []
+                for x, y, z in folded[mf["id"]]:
+                    wx, wy, wz = x + ox, y + oy, z + oz
+                    if tube:
+                        # same presentation transform as three-lite.js _toWorld at fold = 1 (tube -> box upright)
+                        wx, wy, wz = -wx, wz, wy
+                    wpts.append((wx, wy, wz))
+                world_faces.append((mf["id"], wpts))
+        elif model and model.get("type") == "pillow":
+            # pillow model has no rigid faces: give the hint a z-up floor from the pillow profile
+            world_faces.append(("pillow_floor", [[-Lin / 2, -Win / 2, -Hin / 2], [Lin / 2, -Win / 2, -Hin / 2],
+                                                  [Lin / 2, Win / 2, -Hin / 2], [-Lin / 2, Win / 2, -Hin / 2]]))
+        try:
+            insert_doc["hint3d"] = _inserts.build_hint3d(insert_doc, world_faces, Lin, Win, Hin, t)
+        except Exception:
+            insert_doc["hint3d"] = None
+
     # ---- signature (stable across formats; drives export unlocks)
-    sig_src = json.dumps({
+    sig_obj = {
         "v": 2, "s": structure, "L": round(Lin, 2), "W": round(Win, 2), "H": round(Hin, 2),
         "m": mode, "t": round(t, 3), "b": round(bleed, 2),
         "o": [opts[k] for k in ("handle_style", "window_style", "window_size", "thumb_notch", "hang_tab", "tear_strip")],
-    }, sort_keys=True)
+    }
+    if insert_doc.get("active"):
+        ip = insert_doc["params"]
+        if ip["mode"] == "cross":
+            sig_obj["ins"] = ["cross", ip["rows"], ip["cols"], round(ip["height_pct"], 2),
+                              round(ip["t"], 3), round(ip["clearance"], 2)]
+        else:
+            sig_obj["ins"] = ["tray", ip["shape"], round(ip["diameter"], 2), round(ip["cw"], 2),
+                              round(ip["ch"], 2), ip["count"], round(ip["height_pct"], 2),
+                              round(ip["t"], 3), round(ip["clearance"], 2)]
+    sig_src = json.dumps(sig_obj, sort_keys=True)
     signature = hashlib.sha256(sig_src.encode("utf-8")).hexdigest()[:32]
 
     doc = {
@@ -2225,10 +2268,13 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             "blank_area_m2": round(flat_w * flat_h / 1e6, 4),
             "face_count": len(faces), "parts": len(parts),
         },
+        "insert": insert_doc,
         "model": model,
         "signature": signature,
         "board": {"key": board_key, "label": BOARD_BY_KEY[board_key]["label"] if board_key else None,
-                  "short": BOARD_BY_KEY[board_key]["short"] if board_key else None, "t": r3(t)},
+                  "short": BOARD_BY_KEY[board_key]["short"] if board_key else None, "t": r3(t),
+                  "family": BOARD_BY_KEY[board_key]["family"] if board_key else ("corrugated" if t >= 1.2 else "folding"),
+                  "gsm": BOARD_BY_KEY[board_key].get("gsm") if board_key else None},
     }
     return doc
 

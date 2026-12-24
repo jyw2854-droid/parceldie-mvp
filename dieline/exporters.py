@@ -18,6 +18,7 @@ FOLD_COLOR = "#2563EB"
 BLEED_COLOR = "#10B981"
 PERF_COLOR = "#7C3AED"
 ANN_COLOR = "#334155"
+SLOT_COLOR = "#B45309"
 
 FOLD_DASH_MM = (3.0, 1.5)
 BLEED_DASH_MM = (1.2, 1.6)
@@ -30,8 +31,22 @@ DISCLAIMER = (
 )
 
 
-def _tx(doc):
+def export_page(doc):
+    """Page frame for paid exports: the main blank sheet, expanded to include the insert section."""
     sh = doc["sheet"]
+    ins = doc.get("insert") or {}
+    pg = ins.get("page") if ins.get("active") else None
+    if pg:
+        return {"minx": pg["minx"], "miny": pg["miny"], "maxx": pg["maxx"], "maxy": pg["maxy"],
+                "margin": pg["margin"], "page_w": pg["page_w"], "page_h": pg["page_h"],
+                "w": round(pg["maxx"] - pg["minx"], 3), "h": round(pg["maxy"] - pg["miny"], 3)}
+    return {"minx": sh["minx"], "miny": sh["miny"], "maxx": sh["maxx"], "maxy": sh["maxy"],
+            "margin": sh["margin"], "page_w": sh["page_w"], "page_h": sh["page_h"],
+            "w": sh["w"], "h": sh["h"]}
+
+
+def _tx(doc):
+    sh = export_page(doc)
     m = sh["margin"]
     minx, miny = sh["minx"], sh["miny"]
     page_w, page_h = sh["page_w"], sh["page_h"]
@@ -67,8 +82,10 @@ def to_svg(doc) -> bytes:
     out.append("  <title>%s</title>" % escape(title))
     desc = (
         "ParcelDie dieline. Sheet %.1f × %.1f mm. Board %.2f mm. Bleed %.1f mm. "
-        "Layers: cut, fold, bleed, perf (perforation), annotations." % (
-            doc["sheet"]["w"], doc["sheet"]["h"], doc["params"]["t"], doc["params"]["bleed"])
+        "Layers: cut, fold, bleed, perf (perforation), annotations%s." % (
+            doc["sheet"]["w"], doc["sheet"]["h"], doc["params"]["t"], doc["params"]["bleed"],
+            ", insert-cut, insert-slots, insert-fold, insert-annotations"
+            if (doc.get("insert") or {}).get("active") else "")
     )
     out.append("  <desc>%s</desc>" % escape(desc))
     out.append("  <metadata>%s</metadata>" % escape(
@@ -141,6 +158,48 @@ def to_svg(doc) -> bytes:
                 out.append('    <text x="%s" y="%s" font-size="2.6" text-anchor="middle" stroke="#FFFFFF" stroke-width="0.8" paint-order="stroke">%s</text>' % (
                     _fmt((x1 + x2) / 2.0, 2), _fmt(y1 - 1.0, 2), escape(a["text"])))
     out.append("  </g>")
+
+    # insert / divider section (paid exports only — the free PNG ignores doc["insert"])
+    ins = doc.get("insert") or {}
+    if ins.get("active"):
+        out.append('  <g id="insert-cut" fill="none" stroke="%s" stroke-width="0.3" stroke-linejoin="round" stroke-linecap="round">' % CUT_COLOR)
+        for lp in ins.get("cut", []) + ins.get("holes", []):
+            pts = lp["points"]
+            d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts) + " Z"
+            out.append('    <path d="%s"/>' % d)
+        out.append("  </g>")
+        if ins.get("slots"):
+            out.append('  <g id="insert-slots" fill="none" stroke="%s" stroke-width="0.32" stroke-linejoin="round" stroke-linecap="round">' % SLOT_COLOR)
+            for lp in ins["slots"]:
+                pts = lp["points"]
+                d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts)
+                if lp.get("closed"):
+                    d += " Z"
+                out.append('    <path d="%s"/>' % d)
+            out.append("  </g>")
+        if ins.get("fold"):
+            out.append('  <g id="insert-fold" fill="none" stroke="%s" stroke-width="0.25" stroke-dasharray="3 1.5" stroke-linecap="butt">' % FOLD_COLOR)
+            for lp in ins["fold"]:
+                pts = lp["points"]
+                d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts)
+                out.append('    <path d="%s"/>' % d)
+            out.append("  </g>")
+        out.append('  <g id="insert-annotations" fill="%s" stroke="none" font-family="Helvetica, Arial, sans-serif">' % ANN_COLOR)
+        for a in ins.get("annotations", []):
+            if a["kind"] == "section":
+                out.append('    <text x="%s" y="%s" font-size="3.4" font-weight="bold">%s</text>' % (
+                    _fmt(x(a["x"]), 2), _fmt(y(a["y"]), 2), escape(a["text"])))
+                if a.get("sub"):
+                    out.append('    <text x="%s" y="%s" font-size="2.3">%s</text>' % (
+                        _fmt(x(a["x"]), 2), _fmt(y(a["y"] + 3.4), 2), escape(a["sub"])))
+            else:
+                size = a.get("size", 2.6)
+                out.append('    <text x="%s" y="%s" font-size="%s" text-anchor="middle" font-weight="600">%s</text>' % (
+                    _fmt(x(a["x"]), 2), _fmt(y(a["y"]), 2), _fmt(size * 0.82, 2), escape(a["text"])))
+                if a.get("sub"):
+                    out.append('    <text x="%s" y="%s" font-size="%s" text-anchor="middle" fill-opacity="0.8">%s</text>' % (
+                        _fmt(x(a["x"]), 2), _fmt(y(a["y"] + size * 0.95), 2), _fmt(size * 0.6, 2), escape(a["sub"])))
+        out.append("  </g>")
     out.append("</svg>")
     return ("\n".join(out) + "\n").encode("utf-8")
 
@@ -274,6 +333,71 @@ def _pdf_draw_geometry(c, doc, labels=True):
                 c.drawCentredString((px1 + px2) / 2.0, py1 - 2.8 * RL_MM - 2, a["text"])
     c.restoreState()
 
+    # ---- insert / divider section (cuts, interlocking slots, folds, labels)
+    ins = doc.get("insert") or {}
+    if ins.get("active"):
+        c.saveState()
+        r, g, b = _hex_rgb(CUT_COLOR)
+        c.setStrokeColorRGB(r, g, b)
+        c.setLineWidth(0.85)
+        c.setLineJoin(1)
+        c.setLineCap(1)
+        for lp in ins.get("cut", []) + ins.get("holes", []):
+            p = c.beginPath()
+            pts = lp["points"]
+            p.moveTo(*P(*pts[0]))
+            for q in pts[1:]:
+                p.lineTo(*P(*q))
+            p.close()
+            c.drawPath(p, stroke=1, fill=0)
+        c.restoreState()
+        if ins.get("slots"):
+            c.saveState()
+            r, g, b = _hex_rgb(SLOT_COLOR)
+            c.setStrokeColorRGB(r, g, b)
+            c.setLineWidth(0.8)
+            c.setLineJoin(1)
+            for lp in ins["slots"]:
+                p = c.beginPath()
+                pts = lp["points"]
+                p.moveTo(*P(*pts[0]))
+                for q in pts[1:]:
+                    p.lineTo(*P(*q))
+                c.drawPath(p, stroke=1, fill=0)
+            c.restoreState()
+        if ins.get("fold"):
+            c.saveState()
+            r, g, b = _hex_rgb(FOLD_COLOR)
+            c.setStrokeColorRGB(r, g, b)
+            c.setLineWidth(0.7)
+            c.setDash([FOLD_DASH_MM[0] * RL_MM, FOLD_DASH_MM[1] * RL_MM])
+            for lp in ins["fold"]:
+                p = c.beginPath()
+                pts = lp["points"]
+                p.moveTo(*P(*pts[0]))
+                for q in pts[1:]:
+                    p.lineTo(*P(*q))
+                c.drawPath(p, stroke=1, fill=0)
+            c.restoreState()
+        c.saveState()
+        r, g, b = _hex_rgb(ANN_COLOR)
+        c.setFillColorRGB(r, g, b)
+        for a in ins.get("annotations", []):
+            if a["kind"] == "section":
+                c.setFont("Helvetica-Bold", 8.0)
+                c.drawString(*P(a["x"], a["y"]), a["text"])
+                if a.get("sub"):
+                    c.setFont("Helvetica", 6.2)
+                    c.drawString(*P(a["x"], a["y"] + 3.4), a["sub"])
+            else:
+                size = a.get("size", 2.6)
+                c.setFont("Helvetica-Bold" if a["kind"] == "part" else "Helvetica", max(4.2, size * 0.82 * RL_MM))
+                c.drawCentredString(*P(a["x"], a["y"]), a["text"])
+                if a.get("sub"):
+                    c.setFont("Helvetica", max(3.6, size * 0.6 * RL_MM))
+                    c.drawCentredString(*P(a["x"], a["y"] + size * 0.95), a["sub"])
+        c.restoreState()
+
 
 def _pdf_spec_page(c, doc, extra_rows=None, extra_note=None):
     """Page 2: dimensions & spec sheet (A4 portrait)."""
@@ -302,6 +426,16 @@ def _pdf_spec_page(c, doc, extra_rows=None, extra_note=None):
         ("Options", ", ".join("%s=%s" % (k, v) for k, v in (doc.get("options") or {}).items()) or "default"),
         ("Signature", doc["signature"]),
     ]
+    ins = doc.get("insert") or {}
+    if ins.get("active"):
+        sm = ins.get("summary") or {}
+        cells = sm.get("cells") or {}
+        rows.append(("Insert / divider", "%s · cell %.1f × %.1f mm · board %.1f mm" % (
+            sm.get("label", ins.get("mode", "insert")), cells.get("L", 0.0), cells.get("W", 0.0),
+            (ins.get("params") or {}).get("t", 0.0))))
+        rows.append(("Insert parts", "%d part(s) · %d slot(s) · %d cavity(ies) · net %.4f m²" % (
+            (ins.get("stats") or {}).get("part_count", 0), (ins.get("stats") or {}).get("slot_count", 0),
+            (ins.get("stats") or {}).get("cavity_count", 0), (ins.get("stats") or {}).get("net_area_m2", 0.0))))
     if extra_rows:
         rows.extend(extra_rows)
     y = A4H - 44 * RL_MM
@@ -475,9 +609,14 @@ def to_dxf(doc) -> bytes:
             out.append(_dxf_pair(49, _fmt(p, 2)))
         out.append(_dxf_pair(73, 0))
     out.append("0\nENDTAB\n")
-    out.append("0\nTABLE\n2\nLAYER\n70\n5\n")
-    for name, color, ltype in (("CUT", 1, "CONTINUOUS"), ("FOLD", 5, "DASHED"), ("BLEED", 3, "DOTTED"),
-                               ("PERF", 6, "PERFO"), ("ANNOTATIONS", 8, "CONTINUOUS")):
+    ins_dxf = doc.get("insert") or {}
+    dxf_layers = [("CUT", 1, "CONTINUOUS"), ("FOLD", 5, "DASHED"), ("BLEED", 3, "DOTTED"),
+                  ("PERF", 6, "PERFO"), ("ANNOTATIONS", 8, "CONTINUOUS")]
+    if ins_dxf.get("active"):
+        dxf_layers += [("INSERT_CUT", 1, "CONTINUOUS"), ("INSERT_SLOT", 30, "CONTINUOUS"),
+                       ("INSERT_FOLD", 5, "DASHED")]
+    out.append("0\nTABLE\n2\nLAYER\n70\n%d\n" % len(dxf_layers))
+    for name, color, ltype in dxf_layers:
         out.append("0\nLAYER\n2\n%s\n70\n0\n62\n%d\n6\n%s\n" % (name, color, ltype))
     out.append("0\nENDTAB\n")
     out.append("0\nTABLE\n2\nSTYLE\n70\n1\n0\nSTYLE\n2\nSTANDARD\n70\n0\n40\n0\n41\n1\n50\n0\n71\n0\n42\n2.5\n3\ntxt\n4\n\n0\nENDTAB\n")
@@ -520,6 +659,22 @@ def to_dxf(doc) -> bytes:
         for i in range(len(pts)):
             a = pts[i]; b = pts[(i + 1) % len(pts)]
             seg("CUT", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
+    if ins_dxf.get("active"):
+        for lp in ins_dxf.get("cut", []) + ins_dxf.get("holes", []):
+            pts = lp["points"]
+            for i in range(len(pts)):
+                a = pts[i]; b = pts[(i + 1) % len(pts)]
+                seg("INSERT_CUT", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
+        for lp in ins_dxf.get("slots", []):
+            pts = lp["points"]
+            for i in range(len(pts) - 1):
+                a = pts[i]; b = pts[i + 1]
+                seg("INSERT_SLOT", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
+        for lp in ins_dxf.get("fold", []):
+            pts = lp["points"]
+            for i in range(len(pts) - 1):
+                a = pts[i]; b = pts[i + 1]
+                seg("INSERT_FOLD", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
 
     def text(tx, ty, height, s):
         nonlocal n
@@ -537,6 +692,16 @@ def to_dxf(doc) -> bytes:
         elif a["kind"] == "dim":
             seg("ANNOTATIONS", dx(a["x1"]), dy(a["y1"]), dx(a["x2"]), dy(a["y2"]))
             text((dx(a["x1"]) + dx(a["x2"])) / 2.0 - 8, dy(a["y1"]) + 1.5, 2.2, a["text"])
+    if ins_dxf.get("active"):
+        for a in ins_dxf.get("annotations", []):
+            if a["kind"] == "section":
+                text(dx(a["x"]), dy(a["y"]), 3.0, a["text"])
+                if a.get("sub"):
+                    text(dx(a["x"]), dy(a["y"] + 3.4), 1.9, a["sub"])
+            else:
+                text(dx(a["x"]) - 2.0, dy(a["y"]), max(1.6, a.get("size", 2.6) * 0.8), a["text"])
+                if a.get("sub"):
+                    text(dx(a["x"]) - 2.0, dy(a["y"] + a.get("size", 2.6) * 0.95), 1.5, a["sub"])
     out.append("0\nENDSEC\n")
     out.append("0\nEOF\n")
     return "".join(out).encode("ascii", "replace")
@@ -637,7 +802,15 @@ def preview_annotations(doc):
 
 def to_preview_png(doc, max_px=1400) -> bytes:
     from PIL import Image, ImageDraw
-    x, y, pw, ph = _tx(doc)
+    # Free preview: the box blank only. The insert section never appears on (or resizes) the free PNG.
+    sh = doc["sheet"]
+    m0 = sh["margin"]
+    def x(px):
+        return m0 + (px - sh["minx"])
+
+    def y(py):
+        return m0 + (py - sh["miny"])
+    pw, ph = sh["page_w"], sh["page_h"]
     scale = min(max_px / pw, max_px / ph)
     W, H = max(200, int(pw * scale)), max(200, int(ph * scale))
     img = Image.new("RGB", (W, H), (255, 255, 255))

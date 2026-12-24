@@ -392,7 +392,7 @@ class _Sheet:
 
     def __init__(self, doc, x_off=0.0, y_off=0.0):
         self.doc = doc
-        self.sh = doc["sheet"]
+        self.sh = ex.export_page(doc)
         self.x_off = x_off
         self.y_off = y_off
 
@@ -582,9 +582,10 @@ def _dims_line(doc):
     inner = doc["dims"]["inner"]
     board = doc.get("board") or {}
     blabel = board.get("short") or "custom"
+    ep = ex.export_page(doc)
     return "Inside %s × %s × %s mm · %s t %s mm · bleed %s mm · sheet page %s × %s mm" % (
         _fmt(inner["L"]), _fmt(inner["W"]), _fmt(inner["H"]), blabel, _fmt(doc["params"]["t"]),
-        _fmt(doc["params"]["bleed"]), _fmt(doc["sheet"]["page_w"]), _fmt(doc["sheet"]["page_h"]))
+        _fmt(doc["params"]["bleed"]), _fmt(ep["page_w"]), _fmt(ep["page_h"]))
 
 
 def _fmt(v, nd=1):
@@ -659,6 +660,16 @@ def _spec_rows(doc, mode, design, sheet, tile=None, tile_plan=None):
                                         "custom inside artwork page included" if inner_customised(design or {})
                                         else "same as outside (no separate inside page)")),
     ]
+    ins = doc.get("insert") or {}
+    if ins.get("active"):
+        sm = ins.get("summary") or {}
+        cells = sm.get("cells") or {}
+        rows.append(("Insert / divider", "%s · cell %.1f × %.1f mm · board %.1f mm" % (
+            sm.get("label", ins.get("mode", "insert")), cells.get("L", 0.0), cells.get("W", 0.0),
+            (ins.get("params") or {}).get("t", 0.0))))
+        rows.append(("Insert parts", "%d part(s) · %d slot(s) · %d cavity(ies)" % (
+            (ins.get("stats") or {}).get("part_count", 0), (ins.get("stats") or {}).get("slot_count", 0),
+            (ins.get("stats") or {}).get("cavity_count", 0))))
     if mode == "artwork":
         rows.append(("Artwork", "%d panel side(s) designed · %d text block(s) · %d logo(s) · 1:1 mm true scale" % (
             stats["panels"], stats["texts"], stats["logos"])))
@@ -679,8 +690,8 @@ def to_print_pdf(doc, design=None, mode="dieline", sheet="single"):
 
 
 def _single_pdf(doc, design, mode):
-    sh = doc["sheet"]
-    page_w, page_h = sh["page_w"], sh["page_h"]
+    ep = ex.export_page(doc)
+    page_w, page_h = ep["page_w"], ep["page_h"]
     pw = max(page_w, HEADER_MIN_W)
     ph = page_h + HEADER_H
     x_off = (pw - page_w) / 2.0
@@ -712,8 +723,9 @@ def _single_pdf(doc, design, mode):
 
 def tile_plan(doc, tile="a4"):
     tile = tile if tile in TILE_SPECS else "a4"
-    page_w = float(doc["sheet"]["page_w"])
-    page_h = float(doc["sheet"]["page_h"])
+    ep = ex.export_page(doc)
+    page_w = float(ep["page_w"])
+    page_h = float(ep["page_h"])
     tw, th = TILE_SPECS[tile]
     orient = "landscape" if page_w > page_h else "portrait"
     if orient == "landscape":

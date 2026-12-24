@@ -16,8 +16,11 @@ from flask import (Flask, Response, abort, g, jsonify, make_response, redirect, 
 
 from dieline import dimweight as dw
 from dieline import catalog_presets as cp
+from dieline import costing as cost
 from dieline import exporters as ex
 from dieline import geometry as geo
+from dieline import inserts as ins_mod
+from dieline import nesting as nest
 from dieline import payments as pay
 from dieline import printkit as pk
 from dieline import store as st
@@ -157,10 +160,12 @@ def _doc_from_query(slug: str):
         t = None
     bleed = args.get("bleed", "3")
     options = {k: args.get(k) for k in ("handle_style", "window_style", "window_size", "thumb_notch", "hang_tab", "tear_strip")}
+    insert_params = ins_mod.insert_from_query(args)
     doc = geo.build_dieline(
         slug, args.get("L"), args.get("W"), args.get("H"),
         units=args.get("units", "mm"), mode=args.get("mode", "inner"),
         t=t, board=board, bleed=bleed, options=options,
+        insert=insert_params if insert_params.get("mode") != "none" else None,
     )
     return doc
 
@@ -235,6 +240,24 @@ def calculator_page():
                            divisors=dw.divisors_table(), standard_boxes=dw.STANDARD_BOXES)
 
 
+@app.route("/sheet-calculator")
+def sheet_calculator_page():
+    q = request.args
+    pre = {
+        "blank_w": _num_text(q.get("blank_w"), "300"), "blank_h": _num_text(q.get("blank_h"), "200"),
+        "sheet": (q.get("sheet") if q.get("sheet") in nest.PRESET_BY_KEY else "sra3"),
+        "sheet_w": _num_text(q.get("sheet_w"), "450"), "sheet_h": _num_text(q.get("sheet_h"), "320"),
+        "margin": _num_text(q.get("margin"), "10"), "gripper": _num_text(q.get("gripper"), "12"),
+        "gap": _num_text(q.get("gap"), "4"), "qty": _num_text(q.get("qty"), "1000"),
+        "makeready": _num_text(q.get("makeready"), "5"),
+        "structure": q.get("structure") if q.get("structure") in geo.STRUCTURES else "",
+    }
+    return render_template("sheet_calculator.html", page="sheet", pre=pre, presets=nest.SHEET_PRESETS,
+                           structures=_structures_public(),
+                           title="Sheet Yield & Box Nesting Calculator — Ups, Waste & Sheets Needed | %s" % BRAND,
+                           meta_desc="Free press-sheet nesting calculator: enter a box blank, pick SRA3 / A2 / A1 / B2 / B1 / 700×1000 mm sheets, gripper, gap and order quantity. Get max boxes per sheet (ups), utilisation %, waste %, sheets needed with makeready and a live nesting diagram.")
+
+
 @app.route("/dielines")
 def catalog():
     cat = request.args.get("category", "all")
@@ -295,6 +318,9 @@ def _clean_pre(slug, q):
             pass
     if pre["board"] != "custom" and pre["board"] not in geo.BOARD_BY_KEY:
         pre["board"] = m["board"]
+    ins_p = ins_mod.insert_from_query(q)
+    if ins_p.get("mode") != "none":
+        pre["insert"] = ins_p
     return pre
 
 
@@ -309,7 +335,8 @@ def _initial_doc(slug, pre, options=None):
         board = None if pre.get("board") == "custom" else pre.get("board")
         return geo.build_dieline(slug, pre["L"], pre["W"], pre["H"], units=pre.get("units", "mm"),
                                  mode=pre.get("mode", "inner"), t=t, board=board,
-                                 bleed=pre.get("bleed", "3"), options=options)
+                                 bleed=pre.get("bleed", "3"), options=options,
+                                 insert=pre.get("insert"))
     except Exception:
         return None
 
@@ -472,7 +499,8 @@ def robots():
 @app.route("/sitemap.xml")
 def sitemap():
     base = _base_url()
-    urls = [("/", "1.0"), ("/dim-weight-calculator", "0.9"), ("/dielines", "0.9"), ("/pricing", "0.8"),
+    urls = [("/", "1.0"), ("/dim-weight-calculator", "0.9"), ("/sheet-calculator", "0.8"),
+            ("/dielines", "0.9"), ("/pricing", "0.8"),
             ("/terms", "0.3"), ("/privacy", "0.3")]
     for slug in geo.STRUCTURE_ORDER:
         urls.append(("/dieline/%s" % slug, "0.9"))
@@ -667,6 +695,54 @@ def api_dim_calc():
         res = dw.calculate(payload)
     except dw.DimError as e:
         return jsonify({"ok": False, "error": e.code, "message": e.message}), 400
+    return jsonify(res)
+
+
+# --------------------------------------------------------------------------- API: nesting & cost estimator
+
+
+@app.route("/api/nesting")
+def api_nesting():
+    """Sheet nesting / imposition yield calculator (free, login-less)."""
+    a = request.args
+    blank_w, blank_h = a.get("blank_w"), a.get("blank_h")
+    if (blank_w in (None, "") or blank_h in (None, "")) and a.get("structure") in geo.STRUCTURES:
+        try:
+            doc = geo.build_dieline(a.get("structure"), a.get("L"), a.get("W"), a.get("H"),
+                                    units=a.get("units", "mm"), mode=a.get("mode", "inner"),
+                                    board=a.get("board") or None,
+                                    t=(float(a.get("t")) if a.get("t") not in (None, "") else None),
+                                    bleed=a.get("bleed", "3"))
+            blank_w, blank_h = doc["stats"]["flat_w"], doc["stats"]["flat_h"]
+        except Exception:
+            pass
+    try:
+        res = nest.calculate(
+            blank_w=blank_w, blank_h=blank_h, sheet=a.get("sheet") or "sra3",
+            sheet_w=a.get("sheet_w"), sheet_h=a.get("sheet_h"),
+            margin=a.get("margin", 10), gripper=a.get("gripper", 12), gap=a.get("gap", 4),
+            qty=a.get("qty", 1000), makeready_pct=a.get("makeready", 5),
+        )
+    except nest.NestError as e:
+        return jsonify({"ok": False, "error": e.code, "message": e.message}), 400
+    return jsonify(res)
+
+
+@app.route("/api/costing/<slug>", methods=["GET", "POST"])
+def api_costing(slug):
+    """Empty-box weight + quick cost estimate for a dieline (free, login-less)."""
+    if slug not in geo.STRUCTURES:
+        return jsonify({"ok": False, "error": "unknown_structure", "message": "Unknown box structure."}), 404
+    doc = _doc_from_query(slug)
+    payload = request.get_json(silent=True) if request.method == "POST" else None
+    if payload is None:
+        payload = request.args.to_dict()
+    if not isinstance(payload, dict):
+        payload = {}
+    try:
+        res = cost.estimate(doc, payload)
+    except Exception as e:
+        return jsonify({"ok": False, "error": "bad_cost_input", "message": str(e)}), 400
     return jsonify(res)
 
 

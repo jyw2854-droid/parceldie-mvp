@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="gen-head">
+  <div class="wrap gen-head-inner">
+    <div>
+      <p class="crumbs"><a href="/dielines">Dielines</a> <span>/</span> Sheet Yield</p>
+      <h1>Sheet Yield &amp; Nesting Calculator</h1>
+      <p class="gen-sub">How many boxes fit on one press sheet (ups), how much board you waste, and exactly how many sheets your order needs — with a live nesting diagram. Free, no account.</p>
+    </div>
+    <div class="gen-head-badges">
+      <span class="pill">0° + 90° + mixed-row check</span>
+      <span class="pill pill-green">Free · no login</span>
+    </div>
+  </div>
+</section>
+
+<section class="wrap calc-layout sheet-calc-layout">
+  <div class="calc-card sheet-form-card">
+    <form id="scForm" novalidate>
+      <div class="sc-form-grid">
+        <div class="sc-field">
+          <label class="opt-label" for="scStructure">Start from a box structure (optional)</label>
+          <select id="scStructure" class="ctrl-input">
+            <option value="">— Custom blank size —</option>
+            {% for s in structures %}
+            <option value="{{ s.slug }}" data-l="{{ s.default.L }}" data-w="{{ s.default.W }}" data-h="{{ s.default.H }}"{% if s.board %} data-board="{{ s.board }}"{% endif %}>{{ s.name }} · {{ s.code }} ({{ s.default.L }}×{{ s.default.W }}×{{ s.default.H }} mm)</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="sc-field">
+          <label class="opt-label" for="scSheet">Press sheet</label>
+          <select id="scSheet" class="ctrl-input">
+            {% for p in presets %}
+            <option value="{{ p.key }}" data-w="{{ p.w or '' }}" data-h="{{ p.h or '' }}" {{ 'selected' if p.key == pre.sheet }}>{{ p.label }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="sc-field"><label class="opt-label" for="scBlankW">Blank width (mm)</label>
+          <input id="scBlankW" class="ctrl-input" type="number" inputmode="decimal" min="1" step="0.1" value="{{ pre.blank_w }}"></div>
+        <div class="sc-field"><label class="opt-label" for="scBlankH">Blank height (mm)</label>
+          <input id="scBlankH" class="ctrl-input" type="number" inputmode="decimal" min="1" step="0.1" value="{{ pre.blank_h }}"></div>
+        <div class="sc-field sc-custom" id="scCustomRow" hidden>
+          <label class="opt-label" for="scSheetW">Custom sheet W (mm)</label>
+          <input id="scSheetW" class="ctrl-input" type="number" inputmode="decimal" min="50" step="1" value="{{ pre.sheet_w }}">
+          <label class="opt-label" for="scSheetH">Custom sheet H (mm)</label>
+          <input id="scSheetH" class="ctrl-input" type="number" inputmode="decimal" min="50" step="1" value="{{ pre.sheet_h }}">
+        </div>
+        <div class="sc-field"><label class="opt-label" for="scMargin">Margin, each side (mm)</label>
+          <input id="scMargin" class="ctrl-input" type="number" inputmode="decimal" min="0" max="150" step="1" value="{{ pre.margin }}"></div>
+        <div class="sc-field"><label class="opt-label" for="scGripper">Gripper (mm)</label>
+          <input id="scGripper" class="ctrl-input" type="number" inputmode="decimal" min="0" max="120" step="1" value="{{ pre.gripper }}"></div>
+        <div class="sc-field"><label class="opt-label" for="scGap">Gap between boxes (mm)</label>
+          <input id="scGap" class="ctrl-input" type="number" inputmode="decimal" min="0" max="80" step="1" value="{{ pre.gap }}"></div>
+        <div class="sc-field"><label class="opt-label" for="scQty">Order quantity (50–50,000)</label>
+          <input id="scQty" class="ctrl-input" type="number" inputmode="numeric" min="50" max="50000" step="50" value="{{ pre.qty }}"></div>
+        <div class="sc-field"><label class="opt-label" for="scMakeready">Makeready buffer (%)</label>
+          <input id="scMakeready" class="ctrl-input" type="number" inputmode="decimal" min="0" max="30" step="1" value="{{ pre.makeready }}"></div>
+      </div>
+      <p class="gen-error sc-msg" id="scMessage" role="alert"></p>
+    </form>
+    <div class="yield-stats sc-stats" id="scStats" aria-live="polite"></div>
+  </div>
+  <div class="calc-card sheet-diagram-card">
+    <div id="scSvg" class="yield-svg sc-svg" role="img" aria-label="Press sheet nesting diagram"></div>
+    <p class="fine" id="scNote">Nesting uses the blank bounding box (flat extent). 0° and 90° orientations plus a mixed-row check are evaluated automatically.</p>
+    <p class="fine"><a id="scUseInGenerator" href="/dieline/mailer-box">Open this blank in the dieline generator →</a> · <a href="/dim-weight-calculator">DIM weight calculator →</a></p>
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="wrap narrow-left">
+    <h2 class="section-title">How the yield is calculated</h2>
+    <div class="table-scroll">
+      <table class="div-table">
+        <thead><tr><th>Step</th><th>Rule</th></tr></thead>
+        <tbody>
+          <tr><td><strong>Usable print area</strong></td><td class="mono">(sheet W − 2·margin) × (sheet H − 2·margin − gripper)</td></tr>
+          <tr><td><strong>Boxes per row</strong></td><td class="mono">floor((usable W + gap) ÷ (blank W + gap)) — evaluated at 0° and rotated 90°</td></tr>
+          <tr><td><strong>Mixed rows</strong></td><td class="mono">rows of 0° blanks stacked above rows of 90° blanks, best split — used only when it beats both single orientations</td></tr>
+          <tr><td><strong>Ups</strong></td><td class="mono">rows × columns (boxes per sheet)</td></tr>
+          <tr><td><strong>Utilisation / waste</strong></td><td class="mono">ups × blank area ÷ full sheet area × 100 · waste = 100 − utilisation</td></tr>
+          <tr><td><strong>Sheets needed</strong></td><td class="mono">ceil(qty × (1 + makeready%) ÷ ups)</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="fine">Nesting uses the blank <em>bounding box</em> (the flat sheet extent of your dieline) — a conservative, press-ready imposition estimate. Interlocking non-rectangular cavities or nested flaps can sometimes squeeze more boxes onto a sheet; confirm the final layout with your printer. The free preview never includes internal cut coordinates.</p>
+  </div>
+</section>
+
+<script id="sheetPageData" type="application/json">{{ {"pre": pre, "presets": presets}|tojson }}</script>
+{% endblock %}
+{% block scripts %}
+<script src="{{ url_for('static', filename='js/nesting.js') }}?v={{ asset_v }}"></script>
+<script src="{{ url_for('static', filename='js/sheet_calculator.js') }}?v={{ asset_v }}"></script>
+{% endblock %}
