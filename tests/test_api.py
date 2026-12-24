@@ -14,7 +14,7 @@ sys.path.insert(0, ROOT)
 _TMP = tempfile.mkdtemp(prefix="parceldie-test-")
 os.environ["PARCELDIE_DB"] = os.path.join(_TMP, "test.db")
 os.environ["PARCELDIE_DEMO_CHECKOUT"] = "1"
-os.environ["PARCELDIE_SUPPORT_EMAIL"] = "support@example.com"
+os.environ["PARCELDIE_SUPPORT_EMAIL"] = "patandmat2854@gmail.com"
 for k in ("PADDLE_API_KEY", "STRIPE_SECRET_KEY", "PADDLE_WEBHOOK_SECRET", "STRIPE_WEBHOOK_SECRET"):
     os.environ.pop(k, None)
 
@@ -99,7 +99,8 @@ class PageTests(unittest.TestCase):
         needles = ("\uc804\uc591\uc6d0", "yang" + "won", "jyw" + "2854", "jeon" + "yangwon", "9480" + "-" + "2854")
         for needle in needles:
             self.assertNotIn(needle.lower(), text)
-        self.assertIn("support@example.com", text)
+        self.assertIn("patandmat2854@gmail.com", text)
+        self.assertNotIn("support@example.com", text)
 
     def test_security_headers(self):
         r = self.c.get("/")

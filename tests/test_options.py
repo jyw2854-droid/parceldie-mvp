@@ -16,7 +16,7 @@ sys.path.insert(0, ROOT)
 _TMP = tempfile.mkdtemp(prefix="parceldie-opt-test-")
 os.environ.setdefault("PARCELDIE_DB", os.path.join(_TMP, "test-options.db"))
 os.environ.setdefault("PARCELDIE_DEMO_CHECKOUT", "1")
-os.environ.setdefault("PARCELDIE_SUPPORT_EMAIL", "support@example.com")
+os.environ.setdefault("PARCELDIE_SUPPORT_EMAIL", "patandmat2854@gmail.com")
 for _k in ("PADDLE_API_KEY", "STRIPE_SECRET_KEY", "PADDLE_WEBHOOK_SECRET", "STRIPE_WEBHOOK_SECRET"):
     os.environ.pop(_k, None)
 

@@ -17,6 +17,7 @@
       <li><strong>Pass cookie:</strong> one essential, HttpOnly cookie (<code>pd_pass</code>) that holds your pass token so paid downloads work. No advertising or analytics cookies are set.</li>
       <li><strong>Orders and passes:</strong> plan, amount, currency, timestamps, payment provider reference and status — kept so we can honour passes and handle refunds.</li>
       <li><strong>Unlock hashes:</strong> pass ID + design signature hash + timestamp.</li>
+      <li><strong>Anonymous traffic counters:</strong> daily totals only — home-page views, dieline page views, paywall opens, checkout starts and paid downloads, with a short referrer/UTM source label (e.g. “reddit”, “direct”). For a daily unique-visitor count we store a one-way salted SHA-256 hash of (UTC day, salt, IP address, coarse browser family such as “chrome”); the raw IP is never written to the database or logs, the hash changes every UTC day and cannot be turned back into an IP, and no cookie is set for it.</li>
       <li><strong>Server logs:</strong> standard request logs (IP, path, user agent) kept briefly for security and rate limiting.</li>
     </ul>
 

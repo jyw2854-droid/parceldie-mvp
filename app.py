@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hashlib
+import hmac
 import io
 import json
 import math
@@ -20,6 +21,7 @@ from dieline import costing as cost
 from dieline import exporters as ex
 from dieline import geometry as geo
 from dieline import inserts as ins_mod
+from dieline import metrics as mx
 from dieline import nesting as nest
 from dieline import payments as pay
 from dieline import printkit as pk
@@ -58,8 +60,22 @@ def _asset_version() -> str:
 
 ASSET_V = _asset_version()
 
-SUPPORT_EMAIL = os.environ.get("PARCELDIE_SUPPORT_EMAIL", "support@example.com").strip()
-SITE_URL = os.environ.get("PARCELDIE_SITE_URL", "").strip().rstrip("/")
+DEFAULT_SUPPORT_EMAIL = "patandmat2854@gmail.com"
+DEFAULT_SITE_URL = "https://parceldie.com"
+
+
+def _resolve_support_email(env=None) -> str:
+    env = os.environ if env is None else env
+    return (env.get("PARCELDIE_SUPPORT_EMAIL") or "").strip() or DEFAULT_SUPPORT_EMAIL
+
+
+def _resolve_site_url(env=None) -> str:
+    env = os.environ if env is None else env
+    return ((env.get("PARCELDIE_SITE_URL") or "").strip() or DEFAULT_SITE_URL).rstrip("/") or DEFAULT_SITE_URL
+
+
+SUPPORT_EMAIL = _resolve_support_email()
+SITE_URL = _resolve_site_url()
 DB_PATH = os.environ.get("PARCELDIE_DB", os.path.join(BASE_DIR, "instance", "parceldie.db"))
 COOKIE_SECURE = os.environ.get("PARCELDIE_COOKIE_SECURE", "0") == "1"
 BEHIND_PROXY = os.environ.get("PARCELDIE_BEHIND_PROXY", "0") == "1"
@@ -79,6 +95,14 @@ def _base_url() -> str:
     return request.url_root.rstrip("/")
 
 
+def _canonical_for_request() -> str:
+    """Canonical URL for the current page: SITE_URL + path (query string stripped)."""
+    path = request.path or "/"
+    if path != "/" and path.endswith("/"):
+        path = path.rstrip("/")
+    return _base_url() + path
+
+
 def _pass_token() -> str | None:
     tok = request.cookies.get(COOKIE_NAME)
     if not tok:
@@ -94,6 +118,45 @@ def _client_ip() -> str:
         if fwd:
             return fwd.split(",")[0].strip()
     return request.remote_addr or "unknown"
+
+
+# --------------------------------------------------------------------------- first-party metrics
+# Cookie-free aggregate counter: only (UTC day, event, source, count) rows.
+# Daily unique visitors use a salted SHA-256 digest of (day, IP, coarse browser family) — the
+# raw IP is never written to the database or logs, and no cookie or third-party script is used.
+
+def _self_hosts() -> list:
+    hosts = [request.host]
+    if SITE_URL:
+        hosts.append(SITE_URL)
+    hosts.extend(["parceldie.com", "www.parceldie.com"])
+    return hosts
+
+
+def _track_event(event: str) -> None:
+    """Best-effort counter bump — analytics must never break a request."""
+    try:
+        source = mx.classify_request(request.args, request.headers, _self_hosts())
+        STORE.bump_metric(event, source or "direct")
+    except Exception:
+        app.logger.warning("metrics: could not record %s", event, exc_info=False)
+
+
+def _track_landing() -> None:
+    """Count one non-bot home-page view and at most one unique visitor per UTC day."""
+    try:
+        ua = request.headers.get("User-Agent")
+        if mx.is_bot_user_agent(ua):
+            return
+        source = mx.classify_request(request.args, request.headers, _self_hosts()) or "direct"
+        if source == "internal":
+            return
+        STORE.bump_metric("landing_view", source)
+        day = st.utc_day()
+        digest = mx.visitor_hash(day, _client_ip(), ua)
+        STORE.record_visitor(digest, source, day=day)
+    except Exception:
+        app.logger.warning("metrics: could not record landing view", exc_info=False)
 
 
 _rl_lock = threading.Lock()
@@ -195,12 +258,15 @@ def inject_globals():
         "demo_mode": (CFG.provider is None and CFG.demo),
         "payment_provider": CFG.provider,
         "payment_label": CFG.mode_label,
+        "paddle_client_token": CFG.paddle_client_token if CFG.provider == "paddle" else "",
+        "paddle_environment": CFG.paddle_env if CFG.provider == "paddle" else "",
         "tiers": [st.TIERS[k] for k in st.TIER_ORDER],
         "categories": geo.CATEGORIES,
         "structures": _structures_public(),
         "boards": geo.BOARDS,
         "year": datetime.now(timezone.utc).year,
         "pass_info": STORE.pass_info(tok),
+        "canonical": _canonical_for_request(),
         "canonical_base": SITE_URL or "",
         "asset_v": ASSET_V,
         "template_count": len(cp.PRESETS),
@@ -226,7 +292,9 @@ def security_headers(resp):
     resp.headers.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
-        "script-src 'self' 'unsafe-inline'; connect-src 'self'; frame-ancestors 'self'; base-uri 'self'",
+        "script-src 'self' 'unsafe-inline' https://cdn.paddle.com; "
+        "connect-src 'self' https://*.paddle.com; frame-src https://*.paddle.com; "
+        "frame-ancestors 'self'; base-uri 'self'",
     )
     if request.path.startswith("/api/"):
         resp.headers.setdefault("Cache-Control", "no-store")
@@ -238,6 +306,7 @@ def security_headers(resp):
 
 @app.route("/")
 def home():
+    _track_landing()
     return render_template("index.html", page="home", title="%s — Free DIM Weight Calculator + Parametric Box Dieline Generator" % BRAND,
                            meta_desc="Right-size your box for free: DIM weight calculator + 100 genuinely distinct parametric box structures (the complete 100-structure collection) and 100 ready-to-customize templates with 3D fold preview. Print-ready SVG, vector PDF, DXF & Illustrator-compatible AI (PDF) for a $7 one-time pass — no subscription, no auto-renewal.",
                            preselect_cat=request.args.get("category", "all"))
@@ -399,6 +468,7 @@ def _render_preset(slug, canonical_path=None):
                             "sub": q["use"], "slug": q["slug"]})
         if len(related) >= 6:
             break
+    _track_event("dieline_view")
     return render_template("generator.html", page="generator", slug=structure, meta=m, pre=pre, preset=p,
                            meta_json=m, title=title, meta_desc=meta_desc,
                            canonical="%s%s" % (SITE_URL or "", canonical_path or ("/template/%s" % p["slug"])),
@@ -434,6 +504,7 @@ def dieline_page(slug):
         if s["slug"] != slug and all(r["slug"] != s["slug"] for r in related):
             related.append({"href": "/dieline/%s" % s["slug"], "thumb": "/thumb/%s.svg" % s["slug"],
                             "code": s["code"], "title": s["name"], "sub": s["sub"], "slug": s["slug"]})
+    _track_event("dieline_view")
     return render_template("generator.html", page="generator", slug=slug, meta=m, pre=pre, preset=None,
                            meta_json=_structure_meta(slug), title=title, meta_desc=meta_desc, canonical=canonical,
                            initial_doc=_initial_doc(slug, pre, options or None), related=related)
@@ -457,6 +528,7 @@ def dieline_size_page(slug, size):
 
 def _render_generator(slug, pre, canonical_path):
     m = _structure_meta(slug)
+    _track_event("dieline_view")
     title = "%s %s×%s×%s %s Dieline — Free 3D Preview (%s) | %s" % (
         m["name"], pre["L"], pre["W"], pre["H"], pre["units"], m["code"], BRAND)
     meta_desc = "Generate the %s dieline for a %s × %s × %s %s box: parametric panels, board allowance, Cut/Fold/Bleed layers and 3D fold preview. Clean 1:1 SVG, PDF, DXF and Illustrator-compatible AI (PDF) with a $7 one-time pass." % (
@@ -484,7 +556,7 @@ def terms_page():
 @app.route("/privacy")
 def privacy_page():
     return render_template("privacy.html", page="privacy", title="Privacy Policy | %s" % BRAND,
-                           meta_desc="ParcelDie privacy: no tracking cookies, no third-party analytics. Only an essential pass cookie and a one-way design signature hash are stored.")
+                           meta_desc="ParcelDie privacy: no tracking cookies, no third-party analytics. Only an essential pass cookie, a one-way design signature hash, a one-way daily visitor hash and anonymous aggregate counters are stored.")
 
 
 @app.route("/thanks")
@@ -632,6 +704,7 @@ def api_export(slug, fmt):
         resp.headers["X-ParcelDie-Format"] = "ai-illustrator-compatible-pdf"
     if info and info.get("credits_remaining") is not None:
         resp.headers["X-ParcelDie-Credits"] = str(info["credits_remaining"])
+    _track_event("paid_export")
     return resp
 
 
@@ -724,6 +797,7 @@ def api_export_print(slug):
     resp.headers["X-ParcelDie-Artwork-Logos"] = str((design or {}).get("stats", {}).get("logos", 0)) if design else "0"
     if info and info.get("credits_remaining") is not None:
         resp.headers["X-ParcelDie-Credits"] = str(info["credits_remaining"])
+    _track_event("paid_export")
     return resp
 
 
@@ -821,7 +895,67 @@ def api_checkout():
     except pay.CheckoutError as e:
         return jsonify({"ok": False, "error": e.code, "message": e.message}), e.status
     res["ok"] = True
+    _track_event("checkout_start")
     return jsonify(res)
+
+
+@app.route("/api/checkout/claim", methods=["POST"])
+def api_checkout_claim():
+    """Exchange the one-time claim code from /api/checkout for the pass of a live-paid order.
+
+    The browser polls this after the Paddle overlay / Stripe redirect because a payment webhook
+    cannot set the buyer's pass cookie. Sets the pass cookie once the webhook has marked the
+    order paid (single use — the claim hash is cleared on success).
+    """
+    if not _rate_limit("claim", 120, 600):
+        return jsonify({"ok": False, "error": "rate_limited", "message": "Too many attempts — try again shortly."}), 429
+    body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict):
+        body = {}
+    try:
+        res = pay.claim_pass(CFG, STORE, str(body.get("order_id") or ""), str(body.get("claim_code") or ""))
+    except pay.CheckoutError as e:
+        return jsonify({"ok": False, "error": e.code, "message": e.message}), e.status
+    resp = make_response(jsonify(res))
+    if res.get("pass_token"):
+        resp.set_cookie(COOKIE_NAME, res["pass_token"], max_age=60 * 60 * 24 * 365, httponly=True,
+                        samesite="Lax", secure=COOKIE_SECURE)
+    return resp
+
+
+@app.route("/api/metrics/event", methods=["POST"])
+def api_metrics_event():
+    """Lightweight first-party engagement counter — allow-listed events only, no PII."""
+    if not _rate_limit("event", 120, 600):
+        return jsonify({"ok": False, "error": "rate_limited", "message": "Too many events."}), 429
+    if mx.is_bot_user_agent(request.headers.get("User-Agent")):
+        return jsonify({"ok": True, "counted": False})
+    body = request.get_json(silent=True)
+    if not isinstance(body, dict):
+        return jsonify({"ok": False, "error": "invalid_event", "message": "A JSON body with an event name is required."}), 400
+    event = str(body.get("event") or "").strip().lower()
+    if event not in st.CLIENT_EVENT_NAMES:
+        return jsonify({"ok": False, "error": "invalid_event", "message": "Unsupported event."}), 400
+    _track_event(event)
+    return jsonify({"ok": True, "counted": True})
+
+
+@app.route("/api/admin/metrics")
+def api_admin_metrics():
+    """First-party traffic totals — protected by PARCELDIE_ADMIN_TOKEN (fail-closed)."""
+    expected = (os.environ.get("PARCELDIE_ADMIN_TOKEN") or "").strip()
+    if not expected:
+        return jsonify({"ok": False, "error": "admin_not_configured",
+                        "message": "Admin metrics endpoint is not configured (set PARCELDIE_ADMIN_TOKEN)."}), 503
+    token = (request.headers.get("X-Admin-Token") or "").strip()
+    if not token:
+        auth = (request.headers.get("Authorization") or "").strip()
+        if auth[:7].lower() == "bearer ":
+            token = auth[7:].strip()
+    if not token or not hmac.compare_digest(token.encode("utf-8"), expected.encode("utf-8")):
+        return jsonify({"ok": False, "error": "unauthorized", "message": "Invalid or missing admin token."}), 401
+    snapshot = STORE.metrics_snapshot(days=request.args.get("days", 14))
+    return jsonify({"ok": True, **snapshot})
 
 
 @app.route("/api/checkout/sandbox-complete", methods=["POST"])
@@ -851,6 +985,7 @@ def api_pass_clear():
 
 
 @app.route("/webhooks/paddle", methods=["POST"])
+@app.route("/api/webhooks/paddle", methods=["POST"])
 def webhook_paddle():
     raw = request.get_data()
     sig = request.headers.get("Paddle-Signature", "")
@@ -867,6 +1002,7 @@ def webhook_paddle():
 
 
 @app.route("/webhooks/stripe", methods=["POST"])
+@app.route("/api/webhooks/stripe", methods=["POST"])
 def webhook_stripe():
     raw = request.get_data()
     sig = request.headers.get("Stripe-Signature", "")
@@ -886,7 +1022,9 @@ def webhook_stripe():
 def api_health():
     return jsonify({"ok": True, "service": "parceldie", "structures": len(geo.STRUCTURES),
                     "templates": len(cp.PRESETS),
-                    "payment_provider": CFG.provider, "demo_mode": CFG.demo and CFG.provider is None})
+                    "payment_provider": CFG.provider, "demo_mode": CFG.demo and CFG.provider is None,
+                    "paddle": CFG.paddle_status(),
+                    "site_url": SITE_URL})
 
 
 # --------------------------------------------------------------------------- errors

@@ -9,6 +9,8 @@
   <meta property="og:title" content="{{ title }}">
   <meta property="og:description" content="{{ meta_desc }}">
   <meta property="og:type" content="website">
+  <meta property="og:site_name" content="{{ brand }}">
+  {% if canonical %}<meta property="og:url" content="{{ canonical }}">{% endif %}
   <meta name="theme-color" content="#f6f2e9">
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231b2a33'/%3E%3Cpath d='M7 11l9-4 9 4v10l-9 4-9-4z' fill='none' stroke='%23f6f2e9' stroke-width='1.8'/%3E%3Cpath d='M7 11l9 4 9-4M16 15v10' fill='none' stroke='%23e11d48' stroke-width='1.6' stroke-dasharray='2.2 2'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v={{ asset_v }}">
@@ -55,7 +57,7 @@
   <div class="wrap footer-grid">
     <div class="footer-brand">
       <div class="brand-name footer-logo">Parcel<em>Die</em></div>
-      <p>Fit the parcel. Get the die. Free DIM weight calculator, 12 parametric dielines and a live 3D fold preview — clean print-ready files for a one-time pass, never a subscription.</p>
+      <p>Fit the parcel. Get the die. Free DIM weight calculator, {{ structures|length }} parametric dielines and a live 3D fold preview — clean print-ready files for a one-time pass, never a subscription.</p>
       <p class="fine">Support: <a href="mailto:{{ support_email }}">{{ support_email }}</a>{% if demo_mode %} · Demo mode: simulated checkout, no live payments yet{% endif %}</p>
     </div>
     <div>
@@ -119,6 +121,10 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
+<script>window.PD = window.PD || {}; window.PD.payment = {{ {"provider": payment_provider, "demo": demo_mode, "mode_label": payment_label, "paddle_client_token": paddle_client_token, "paddle_environment": paddle_environment}|tojson }};</script>
+{% if payment_provider == 'paddle' and paddle_client_token %}
+<script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
+{% endif %}
 <script src="{{ url_for('static', filename='js/main.js') }}?v={{ asset_v }}"></script>
 {% block scripts %}{% endblock %}
 </body>

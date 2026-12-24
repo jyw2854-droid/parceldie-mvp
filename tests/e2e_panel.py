@@ -24,7 +24,7 @@ OUT_DIR = os.path.join(WORKSPACE, "downloads", "parceldie-panel-custom-2026-12-2
 _TMP = tempfile.mkdtemp(prefix="parceldie-panel-e2e-")
 os.environ["PARCELDIE_DB"] = os.path.join(_TMP, "e2e.db")
 os.environ["PARCELDIE_DEMO_CHECKOUT"] = "1"
-os.environ["PARCELDIE_SUPPORT_EMAIL"] = "support@example.com"
+os.environ["PARCELDIE_SUPPORT_EMAIL"] = "patandmat2854@gmail.com"
 for k in ("PADDLE_API_KEY", "STRIPE_SECRET_KEY", "PADDLE_WEBHOOK_SECRET", "STRIPE_WEBHOOK_SECRET"):
     os.environ.pop(k, None)
 sys.path.insert(0, ROOT)

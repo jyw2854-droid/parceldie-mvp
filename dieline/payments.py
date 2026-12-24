@@ -28,17 +28,34 @@ class PaymentConfig:
         env = env or os.environ
         self.demo = env.get("PARCELDIE_DEMO_CHECKOUT", "1") != "0"
         self.paddle_key = env.get("PADDLE_API_KEY", "").strip()
-        self.paddle_env = env.get("PADDLE_ENVIRONMENT", "sandbox").strip().lower()
+        self.paddle_env = (env.get("PADDLE_ENVIRONMENT", "sandbox").strip().lower() or "sandbox")
+        if self.paddle_env in ("production", "prod"):
+            self.paddle_env = "live"
+        self.paddle_client_token = env.get("PADDLE_CLIENT_TOKEN", "").strip()
         self.paddle_webhook_secret = env.get("PADDLE_WEBHOOK_SECRET", "").strip()
         self.stripe_key = env.get("STRIPE_SECRET_KEY", "").strip()
         self.stripe_webhook_secret = env.get("STRIPE_WEBHOOK_SECRET", "").strip()
         self.paddle_prices = {t: env.get(p, "").strip() for t, (p, _) in TIER_PRICE_ENV.items()}
         self.stripe_prices = {t: env.get(s, "").strip() for t, (_, s) in TIER_PRICE_ENV.items()}
         self.provider = None
-        if self.paddle_key and all(self.paddle_prices.values()):
+        # Paddle goes live only when cart creation (API key + all three price IDs) AND pass
+        # delivery (webhook signing secret) are configured. Anything less fails closed: the app
+        # stays in labelled demo mode (or refuses checkout when PARCELDIE_DEMO_CHECKOUT=0)
+        # rather than taking money it could not fulfil.
+        if self.paddle_key and all(self.paddle_prices.values()) and self.paddle_webhook_secret:
             self.provider = "paddle"
-        elif self.stripe_key and all(self.stripe_prices.values()):
+        elif self.stripe_key and all(self.stripe_prices.values()) and self.stripe_webhook_secret:
             self.provider = "stripe"
+
+    def paddle_status(self):
+        """Boolean readiness flags only — never the secret values themselves."""
+        return {
+            "api_key": bool(self.paddle_key),
+            "client_token": bool(self.paddle_client_token),
+            "webhook_secret": bool(self.paddle_webhook_secret),
+            "environment": self.paddle_env,
+            "prices": {t: bool(self.paddle_prices.get(t)) for t in TIER_PRICE_ENV},
+        }
 
     @property
     def mode_label(self):
@@ -53,7 +70,8 @@ class PaymentConfig:
             "provider": self.provider,
             "demo": self.demo and self.provider is None,
             "mode_label": self.mode_label,
-            "paddle_client_token": os.environ.get("PADDLE_CLIENT_TOKEN", "").strip() if self.provider == "paddle" else "",
+            "paddle_client_token": self.paddle_client_token if self.provider == "paddle" else "",
+            "paddle_environment": self.paddle_env if self.provider == "paddle" else "",
         }
 
 
@@ -72,12 +90,12 @@ def start_checkout(cfg: PaymentConfig, store: st.Store, tier: str, base_url: str
         order = store.create_order(tier, "paddle")
         url = _paddle_create_transaction(cfg, order, base_url)
         return {"mode": "live", "provider": "paddle", "order_id": order["id"], "checkout_url": url, "tier": tier,
-                "amount_cents": order["amount_cents"]}
+                "amount_cents": order["amount_cents"], "claim_code": order.get("claim_code", "")}
     if cfg.provider == "stripe":
         order = store.create_order(tier, "stripe")
         url = _stripe_create_session(cfg, order, base_url)
         return {"mode": "live", "provider": "stripe", "order_id": order["id"], "checkout_url": url, "tier": tier,
-                "amount_cents": order["amount_cents"]}
+                "amount_cents": order["amount_cents"], "claim_code": order.get("claim_code", "")}
     if not cfg.demo:
         raise CheckoutError("payments_not_configured", "Checkout is not configured on this deployment yet.", 503)
     if sandbox_flag is not True:
@@ -89,6 +107,38 @@ def start_checkout(cfg: PaymentConfig, store: st.Store, tier: str, base_url: str
         "amount_cents": order["amount_cents"], "currency": "USD",
         "notice": "DEMO / SANDBOX CHECKOUT — no real payment is processed and no card is charged.",
     }
+
+
+def claim_pass(cfg: PaymentConfig, store: st.Store, order_id: str, claim_code: str):
+    """Deliver the pass for a live-paid order to the browser that paid, exactly once.
+
+    The payment webhook creates the pass; this exchanges the one-time claim code returned by
+    /api/checkout for a fresh pass token (and the route sets the pass cookie). Before the webhook
+    arrives it answers ready=false so the page can keep polling.
+    """
+    order = store.get_order(order_id or "")
+    if not order or not claim_code:
+        raise CheckoutError("not_found", "Order not found.", 404)
+    if order.get("provider") == "demo":
+        raise CheckoutError("not_found", "Order not found.", 404)
+    stored = order.get("claim_hash") or ""
+    if stored and not hmac.compare_digest(stored, st.hash_token(claim_code)):
+        raise CheckoutError("invalid_claim", "Invalid claim code for this order.", 403)
+    status = order.get("status")
+    if status == "pending":
+        return {"ok": True, "ready": False, "order_id": order_id, "status": status}
+    if status in ("paid", "sandbox_paid"):
+        if not stored:
+            # hash cleared by the first successful claim (single use)
+            raise CheckoutError("already_claimed",
+                                "This order's pass was already delivered to a browser. Contact support with your order ID.", 409)
+        token = store.claim_pass_token(order_id, claim_code)
+        if not token:
+            raise CheckoutError("already_claimed",
+                                "This order's pass was already delivered to a browser. Contact support with your order ID.", 409)
+        return {"ok": True, "ready": True, "order_id": order_id, "status": status,
+                "pass_token": token, "pass": store.pass_info(token)}
+    raise CheckoutError("order_failed", "This order is not payable (status: %s)." % status, 409)
 
 
 def complete_sandbox(cfg: PaymentConfig, store: st.Store, order_id: str):
@@ -237,13 +287,19 @@ def verify_stripe_signature(secret: str, header: str, raw_body: bytes, tolerance
 
 
 def handle_paddle_event(store: st.Store, event: dict):
-    etype = event.get("event_type")
-    data = event.get("data") or {}
+    etype = str(event.get("event_type") or "").strip()
+    data = event.get("data") if isinstance(event.get("data"), dict) else {}
     if etype in ("transaction.completed", "transaction.paid"):
-        custom = data.get("custom_data") or {}
+        custom = data.get("custom_data") if isinstance(data.get("custom_data"), dict) else {}
         oid = custom.get("order_id")
+        ref = data.get("id")
         if oid:
-            return store.complete_order(oid, provider_ref=data.get("id"), paid=True)
+            order = store.get_order(oid)
+            if order and order.get("provider") == "paddle":
+                return store.complete_order(oid, provider_ref=ref, paid=True)
+        if ref:
+            # fallback: the transaction id was stored when the checkout was created
+            return store.complete_order_by_provider_ref(ref, "paddle")
     return None, None, None
 
 
@@ -254,4 +310,6 @@ def handle_stripe_event(store: st.Store, event: dict):
         oid = obj.get("client_reference_id") or (obj.get("metadata") or {}).get("order_id")
         if oid:
             return store.complete_order(oid, provider_ref=obj.get("id"), paid=True)
+        if obj.get("id"):
+            return store.complete_order_by_provider_ref(obj.get("id"), "stripe")
     return None, None, None

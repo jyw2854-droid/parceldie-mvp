@@ -17,12 +17,15 @@ services:
         value: "1"
       - key: PARCELDIE_DB
         value: /var/data/parceldie.db
-      # Public base URL used in sitemap.xml, robots.txt and checkout return URLs, e.g. https://parceldie.com
-      # - key: PARCELDIE_SITE_URL
-      #   value: https://your-domain.example
-      # Support address shown on Terms / Privacy / Pricing (REQUIRED before going live — default is placeholder)
-      # - key: PARCELDIE_SUPPORT_EMAIL
-      #   value: support@your-domain.example
+      # Public base URL used in canonical tags, og:url, sitemap.xml, robots.txt and checkout return URLs.
+      - key: PARCELDIE_SITE_URL
+        value: https://parceldie.com
+      # Support address shown on Terms / Privacy / Pricing and the paywall dialog.
+      - key: PARCELDIE_SUPPORT_EMAIL
+        value: patandmat2854@gmail.com
+      # Admin token for GET /api/admin/metrics (set in the Render dashboard; leave unset to keep the endpoint off).
+      # - key: PARCELDIE_ADMIN_TOKEN
+      #   sync: false
       # Sandbox checkout for review. Set to "0" once a live payment provider is connected.
       - key: PARCELDIE_DEMO_CHECKOUT
         value: "1"
