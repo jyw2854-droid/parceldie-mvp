@@ -24,6 +24,12 @@ GLUE_HATCH_COLOR = "#D99A4E"
 GLUE_FILL_RGB = (0.988, 0.953, 0.886)
 GLUE_HATCH_RGB = (0.851, 0.604, 0.306)
 
+# Free 2D preview watermark (diagonal repeating text on the raster preview PNG — and, in the
+# browser, the live 2D dieline view). Subtle by design: ~10% opacity so fold lines and the GLUE
+# hatch stay readable. Paid exports (SVG / PDF / DXF / AI / tiled print PDFs) NEVER carry it.
+PREVIEW_WATERMARK_TEXT = "PARCELDIE PREVIEW"
+PREVIEW_WATERMARK_ALPHA = 26  # 26/255 ≈ 0.10 opacity
+
 
 def glue_faces(doc):
     """Adhesive / glue-tab faces of the blank (non-cutting annotation layer)."""
@@ -1034,17 +1040,19 @@ def to_preview_png(doc, max_px=1400) -> bytes:
             tw = d.textlength(a["text"], font=f) if f else 0
             d.text((px - tw / 2, py - 6), a["text"], fill=(180, 83, 9), font=f)
 
-    # ---- watermark: diagonal repeated text + bottom banner
+    # ---- watermark: subtle diagonal repeated "PARCELDIE PREVIEW" + bottom banner
     wm = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     wd = ImageDraw.Draw(wm)
     f_wm = _font(max(14, min(30, W / 34)))
-    text = "PARCELDIE FREE PREVIEW · NOT FOR PRODUCTION"
-    for row in range(-1, int(H / 220) + 3):
-        for col in range(-1, int(W / 760) + 3):
-            x0 = col * 760 + (row % 2) * 380
-            y0 = row * 220
+    text = PREVIEW_WATERMARK_TEXT
+    wm_step_x = max(420, f_wm.size * 22) if hasattr(f_wm, "size") else 620
+    wm_step_y = max(150, f_wm.size * 7) if hasattr(f_wm, "size") else 190
+    for row in range(-1, int(H / wm_step_y) + 3):
+        for col in range(-1, int(W / wm_step_x) + 3):
+            x0 = col * wm_step_x + (row % 2) * (wm_step_x / 2)
+            y0 = row * wm_step_y
             try:
-                wd.text((x0, y0), text, fill=(15, 23, 42, 26), font=f_wm)
+                wd.text((x0, y0), text, fill=(15, 23, 42, PREVIEW_WATERMARK_ALPHA), font=f_wm)
             except Exception:
                 pass
     try:
@@ -1077,5 +1085,9 @@ def to_preview_png(doc, max_px=1400) -> bytes:
     d.rectangle([W - tw - 18, 0, W, 24], fill=(31, 41, 55))
     d.text((W - tw - 9, 5), stamp, fill=(248, 250, 252), font=f_small)
     buf = io.BytesIO()
-    full.save(buf, format="PNG", optimize=True)
+    from PIL import PngImagePlugin
+    png_meta = PngImagePlugin.PngInfo()
+    png_meta.add_text("Watermark", PREVIEW_WATERMARK_TEXT)
+    png_meta.add_text("Description", "PARCELDIE PREVIEW — free watermarked preview, not for production")
+    full.save(buf, format="PNG", optimize=True, pnginfo=png_meta)
     return buf.getvalue()

@@ -159,6 +159,9 @@
 
   var doc = null, seq = 0, timer = null;
   var layerEls = {};
+  // Free 2D preview watermark (subtle diagonal tiled text). The 3D view and every paid
+  // export (SVG / PDF / DXF / AI / tiled print PDF) stay 100% clean — never add it there.
+  var PREVIEW_WATERMARK = { text: 'PARCELDIE PREVIEW', opacity: 0.10, angle: -27 };
   var foldView = window.PDFold && els.canvas3d ? window.PDFold.create(els.canvas3d) : null;
   if (foldView) {
     window.PDFoldView = foldView;  // handy for debugging and automated checks
@@ -362,7 +365,7 @@
     var pg = (ins && ins.active && ins.page) ? ins.page : null;
     var pageW = pg ? pg.page_w : sh.page_w, pageH = pg ? pg.page_h : sh.page_h;
     var minx = pg ? pg.minx : sh.minx, miny = pg ? pg.miny : sh.miny, margin = pg ? pg.margin : sh.margin;
-    var svg = svgEl('svg', { viewBox: '0 0 ' + pageW + ' ' + pageH, preserveAspectRatio: 'xMidYMid meet', role: 'img', 'aria-label': d.name + ' 2D dieline preview' });
+    var svg = svgEl('svg', { viewBox: '0 0 ' + pageW + ' ' + pageH, preserveAspectRatio: 'xMidYMid meet', role: 'img', 'aria-label': d.name + ' 2D dieline preview', draggable: 'false' });
     var u = pageW / 560;
     var ts = Math.max(1.5, pageW / 300);
 
@@ -514,6 +517,22 @@
     }
     if (els.legendInsert) els.legendInsert.hidden = !(ins && ins.active);
 
+    // ---- free 2D preview watermark: subtle diagonal repeating watermark text on top of
+    // the drawing. pointer-events: none keeps the panel editor clickable; aria-hidden keeps it
+    // out of screen readers. It lives in its own <defs> so renderPanels2D() never wipes it.
+    var wmDefsEl = svgEl('defs', { 'data-layer': 'watermarkDefs' });
+    var wmFs = Math.max(7, pageW / 30);
+    var wmPatW = wmFs * 13, wmPatH = wmFs * 5.5;
+    var wmPat = svgEl('pattern', { id: 'pdPreviewWatermarkPat', 'data-layer': 'watermarkPattern', patternUnits: 'userSpaceOnUse', width: wmPatW, height: wmPatH, patternTransform: 'rotate(' + PREVIEW_WATERMARK.angle + ')' });
+    var wmText = svgEl('text', { x: wmFs * 0.35, y: wmPatH * 0.62, 'font-family': 'Helvetica, Arial, sans-serif', 'font-size': wmFs, 'font-weight': '800', 'letter-spacing': wmFs * 0.05, fill: '#0f172a', 'fill-opacity': PREVIEW_WATERMARK.opacity });
+    wmText.textContent = PREVIEW_WATERMARK.text;
+    wmPat.appendChild(wmText);
+    wmDefsEl.appendChild(wmPat);
+    svg.appendChild(wmDefsEl);
+    var gWatermark = svgEl('g', { 'data-layer': 'watermark', 'data-watermark': PREVIEW_WATERMARK.text, 'aria-hidden': 'true', 'pointer-events': 'none' });
+    gWatermark.appendChild(svgEl('rect', { x: 0, y: 0, width: pageW, height: pageH, fill: 'url(#pdPreviewWatermarkPat)', 'pointer-events': 'none' }));
+    svg.appendChild(gWatermark);
+
     host.appendChild(svg);
     layerEls = { defs: defsEl, bleed: gBleed, glue: gGlue, perf: gPerf, art: gArt, artImg: artImg, fold: gFold, cut: gCut, annotations: gAnn, panels: gPanels, panelSel: gPanelSel };
     var hasPerf = (d.layers.perf || []).length > 0;
@@ -526,6 +545,7 @@
     host.setAttribute('data-signature', d.signature);
     host.setAttribute('data-sheet', sh.w + 'x' + sh.h);
     host.setAttribute('data-has-insert', (ins && ins.active) ? (ins.mode || '1') : '0');
+    host.setAttribute('data-watermark', PREVIEW_WATERMARK.text);
   }
 
   // ------------------------------------------------------------------ panel editor (per-panel design)
