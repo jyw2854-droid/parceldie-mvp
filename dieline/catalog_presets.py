@@ -266,6 +266,7 @@ def _normalise(raw):
     out["category_label"] = CATEGORY_LABELS.get(raw["category"], raw["category"])
     out["href"] = "/template/%s" % raw["slug"]
     out["thumb"] = "/thumb/p/%s.svg" % raw["slug"]
+    out["thumb3d"] = "/thumb3d/p/%s.svg" % raw["slug"]
     out["search"] = " ".join([
         raw["title"], raw["slug"].replace("-", " "), meta["name"], meta["code"],
         raw["category"], out["category_label"], raw["use"], " ".join(feats),

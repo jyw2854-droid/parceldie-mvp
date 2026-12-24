@@ -130,7 +130,8 @@ def _structures_public():
             "board_label": board_label, "category_label": cat_labels.get(m["category"], m["category"]),
             "fields": m.get("fields", ["L", "W", "H"]), "labels": m["labels"], "presets": m["presets"],
             "formulas": m["formulas"], "options": geo.structure_options(slug),
-            "href": "/dieline/%s" % slug, "thumb": "/thumb/%s.svg" % slug, "search": search,
+            "href": "/dieline/%s" % slug, "thumb": "/thumb/%s.svg" % slug,
+            "thumb3d": "/thumb3d/%s.svg" % slug, "search": search,
         })
     return out
 
@@ -274,10 +275,11 @@ def catalog():
     if cat not in cp.CATEGORY_LABELS:
         cat = "all"
     view = "templates" if request.args.get("view") == "templates" else "structures"
+    layout = "3d" if request.args.get("layout") == "3d" else "both"
     q = request.args.get("q", "")[:120]
     if view == "templates":
         return render_template("catalog.html", page="dielines", view="templates", preselect_cat=cat, presets=cp.PRESETS,
-                               cat_counts=cp.category_counts(), q=q,
+                               cat_counts=cp.category_counts(), q=q, layout=layout,
                                title="Box Dieline Templates — 100 Ready-to-Customize Boxes with 3D Preview | %s" % BRAND,
                                meta_desc="Browse 100 ready-to-customize box templates across 7 categories, each built on one of 100 distinct parametric structures — mailer boxes, pizza and cake boxes, tuck cartons, drawer boxes, polygon gift boxes, shipping cartons and counter displays.")
     struct_counts = {"all": len(geo.STRUCTURE_ORDER)}
@@ -285,7 +287,7 @@ def catalog():
         if c["id"] != "all":
             struct_counts[c["id"]] = sum(1 for sl in geo.STRUCTURE_ORDER if geo.STRUCTURES[sl]["category"] == c["id"])
     return render_template("catalog.html", page="dielines", view="structures", preselect_cat=cat, presets=cp.PRESETS,
-                           cat_counts=struct_counts, q=q,
+                           cat_counts=struct_counts, q=q, layout=layout,
                            title="%d Unique Box Structures — Parametric Dielines with 3D Fold Preview | %s" % (len(geo.STRUCTURE_ORDER), BRAND),
                            meta_desc="Browse %d genuinely distinct box structures — every card is a different silhouette and fold mechanism (mailers, clamshells, frustum sleeves, polygon gift boxes, bottles carriers, tubes, bins and more). All 100 distinct parametric box structures — the complete collection — each with 2D dieline and 3D fold preview." % len(geo.STRUCTURE_ORDER))
 
@@ -506,6 +508,27 @@ def thumb_preset_svg(slug):
     if cp.get_preset(slug) is None:
         abort(404)
     svg = th.thumb_preset_svg(slug)
+    resp = Response(svg, mimetype="image/svg+xml")
+    resp.headers["Cache-Control"] = "public, max-age=604800"
+    return resp
+
+
+@app.route("/thumb3d/<slug>.svg")
+def thumb3d_svg(slug):
+    """Crisp 3D-only folded preview (360×270) for the catalog's 3D Grid view."""
+    if slug not in geo.STRUCTURES:
+        abort(404)
+    svg = th.thumb3d_svg(slug)
+    resp = Response(svg, mimetype="image/svg+xml")
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
+
+
+@app.route("/thumb3d/p/<slug>.svg")
+def thumb3d_preset_svg(slug):
+    if cp.get_preset(slug) is None:
+        abort(404)
+    svg = th.thumb3d_preset_svg(slug)
     resp = Response(svg, mimetype="image/svg+xml")
     resp.headers["Cache-Control"] = "public, max-age=604800"
     return resp

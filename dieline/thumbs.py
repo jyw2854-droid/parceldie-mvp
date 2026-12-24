@@ -203,7 +203,7 @@ def _shade(n, d, light=( -0.38, -0.52, 0.76), base=(196, 152, 108)):
     return int(base[0] * sh), int(base[1] * sh), int(base[2] * sh)
 
 
-def _pillow_svg(doc, box):
+def _pillow_svg(doc, box, seam=0.25, shadow=False):
     """Curved pillow box thumbnail (the folded 3D preview uses a separate smooth mesh)."""
     m = doc["model"]
     L, W, H = m["L"], m["W"], m["H"]
@@ -235,25 +235,51 @@ def _pillow_svg(doc, box):
     d, proj = _projector(all_xy, box)
     faces.sort(key=lambda f: sum(p[0] * d[0] + p[1] * d[1] + p[2] * d[2] for p in f["wp"]) / 4.0)
     out = []
+    if shadow:
+        out.append(_shadow_ellipse([proj(p) for p in all_xy]))
     for f in faces:
         if f["n"][0] * d[0] + f["n"][1] * d[1] + f["n"][2] * d[2] < -1e-6:
             continue  # back-facing
         pp = [proj(p) for p in f["wp"]]
         col = _shade(f["n"], d)
-        out.append('<path d="%s" fill="rgb(%d,%d,%d)" stroke="rgb(%d,%d,%d)" stroke-width="0.25" stroke-linejoin="round"/>'
-                   % (_path(pp, True), col[0], col[1], col[2], col[0], col[1], col[2]))
+        out.append('<path d="%s" fill="rgb(%d,%d,%d)" stroke="rgb(%d,%d,%d)" stroke-width="%s" stroke-linejoin="round"/>'
+                   % (_path(pp, True), col[0], col[1], col[2], col[0], col[1], col[2], _fmt(seam, 2)))
     return "\n".join(out)
 
 
 WINDOW_FILL = "#9fc9d8"
 WINDOW_EDGE = "#3b6f86"
 
+# Line weights / glazing for the small 2D+3D catalog thumbnail and the hero 3D-only card.
+STYLE_THUMB = {"outline": 0.45, "hole": 0.6, "perf": 0.6, "dash": "2.2 1.4",
+               "window_op": "0.62", "cutout_op": "0.38", "seam": 0.25}
+STYLE_3D = {"outline": 1.05, "hole": 1.25, "perf": 1.15, "dash": "4.4 2.8",
+            "window_op": "0.72", "cutout_op": "0.46", "seam": 0.5}
 
-def _folded_svg(doc, box):
+
+def _shadow_ellipse(pts2d):
+    """Soft studio floor shadow that sits under the projected box."""
+    if not pts2d:
+        return ""
+    xs = [p[0] for p in pts2d]
+    ys = [p[1] for p in pts2d]
+    x0, x1 = min(xs), max(xs)
+    y1 = max(ys)
+    cx = (x0 + x1) / 2.0
+    rx = max(8.0, (x1 - x0) * 0.46)
+    ry = max(3.0, rx * 0.13)
+    return '<ellipse cx="%s" cy="%s" rx="%s" ry="%s" fill="url(#pd-shadow)"/>' % (
+        _fmt(cx), _fmt(y1 - ry * 0.25), _fmt(rx), _fmt(ry))
+
+
+def _folded_svg(doc, box, style=None, shadow=False):
     """Painter-sorted isometric box silhouette (shaded kraft faces, punched holes, dashed perf)."""
+    st = dict(STYLE_THUMB)
+    if style:
+        st.update(style)
     model = doc["model"]
     if model.get("type") == "pillow":
-        return _pillow_svg(doc, box)
+        return _pillow_svg(doc, box, st["seam"], shadow)
     if model.get("type") != "rig":
         return ""
     base = (196, 152, 108)
@@ -282,25 +308,29 @@ def _folded_svg(doc, box):
         f["depth"] = sum(p[0] * d[0] + p[1] * d[1] + p[2] * d[2] for p in f["wp"]) / max(1, len(f["wp"]))
     order = _plane_order(faces, d, proj)
     out = []
+    if shadow:
+        out.append(_shadow_ellipse([proj(p) for p in all_xy]))
     for f in order:
         pp = [proj(p) for p in f["wp"]]
         dpath = _path(pp, True)
         for h, _kind in f["holes"]:
             dpath += " " + _path([proj(p) for p in h], True)
         col = _shade(f["n"], d, base=base)
-        out.append('<path d="%s" fill="rgb(%d,%d,%d)" fill-rule="evenodd" stroke="%s" stroke-width="0.45" stroke-linejoin="round"/>'
-                   % (dpath, col[0], col[1], col[2], INK))
+        out.append('<path d="%s" fill="rgb(%d,%d,%d)" fill-rule="evenodd" stroke="%s" stroke-width="%s" stroke-linejoin="round"/>'
+                   % (dpath, col[0], col[1], col[2], INK, _fmt(st["outline"], 2)))
         facing = f["n"][0] * d[0] + f["n"][1] * d[1] + f["n"][2] * d[2]
         if True:
             for h, kind in f["holes"]:
                 hp = [proj(p) for p in h]
                 if kind in ("window", "handle", "hang"):
                     # translucent glazing so windows and cut-outs read clearly at thumbnail size
-                    out.append('<path d="%s" fill="%s" fill-opacity="%s" stroke="%s" stroke-width="0.6"/>'
-                               % (_path(hp, True), WINDOW_FILL, "0.62" if kind == "window" else "0.38", WINDOW_EDGE))
+                    out.append('<path d="%s" fill="%s" fill-opacity="%s" stroke="%s" stroke-width="%s"/>'
+                               % (_path(hp, True), WINDOW_FILL, st["window_op"] if kind == "window" else st["cutout_op"],
+                                  WINDOW_EDGE, _fmt(st["hole"], 2)))
         for ln in f["perf"]:
             lp = [proj(p) for p in ln]
-            out.append('<path d="%s" fill="none" stroke="%s" stroke-width="0.6" stroke-dasharray="2.2 1.4"/>' % (_path(lp, False), PERF))
+            out.append('<path d="%s" fill="none" stroke="%s" stroke-width="%s" stroke-dasharray="%s"/>'
+                       % (_path(lp, False), PERF, _fmt(st["perf"], 2), st["dash"]))
     return "\n".join(out)
 
 
@@ -363,3 +393,50 @@ def thumb_preset_svg(preset_slug: str) -> str:
         raise KeyError(preset_slug)
     doc = cp.build_preset_doc(p, bleed=0.0)
     return _svg_shell(doc, p["title"])
+
+
+# --------------------------------------------------------------------------- 3D-only hero card
+
+VB3_W, VB3_H = 360, 270
+
+
+def _svg_3d_shell(doc, label):
+    """Large, clean 3D-only card: warm studio backdrop + centred folded box, no toolbar chrome."""
+    parts = []
+    parts.append('<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" role="img" aria-label="%s folded 3D box preview">'
+                 % (VB3_W, VB3_H, VB3_W, VB3_H, escape(label, {'"': '&quot;'})))
+    parts.append('<defs>'
+                 '<radialGradient id="pd-studio" cx="50%" cy="40%" r="80%">'
+                 '<stop offset="0" stop-color="#fdfaf3"/><stop offset="0.58" stop-color="#f7f0e3"/>'
+                 '<stop offset="1" stop-color="#ece0cc"/></radialGradient>'
+                 '<radialGradient id="pd-shadow" cx="50%" cy="50%" r="50%">'
+                 '<stop offset="0" stop-color="#5a3d20" stop-opacity="0.30"/>'
+                 '<stop offset="0.55" stop-color="#5a3d20" stop-opacity="0.13"/>'
+                 '<stop offset="1" stop-color="#5a3d20" stop-opacity="0"/></radialGradient>'
+                 '</defs>')
+    parts.append('<rect x="0" y="0" width="%d" height="%d" fill="url(#pd-studio)"/>'
+                 % (VB3_W, VB3_H))
+    parts.append(_folded_svg(doc, (26, 18, 308, 228), style=STYLE_3D, shadow=True))
+    parts.append("</svg>")
+    return "\n".join(parts)
+
+
+@functools.lru_cache(maxsize=256)
+def thumb3d_svg(slug: str) -> str:
+    """Crisp 3D-only folded preview for one base structure (its default size)."""
+    meta = geo.STRUCTURES[slug]
+    d0 = meta["default"]
+    doc = geo.build_dieline(slug, d0["L"], d0["W"], d0["H"], units="mm", mode="inner",
+                            board=meta["board"], bleed=0.0)
+    return _svg_3d_shell(doc, meta["name"])
+
+
+@functools.lru_cache(maxsize=256)
+def thumb3d_preset_svg(preset_slug: str) -> str:
+    """Crisp 3D-only folded preview for one catalog preset (its exact size and options)."""
+    from . import catalog_presets as cp
+    p = cp.get_preset(preset_slug)
+    if p is None:
+        raise KeyError(preset_slug)
+    doc = cp.build_preset_doc(p, bleed=0.0)
+    return _svg_3d_shell(doc, p["title"])

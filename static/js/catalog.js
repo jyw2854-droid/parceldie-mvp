@@ -70,6 +70,51 @@
     });
   }
 
+  // Gallery view toggle: 2D + 3D (default) <-> 3D Grid (big clean 3D-only cards).
+  // URL ?layout=3d|both is authoritative for shared links; otherwise the last choice is remembered.
+  var layoutBtns = Array.prototype.slice.call(document.querySelectorAll('.layout-btn'));
+  var LAYOUT_KEY = 'parceldie.catalogLayout';
+
+  function setLayout(layout, push) {
+    if (!catalogEl) return;
+    var next = layout === '3d' ? '3d' : 'both';
+    catalogEl.dataset.layout = next;
+    layoutBtns.forEach(function (b) {
+      var on = b.dataset.layout === next;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    cards.forEach(function (c) {
+      var img = c.querySelector('img.thumb-img');
+      if (!img) return;
+      var want = next === '3d' ? img.getAttribute('data-src-3d') : img.getAttribute('data-src-both');
+      if (want && img.getAttribute('src') !== want) img.setAttribute('src', want);
+      var alt = next === '3d' ? img.getAttribute('data-alt-3d') : img.getAttribute('data-alt-both');
+      if (alt) img.setAttribute('alt', alt);
+    });
+    if (push) {
+      try { window.localStorage.setItem(LAYOUT_KEY, next); } catch (e) { /* ignore */ }
+      try {
+        var u = new URL(window.location.href);
+        u.searchParams.set('layout', next);
+        window.history.replaceState(null, '', u.pathname + (u.search || '') + u.hash);
+      } catch (e) { /* ignore */ }
+    }
+  }
+
+  if (layoutBtns.length && catalogEl) {
+    layoutBtns.forEach(function (b) {
+      b.addEventListener('click', function () { setLayout(b.dataset.layout, true); });
+    });
+    var urlHasLayout = false;
+    try { urlHasLayout = new URL(window.location.href).searchParams.has('layout'); } catch (e) { /* ignore */ }
+    if (!urlHasLayout) {
+      var storedLayout = null;
+      try { storedLayout = window.localStorage.getItem(LAYOUT_KEY); } catch (e) { /* ignore */ }
+      if (storedLayout === '3d' || storedLayout === 'both') setLayout(storedLayout, false);
+    }
+  }
+
   // Pricing page buttons (also bound in main.js for pages that do not load catalog.js)
   document.querySelectorAll('.js-buy').forEach(function (b) {
     if (b.dataset.bound) return;
