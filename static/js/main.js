@@ -268,6 +268,10 @@
       b.dataset.bound = '1';
       b.addEventListener('click', function () { PD.openDialog(b.dataset.tier); });
     });
+    // Live Paddle: initialise Paddle.js on every page so checkout payment links
+    // (…?_ptxn=txn_…) — including the /thanks redirect right after /api/checkout —
+    // auto-open the Paddle overlay for that transaction.
+    try { ensurePaddle(); } catch (e) { /* ignore */ }
     if (window.fetch) PD.refreshPass();
   });
 })();

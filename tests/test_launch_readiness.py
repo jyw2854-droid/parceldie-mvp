@@ -394,14 +394,20 @@ class PaddleReadinessTests(unittest.TestCase):
         with open(os.path.join(ROOT, "static/js/main.js"), encoding="utf-8") as f:
             js = f.read()
         for needle in ("/api/checkout/claim", "P.Initialize", "Environment.set('sandbox')",
-                       "Checkout.open", "paywall_open", "/api/metrics/event"):
+                       "Checkout.open", "paywall_open", "/api/metrics/event",
+                       "try { ensurePaddle(); }"):
             self.assertIn(needle, js)
         with open(os.path.join(ROOT, "templates", "base.html"), encoding="utf-8") as f:
             base = f.read()
         self.assertIn('property="og:url"', base)
         self.assertIn("cdn.paddle.com", base)
         with open(os.path.join(ROOT, "templates", "thanks.html"), encoding="utf-8") as f:
-            self.assertIn("pd_claim_", f.read())
+            thanks = f.read()
+        self.assertIn("pd_claim_", thanks)
+        # /thanks is the Paddle checkout payment link page (…?_ptxn=txn_…): Paddle.js must be
+        # initialised on load (main.js) so the overlay auto-opens, and the claim poll must keep
+        # checking while the customer is paying.
+        self.assertIn("poll(12)", thanks)
         rules = {r.rule for r in APP.url_map.iter_rules()}
         for rule in ("/api/admin/metrics", "/api/metrics/event", "/api/checkout/claim",
                      "/webhooks/paddle", "/api/webhooks/paddle", "/robots.txt", "/sitemap.xml"):

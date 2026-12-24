@@ -42,6 +42,7 @@
     }).then(function(r){return r.json().then(function(j){return {status:r.status, body:j};});});
   }
   function poll(n){
+    if (stop) return;
     var code = '';
     try { code = sessionStorage.getItem('pd_claim_' + order) || ''; } catch (e) { code = ''; }
     if (!order || !code) { refresh(); return; }
@@ -59,8 +60,8 @@
         return;
       }
       if (n > 0) setTimeout(function(){ poll(n - 1); }, 2500);
-      else refresh();
-    }).catch(function(){ if (n > 0) setTimeout(function(){ poll(n - 1); }, 2500); else refresh(); });
+      else setTimeout(function(){ poll(12); }, 10000);
+    }).catch(function(){ if (n > 0) setTimeout(function(){ poll(n - 1); }, 2500); else setTimeout(function(){ poll(12); }, 10000); });
   }
   poll(20);
 })();
