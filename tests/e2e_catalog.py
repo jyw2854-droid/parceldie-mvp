@@ -1,17 +1,17 @@
-"""Playwright E2E + visual QA for the honest 75-unique-structure catalog and Wave 1 (2026-12-24).
+"""Playwright E2E + visual QA for the completed 100-unique-structure catalog (Wave 3 final, 2026-12-24).
 
 Starts the Flask app on a local port with a throw-away DB, drives Chromium through:
-  * /dielines default = 75 genuinely distinct base structures (one card per structure, unique
+  * /dielines default = 100 genuinely distinct base structures (one card per structure, unique
     thumbnail per card, lazy loading, category filters by structure count, instant search,
     empty state, zero console errors, no horizontal overflow)
-  * 5×15 thumbnail contact sheet for all 75 structures
+  * 5×20 thumbnail contact sheet for all 100 structures
   * clicking a structure opens the generator pre-loaded (/dieline/<slug>)
   * /dielines?view=templates still lists all 100 ready-size templates (preset thumbnails)
   * legacy /template/<slug> SEO URLs and /dieline/<slug> URLs keep working
-  * all 28 Wave 1 structures: 2D + 3D at 0 % / 50 % / 100 % (screenshots + canvas / bbox checks)
+  * all 83 Wave 1 + Wave 2 + Wave 3 structures: 2D + 3D at 0 % / 50 % / 100 % (screenshots + canvas / bbox checks)
   * unpaid 402 on /api/export/<slug>/{svg,pdf,ai,dxf} for every Wave 1 structure
   * mobile 390×844 catalog
-Screenshots go to downloads/parceldie-wave2-75-2026-12-24/e2e/.
+Screenshots go to downloads/parceldie-wave3-100-2026-12-24/e2e/.
 
 Run (from products/dieline-mvp):
   LD_LIBRARY_PATH=/workspace/local-libs/usr/lib/x86_64-linux-gnu:/workspace/local-libs/lib/x86_64-linux-gnu python3 tests/e2e_catalog.py
@@ -27,7 +27,7 @@ import urllib.error
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 WORKSPACE = os.path.dirname(os.path.dirname(ROOT))
-OUT_DIR = os.path.join(WORKSPACE, "downloads", "parceldie-wave2-75-2026-12-24", "e2e")
+OUT_DIR = os.path.join(WORKSPACE, "downloads", "parceldie-wave3-100-2026-12-24", "e2e")
 
 _TMP = tempfile.mkdtemp(prefix="parceldie-cat-e2e-")
 os.environ["PARCELDIE_DB"] = os.path.join(_TMP, "e2e.db")
@@ -66,7 +66,17 @@ WAVE2_30 = [
     "bowtie-mailer", "petal-top-box", "treasure-chest-box", "star-box", "lantern-gable-box",
     "corner-crush-mailer", "folder-pocket-a4", "magazine-file-holder", "counter-easel-stand", "bin-divider-tote",
 ]
+WAVE3_25 = [
+    "phone-box-telescope", "watch-pillow-box", "eyeglasses-case-box", "double-lid-mailer",
+    "cube-gift-box", "frame-window-box", "cake-carrier-tall", "bento-lunch-box",
+    "pizza-slice-tray", "cookie-window-carton", "ice-cream-cone-holder", "juice-tetra-gable",
+    "dropper-serum-box", "lipstick-slim-carton", "soap-band-belly", "blister-pharma-carton",
+    "gift-set-duo-tray", "shoe-box-hinged", "tie-belt-sleeve", "business-card-box",
+    "envelope-clasp-mailer", "pallet-tray-collar", "shipping-divider-box", "tier-step-display",
+    "hang-tab-sleeve",
+]
 NEW_58 = WAVE1_28 + WAVE2_30
+NEW_83 = WAVE1_28 + WAVE2_30 + WAVE3_25
 
 
 def check(cond, msg):
@@ -182,23 +192,23 @@ def run():
         page.goto(BASE + "/dielines", wait_until="networkidle")
         no_overflow(page, "catalog desktop 1280")
         count_txt = page.inner_text("#catalogCount")
-        check("75" in count_txt and "distinct" in count_txt.lower(), "catalog count badge: %r" % count_txt.strip())
-        check(page.eval_on_selector_all("#structGrid .struct-card", "els => els.length") == 75, "catalog renders 75 unique structure cards")
+        check("100" in count_txt and "distinct" in count_txt.lower(), "catalog count badge: %r" % count_txt.strip())
+        check(page.eval_on_selector_all("#structGrid .struct-card", "els => els.length") == 100, "catalog renders 100 unique structure cards")
         check(page.eval_on_selector_all("#structGrid .tpl-card", "els => els.length") == 0, "default catalog has no padded template cards")
         check(page.eval_on_selector_all(".cat-tab", "els => els.length") == 8, "catalog has All + 7 category tabs")
         check(page.is_visible("#catalogSearch"), "search box visible")
-        shot(page, "01-catalog-75-desktop-top.png")
+        shot(page, "01-catalog-100-desktop-top.png")
         lazy_attrs = page.eval_on_selector_all("img.thumb-img", "els => els.map(e => e.getAttribute('loading'))")
-        check(len(lazy_attrs) == 75 and all(v == "lazy" for v in lazy_attrs), "all 75 catalog thumbnails use loading=lazy")
+        check(len(lazy_attrs) == 100 and all(v == "lazy" for v in lazy_attrs), "all 100 catalog thumbnails use loading=lazy")
 
         load_lazy_thumbs(page)
         thumbs = page.eval_on_selector_all("img.thumb-img", "els => els.map(e => ({src: e.getAttribute('src'), w: e.naturalWidth, h: e.naturalHeight}))")
-        check(len(thumbs) == 75, "75 thumbnail images in the catalog (got %d)" % len(thumbs))
-        check(all(t["w"] > 100 and t["h"] > 60 for t in thumbs), "all 75 thumbnails loaded with intrinsic size")
+        check(len(thumbs) == 100, "100 thumbnail images in the catalog (got %d)" % len(thumbs))
+        check(all(t["w"] > 100 and t["h"] > 60 for t in thumbs), "all 100 thumbnails loaded with intrinsic size")
         check(all(t["src"] == "/thumb/%s.svg" % s for t, s in zip(thumbs, g.STRUCTURE_ORDER)), "each card uses its own structure thumbnail")
-        check(len(set(t["src"] for t in thumbs)) == 75, "all 75 structure thumbnails are unique")
+        check(len(set(t["src"] for t in thumbs)) == 100, "all 100 structure thumbnails are unique")
         page.wait_for_timeout(300)
-        shot(page, "02-catalog-75-desktop-full.png", full=True)
+        shot(page, "02-catalog-100-desktop-full.png", full=True)
 
         # contact sheet: 5 columns × 9 rows of the real thumbnail endpoints
         sheet = browser.new_context(viewport={"width": 1400, "height": 1800})
@@ -208,7 +218,7 @@ def run():
         html += "</div></body></html>"
         sp.set_content(html, wait_until="networkidle")
         sp.wait_for_timeout(400)
-        sp.screenshot(path=os.path.join(OUT_DIR, "03-catalog-75-thumbnails-sheet.png"), full_page=True)
+        sp.screenshot(path=os.path.join(OUT_DIR, "03-catalog-100-thumbnails-sheet.png"), full_page=True)
         broken = sp.evaluate("() => Array.from(document.images).filter(i => !i.complete || !i.naturalWidth).map(i => i.getAttribute('src'))")
         check(broken == [], "thumbnail contact sheet: no broken images %s" % broken[:4])
         sheet.close()
@@ -227,7 +237,7 @@ def run():
             return visible_slugs(page)
 
         got = search("clamshell")
-        check(got == ["burger-clamshell"], "search 'clamshell' → burger-clamshell only (%s)" % got)
+        check("burger-clamshell" in got and "eyeglasses-case-box" in got, "search 'clamshell' → clamshell structures (burger + eyeglasses) (%s)" % got)
         got = search("FEFCO 0203")
         check("full-overlap-rsc" in got and all("rsc" in s or "full-overlap" in s for s in got), "search 'FEFCO 0203' → full-overlap-rsc (%s)" % got)
         got = search("cone")
@@ -236,9 +246,9 @@ def run():
         check(got == ["heart-box"], "search 'heart' → heart-box only (%s)" % got)
         got = search("zzzz-no-such-box")
         check(len(got) == 0 and page.is_visible("#catalogEmpty"), "no-results search shows the empty message")
-        shot(page, "04-catalog-75-desktop-search-empty.png")
+        shot(page, "04-catalog-100-desktop-search-empty.png")
         search("")
-        check(visible_cards(page) == 75, "clearing the search restores all 75 structures")
+        check(visible_cards(page) == 100, "clearing the search restores all 100 structures")
 
         page.goto(BASE + "/dielines?category=food&q=clamshell", wait_until="networkidle")
         page.wait_for_timeout(200)
@@ -296,10 +306,10 @@ def run():
         check(not rec.unexpected_console(), "generator pages: zero console errors %s" % rec.unexpected_console()[:2])
         check(not rec.page_errors, "generator pages: zero page errors %s" % rec.page_errors[:2])
 
-        # ------------------------------------------------------------ 4. all 58 new structures (Wave 1 + Wave 2) 2D + 3D 0/50/100
+        # ------------------------------------------------------------ 4. all 83 new structures (Wave 1 + Wave 2 + Wave 3) 2D + 3D 0/50/100
         rec.clear()
-        for slug in NEW_58:
-            folder = "wave1-28" if slug in WAVE1_28 else "wave2-30"
+        for slug in NEW_83:
+            folder = "wave1-28" if slug in WAVE1_28 else ("wave2-30" if slug in WAVE2_30 else "wave3-25")
             page.goto(BASE + "/dieline/" + slug, wait_until="networkidle")
             wait_dieline(page)
             shot(page, "%s/%s-2d.png" % (folder, slug))
@@ -319,7 +329,7 @@ def run():
         ctx.close()
 
         # ------------------------------------------------------------ 5. unpaid 402 on every new structure
-        for slug in NEW_58:
+        for slug in NEW_83:
             m = g.STRUCTURES[slug]
             qs = "L=%s&W=%s&H=%s&board=%s&bleed=3" % (m["default"]["L"], m["default"]["W"], m["default"]["H"], m["board"])
             for fmt in ("svg", "pdf", "ai", "dxf"):
@@ -337,11 +347,11 @@ def run():
         mp.goto(BASE + "/dielines", wait_until="networkidle")
         mp.wait_for_timeout(400)
         no_overflow(mp, "catalog mobile 390")
-        check(mp.eval_on_selector_all("#structGrid .struct-card", "els => els.length") == 75, "mobile catalog renders 75 structure cards")
+        check(mp.eval_on_selector_all("#structGrid .struct-card", "els => els.length") == 100, "mobile catalog renders 100 structure cards")
         shot(mp, "08-catalog-mobile-390-top.png")
         mp.fill("#catalogSearch", "clamshell")
         mp.wait_for_timeout(200)
-        check(visible_cards(mp) == 1, "mobile search works (clamshell: %d)" % visible_cards(mp))
+        check(visible_cards(mp) == 2, "mobile search works (clamshell: %d)" % visible_cards(mp))
         shot(mp, "09-catalog-mobile-390-search.png")
         mp.fill("#catalogSearch", "")
         mp.click('.cat-tab[data-cat="food"]')

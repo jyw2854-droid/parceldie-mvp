@@ -1,4 +1,4 @@
-{# Catalog with category tabs + instant search — `view` is either 'structures' (75 unique
+{# Catalog with category tabs + instant search — `view` is either 'structures' (100 unique
    base structures, default) or 'templates' (100 ready-size presets) #}
 <div class="catalog" id="catalog" data-view="{{ view }}">
   <div class="catalog-toolbar">
@@ -12,7 +12,7 @@
     </label>
     {% else %}
     <div class="catalog-count" id="catalogCount">
-      <strong>{{ structures|length }}</strong> genuinely distinct box structures · Wave 2 of our 100 unique silhouettes
+      <strong>{{ structures|length }}</strong> genuinely distinct box structures · All 100 unique silhouettes · collection complete
     </div>
     <label class="catalog-search" for="catalogSearch">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>

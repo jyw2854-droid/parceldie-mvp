@@ -24,9 +24,12 @@ _TUBE = ["rsc-shipping-box", "tuck-end-carton", "straight-tuck-end",
          "triangular-mailer", "five-panel-folder", "full-overlap-rsc", "dispenser-box",
          "hex-tube-tall", "cone-box",
          "popcorn-box", "sushi-boat-tray", "coffee-bag-gusset", "round-cylinder-tube", "oval-tube-box",
-         "euro-hang-box", "trapezoid-cosmetic-box", "star-box", "lantern-gable-box"]
+         "euro-hang-box", "trapezoid-cosmetic-box", "star-box", "lantern-gable-box",
+         "cookie-window-carton", "juice-tetra-gable", "dropper-serum-box", "lipstick-slim-carton",
+         "soap-band-belly", "blister-pharma-carton", "hang-tab-sleeve"]
 # flat folded structures (their thickness is the board stack, not the H dimension)
-_FLAT = {"rigid-envelope", "cd-sleeve", "hang-card-blister", "header-bag-card", "folder-pocket-a4"}
+_FLAT = {"rigid-envelope", "cd-sleeve", "hang-card-blister", "header-bag-card", "folder-pocket-a4",
+         "envelope-clasp-mailer"}
 _FRONT_FACE = {
     "mailer-box": "front", "rsc-shipping-box": "p1", "tuck-end-carton": "front",
     "straight-tuck-end": "front", "auto-lock-bottom": "front", "snap-lock-bottom": "front",

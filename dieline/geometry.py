@@ -2317,3 +2317,10 @@ from . import structures_wave2 as _wave2  # noqa: E402
 
 if hasattr(_wave2, "SPECS"):
     _wave2.register()
+
+# --------------------------------------------------------------------------- wave 3 expansion (final 100)
+
+from . import structures_wave3 as _wave3  # noqa: E402
+
+if hasattr(_wave3, "SPECS"):
+    _wave3.register()

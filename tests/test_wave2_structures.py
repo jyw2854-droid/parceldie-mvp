@@ -1,16 +1,16 @@
-"""Wave 2 structural expansion tests — 75 genuinely distinct base structures (2026-12-24).
+"""Wave 2 structural expansion tests — 100 genuinely distinct base structures (2026-12-24).
 
 Guards:
-  * exactly 75 base structures exist (17 core + 28 Wave 1 + 30 Wave 2) with unique slugs/names
+  * exactly 100 base structures exist (17 core + 28 Wave 1 + 30 Wave 2 + 25 Wave 3) with unique slugs/names
   * every structure builds cleanly across boards, inner/outer modes and sizes; Wave 2 extras
     include presets[1] and 300×220×120; closed cut loops, flat bounds, exact union-area match
     (no flat-blank overlap), bleed contains cut, hinge endpoints on panel boundaries
-  * every structure renders a valid non-blank 2D+3D thumbnail and all 75 are unique
+  * every structure renders a valid non-blank 2D+3D thumbnail and all 100 are unique
   * Wave 2 closed fold is upright / rests on the floor, flat pieces stay flat, tube pieces stand
     with upAxis 'y', no coplanar face overlaps
-  * inner/outer roundtrip for Wave 2; unpaid export endpoints stay 402-gated for all 75
-  * /dielines default catalog = honest 75-structure Wave 2 view; ?view=templates keeps 100;
-    /api/health reports structures: 75; sitemap covers all 75; legacy URLs keep working
+  * inner/outer roundtrip for Wave 2; unpaid export endpoints stay 402-gated for all 100
+  * /dielines default catalog = honest 100-structure completed view; ?view=templates keeps 100;
+    /api/health reports structures: 100; sitemap covers all 100; legacy URLs keep working
 """
 import json
 import math
@@ -62,7 +62,18 @@ WAVE2_30 = [
     "corner-crush-mailer", "folder-pocket-a4", "magazine-file-holder", "counter-easel-stand", "bin-divider-tote",
 ]
 
+WAVE3_25 = [
+    "phone-box-telescope", "watch-pillow-box", "eyeglasses-case-box", "double-lid-mailer",
+    "cube-gift-box", "frame-window-box", "cake-carrier-tall", "bento-lunch-box",
+    "pizza-slice-tray", "cookie-window-carton", "ice-cream-cone-holder", "juice-tetra-gable",
+    "dropper-serum-box", "lipstick-slim-carton", "soap-band-belly", "blister-pharma-carton",
+    "gift-set-duo-tray", "shoe-box-hinged", "tie-belt-sleeve", "business-card-box",
+    "envelope-clasp-mailer", "pallet-tray-collar", "shipping-divider-box", "tier-step-display",
+    "hang-tab-sleeve",
+]
+
 ALL_75 = CORE_17 + WAVE1_28 + WAVE2_30
+ALL_100 = ALL_75 + WAVE3_25
 
 # Wave 2 presentation classes
 FLAT_W2 = {"header-bag-card", "folder-pocket-a4"}
@@ -72,12 +83,12 @@ TAPERED_TILT = {"popcorn-box", "sushi-boat-tray", "trapezoid-cosmetic-box"}
 
 
 class Wave2CatalogTests(unittest.TestCase):
-    def test_75_unique_base_structures(self):
-        self.assertEqual(len(g.STRUCTURES), 75)
-        self.assertEqual(len(g.STRUCTURE_ORDER), 75)
-        self.assertEqual(len(set(g.STRUCTURE_ORDER)), 75)
-        self.assertEqual(list(g.STRUCTURE_ORDER), ALL_75)
-        for slug in ALL_75:
+    def test_100_unique_base_structures(self):
+        self.assertEqual(len(g.STRUCTURES), 100)
+        self.assertEqual(len(g.STRUCTURE_ORDER), 100)
+        self.assertEqual(len(set(g.STRUCTURE_ORDER)), 100)
+        self.assertEqual(list(g.STRUCTURE_ORDER), ALL_100)
+        for slug in ALL_100:
             self.assertIn(slug, g.STRUCTURES, slug)
             m = g.STRUCTURES[slug]
             for key in ("name", "code", "category", "sub", "blurb", "default", "board", "labels",
@@ -87,14 +98,14 @@ class Wave2CatalogTests(unittest.TestCase):
             self.assertGreaterEqual(len(m["presets"]), 4, slug)
             self.assertTrue(m["name"] and m["blurb"] and m["uses"], slug)
         names = [g.STRUCTURES[s]["name"] for s in g.STRUCTURE_ORDER]
-        self.assertEqual(len(set(names)), 75)
+        self.assertEqual(len(set(names)), 100)
         # the 30 new structures all have their own unique code
         codes = [g.STRUCTURES[s]["code"] for s in WAVE2_30]
         self.assertEqual(len(set(codes)), 30)
 
-    def test_all_75_thumbnails_non_blank_and_unique(self):
+    def test_all_100_thumbnails_non_blank_and_unique(self):
         svgs = {}
-        for slug in ALL_75:
+        for slug in ALL_100:
             svg = th.thumb_svg(slug)
             ET.fromstring(svg)
             self.assertIn("2D DIELINE", svg, slug)
@@ -103,7 +114,7 @@ class Wave2CatalogTests(unittest.TestCase):
             self.assertGreater(svg.count("<path"), 5, "thumbnail looks blank: %s" % slug)
             self.assertIn("#e11d48", svg.lower(), slug)
             svgs[slug] = svg
-        self.assertEqual(len(set(svgs.values())), 75, "two structures share an identical thumbnail")
+        self.assertEqual(len(set(svgs.values())), 100, "two structures share an identical thumbnail")
         # every Wave 2 one specifically has real 3D folded geometry drawn
         for slug in WAVE2_30:
             self.assertGreater(svgs[slug].count("<path"), 6, slug)
@@ -166,8 +177,8 @@ class Wave2GeometryTests(unittest.TestCase):
         self.assertRegex(doc["signature"], r"^[0-9a-f]{32}$")
         return doc
 
-    def test_all_75_build_across_sizes_boards_modes(self):
-        for slug in ALL_75:
+    def test_all_100_build_across_sizes_boards_modes(self):
+        for slug in ALL_100:
             m = g.STRUCTURES[slug]
             d0 = m["default"]
             dims = [(d0["L"], d0["W"], d0["H"])]
@@ -262,8 +273,9 @@ class Wave2WebTests(unittest.TestCase):
             self.assertEqual(r3.status_code, 200, slug)
             self.assertTrue(r3.data.startswith(b"<svg"), slug)
 
-    def test_unpaid_exports_still_402_for_all_75_structures(self):
-        for slug in ALL_75:
+    def test_unpaid_exports_still_402_for_all_100_structures(self):
+        A._rl_hits.clear()  # shared per-process rate-limit bucket across test modules
+        for slug in ALL_100:
             m = g.STRUCTURES[slug]
             qs = "L=%s&W=%s&H=%s&board=%s&bleed=3" % (
                 m["default"]["L"], m["default"]["W"], m["default"]["H"], m["board"])
@@ -273,12 +285,12 @@ class Wave2WebTests(unittest.TestCase):
             r = self.c.post("/api/export/%s/pdf?%s" % (slug, qs), json={"mode": "dieline", "sheet": "single"})
             self.assertEqual(r.status_code, 402, "%s print pdf" % slug)
 
-    def test_catalog_default_75_is_honest_wave2_view(self):
+    def test_catalog_default_100_is_honest_final_view(self):
         html = self.c.get("/dielines").data.decode()
-        self.assertEqual(html.count('class="struct-card"'), 75)
+        self.assertEqual(html.count('class="struct-card"'), 100)
         self.assertEqual(html.count('class="struct-card tpl-card"'), 0)
-        self.assertIn("<strong>75</strong>", html)
-        self.assertIn("Wave 2 of our 100 unique", html)
+        self.assertIn("<strong>100</strong>", html)
+        self.assertIn("All 100 unique silhouettes", html)
         for slug in g.STRUCTURE_ORDER:
             self.assertIn('src="/thumb/%s.svg"' % slug, html)
         # templates view still holds 100 presets and legacy template URLs still work
@@ -289,10 +301,10 @@ class Wave2WebTests(unittest.TestCase):
         self.assertEqual(self.c.get("/template/mailer-classic-200").status_code, 200)
         self.assertEqual(self.c.get("/dieline/mailer-box").status_code, 200)
         j = self.c.get("/api/health").get_json()
-        self.assertEqual(j["structures"], 75)
+        self.assertEqual(j["structures"], 100)
         self.assertEqual(j["templates"], 100)
 
-    def test_sitemap_covers_all_75_structures(self):
+    def test_sitemap_covers_all_100_structures(self):
         xml = self.c.get("/sitemap.xml").data.decode()
         for slug in g.STRUCTURE_ORDER:
             self.assertIn("/dieline/%s<" % slug, xml, slug)
