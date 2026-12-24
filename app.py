@@ -238,7 +238,7 @@ def security_headers(resp):
 @app.route("/")
 def home():
     return render_template("index.html", page="home", title="%s — Free DIM Weight Calculator + Parametric Box Dieline Generator" % BRAND,
-                           meta_desc="Right-size your box for free: DIM weight calculator + 45 genuinely distinct parametric box structures (Wave 1 of 100) and 100 ready-to-customize templates with 3D fold preview. Print-ready SVG, vector PDF, DXF & Illustrator-compatible AI (PDF) for a $7 one-time pass — no subscription, no auto-renewal.",
+                           meta_desc="Right-size your box for free: DIM weight calculator + 75 genuinely distinct parametric box structures (Wave 2 of 100) and 100 ready-to-customize templates with 3D fold preview. Print-ready SVG, vector PDF, DXF & Illustrator-compatible AI (PDF) for a $7 one-time pass — no subscription, no auto-renewal.",
                            preselect_cat=request.args.get("category", "all"))
 
 
@@ -279,7 +279,7 @@ def catalog():
         return render_template("catalog.html", page="dielines", view="templates", preselect_cat=cat, presets=cp.PRESETS,
                                cat_counts=cp.category_counts(), q=q,
                                title="Box Dieline Templates — 100 Ready-to-Customize Boxes with 3D Preview | %s" % BRAND,
-                               meta_desc="Browse 100 ready-to-customize box templates across 7 categories, each built on one of 45 distinct parametric structures — mailer boxes, pizza and cake boxes, tuck cartons, drawer boxes, polygon gift boxes, shipping cartons and counter displays.")
+                               meta_desc="Browse 100 ready-to-customize box templates across 7 categories, each built on one of 75 distinct parametric structures — mailer boxes, pizza and cake boxes, tuck cartons, drawer boxes, polygon gift boxes, shipping cartons and counter displays.")
     struct_counts = {"all": len(geo.STRUCTURE_ORDER)}
     for c in geo.CATEGORIES:
         if c["id"] != "all":
@@ -287,7 +287,7 @@ def catalog():
     return render_template("catalog.html", page="dielines", view="structures", preselect_cat=cat, presets=cp.PRESETS,
                            cat_counts=struct_counts, q=q,
                            title="%d Unique Box Structures — Parametric Dielines with 3D Fold Preview | %s" % (len(geo.STRUCTURE_ORDER), BRAND),
-                           meta_desc="Browse %d genuinely distinct box structures — every card is a different silhouette and fold mechanism (mailers, clamshells, frustum sleeves, polygon gift boxes, bottles carriers, tubes, bins and more). Wave 1 of 100 unique structures, all parametric with 2D dieline and 3D fold preview." % len(geo.STRUCTURE_ORDER))
+                           meta_desc="Browse %d genuinely distinct box structures — every card is a different silhouette and fold mechanism (mailers, clamshells, frustum sleeves, polygon gift boxes, bottles carriers, tubes, bins and more). Wave 2 of 100 unique structures, all parametric with 2D dieline and 3D fold preview." % len(geo.STRUCTURE_ORDER))
 
 
 OPTION_KEYS = ("handle_style", "window_style", "window_size", "thumb_notch", "hang_tab", "tear_strip")

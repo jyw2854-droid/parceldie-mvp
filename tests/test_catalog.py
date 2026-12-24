@@ -214,17 +214,17 @@ class CatalogPageTests(unittest.TestCase):
     def setUp(self):
         self.c = APP.test_client()
 
-    def test_default_catalog_shows_45_unique_structures(self):
+    def test_default_catalog_shows_75_unique_structures(self):
         html = self.c.get("/dielines").data.decode()
         self.assertIn("genuinely distinct box structures", html)
-        self.assertIn("<strong>45</strong>", html)
-        self.assertIn("Wave 1 of 100 unique", html)
+        self.assertIn("<strong>75</strong>", html)
+        self.assertIn("Wave 2 of our 100 unique", html)
         self.assertIn('id="catalogSearch"', html)
-        self.assertEqual(html.count('class="struct-card"'), 45)
+        self.assertEqual(html.count('class="struct-card"'), 75)
         self.assertEqual(html.count('class="struct-card tpl-card"'), 0)
         self.assertEqual(html.count('role="tab" class="cat-tab'), 8)  # All + 7 categories
         self.assertIn('loading="lazy"', html)
-        self.assertEqual(html.count('loading="lazy"'), 45)
+        self.assertEqual(html.count('loading="lazy"'), 75)
         for cat in [c["id"] for c in g.CATEGORIES]:
             self.assertIn('data-cat="%s"' % cat, html)
         # every structure card links to its own /dieline/<slug> generator and uses its own thumbnail
@@ -232,8 +232,8 @@ class CatalogPageTests(unittest.TestCase):
             self.assertIn('href="/dieline/%s"' % slug, html)
             self.assertIn('src="/thumb/%s.svg"' % slug, html)
             self.assertIn(g.STRUCTURES[slug]["name"].replace("&", "&amp;"), html)
-        # all 45 thumbnails are unique
-        self.assertEqual(len(re.findall(r'src="(/thumb/[^"]+\.svg)"', html)), 45)
+        # all 75 thumbnails are unique
+        self.assertEqual(len(re.findall(r'src="(/thumb/[^"]+\.svg)"', html)), 75)
 
     def test_templates_view_keeps_100_ready_size_templates(self):
         html = self.c.get("/dielines?view=templates").data.decode()
@@ -316,7 +316,7 @@ class CatalogPageTests(unittest.TestCase):
     def test_health_reports_catalog(self):
         j = self.c.get("/api/health").get_json()
         self.assertEqual(j["templates"], 100)
-        self.assertEqual(j["structures"], 45)
+        self.assertEqual(j["structures"], 75)
         self.assertEqual(j["structures"], len(g.STRUCTURES))
 
 
