@@ -66,7 +66,7 @@
         {{ 'Buy for ' + t.price if not demo_mode else 'Sandbox checkout · ' + t.price }}
       </button>
       <p class="tier-fine">{{ t.note }}</p>
-      {% if t.id == 'single' %}<p class="tier-fine kr-note">{{ kr_price_note_en }} <span lang="ko">{{ kr_price_note_ko }}</span> · <a href="/ko" lang="ko">한국어</a></p>{% endif %}
+      {% if t.id == 'single' %}<p class="tier-fine kr-note">{{ kr_price_note_en }} · <a href="/ko" lang="ko">한국어</a></p>{% endif %}
     </div>
     {% endfor %}
   </div>

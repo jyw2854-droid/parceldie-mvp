@@ -5,6 +5,11 @@
   if (!dataEl) return;
   var PAGE = JSON.parse(dataEl.textContent);
   var $ = function (id) { return document.getElementById(id); };
+  // Full Korean mode when the tool is opened from /ko (?lang=ko): every key label, stat and toast
+  // switches to Korean, and syncUrl keeps lang=ko on every state change.
+  var LANG_KO = !!PAGE.langKo;
+  function T(en, ko) { return LANG_KO ? ko : en; }
+  var DEBOUNCE_MS = 250;
 
   var UNIT_MM = { mm: 1, cm: 10, 'in': 25.4 };
   var OPT_KEYS = ['handle_style', 'window_style', 'window_size', 'thumb_notch', 'hang_tab', 'tear_strip', 'carry_handle', 'handle_mount'];
@@ -252,9 +257,15 @@
     if (els.hexNote) {
       els.hexNote.hidden = !hex;
       if (hex) {
-        els.hexNote.textContent = state.slug === 'octagon-box'
-          ? 'Octagon: W is derived — across flats = cos(22.5°) × across corners = 0.9239 × L.'
-          : 'Hexagon: W is derived — across flats = √3/2 × across corners.';
+        if (LANG_KO) {
+          els.hexNote.textContent = state.slug === 'octagon-box'
+            ? '팔각형: 폭 W는 자동 계산 — 마주보는 변 = cos(22.5°) × 마주보는 꼭짓점 = 0.9239 × L.'
+            : '육각형: 폭 W는 자동 계산 — 마주보는 변 = √3/2 × 마주보는 꼭짓점.';
+        } else {
+          els.hexNote.textContent = state.slug === 'octagon-box'
+            ? 'Octagon: W is derived — across flats = cos(22.5°) × across corners = 0.9239 × L.'
+            : 'Hexagon: W is derived — across flats = √3/2 × across corners.';
+        }
       }
     }
   }
@@ -282,7 +293,7 @@
 
   function scheduleFetch() {
     clearTimeout(timer);
-    timer = setTimeout(fetchDoc, 200);
+    timer = setTimeout(fetchDoc, DEBOUNCE_MS);
   }
 
   function fetchDoc(after) {
@@ -472,7 +483,7 @@
     root.appendChild(gAnn);
     if (glueFaces.length) {
       var leg = svgEl('text', { x: sh.minx, y: sh.maxy + sh.margin - 1.6, 'font-size': 2.3 * ts, fill: '#B45309' });
-      leg.textContent = 'GLUE hatch = adhesive bonding area — fold & bond (not a cut line) · ' + glueFaces.length + ' glue face(s)';
+      leg.textContent = T('GLUE hatch = adhesive bonding area — fold & bond (not a cut line) · ' + glueFaces.length + ' glue face(s)', 'GLUE 빗금 = 접착면 — 접어서 붙이는 곳 (재단선 아님) · 접착면 ' + glueFaces.length + '개');
       gAnn.appendChild(leg);
     }
     root.appendChild(gPanelSel);
@@ -588,6 +599,30 @@
 
   var PANEL_SWATCHES = ['#ffffff', '#f4e9d8', '#1b2a33', '#b07a48', '#2f6f5e', '#c93b4b', '#f5c542', '#3b82f6'];
   var panelsCache = null;
+
+  // Korean panel names (display only — geometry face IDs / defaultPanelFace keep the English names).
+  var PANEL_KO = {
+    'Bottom': '바닥', 'Back': '뒷면', 'Back Wall': '뒷면', 'Lid / Top': '덮개 / 윗면', 'Front': '앞면',
+    'Front Wall': '앞면', 'Left': '왼쪽', 'Right': '오른쪽', 'Side': '옆면', 'Side Wall': '옆면',
+    'Roof Front': '지붕 앞면', 'Roof Back': '지붕 뒷면', 'Top / Handle Front': '상단 / 손잡이 앞',
+    'Top / Handle Back': '상단 / 손잡이 뒤', 'Top / Handle': '상단 / 손잡이', 'Gable End L': '게이블 끝 왼쪽',
+    'Gable End R': '게이블 끝 오른쪽', 'Bottom Lock (Back)': '바닥 잠금 (뒤)', 'Bottom Lock (Front)': '바닥 잠금 (앞)',
+    'Bottom Side L': '바닥 옆면 왼쪽', 'Bottom Side R': '바닥 옆면 오른쪽', 'Bottom Side': '바닥 옆면',
+    'Base Bottom': '밑판 바닥', 'Base Front': '밑판 앞면', 'Base Back': '밑판 뒷면', 'Base Left': '밑판 왼쪽', 'Base Right': '밑판 오른쪽',
+    'Lid Front': '덮개 앞면', 'Lid Back': '덮개 뒷면', 'Lid Left': '덮개 왼쪽', 'Lid Right': '덮개 오른쪽',
+    'Tray Bottom': '트레이 바닥', 'Tray Front': '트레이 앞면', 'Tray Back': '트레이 뒷면', 'Tray Left': '트레이 왼쪽', 'Tray Right': '트레이 오른쪽',
+    'Sleeve Bottom': '슬리브 바닥', 'Sleeve Side': '슬리브 옆면', 'Sleeve Side 2': '슬리브 옆면 2', 'Sleeve Top': '슬리브 윗면'
+  };
+  function panelNameKo(name) {
+    var s = String(name || '');
+    if (PANEL_KO[s]) return PANEL_KO[s];
+    var m = /^(Base Wall|Lid Wall|Top Flap|Bottom Flap) (\d+)$/.exec(s);
+    if (m) {
+      var pre = { 'Base Wall': '밑판 옆면', 'Lid Wall': '덮개 옆면', 'Top Flap': '위 플랩', 'Bottom Flap': '아래 플랩' }[m[1]];
+      return pre + ' ' + m[2];
+    }
+    return s;
+  }
 
   function polyBBox(poly) {
     var x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
@@ -715,6 +750,10 @@
 
   function panelDisplayName(def, side) {
     if (!def) return '';
+    if (LANG_KO) {
+      var ko = panelNameKo(def.name);
+      return side === 'outer' ? ko : ('안쪽 ' + ko);
+    }
     if (side === 'outer') return def.name;
     if (def.name === 'Lid / Top') return 'Inside Lid';
     if (def.name === 'Top / Handle Front') return 'Inside Top Handle';
@@ -873,7 +912,7 @@
       b.type = 'button';
       b.className = 'panel-chip' + (def.faceId === state.design.selectedFace ? ' is-active' : '');
       b.dataset.faceId = def.faceId;
-      b.textContent = def.name;
+      b.textContent = LANG_KO ? panelNameKo(def.name) : def.name;
       b.setAttribute('aria-pressed', def.faceId === state.design.selectedFace ? 'true' : 'false');
       b.addEventListener('click', function () { selectFace(def.faceId); });
       els.panelChips.appendChild(b);
@@ -884,13 +923,13 @@
     var def = selectedDef();
     var side = state.design.editSide;
     if (els.panelEditHead) {
-      els.panelEditHead.textContent = def ? (panelDisplayName(def, side) + ' · ' + (side === 'outer' ? 'Outside' : 'Inside')) : '';
+      els.panelEditHead.textContent = def ? (panelDisplayName(def, side) + ' · ' + (side === 'outer' ? T('Outside', '바깥면') : T('Inside', '안쪽면'))) : '';
     }
     var editable = !!def;
     if (els.panelForm) els.panelForm.hidden = !editable;
     if (!def) return;
     var p = getPanel(def.faceId, side);
-    if (els.ppInheritHint) els.ppInheritHint.textContent = p.bg ? '' : ('(inherits ' + (side === 'outer' ? 'Outside' : 'Inside') + ' finish)');
+    if (els.ppInheritHint) els.ppInheritHint.textContent = p.bg ? '' : T('(inherits ' + (side === 'outer' ? 'Outside' : 'Inside') + ' finish)', '(' + (side === 'outer' ? '바깥면' : '안쪽면') + ' 마감색 상속)');
     if (els.ppBgCustom) els.ppBgCustom.checked = !!p.bg;
     if (els.ppBgColor) els.ppBgColor.value = p.bg || state.finish[side];
     if (els.ppBgSwatches) {
@@ -919,7 +958,7 @@
       b.classList.toggle('is-active', (b.dataset.align || 'center') === (p.align || 'center'));
     });
     if (els.ppLogoControls) els.ppLogoControls.hidden = !p.img;
-    if (els.ppLogoName) els.ppLogoName.textContent = p.name ? ('Loaded: ' + p.name) : '';
+    if (els.ppLogoName) els.ppLogoName.textContent = p.name ? (T('Loaded: ', '불러옴: ') + p.name) : '';
     if (els.ppLogoScale) els.ppLogoScale.value = String(p.scale || 100);
     if (els.ppLogoScaleVal) els.ppLogoScaleVal.textContent = Math.round(p.scale || 100) + '%';
     if (els.ppLogoX) els.ppLogoX.value = String(p.ox || 0);
@@ -1224,7 +1263,7 @@
       document.body.appendChild(a);
       a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
-      if (window.PD) window.PD.toast('Saved 3D mockup PNG (free).');
+      if (window.PD) window.PD.toast(T('Saved 3D mockup PNG (free).', '3D 목업 PNG를 저장했습니다 (무료).'));
     });
   }
 
@@ -1385,15 +1424,15 @@
       return s;
     }
     var cells = [
-      ['Flat sheet', fmtNum(st.flat_w, 1) + ' × ' + fmtNum(st.flat_h, 1) + ' mm'],
-      ['Net board area', fmtNum(st.net_area_m2, 2) + ' m² · ' + fmtNum(st.net_area_sqin, 1) + ' sq in'],
-      ['Cut line', Math.round(st.cut_length) + ' mm'],
-      ['Crease line', Math.round(st.fold_length) + ' mm'],
-      ['Outside box', fmtNum(dims.outer.L, 1) + ' × ' + fmtNum(dims.outer.W, 1) + ' × ' + fmtNum(dims.outer.H, 1) + ' mm'],
-      ['Board', (d.board.short || 'custom') + ' · ' + fmtNum(d.params.t, 2) + ' mm']
+      [T('Flat sheet', '전개 원지'), fmtNum(st.flat_w, 1) + ' × ' + fmtNum(st.flat_h, 1) + ' mm'],
+      [T('Net board area', '순 원지 면적'), fmtNum(st.net_area_m2, 2) + ' m² · ' + fmtNum(st.net_area_sqin, 1) + ' sq in'],
+      [T('Cut line', '재단선'), Math.round(st.cut_length) + ' mm'],
+      [T('Crease line', '접는선'), Math.round(st.fold_length) + ' mm'],
+      [T('Outside box', '외경'), fmtNum(dims.outer.L, 1) + ' × ' + fmtNum(dims.outer.W, 1) + ' × ' + fmtNum(dims.outer.H, 1) + ' mm'],
+      [T('Board', '원지'), (d.board.short || 'custom') + ' · ' + fmtNum(d.params.t, 2) + ' mm']
     ];
     if (isNgonSlug(d.structure)) {
-      cells[4] = ['Across flats', fmtNum(dims.across_flats, 1) + ' mm'];
+      cells[4] = [T('Across flats', '마주보는 변'), fmtNum(dims.across_flats, 1) + ' mm'];
     }
     els.stats.innerHTML = cells.map(function (c) {
       return '<div class="stat"><span>' + c[0] + '</span><strong>' + c[1] + '</strong></div>';
@@ -1412,7 +1451,7 @@
     document.body.appendChild(a);
     a.click();
     setTimeout(function () { a.remove(); }, 800);
-    if (window.PD) window.PD.toast('Free A4 test-fold PDF downloaded — watermarked, preview resolution, no vector layers (folding test only).');
+    if (window.PD) window.PD.toast(T('Free A4 test-fold PDF downloaded — watermarked, preview resolution, no vector layers (folding test only).', '무료 A4 가접기 PDF를 받았습니다 — 워터마크 · 미리보기 해상도 · 벡터 레이어 없음 (접어보기 전용).'));
   }
 
   function _fnameFromResp(r, fmt) {
@@ -1429,7 +1468,7 @@
     a.click();
     setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
     if (window.PD) {
-      window.PD.toast('Downloaded ' + fname + (note || '') + (passHdr === 'credit_spent' ? ' · 1 credit used' : ''));
+      window.PD.toast(T('Downloaded ', '다운로드 완료: ') + fname + (note || '') + (passHdr === 'credit_spent' ? T(' · 1 credit used', ' · 크레딧 1건 사용') : ''));
       window.PD.refreshPass();
     }
   }
@@ -1445,20 +1484,20 @@
             if (!isRetry && window.PD) {
               window.PD.openDialog(null, { onSuccess: function () { exportFile(fmt, true); } });
             } else if (window.PD) {
-              window.PD.toast(j.message || 'A pass is required.', true);
+              window.PD.toast(j.message || T('A pass is required.', '이용권이 필요합니다.'), true);
             }
           });
         }
         if (!r.ok) {
           return r.json().catch(function () { return {}; }).then(function (j) {
-            if (window.PD) window.PD.toast(j.message || 'Export failed.', true);
+            if (window.PD) window.PD.toast(j.message || T('Export failed.', '내보내기에 실패했습니다.'), true);
           });
         }
         var fname = _fnameFromResp(r, fmt);
         var passHdr = r.headers.get('X-ParcelDie-Pass');
         return r.blob().then(function (blob) { _downloadBlob(blob, fname, passHdr); });
       })
-      .catch(function () { if (window.PD) window.PD.toast('Network error during export.', true); });
+      .catch(function () { if (window.PD) window.PD.toast(T('Network error during export.', '내보내기 중 네트워크 오류가 발생했습니다.'), true); });
   }
 
   // Print PDF: POSTs the Panel Editor design (artwork mode) so the server can render the
@@ -1518,6 +1557,7 @@
   }
 
   function _tileText(tp) {
+    if (LANG_KO) return tp.cols + '×' + tp.rows + ' = ' + tp.pages + '장 (' + tp.name + ')';
     return tp.cols + '×' + tp.rows + ' = ' + tp.pages + ' ' + tp.name + ' page' + (tp.pages === 1 ? '' : 's');
   }
 
@@ -1525,13 +1565,15 @@
     var el = els.printPlanBadge;
     if (!el) return;
     var p = state.plan;
-    if (!p) { el.textContent = 'Free preview: tile count loads with the dieline.'; return; }
+    if (!p) { el.textContent = T('Free preview: tile count loads with the dieline.', '무료 미리보기: 타일 매수는 도면과 함께 계산됩니다.'); return; }
     var a4 = p.tiles.a4, lt = p.tiles.letter, sel = state.print.sheet || 'single';
     var over = (sel === 'a4' && a4.pages > p.max_pages) || (sel === 'letter' && lt.pages > p.max_pages);
-    var html = 'Free preview · A4 tile: <b>' + _tileText(a4) + '</b> · US Letter tile: <b>' + _tileText(lt) + '</b> · ' + p.overlap_mm + ' mm overlap · 50 mm ruler';
-    if (sel === 'a4') html += ' · selected: <b>' + a4.pages + ' A4 pages (' + a4.cols + '×' + a4.rows + ', ' + a4.orientation + ')</b>';
-    if (sel === 'letter') html += ' · selected: <b>' + lt.pages + ' US Letter pages (' + lt.cols + '×' + lt.rows + ', ' + lt.orientation + ')</b>';
-    if (over) html += ' · over the ' + p.max_pages + '-page tile limit — use the 1:1 single sheet';
+    var html = LANG_KO
+      ? ('무료 미리보기 · A4 분할: <b>' + _tileText(a4) + '</b> · US Letter 분할: <b>' + _tileText(lt) + '</b> · ' + p.overlap_mm + ' mm 겹침 · 50 mm 자')
+      : ('Free preview · A4 tile: <b>' + _tileText(a4) + '</b> · US Letter tile: <b>' + _tileText(lt) + '</b> · ' + p.overlap_mm + ' mm overlap · 50 mm ruler');
+    if (sel === 'a4') html += LANG_KO ? (' · 선택: <b>' + a4.pages + ' A4 페이지 (' + a4.cols + '×' + a4.rows + ', ' + a4.orientation + ')</b>') : (' · selected: <b>' + a4.pages + ' A4 pages (' + a4.cols + '×' + a4.rows + ', ' + a4.orientation + ')</b>');
+    if (sel === 'letter') html += LANG_KO ? (' · 선택: <b>' + lt.pages + ' US Letter 페이지 (' + lt.cols + '×' + lt.rows + ', ' + lt.orientation + ')</b>') : (' · selected: <b>' + lt.pages + ' US Letter pages (' + lt.cols + '×' + lt.rows + ', ' + lt.orientation + ')</b>');
+    if (over) html += LANG_KO ? (' · ' + p.max_pages + '페이지 타일 한도 초과 — 1:1 한 장을 사용하세요') : (' · over the ' + p.max_pages + '-page tile limit — use the 1:1 single sheet');
     el.innerHTML = html;
     el.classList.toggle('is-over', !!over);
   }
@@ -1835,7 +1877,7 @@
     window.PD_SHARE_URL = url;   // exposed for tests / manual copy fallback
     copyText(url).then(function (ok) {
       if (window.PD) {
-        if (ok) window.PD.toast('3D share link copied — opens this box in 3D, same colours & text, no login. (Logos stay private.)');
+        if (ok) window.PD.toast(T('3D share link copied — opens this box in 3D, same colours & text, no login. (Logos stay private.)', '3D 공유 링크를 복사했습니다 — 같은 색·문구 그대로 3D로 열리고 로그인이 필요 없습니다. (로고는 공유되지 않습니다.)'));
         else window.PD.toast('Share link: ' + url);
       }
     });
@@ -1852,7 +1894,7 @@
         document.body.appendChild(a);
         a.click();
         setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
-        if (window.PD) window.PD.toast('Downloaded watermarked preview PNG (free).');
+        if (window.PD) window.PD.toast(T('Downloaded watermarked preview PNG (free).', '워터마크 미리보기 PNG를 받았습니다 (무료).'));
       })
       .catch(function () { if (window.PD) window.PD.toast('Could not create preview PNG.', true); });
   }
@@ -1999,7 +2041,7 @@
       var rb = document.createElement('button');
       rb.type = 'button';
       rb.className = 'chip chip-btn';
-      rb.textContent = 'Reset options';
+      rb.textContent = T('Reset options', '옵션 초기화');
       rb.addEventListener('click', function () {
         state.options = defaultOptions();
         syncOptionInputs();
@@ -2044,16 +2086,32 @@
     }
     function bindCutoutNum(el, key) {
       if (!el) return;
-      el.addEventListener('change', function () {
+      var isOffset = /_(x|y)$/.test(key);
+      var tmr = null;
+      function apply(final) {
         var raw = String(el.value == null ? '' : el.value).trim();
-        if (raw === '') { state.options[key] = null; }
-        else {
-          var n = parseFloat(raw);
-          if (!isFinite(n)) { syncOptionInputs(); return; }
-          state.options[key] = n;
+        if (raw === '') {
+          if (!final) return;                 // ignore empty while typing
+          state.options[key] = null;          // empty on commit = Auto
+          syncOptionInputs();
+          fetchDoc();
+          return;
         }
-        syncOptionInputs();
-        fetchDoc();
+        var n = parseFloat(raw);
+        if (!isFinite(n)) { if (final) syncOptionInputs(); return; }   // partial / invalid
+        if (n <= 0 && !isOffset) { if (final) syncOptionInputs(); return; }  // size must be > 0
+        state.options[key] = n;
+        if (final) syncOptionInputs();
+        scheduleFetch();
+      }
+      // Live update while typing (~250 ms debounce), no Enter key needed.
+      el.addEventListener('input', function () {
+        clearTimeout(tmr);
+        tmr = setTimeout(function () { apply(false); }, DEBOUNCE_MS);
+      });
+      el.addEventListener('change', function () {
+        clearTimeout(tmr);
+        apply(true);
       });
     }
     bindCutoutNum(els.optHandleW, 'handle_w'); bindCutoutNum(els.optHandleH, 'handle_h');
@@ -2237,7 +2295,9 @@
     if (!host) return;
     var ins = doc && doc.insert;
     if (!ins || !ins.active) {
-      host.innerHTML = '<span class="fine">No insert — the box ships empty. Pick Cross-grid divider or Die-cut tray insert for a cut-ready divider on its own board.</span>';
+      host.innerHTML = LANG_KO
+        ? '<span class="fine">인서트 없음 — 빈 박스로 출고됩니다. 칸막이나 제품 홈이 필요하면 십자 칸막이 또는 다이컷 트레이 인서트를 고르세요.</span>'
+        : '<span class="fine">No insert — the box ships empty. Pick Cross-grid divider or Die-cut tray insert for a cut-ready divider on its own board.</span>';
       if (els.legendInsert) els.legendInsert.hidden = true;
       return;
     }
@@ -2245,16 +2305,16 @@
     var cells = sm.cells || {};
     var html = '<div class="insert-summary"><strong>' + escHtml(sm.label || '') + '</strong></div><div class="insert-facts">';
     if (ins.mode === 'cross') {
-      html += '<span>Cell <b>' + cells.L + ' × ' + cells.W + ' mm</b></span>';
-      html += '<span>Strips <b>' + (sm.strips_long || 0) + ' long + ' + (sm.strips_short || 0) + ' short</b></span>';
-      html += '<span>Divider H <b>' + sm.height + ' mm</b></span>';
+      html += '<span>' + T('Cell', '칸') + ' <b>' + cells.L + ' × ' + cells.W + ' mm</b></span>';
+      html += '<span>' + T('Strips', '띠') + ' <b>' + (sm.strips_long || 0) + T(' long', '개(긴 것)') + ' + ' + (sm.strips_short || 0) + T(' short', '개(짧은 것)') + '</b></span>';
+      html += '<span>' + T('Divider H', '칸막이 높이') + ' <b>' + sm.height + ' mm</b></span>';
     } else {
       var cavTxt = sm.shape === 'circle' ? ('Ø' + (sm.cavity || {}).diameter + ' mm') : ((sm.cavity || {}).w + ' × ' + (sm.cavity || {}).h + ' mm');
-      html += '<span>Cavities <b>' + sm.cavities + ' × ' + cavTxt + '</b></span>';
-      html += '<span>Cell <b>' + cells.L + ' × ' + cells.W + ' mm</b></span>';
-      html += '<span>Skirt <b>' + sm.skirt + ' mm</b></span>';
+      html += '<span>' + T('Cavities', '홈') + ' <b>' + sm.cavities + ' × ' + cavTxt + '</b></span>';
+      html += '<span>' + T('Cell', '칸') + ' <b>' + cells.L + ' × ' + cells.W + ' mm</b></span>';
+      html += '<span>' + T('Skirt', '스커트') + ' <b>' + sm.skirt + ' mm</b></span>';
     }
-    html += '<span>Parts <b>' + ((ins.stats || {}).part_count || 0) + '</b></span></div>';
+    html += '<span>' + T('Parts', '파츠') + ' <b>' + ((ins.stats || {}).part_count || 0) + '</b></span></div>';
     (ins.warnings || []).forEach(function (w) { html += '<div class="insert-warn">⚠ ' + escHtml(w) + '</div>'; });
     host.innerHTML = html;
     if (els.legendInsert) els.legendInsert.hidden = false;
@@ -2297,7 +2357,7 @@
       a.click();
       setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 800);
       window.PD_LAST_SHEET_BLOB = blob;
-      if (window.PD) window.PD.toast('Downloaded 2×2 studio mockup sheet (free PNG — no internal dimensions).');
+      if (window.PD) window.PD.toast(T('Downloaded 2×2 studio mockup sheet (free PNG — no internal dimensions).', '2×2 스튜디오 목업 시트를 받았습니다 (무료 PNG — 내부 치수 없음).'));
     });
   }
 
@@ -2327,9 +2387,17 @@
     window.PDNest.calculate(q).then(function (res) {
       if (my !== yieldSeq) return;
       yieldRes = res;
-      if (els.yieldStats) els.yieldStats.innerHTML = window.PDNest.statsHtml(res);
+      if (els.yieldStats) {
+        var yhtml = window.PDNest.statsHtml(res);
+        if (LANG_KO) {
+          yhtml = yhtml.replace('Boxes / sheet (ups)', '원지당 박스(업수)').replace('Utilisation', '활용률').replace('Waste', '폐지율')
+            .replace('Sheets needed', '필요 원지 수').replace('Sheets (no buffer)', '버퍼 제외 원지').replace('Layout', '배치')
+            .replace('Blank', '전개 원지').replace('Overage', '추가분');
+        }
+        els.yieldStats.innerHTML = yhtml;
+      }
       window.PDNest.render(els.yieldSvg, res);
-      if (els.yieldNote) els.yieldNote.textContent = (res && res.ok ? res.message : (res && res.message) || '') + ' · Rotation, mixed rows and makeready are evaluated automatically.';
+      if (els.yieldNote) els.yieldNote.textContent = (res && res.ok ? res.message : (res && res.message) || '') + T(' · Rotation, mixed rows and makeready are evaluated automatically.', ' · 회전·혼합 배열·셋업 손실은 자동으로 계산됩니다.');
     }).catch(function () { /* keep last diagram */ });
   }
   function scheduleYieldRefresh() { clearTimeout(yieldTimer); yieldTimer = setTimeout(yieldRefresh, 140); }
@@ -2404,19 +2472,19 @@
       if (my !== costSeq || !res || !res.ok) return;
       var w = res.weight, cs = res.cost, sh = res.shipping;
       els.costReadout.innerHTML =
-        '<div class="cost-kv"><span>Blank area</span><strong>' + res.area.blank_m2 + ' m²</strong></div>' +
-        '<div class="cost-kv"><span>Net board area</span><strong>' + res.area.net_m2 + ' m²</strong></div>' +
-        '<div class="cost-kv"><span>Empty box weight</span><strong>' + w.empty_g + ' g · ' + w.empty_oz + ' oz</strong></div>' +
-        '<div class="cost-kv"><span>Est. cost / box</span><strong>$' + Number(cs.unit_usd).toFixed(3) + '</strong></div>' +
-        '<div class="cost-kv"><span>Est. batch cost</span><strong>$' + Number(cs.batch_usd).toFixed(2) + ' <small>(' + cs.qty + ' pcs)</small></strong></div>' +
-        '<div class="cost-kv"><span>Board grammage</span><strong>' + w.gsm + ' gsm</strong></div>';
+        '<div class="cost-kv"><span>' + T('Blank area', '전개 원지 면적') + '</span><strong>' + res.area.blank_m2 + ' m²</strong></div>' +
+        '<div class="cost-kv"><span>' + T('Net board area', '순 원지 면적') + '</span><strong>' + res.area.net_m2 + ' m²</strong></div>' +
+        '<div class="cost-kv"><span>' + T('Empty box weight', '빈 박스 무게') + '</span><strong>' + w.empty_g + ' g · ' + w.empty_oz + ' oz</strong></div>' +
+        '<div class="cost-kv"><span>' + T('Est. cost / box', '박스당 예상 원가') + '</span><strong>$' + Number(cs.unit_usd).toFixed(3) + '</strong></div>' +
+        '<div class="cost-kv"><span>' + T('Est. batch cost', '배치 예상 원가') + '</span><strong>$' + Number(cs.batch_usd).toFixed(2) + ' <small>(' + cs.qty + T(' pcs', '개') + ')</small></strong></div>' +
+        '<div class="cost-kv"><span>' + T('Board grammage', '원지 평량') + '</span><strong>' + w.gsm + ' gsm</strong></div>';
       if (els.costPaperM2 && els.costPaperM2.value === '') els.costPaperM2.placeholder = '$' + cs.paper_usd_m2 + '/m²';
       var rows = (sh.carriers || []).map(function (c) {
         return '<tr><td>' + escHtml(c.short) + '</td><td>' + c.actual_lb + ' lb</td><td>' + (c.dim_lb != null ? c.dim_lb + ' lb' : '—') + '</td><td><b>' + c.billable_lb + ' lb</b></td></tr>';
       }).join('');
       els.costShipReadout.innerHTML =
-        '<div class="cost-ship-head"><span class="ctrl-label">Effective shipping weight (product ' + sh.product_g + ' g + empty box ' + w.empty_g + ' g)</span><strong>' + sh.effective_g + ' g · ' + sh.effective_oz + ' oz</strong></div>' +
-        (rows ? '<div class="table-scroll"><table class="div-table cost-dim-table"><thead><tr><th>Carrier</th><th>Actual</th><th>DIM</th><th>Billable</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '');
+        '<div class="cost-ship-head"><span class="ctrl-label">' + T('Effective shipping weight (product ' + sh.product_g + ' g + empty box ' + w.empty_g + ' g)', '실효 배송 무게 (제품 ' + sh.product_g + ' g + 빈 박스 ' + w.empty_g + ' g)') + '</span><strong>' + sh.effective_g + ' g · ' + sh.effective_oz + ' oz</strong></div>' +
+        (rows ? '<div class="table-scroll"><table class="div-table cost-dim-table"><thead><tr><th>' + T('Carrier', '택배사') + '</th><th>' + T('Actual', '실제') + '</th><th>DIM</th><th>' + T('Billable', '과금') + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '');
       if (els.costSheetLink && doc) els.costSheetLink.href = '/sheet-calculator?blank_w=' + encodeURIComponent(doc.stats.flat_w) + '&blank_h=' + encodeURIComponent(doc.stats.flat_h) + '&qty=' + encodeURIComponent(cs.qty);
     }).catch(function () { /* keep last estimate */ });
   }
@@ -2535,7 +2603,7 @@
       if (foldView) foldView.resize();
     } else {
       fetchDoc({ after: function () { switchView('3d'); if (foldView) foldView.resize(); } });
-      if (window.PD) window.PD.toast('Applied mockup example: ' + (ex.label || '') + ' — tweak any panel, colour or studio setting.');
+      if (window.PD) window.PD.toast(T('Applied mockup example: ' + (ex.label || '') + ' — tweak any panel, colour or studio setting.', '목업 예시를 적용했습니다: ' + (ex.label || '') + ' — 패널·색·스튜디오 설정을 자유롭게 바꿔 보세요.'));
     }
   }
 
@@ -2566,8 +2634,8 @@
   var PROJECT_KEY = 'parceldie.projects.v1';
 
   function updateProjectsCount() {
-    if (els.projectsCount) els.projectsCount.textContent = state.projects.list.length + ' saved';
-    if (els.openProjectsBtn) els.openProjectsBtn.textContent = 'Saved Projects (' + state.projects.list.length + ')';
+    if (els.projectsCount) els.projectsCount.textContent = LANG_KO ? (state.projects.list.length + '개 저장') : (state.projects.list.length + ' saved');
+    if (els.openProjectsBtn) els.openProjectsBtn.textContent = T('Saved Projects', '저장한 프로젝트') + ' (' + state.projects.list.length + ')';
   }
 
   function loadProjectsFromStorage() {
@@ -2845,7 +2913,9 @@
     if (!els.projectsList) return;
     var list = state.projects.list;
     if (!list.length) {
-      els.projectsList.innerHTML = '<div class="project-empty">No saved drafts yet. Set a name above and press <strong>Save Draft</strong> — it stays in this browser, no login needed.</div>';
+      els.projectsList.innerHTML = LANG_KO
+        ? '<div class="project-empty">저장한 초안이 없습니다. 위에 이름을 넣고 <strong>임시 저장</strong>을 누르면 이 브라우저에만 저장됩니다 — 로그인 불필요.</div>'
+        : '<div class="project-empty">No saved drafts yet. Set a name above and press <strong>Save Draft</strong> — it stays in this browser, no login needed.</div>';
       return;
     }
     els.projectsList.innerHTML = list.map(function (p) {
@@ -3115,7 +3185,7 @@
 
   function bind() {
     els.structure.addEventListener('change', function () {
-      window.location.href = '/dieline/' + els.structure.value;
+      window.location.href = '/dieline/' + els.structure.value + (LANG_KO ? '?lang=ko' : '');
     });
 
     document.querySelectorAll('.seg-btn[data-unit]').forEach(function (b) {
@@ -3161,9 +3231,18 @@
       fetchDoc();
     });
     els.customT.addEventListener('input', function () {
-      state.t = parseFloat(els.customT.value) || 1.5;
+      var v = parseFloat(els.customT.value);
+      if (!isFinite(v) || v < 0.1 || v > 12) return;   // ignore empty / partial / out-of-range while typing
+      state.t = v;
       updateThickLabel();
       scheduleFetch();
+    });
+    els.customT.addEventListener('change', function () {
+      var v = parseFloat(els.customT.value);
+      if (!isFinite(v) || v < 0.1 || v > 12) { v = state.t != null ? state.t : 1.5; els.customT.value = v; }
+      state.t = v;
+      updateThickLabel();
+      fetchDoc();
     });
     els.bleed.addEventListener('input', function () {
       state.bleed = parseFloat(els.bleed.value);

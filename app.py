@@ -351,8 +351,11 @@ def inject_globals():
                            if os.path.exists(os.path.join(BASE_DIR, "static", "mockups", m["file"]))],
         "redownload_days": STORE.REDOWNLOAD_DAYS,
         "guarantee_line": "Print-shop rejects this file due to a file defect? 1 free fix within 24h — or 100% refund.",
-        "kr_price_note_en": "Korea reference: about ₩7,000 · about ₩5,500 with the automatic $4 Korea price · overseas card fee may apply.",
-        "kr_price_note_ko": "약 7,000원 / 한국 자동 할인 $4 적용 시 약 5,500원 · 해외 결제 수수료 별도 가능",
+        # One clean price per locale: English views show $5 one-time only; Korean views show the
+        # verified live KR Paddle override $4 (≈₩5,500) only. No competing numbers on one screen.
+        "kr_price_note_en": "Regional pricing auto-applied at checkout",
+        "kr_price_note_ko": "한국 자동 할인 적용 · 해외결제 수수료 별도 가능",
+        "ko_price_display": "$4 (약 5,500원)",
     }
 
 
@@ -422,7 +425,7 @@ def home_ko():
     return render_template(
         "ko.html", page="ko",
         title="ParcelDie — 무료 3D 박스 도면·패키지 전개도 생성기 (101종 칼선)",
-        meta_desc="박스 패키징·칼선 제작을 위한 무료 박스 도면·패키지 전개도 생성기. 택배 박스 도면부터 화장품 단상자까지 101종 고유 구조와 100종 템플릿, 3D 박스 목업 접기 미리보기, E/B/C/BC 골판지 전개도 두께 반영, 부피무게 계산기까지. 인쇄소용 1:1 SVG·PDF·DXF·AI 파일은 $5 1회 결제(런칭 특가, 2027년 1월 24일까지 · 정가 $7).",
+        meta_desc="박스 패키징·칼선 제작을 위한 무료 박스 도면·패키지 전개도 생성기. 택배 박스 도면부터 화장품 단상자까지 101종 고유 구조와 100종 템플릿, 3D 박스 목업 접기 미리보기, E/B/C/BC 골판지 전개도 두께 반영, 부피무게 계산기까지. 인쇄소용 1:1 SVG·PDF·DXF·AI 파일은 $4 (약 5,500원) 1회 결제 · 한국 자동 할인 적용.",
         meta_keywords="박스 도면, 패키지 전개도, 박스 패키징, 칼선 제작, 택배 박스 도면, 택배 박스 도면 생성기, 3D 박스 목업, 부피무게 계산기, 골판지 전개도, 박스 칼선, 패키징 박스, 인쇄소 1:1 PDF, SVG, DXF, AI",
         ko_featured=KO_FEATURED,
     )
@@ -652,9 +655,13 @@ def dieline_page(slug):
         if q.get(k) not in (None, ""):
             options[k] = q.get(k)
     canonical = "%s/dieline/%s" % (SITE_URL or "", slug)
+    lang_ko = request.args.get("lang") == "ko"
     title = "%s Dieline Generator (%s) — Free 3D Fold Preview & 1:1 Export | %s" % (m["name"], m["code"], BRAND)
     meta_desc = "%s Free parametric %s dieline at your exact L×W×H with board-thickness allowance, Cut/Fold/Bleed layers, live 3D fold preview and 1:1 SVG/PDF/DXF/AI export." % (
         m["blurb"], m["name"].lower())
+    if lang_ko:
+        title = "%s 박스 도면 생성기 (%s) — 무료 3D 접힘 미리보기 & 1:1 내보내기 | %s" % (m["name"], m["code"], BRAND)
+        meta_desc = "%s 박스 내경 L×W×H와 원지 두께를 반영한 파라메트릭 칼선, 재단/접기/도련 레이어, 무료 2D 전개도와 3D 접힘 미리보기. 인쇄소용 1:1 SVG·PDF·DXF·AI 파일은 $4 (약 5,500원) 1회 결제 — 한국 자동 할인 적용." % m["blurb"]
     related = [{"href": "/dieline/%s" % s["slug"], "thumb": "/thumb/%s.svg" % s["slug"], "code": s["code"],
                 "title": s["name"], "sub": s["sub"], "slug": s["slug"]}
                for s in _structures_public() if s["slug"] != slug and s["category"] == m["category"]]
@@ -668,7 +675,7 @@ def dieline_page(slug):
     return render_template("generator.html", page="generator", slug=slug, meta=m, pre=pre, preset=None,
                            meta_json=_structure_meta(slug), title=title, meta_desc=meta_desc, canonical=canonical,
                            initial_doc=_initial_doc(slug, pre, options or None), related=related,
-                           lang_ko=(request.args.get("lang") == "ko"))
+                           lang_ko=lang_ko)
 
 
 _SIZE_RE = re.compile(r"^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)(?:-?(mm|cm|in))?$", re.I)

@@ -87,12 +87,16 @@ class KoLandingTests(unittest.TestCase):
 
     def test_pricing_facts_match_live_tiers(self):
         html = self._ko()
-        self.assertIn("$5", html)
-        self.assertIn("$7", html)
+        # One price per locale (2026-12-25): the Korean view shows only the live KR $4 override.
+        self.assertIn("$4", html)
+        self.assertIn("약 5,500원", html)
+        self.assertIn("한국 자동 할인", html)
         self.assertIn("$19", html)
         self.assertIn("$29", html)
-        self.assertIn("2027년 1월 24일", html)
         self.assertIn("자동 갱신 없", html)
+        self.assertNotIn("$5", html)
+        self.assertNotIn("$7", html)
+        self.assertNotIn("₩7,000", html)
 
     def test_json_ld_software_application_and_faq(self):
         html = self._ko()
@@ -112,11 +116,10 @@ class KoLandingTests(unittest.TestCase):
         self.assertEqual(app_ld["inLanguage"], "ko")
         self.assertEqual(app_ld["applicationCategory"], "DesignApplication")
         offers = {o["price"]: o for o in app_ld["offers"]}
-        self.assertIn("5.00", offers)
+        self.assertIn("4.00", offers)
         self.assertIn("19.00", offers)
         self.assertIn("29.00", offers)
-        self.assertEqual(offers["5.00"]["priceCurrency"], "USD")
-        self.assertEqual(offers["5.00"]["priceValidUntil"], "2027-01-24")
+        self.assertEqual(offers["4.00"]["priceCurrency"], "USD")
         self.assertIsNotNone(faq_ld)
         self.assertGreaterEqual(len(faq_ld["mainEntity"]), 5)
         # Every FAQ question in JSON-LD also appears visibly on the page.

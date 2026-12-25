@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en">
+<html lang="{{ 'ko' if lang_ko|default(false) else 'en' }}">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,16 +16,17 @@
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231b2a33'/%3E%3Cpath d='M7 11l9-4 9 4v10l-9 4-9-4z' fill='none' stroke='%23f6f2e9' stroke-width='1.8'/%3E%3Cpath d='M7 11l9 4 9-4M16 15v10' fill='none' stroke='%23e11d48' stroke-width='1.6' stroke-dasharray='2.2 2'/%3E%3C/svg%3E">
   <link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}?v={{ asset_v }}">
 </head>
-<body class="page-{{ page }}{% if demo_mode %} is-demo{% endif %}">
-<a class="skip-link" href="#main">Skip to content</a>
+{% set is_ko = lang_ko|default(false) %}
+<body class="page-{{ page }}{% if demo_mode %} is-demo{% endif %}{% if is_ko %} is-ko{% endif %}">
+<a class="skip-link" href="#main">{{ '본문으로 건너뛰기' if is_ko else 'Skip to content' }}</a>
 {% if demo_mode %}
 <div class="demo-banner" role="status">
-  <div class="wrap"><strong>DEMO / SANDBOX CHECKOUT</strong> — payment keys are not connected on this deployment. Checkout is simulated and <u>no card is charged</u>.</div>
+  <div class="wrap">{% if is_ko %}<strong>데모 / 샌드박스 결제</strong> — 이 배포에는 결제 키가 연결되어 있지 않아 결제가 시뮬레이션으로 동작하며 <u>카드가 청구되지 않습니다</u>.{% else %}<strong>DEMO / SANDBOX CHECKOUT</strong> — payment keys are not connected on this deployment. Checkout is simulated and <u>no card is charged</u>.{% endif %}</div>
 </div>
 {% endif %}
 <header class="site-header">
   <div class="wrap header-inner">
-    <a class="brand" href="/" aria-label="{{ brand }} home">
+    <a class="brand" href="{{ '/ko' if is_ko else '/' }}" aria-label="{{ brand }} {{ '홈' if is_ko else 'home' }}">
       <svg class="brand-mark" viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
         <rect x="1" y="1" width="34" height="34" rx="8" fill="#1b2a33"/>
         <path d="M8 12.5l10-4.5 10 4.5v11l-10 4.5-10-4.5z" fill="none" stroke="#f6f2e9" stroke-width="2"/>
@@ -33,19 +34,19 @@
       </svg>
       <span class="brand-name">Parcel<em>Die</em></span>
     </a>
-    <nav class="site-nav" aria-label="Main navigation">
-      <a href="/dim-weight-calculator" class="{{ 'is-active' if page == 'calculator' }}">DIM Calculator</a>
-      <a href="/dielines" class="{{ 'is-active' if page in ('dielines', 'generator') }}">Dielines</a>
-      <a href="/sheet-calculator" class="{{ 'is-active' if page == 'sheet' }}">Sheet Yield</a>
-      <a href="/pricing" class="{{ 'is-active' if page == 'pricing' }}">Pricing</a>
+    <nav class="site-nav" aria-label="{{ '주요 메뉴' if is_ko else 'Main navigation' }}">
+      <a href="/dim-weight-calculator" class="{{ 'is-active' if page == 'calculator' }}">{{ '부피무게 계산기' if is_ko else 'DIM Calculator' }}</a>
+      <a href="/dielines{{ '?lang=ko' if is_ko }}" class="{{ 'is-active' if page in ('dielines', 'generator') }}">{{ '박스 도면' if is_ko else 'Dielines' }}</a>
+      <a href="/sheet-calculator" class="{{ 'is-active' if page == 'sheet' }}">{{ '원지 수율' if is_ko else 'Sheet Yield' }}</a>
+      <a href="/pricing" class="{{ 'is-active' if page == 'pricing' }}">{{ '요금' if is_ko else 'Pricing' }}</a>
     </nav>
     <div class="header-right">
       <span id="passBadge" class="pass-badge {{ 'is-active' if pass_info.active }}" data-tier="{{ pass_info.tier or '' }}">
         {% if pass_info.active %}
-          {% if pass_info.unlimited %}Unlimited pass active{% else %}{{ pass_info.credits_remaining }} credit{{ '' if pass_info.credits_remaining == 1 else 's' }} left{% endif %}
-        {% else %}Free preview{% endif %}
+          {% if pass_info.unlimited %}{{ '무제한 이용권 사용 중' if is_ko else 'Unlimited pass active' }}{% else %}{% if is_ko %}크레딧 {{ pass_info.credits_remaining }}건 남음{% else %}{{ pass_info.credits_remaining }} credit{{ '' if pass_info.credits_remaining == 1 else 's' }} left{% endif %}{% endif %}
+        {% else %}{{ '무료 미리보기' if is_ko else 'Free preview' }}{% endif %}
       </span>
-      <a class="btn btn-sm btn-ink" href="/dielines">Start a dieline</a>
+      <a class="btn btn-sm btn-ink" href="/dielines{{ '?lang=ko' if is_ko }}">{{ '박스 도면 만들기' if is_ko else 'Start a dieline' }}</a>
     </div>
   </div>
 </header>
@@ -58,39 +59,44 @@
   <div class="wrap footer-grid">
     <div class="footer-brand">
       <div class="brand-name footer-logo">Parcel<em>Die</em></div>
+      {% if is_ko %}
+      <p>제품에 딱 맞는 박스, 브라우저에서 접어 보고 1회 결제로 내 것으로. 무료 부피무게 계산기, {{ structures|length }}종 파라메트릭 박스 도면과 3D 접기 미리보기 — 구독이 아닌 1회권.</p>
+      <p class="fine">문의: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}){% if demo_mode %} · 데모 모드: 체크아웃 시뮬레이션, 실제 결제 없음{% endif %}</p>
+      {% else %}
       <p>Fit the parcel. Get the die. Free DIM weight calculator, {{ structures|length }} parametric dielines and a live 3D fold preview — clean print-ready files for a one-time pass, never a subscription.</p>
       <p class="fine">Support: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}){% if demo_mode %} · Demo mode: simulated checkout, no live payments yet{% endif %}</p>
+      {% endif %}
     </div>
     <div>
-      <h4>Dielines — E-commerce</h4>
+      <h4>{{ '박스 도면 — 이커머스' if is_ko else 'Dielines — E-commerce' }}</h4>
       <ul class="footer-links">
-        {% for s in structures if s.category == 'ecommerce' %}<li><a href="/dieline/{{ s.slug }}">{{ s.name }}</a></li>{% endfor %}
+        {% for s in structures if s.category == 'ecommerce' %}<li><a href="/dieline/{{ s.slug }}{{ '?lang=ko' if is_ko }}">{{ s.name }}</a></li>{% endfor %}
       </ul>
-      <h4>Retail &amp; Cosmetics</h4>
+      <h4>{{ '리테일 &amp; 화장품' if is_ko else 'Retail &amp; Cosmetics' }}</h4>
       <ul class="footer-links">
-        {% for s in structures if s.category == 'retail' %}<li><a href="/dieline/{{ s.slug }}">{{ s.name }}</a></li>{% endfor %}
+        {% for s in structures if s.category == 'retail' %}<li><a href="/dieline/{{ s.slug }}{{ '?lang=ko' if is_ko }}">{{ s.name }}</a></li>{% endfor %}
       </ul>
     </div>
     <div>
-      <h4>Gift &amp; Bakery</h4>
+      <h4>{{ '선물 &amp; 베이커리' if is_ko else 'Gift &amp; Bakery' }}</h4>
       <ul class="footer-links">
-        {% for s in structures if s.category == 'gift' %}<li><a href="/dieline/{{ s.slug }}">{{ s.name }}</a></li>{% endfor %}
+        {% for s in structures if s.category == 'gift' %}<li><a href="/dieline/{{ s.slug }}{{ '?lang=ko' if is_ko }}">{{ s.name }}</a></li>{% endfor %}
       </ul>
-      <h4>Tools &amp; Legal</h4>
+      <h4>{{ '도구 &amp; 안내' if is_ko else 'Tools &amp; Legal' }}</h4>
       <ul class="footer-links">
-        <li><a href="/dim-weight-calculator">DIM weight calculator</a></li>
-        <li><a href="/sheet-calculator">Sheet yield / nesting calculator</a></li>
-        <li><a href="/pricing">Pricing</a></li>
-        <li><a href="/refund">File-defect guarantee &amp; refunds</a></li>
-        <li><a href="/redownload">90-day re-download</a></li>
-        <li><a href="/ko" hreflang="ko" lang="ko">한국어</a></li>
-        <li><a href="/terms">Terms of use</a></li>
-        <li><a href="/privacy">Privacy</a></li>
+        <li><a href="/dim-weight-calculator">{{ '부피무게 계산기' if is_ko else 'DIM weight calculator' }}</a></li>
+        <li><a href="/sheet-calculator">{{ '원지 수율 / 네스팅 계산기' if is_ko else 'Sheet yield / nesting calculator' }}</a></li>
+        <li><a href="/pricing">{{ '요금' if is_ko else 'Pricing' }}</a></li>
+        <li><a href="/refund">{{ '파일 결함 보장 &amp; 환불' if is_ko else 'File-defect guarantee &amp; refunds' }}</a></li>
+        <li><a href="/redownload">{{ '90일 재다운로드' if is_ko else '90-day re-download' }}</a></li>
+        {% if is_ko %}<li><a href="/" hreflang="en" lang="en">English version ↗</a></li>{% else %}<li><a href="/ko" hreflang="ko" lang="ko">한국어</a></li>{% endif %}
+        <li><a href="/terms">{{ '이용약관' if is_ko else 'Terms of use' }}</a></li>
+        <li><a href="/privacy">{{ '개인정보 처리방침' if is_ko else 'Privacy' }}</a></li>
       </ul>
     </div>
   </div>
-  <div class="wrap footer-featured" aria-label="Featured on">
-    <span class="footer-featured-label">Featured on</span>
+  <div class="wrap footer-featured" aria-label="{{ '소개된 곳' if is_ko else 'Featured on' }}">
+    <span class="footer-featured-label">{{ '소개된 곳' if is_ko else 'Featured on' }}</span>
     <a href="https://saaslineup.com/product/parceldie?ref=badge" rel="dofollow"><img src="https://saaslineup.com/badge/parceldie.svg" alt="Featured on SaaSLineup" width="160" height="44"></a>
     <a href="https://huzzler.so/products/dgV8rA3A4J/parceldie-com?utm_source=huzzler_product_website&utm_medium=badge&utm_campaign=free_listing" target="_blank" rel="noopener noreferrer"><img alt="Huzzler Embed Badge" src="https://huzzler.so/assets/images/embeddable-badges/featured.png" width="159" height="55"></a>
     <a href="https://www.startupinspire.com" target="_blank"><img src="https://www.startupinspire.com/images/badge_2.svg" alt="Featured on Startup Inspire"></a>
@@ -99,14 +105,41 @@
     <a href="https://fazier.com/launches/parceldie.com" target="_blank"><img src="https://fazier.com/api/v1//public/badges/launch_badges.svg?badge_type=launched&theme=light" width="120" alt="Fazier badge"></a>
   </div>
   <div class="wrap footer-bottom">
-    <p class="tolerance">Tolerance disclaimer: always cut a physical sample/dummy before ordering dies or a production run. Flute compression and crease take-up vary by mill and grain direction. Estimates use published carrier list-rate formulas — your contract can differ.</p>
-    <p>© {{ year }} {{ brand }}. No auto-renewal. No tracking cookies.</p>
+    <p class="tolerance">{{ '주의: 칼선 제작이나 양산 발주 전에는 반드시 실제 보드로 흰색 더미(가접기)를 먼저 떠 보세요. 골판지 압착과 접힘 보정은 지종과 결 방향에 따라 달라집니다. 부피무게 계산은 공개된 택배사 정가 배수를 사용하며 계약 요율에 따라 달라질 수 있습니다.' if is_ko else 'Tolerance disclaimer: always cut a physical sample/dummy before ordering dies or a production run. Flute compression and crease take-up vary by mill and grain direction. Estimates use published carrier list-rate formulas — your contract can differ.' }}</p>
+    <p>© {{ year }} {{ brand }}. {{ '자동 갱신 없음. 추적 쿠키 없음.' if is_ko else 'No auto-renewal. No tracking cookies.' }}</p>
   </div>
 </footer>
 
 <dialog id="payDialog" class="pay-dialog" aria-labelledby="payTitle">
   <div class="pay-dialog-inner">
-    <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
+    <button class="dialog-close" type="button" data-close-dialog aria-label="{{ '닫기' if is_ko else 'Close' }}">×</button>
+    {% if is_ko %}
+    <p class="eyebrow">1회 결제 · 자동 갱신 없음</p>
+    <h3 id="payTitle">깨끗한 1:1 파일 받기</h3>
+    <p class="pay-sub">모든 유료 이용권에는 SVG + 벡터 PDF + DXF + <strong>일러스트레이터 호환 레이어드 PDF(.ai) — CUT / CREASE / GLUE 편집 가능</strong>(Cut / Fold / Bleed 레이어 분리), <strong>아트워크 + 도면 1:1 인쇄 PDF</strong>(및 가정용 프린터용 <strong>A4 / US Letter 분할 페이지</strong>), 치수·스펙 시트, <strong>상업 이용 허가</strong>가 포함됩니다. 자동 갱신은 없고, 디자인은 단방향 해시만 저장됩니다.</p>
+    <p class="pay-guarantee" id="payGuarantee"><strong>인쇄소가 이 파일의 결함으로 거절하면? 24시간 내 무료 수정본 1회 — 또는 100% 환불.</strong> <a href="/refund">환불 정책 전체 →</a> <span class="pay-guarantee-fine">결제 후 14일 이내 신청 · 단건 · 5건 팩 · 30일권 모두 적용.</span></p>
+    <div class="pay-tiers" role="group" aria-label="이용권 선택">
+      {% for t in tiers %}
+      <button type="button" class="pay-tier {{ 'is-featured' if t.id == 'single' }}" data-tier="{{ t.id }}">
+        <span class="pay-tier-name">{% if t.id == 'single' %}단건 칼선 1회권{% elif t.id == 'pack5' %}5건 팩{% else %}30일 무제한 이용권{% endif %}</span>
+        <span class="pay-tier-price">{% if t.id == 'single' %}$4 <small>1회 결제 · 약 5,500원</small>{% elif t.id == 'pack5' %}$19 <small>1회 결제</small>{% else %}$29 <small>1회 결제</small>{% endif %}</span>
+        {% if t.id == 'single' %}<span class="pay-tier-launch">한국 자동 할인 적용</span>{% endif %}
+        <span class="pay-tier-tag">{% if t.id == 'single' %}SVG + PDF + DXF + AI (.ai) · 도면 1개{% elif t.id == 'pack5' %}도면 5개 · 개당 $3.80{% else %}30일 동안 도면 무제한{% endif %}</span>
+      </button>
+      {% endfor %}
+    </div>
+    <p class="pay-trust"><strong>결제 즉시 다운로드</strong> + <strong>{{ redownload_days }}일 재다운로드 링크</strong>(계정 불필요) — 감사 페이지에 표시되며, 요청 시 메일로도 다시 보내 드립니다. <a href="/redownload">재다운로드 안내 →</a></p>
+    <div id="sandboxPanel" class="sandbox-panel" hidden>
+      <p class="sandbox-flag"><strong>데모 / 샌드박스 결제</strong> — 실제 결제가 처리되지 않으며 카드가 청구되지 않습니다.</p>
+      <p id="sandboxDetail" class="sandbox-detail"></p>
+      <div class="sandbox-actions">
+        <button type="button" id="sandboxConfirm" class="btn btn-kraft">샌드박스 결제 성공 시뮬레이션</button>
+        <button type="button" class="btn btn-ghost" data-close-dialog>취소</button>
+      </div>
+    </div>
+    <p id="payMessage" class="pay-message" role="alert"></p>
+    <p class="pay-fine">결제 처리: {{ payment_label }} · $4 (약 5,500원) · 한국 자동 할인 적용 · 해외결제 수수료 별도 가능 · 무료 미리보기(워터마크)는 계속 무료 · 문의: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }})</p>
+    {% else %}
     <p class="eyebrow">One-time payment · no auto-renewal</p>
     <h3 id="payTitle">Unlock clean 1:1 files</h3>
     <p class="pay-sub">Every paid pass includes SVG + vector PDF + DXF + <strong>Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE vector</strong> with separate Cut / Fold / Bleed layers, the <strong>artwork + dieline 1:1 print PDF</strong> (and <strong>tiled A4 / US Letter pages</strong> for a home printer test), the dimensions sheet and a <strong>commercial-use licence</strong>. Nothing renews. Nothing is stored about your design except a one-way hash.</p>
@@ -132,12 +165,13 @@
     </div>
     <p id="payMessage" class="pay-message" role="alert"></p>
     <p class="pay-fine">Card processor: {{ payment_label }} · {{ kr_price_note_en }} · Free preview (watermarked) stays free · Questions: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }})</p>
+    {% endif %}
   </div>
 </dialog>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script>window.PD = window.PD || {}; window.PD.payment = {{ {"provider": payment_provider, "demo": demo_mode, "mode_label": payment_label, "paddle_client_token": paddle_client_token, "paddle_environment": paddle_environment}|tojson }};</script>
+<script>window.PD = window.PD || {}; window.PD.payment = {{ {"provider": payment_provider, "demo": demo_mode, "mode_label": payment_label, "paddle_client_token": paddle_client_token, "paddle_environment": paddle_environment, "lang_ko": is_ko}|tojson }};</script>
 {% if payment_provider == 'paddle' and paddle_client_token %}
 <script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
 {% endif %}

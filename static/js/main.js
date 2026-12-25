@@ -6,6 +6,11 @@
   PD.pass = null;
   PD.payment = PD.payment || { provider: null, demo: true, mode_label: 'Demo / Sandbox Checkout' };
 
+  function isKo() { return !!(PD.payment && PD.payment.lang_ko); }
+  function M(en, ko) { return isKo() ? ko : en; }
+  // One price per locale: KR views show the live KR Paddle override $4 (≈₩5,500); EN shows $5.
+  PD.priceSmall = function () { return isKo() ? '$4 · 약 5,500원' : '$5 pass'; };
+
   PD.onPassChange = function (fn) { PD.listeners.push(fn); };
   PD.emitPass = function (p) {
     PD.listeners.forEach(function (f) { try { f(p); } catch (e) { /* ignore */ } });
@@ -24,15 +29,16 @@
 
   PD.formatPass = function (p) {
     if (!p || !p.active) {
-      if (p && p.status === 'used') return 'Pass used · 0 credits';
-      if (p && p.status === 'expired') return 'Pass expired';
-      return 'Free preview';
+      if (p && p.status === 'used') return isKo() ? '이용권 사용 완료 · 크레딧 0건' : 'Pass used · 0 credits';
+      if (p && p.status === 'expired') return isKo() ? '이용권 만료' : 'Pass expired';
+      return isKo() ? '무료 미리보기' : 'Free preview';
     }
     if (p.unlimited) {
       var d = p.expires_at ? String(p.expires_at).slice(0, 10) : '';
-      return 'Unlimited pass' + (d ? ' · to ' + d : '');
+      return isKo() ? ('무제한 이용권' + (d ? ' · ' + d + '까지' : '')) : ('Unlimited pass' + (d ? ' · to ' + d : ''));
     }
     var c = p.credits_remaining || 0;
+    if (isKo()) return '크레딧 ' + c + '건 남음';
     return c + ' credit' + (c === 1 ? '' : 's') + ' left';
   };
 
@@ -45,18 +51,22 @@
     var ep = document.getElementById('exportPass');
     if (ep) {
       if (p && p.active) {
-        ep.textContent = 'Pass active' + (p.unlimited ? ' · unlimited' : ' · ' + (p.credits_remaining || 0) + ' credit' + ((p.credits_remaining || 0) === 1 ? '' : 's') + ' left');
+        if (isKo()) {
+          ep.textContent = '이용권 사용 중' + (p.unlimited ? ' · 무제한' : ' · 크레딧 ' + (p.credits_remaining || 0) + '건 남음');
+        } else {
+          ep.textContent = 'Pass active' + (p.unlimited ? ' · unlimited' : ' · ' + (p.credits_remaining || 0) + ' credit' + ((p.credits_remaining || 0) === 1 ? '' : 's') + ' left');
+        }
       } else if (p && p.status === 'used') {
-        ep.textContent = 'Pass used up · 0 credits';
+        ep.textContent = isKo() ? '이용권 사용 완료 · 크레딧 0건' : 'Pass used up · 0 credits';
       } else if (p && p.status === 'expired') {
-        ep.textContent = 'Pass expired';
+        ep.textContent = isKo() ? '이용권 만료' : 'Pass expired';
       } else {
-        ep.textContent = 'Free preview · no pass yet';
+        ep.textContent = isKo() ? '무료 미리보기 · 아직 이용권 없음' : 'Free preview · no pass yet';
       }
     }
     document.querySelectorAll('[data-export]').forEach(function (btn) {
       var small = btn.querySelector('small');
-      if (small) small.textContent = (p && p.active) ? 'use pass / credit' : '$5 pass';
+      if (small) small.textContent = (p && p.active) ? (isKo() ? '크레딧 사용' : 'use pass / credit') : PD.priceSmall();
     });
   };
 
@@ -152,7 +162,6 @@
     if (msg !== undefined) setMsg(msg || '');
   }
   PD.cancelCheckoutWait = function (msg) { resetCheckoutState(msg); };
-
   function absoluteUrl(u) {
     if (!u) return '';
     if (/^https?:\/\//i.test(u)) return u;
@@ -172,9 +181,13 @@
       var main = document.querySelector('main') || document.body;
       if (main.firstChild) main.insertBefore(bar, main.firstChild); else main.appendChild(bar);
     }
-    bar.innerHTML = '<div class="wrap"><strong>Payment received — your pass is active.</strong> ' +
-      'Save your ' + (PD.redownloadDays || 90) + '-day re-download link (no account needed): ' +
-      '<a class="redownload-bar-link" href="' + abs + '" rel="nofollow">' + abs + '</a></div>';
+    bar.innerHTML = isKo()
+      ? ('<div class="wrap"><strong>결제 완료 — 이용권이 활성화되었습니다.</strong> ' +
+        (PD.redownloadDays || 90) + '일 재다운로드 링크를 저장해 두세요 (계정 불필요): ' +
+        '<a class="redownload-bar-link" href="' + abs + '" rel="nofollow">' + abs + '</a></div>')
+      : ('<div class="wrap"><strong>Payment received — your pass is active.</strong> ' +
+        'Save your ' + (PD.redownloadDays || 90) + '-day re-download link (no account needed): ' +
+        '<a class="redownload-bar-link" href="' + abs + '" rel="nofollow">' + abs + '</a></div>');
   };
 
   PD.finishPaid = function (j) {
@@ -182,12 +195,12 @@
     PD._checkout.orderId = null;
     PD._checkout.claimCode = null;
     setBusy(false);
-    setMsg('Payment received — pass activated.');
+    setMsg(M('Payment received — pass activated.', '결제가 완료되었습니다 — 이용권이 활성화되었습니다.'));
     if (j && j.redownload_url) {
       PD.showRedownloadLink(j.redownload_url);
       try { sessionStorage.setItem('pd_redownload_last', absoluteUrl(j.redownload_url)); } catch (e) { /* ignore */ }
     }
-    PD.toast('Payment received — your pass is active.');
+    PD.toast(M('Payment received — your pass is active.', '결제 완료 — 이용권이 활성화되었습니다.'));
     var done = function () {
       PD.closeDialog();
       if (PD._after) { var f = PD._after; PD._after = null; try { f(); } catch (e) { /* ignore */ } }
@@ -249,7 +262,7 @@
       return;
     }
     if (name === 'checkout.payment.failed' || name === 'checkout.payment.error' || name === 'checkout.error') {
-      if (PD._checkout.active) resetCheckoutState('Payment did not go through — no charge was taken. You can try again.');
+      if (PD._checkout.active) resetCheckoutState(M('Payment did not go through — no charge was taken. You can try again.', '결제가 취소되었습니다 — 청구되지 않았습니다. 다시 시도해 주세요.'));
     }
   };
 
@@ -270,7 +283,7 @@
     if (!st.active && !orderId) return;
     stopCheckoutWatch();
     var clear = function () {
-      resetCheckoutState('Checkout window closed — no payment was taken. You can try again anytime.');
+      resetCheckoutState(M('Checkout window closed — no payment was taken. You can try again anytime.', '결제 창을 닫았습니다 — 결제가 이루어지지 않았습니다. 언제든 다시 시도할 수 있습니다.'));
     };
     if (orderId && claimCode) {
       // One last check: the webhook may have marked the order paid right as the window closed.
@@ -320,7 +333,7 @@
     setMsg('');
     var panel = document.getElementById('sandboxPanel');
     if (panel) panel.hidden = true;
-    setMsg('Starting checkout…');
+    setMsg(M('Starting checkout…', '결제를 시작하는 중…'));
     setBusy(true);
     fetch('/api/checkout', {
       method: 'POST', credentials: 'same-origin',
@@ -361,7 +374,7 @@
                 PD._checkout.claimCode = j.claim_code;
                 PD._checkout.active = true;
                 P.Checkout.open({ transactionId: txn });
-                setMsg('Waiting for payment confirmation in the Paddle window… Closing the window cancels with no charge.');
+                setMsg(M('Waiting for payment confirmation in the Paddle window… Closing the window cancels with no charge.', 'Paddle 결제 창에서 결제를 확인하는 중… 창을 닫으면 청구 없이 취소됩니다.'));
                 pollClaim(j.order_id, j.claim_code);
                 return;
               } catch (e) { resetCheckoutState(''); }

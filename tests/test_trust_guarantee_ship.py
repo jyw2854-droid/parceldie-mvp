@@ -38,7 +38,9 @@ APP = A.app
 APP.config["TESTING"] = True
 
 GUARANTEE = "Print-shop rejects this file due to a file defect? 1 free fix within 24h — or 100% refund."
-KR_NOTE = "약 7,000원 / 한국 자동 할인 $4 적용 시 약 5,500원 · 해외 결제 수수료 별도 가능"
+KR_NOTE = "한국 자동 할인 적용 · 해외결제 수수료 별도 가능"
+EN_PRICE_NOTE = "Regional pricing auto-applied at checkout"
+KO_PRICE = "$4 (약 5,500원)"
 
 
 class GuaranteeAndRefundTests(unittest.TestCase):
@@ -118,9 +120,17 @@ class GuaranteeAndRefundTests(unittest.TestCase):
             self.assertIn("Instant download", html)
             self.assertIn("90-day re-download link", html)
             self.assertIn("no account", html)
-        self.assertIn("Korea reference", self.pricing)
-        self.assertIn(KR_NOTE, self.pricing)
+        # English views: one price only ($5 one-time) + a single muted regional note.
+        self.assertIn(EN_PRICE_NOTE, self.pricing)
+        self.assertIn(EN_PRICE_NOTE, self.gen)
+        for html in (self.pricing, self.gen, self.home):
+            self.assertNotIn("$4", html)
+            self.assertNotIn("₩7,000", html)
+            self.assertNotIn("₩5,500", html)
+            self.assertNotIn(KR_NOTE, html)
+        # Korean view: one price only — the verified live KR $4 override.
         self.assertIn(KR_NOTE, self.ko)
+        self.assertIn(KO_PRICE, self.ko)
         self.assertIn('href="/redownload"', self.pricing)
         # honest .ai label
         self.assertIn("Illustrator-compatible layered PDF (.ai)", self.pricing)
@@ -294,19 +304,31 @@ class KoreanHelperTests(unittest.TestCase):
     def setUpClass(cls):
         cls.c = APP.test_client()
 
-    def test_lang_ko_generator_helper_bar(self):
+    def test_lang_ko_generator_full_korean_ui(self):
         html = self.c.get("/dieline/mailer-box?lang=ko").data.decode()
+        self.assertIn('<html lang="ko">', html)
         self.assertIn('id="koHelper"', html)
-        self.assertIn("한국어 안내", html)
-        self.assertIn("치수 입력", html)
-        self.assertIn("A4 가접기 PDF", html)
-        self.assertIn(KR_NOTE, html)
+        self.assertIn("한국어 모드", html)
+        # Every key tool label is Korean — no jarring switch back to English.
+        for s in ("3D 접힘 미리보기", "2D 전개도", "원지 수율", "내경 길이 L", "폭 W", "높이 H",
+                  "외경", "전개 원지", "도련", "E-플루트 골판지", "손잡이 컷아웃", "창 컷아웃",
+                  "플라스틱 손잡이", "무료 A4 가접기 PDF", "무료 2D PNG", "3D 공유 링크",
+                  "인쇄용 파일 구매", "24시간 내 무료 수정본 1회", KO_PRICE, KR_NOTE):
+            self.assertIn(s, html, s)
         self.assertIn('href="/refund"', html)
         self.assertIn('"langKo": true', html)
-        # without ?lang=ko the helper bar is absent (English page stays clean)
+        for bad in ("3D Fold Preview", "Free A4 test-fold PDF", "Watermarked PNG",
+                    "화면은 영어로 표시되지만", "$5", "$7", "₩7,000", "₩5,500"):
+            self.assertNotIn(bad, html, bad)
+        # without ?lang=ko the page stays English and the helper bar is absent
         plain = self.c.get("/dieline/mailer-box").data.decode()
         self.assertNotIn('id="koHelper"', plain)
         self.assertIn('"langKo": false', plain)
+        self.assertIn("3D Fold Preview", plain)
+        self.assertIn("Free A4 test-fold PDF", plain)
+        self.assertIn("$5 one-time", plain)
+        self.assertNotIn("$4", plain)
+        self.assertNotIn(KR_NOTE, plain)
 
     def test_ko_landing_links_carry_lang_ko(self):
         ko = self.c.get("/ko").data.decode()

@@ -3,14 +3,14 @@
 <section class="gen-head">
   <div class="wrap gen-head-inner">
     <div>
-      <p class="crumbs">{% if preset %}<a href="/dielines">Templates</a> <span>/</span> <a href="/dielines?category={{ preset.category }}">{{ preset.category_label }}</a> <span>/</span> {{ preset.title }}{% else %}<a href="/dielines">Dielines</a> <span>/</span> {{ meta.name }}{% endif %}</p>
+      <p class="crumbs">{% if preset %}<a href="/dielines">{% if lang_ko %}템플릿{% else %}Templates{% endif %}</a> <span>/</span> <a href="/dielines?category={{ preset.category }}">{{ preset.category_label }}</a> <span>/</span> {{ preset.title }}{% else %}<a href="/dielines{% if lang_ko %}?lang=ko{% endif %}">{% if lang_ko %}박스 도면{% else %}Dielines{% endif %}</a> <span>/</span> {{ meta.name }}{% endif %}</p>
       <h1>{% if preset %}{{ preset.title }}{% else %}{{ meta.name }}{% endif %} <span class="h1-code">{{ meta.code }}</span></h1>
       <p class="gen-sub">{% if preset %}{{ preset.use }} {% endif %}{{ meta.blurb }}</p>
     </div>
     <div class="gen-head-badges">
       {% if preset %}<span class="pill">{{ preset.board_label }} · {{ preset.L }}×{{ preset.W }}×{{ preset.H }} mm</span>{% endif %}
       <span class="pill">{{ meta.sub }}</span>
-      <span class="pill pill-green">Free preview · no account</span>
+      <span class="pill pill-green">{% if lang_ko %}무료 미리보기 · 가입 불필요{% else %}Free preview · no account{% endif %}</span>
     </div>
   </div>
 </section>
@@ -19,40 +19,32 @@
 <div class="wrap">
   <div class="ko-helper" id="koHelper" role="note" lang="ko">
     <div class="ko-helper-head">
-      <strong>한국어 안내</strong>
-      <span>화면은 영어로 표시되지만, 핵심 조작과 버튼은 아래에서 한국어로 안내합니다.</span>
+      <strong>한국어 모드</strong>
+      <span>도구 화면과 버튼이 모두 한국어로 표시됩니다. 한국 자동 할인 <b>$4 (약 5,500원)</b> 1회 결제 · 해외결제 수수료 별도 가능.</span>
       <button type="button" class="ko-helper-close" id="koHelperClose" aria-label="한국어 안내 닫기">×</button>
     </div>
-    <ul class="ko-helper-list">
-      <li><b>치수 입력</b> — 왼쪽 <em>Dimensions</em>의 L · W · H에 박스 <b>안치수(mm)</b>를 넣으면 2D 전개도와 3D 접기 미리보기가 바로 바뀝니다.</li>
-      <li><b>미리보기</b> — <em>3D Fold Preview</em>(3D 접기) · <em>2D Dieline</em>(2D 전개도) · <em>Sheet Yield</em>(원지 수율). <em>Open ─●─ Close</em> 슬라이더로 접어 볼 수 있습니다.</li>
-      <li><b>무료로 받기</b> — <em>Watermarked PNG</em>(워터마크 PNG) · <em>Free A4 test-fold PDF</em>(워터마크 A4 가접기 PDF — 접어보기 전용 · 미리보기 해상도 · 벡터 레이어 없음) · <em>Copy 3D share link</em>(3D 공유 링크).</li>
-      <li><b>유료 1회 결제 $5</b> — <em>SVG</em> · <em>Print PDF</em>(인쇄 PDF) · <em>AI (.ai) layered PDF</em>(일러스트레이터 호환 레이어드 PDF — CUT / CREASE / GLUE 편집 가능) · <em>DXF</em>. 결제 즉시 다운로드 + 90일 재다운로드 링크(계정 불필요).</li>
-      <li><b>보장</b> — 인쇄소가 파일 결함으로 거절하면 24시간 내 무료 수정본 1회 — 또는 100% 환불. <a href="/refund">환불 정책</a> · <a href="/pricing#sample">무료 레이어 샘플 파일</a></li>
-      <li><b>결제 참고</b> — {{ kr_price_note_ko }}</li>
-    </ul>
   </div>
 </div>
 <script>(function(){var b=document.getElementById('koHelperClose');if(b)b.addEventListener('click',function(){var h=document.getElementById('koHelper');if(h)h.hidden=true;});})();</script>
 {% endif %}
 
 <section class="wrap gen-layout">
-  <aside class="gen-controls" aria-label="Dieline settings">
+  <aside class="gen-controls" aria-label="{% if lang_ko %}도면 설정{% else %}Dieline settings{% endif %}">
     <form id="genForm" novalidate>
       {% set cur_struct = (structures|selectattr('slug', 'equalto', slug)|list|first) %}
       <div class="ctrl-group" id="structureGroup">
-        <span class="ctrl-label" id="structureLabel">Structure</span>
+        <span class="ctrl-label" id="structureLabel">{% if lang_ko %}박스 구조{% else %}Structure{% endif %}</span>
         <button type="button" id="structurePickerBtn" class="struct-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="structurePicker" aria-labelledby="structureLabel structureTriggerName">
           <span class="struct-trigger-thumb" aria-hidden="true"><img id="structureTriggerThumb" src="{{ pbr_thumb(slug) }}" alt="" width="360" height="270" decoding="async"></span>
           <span class="struct-trigger-text">
             <span class="struct-trigger-name" id="structureTriggerName">{{ meta.name }}</span>
-            <span class="struct-trigger-sub"><span class="struct-trigger-code">{{ meta.code }}</span> · {{ cur_struct.category_label if cur_struct else meta.category }}</span>
+            <span class="struct-trigger-sub"><span class="struct-trigger-code">{{ meta.code }}</span> · {% if lang_ko %}{{ {'all':'전체','ecommerce':'이커머스 메일러','food':'식품·베이커리','beauty':'화장품·웰니스','apparel':'의류·리테일','gift':'선물·이벤트','shipping':'배송·고하중','display':'진열·카운터'}.get(cur_struct.category if cur_struct else meta.category, meta.category) }}{% else %}{{ cur_struct.category_label if cur_struct else meta.category }}{% endif %}</span>
           </span>
           <span class="struct-trigger-chev" aria-hidden="true">▾</span>
         </button>
-        <p class="ctrl-note">Browse all {{ structures|length }} structures with 3D previews — tap to open the visual library.</p>
+        <p class="ctrl-note">{% if lang_ko %}3D 미리보기가 있는 {{ structures|length }}종 박스 구조를 둘러보려면 눌러서 시각적 라이브러리를 여세요.{% else %}Browse all {{ structures|length }} structures with 3D previews — tap to open the visual library.{% endif %}</p>
         {# Hidden native select kept in sync for no-JS / legacy select_option flows; the visual picker below is the visible control. #}
-        <select id="structureSelect" class="sr-only" tabindex="-1" aria-hidden="true" aria-label="Structure">
+        <select id="structureSelect" class="sr-only" tabindex="-1" aria-hidden="true" aria-label="{% if lang_ko %}박스 구조{% else %}Structure{% endif %}">
           {% for cat in categories if cat.id != 'all' %}
           <optgroup label="{{ cat.label }}">
             {% for s in structures if s.category == cat.id %}
@@ -65,55 +57,64 @@
 
       <div class="ctrl-group">
         <div class="ctrl-row">
-          <span class="ctrl-label">Dimensions</span>
-          <div class="seg" role="group" aria-label="Input units">
+          <span class="ctrl-label">{% if lang_ko %}치수{% else %}Dimensions{% endif %}</span>
+          <div class="seg" role="group" aria-label="{% if lang_ko %}입력 단위{% else %}Input units{% endif %}">
             <button type="button" class="seg-btn" data-unit="mm">mm</button>
             <button type="button" class="seg-btn" data-unit="cm">cm</button>
             <button type="button" class="seg-btn" data-unit="in">in</button>
           </div>
         </div>
         <div class="dims-inputs" id="dimsInputs">
+          {% if lang_ko %}
+          <label class="dim-input"><span>내경 길이 L</span>
+            <input id="inputL" type="number" inputmode="decimal" step="any" min="0.1" value="{{ pre.L }}" required aria-label="내경 길이 L (mm)"></label>
+          <label class="dim-input" id="wrapW"><span>폭 W</span>
+            <input id="inputW" type="number" inputmode="decimal" step="any" min="0.1" value="{{ pre.W }}" aria-label="폭 W (mm)"></label>
+          <label class="dim-input"><span>높이 H</span>
+            <input id="inputH" type="number" inputmode="decimal" step="any" min="0.1" value="{{ pre.H }}" required aria-label="높이 H (mm)"></label>
+          {% else %}
           <label class="dim-input"><span>L <small id="lblL">{{ meta.labels.L }}</small></span>
-            <input id="inputL" type="number" inputmode="decimal" step="any" min="0.1" value="{{ pre.L }}" required></label>
+            <input id="inputL" type="number" inputmode="decimal" step="any" min="0.1" value="{{ pre.L }}" required aria-label="Length L"></label>
           <label class="dim-input" id="wrapW"><span>W <small id="lblW">{{ meta.labels.W }}</small></span>
-            <input id="inputW" type="number" inputmode="decimal" step="any" min="0.1" value="{{ pre.W }}"></label>
+            <input id="inputW" type="number" inputmode="decimal" step="any" min="0.1" value="{{ pre.W }}" aria-label="Width W"></label>
           <label class="dim-input"><span>H <small id="lblH">{{ meta.labels.H }}</small></span>
-            <input id="inputH" type="number" inputmode="decimal" step="any" min="0.1" value="{{ pre.H }}" required></label>
+            <input id="inputH" type="number" inputmode="decimal" step="any" min="0.1" value="{{ pre.H }}" required aria-label="Height H"></label>
+          {% endif %}
         </div>
-        <p class="ctrl-note" id="hexNote" hidden>Hexagon: W is derived — across flats = √3/2 × across corners.</p>
-        <div class="seg seg-full" role="group" aria-label="Dimension mode">
-          <button type="button" class="seg-btn" data-mode="inner">Inner size</button>
-          <button type="button" class="seg-btn" data-mode="outer">Outer size</button>
+        <p class="ctrl-note" id="hexNote" hidden>{% if lang_ko %}육각형: 폭 W는 자동 계산 — 마주보는 변 = √3/2 × 마주보는 꼭짓점.{% else %}Hexagon: W is derived — across flats = √3/2 × across corners.{% endif %}</p>
+        <div class="seg seg-full" role="group" aria-label="{% if lang_ko %}치수 기준{% else %}Dimension mode{% endif %}">
+          <button type="button" class="seg-btn" data-mode="inner">{% if lang_ko %}내경{% else %}Inner size{% endif %}</button>
+          <button type="button" class="seg-btn" data-mode="outer">{% if lang_ko %}외경{% else %}Outer size{% endif %}</button>
         </div>
       </div>
 
       <div class="ctrl-group">
         <div class="ctrl-row">
-          <label class="ctrl-label" for="boardSelect">Board</label>
+          <label class="ctrl-label" for="boardSelect">{% if lang_ko %}원지 / 골판지{% else %}Board{% endif %}</label>
           <span class="ctrl-value" id="thickValue">t = 1.5 mm</span>
         </div>
         <select id="boardSelect" class="ctrl-input">
           {% for b in boards %}
-          <option value="{{ b.key }}" data-t="{{ b.t }}" data-family="{{ b.family }}" data-gsm="{{ b.gsm or '' }}">{{ b.label }} — {{ b.t }} mm</option>
+          <option value="{{ b.key }}" data-t="{{ b.t }}" data-family="{{ b.family }}" data-gsm="{{ b.gsm or '' }}">{% if lang_ko %}{{ {'fc300':'접지 카톤 300g','fc350':'접지 카톤 350g','fc400':'접지 카톤 400g','eflute':'E-플루트 골판지','bflute':'B-플루트 골판지','cflute':'C-플루트 골판지','bcflute':'BC-플루트 양면 골판지'}.get(b.key, b.label) }}{% else %}{{ b.label }}{% endif %} — {{ b.t }} mm</option>
           {% endfor %}
-          <option value="custom">Custom thickness…</option>
+          <option value="custom">{% if lang_ko %}직접 두께 입력…{% else %}Custom thickness…{% endif %}</option>
         </select>
         <div class="custom-t" id="customTWrap" hidden>
-          <input id="customT" type="number" step="0.1" min="0.1" max="12" value="{{ pre.t or 1.5 }}" aria-label="Custom board thickness in millimetres">
+          <input id="customT" type="number" step="0.1" min="0.1" max="12" value="{{ pre.t or 1.5 }}" aria-label="{% if lang_ko %}직접 입력 원지 두께 (mm){% else %}Custom board thickness in millimetres{% endif %}">
           <span>mm</span>
         </div>
       </div>
 
       <div class="ctrl-group">
         <div class="ctrl-row">
-          <label class="ctrl-label" for="bleedInput">Bleed</label>
+          <label class="ctrl-label" for="bleedInput">{% if lang_ko %}도련{% else %}Bleed{% endif %}</label>
           <span class="ctrl-value" id="bleedValue">3 mm</span>
         </div>
         <input id="bleedInput" type="range" min="0" max="10" step="0.5" value="{{ pre.bleed }}">
       </div>
 
       <div class="ctrl-group">
-        <span class="ctrl-label">Presets</span>
+        <span class="ctrl-label">{% if lang_ko %}자주 쓰는 규격{% else %}Presets{% endif %}</span>
         <div class="chip-row" id="presetChips">
           {% for p in meta.presets %}
           <button type="button" class="chip chip-btn" data-preset="{{ p[0] }},{{ p[1] }},{{ p[2] }}">{{ p[0] }}×{{ p[1] }}×{{ p[2] }}</button>
@@ -122,142 +123,142 @@
       </div>
 
       <div class="ctrl-group" id="optGroup">
-        <span class="ctrl-label">Structure options</span>
+        <span class="ctrl-label">{% if lang_ko %}구조 옵션{% else %}Structure options{% endif %}</span>
         <div class="opt-field" id="optFieldHandle" hidden>
-          <label class="opt-label" for="optHandleStyle">Handle cutout</label>
+          <label class="opt-label" for="optHandleStyle">{% if lang_ko %}손잡이 컷아웃{% else %}Handle cutout{% endif %}</label>
           <select id="optHandleStyle" class="ctrl-input">
-            <option value="none">No handle cutout</option>
-            <option value="top_slot">Top carry slot (lid / gable)</option>
-            <option value="side_oval">Side oval hand-holes</option>
+            <option value="none">{% if lang_ko %}손잡이 없음{% else %}No handle cutout{% endif %}</option>
+            <option value="top_slot">{% if lang_ko %}상단 손잡이 슬롯 (덮개 / 게이블){% else %}Top carry slot (lid / gable){% endif %}</option>
+            <option value="side_oval">{% if lang_ko %}측면 타원 손잡이 구멍{% else %}Side oval hand-holes{% endif %}</option>
           </select>
           <div class="cutout-controls" id="handleCutoutControls" hidden>
             <div class="opt-grid cutout-grid">
-              <div><label class="opt-label" for="optHandleW">Width (mm)</label><input id="optHandleW" class="ctrl-input" type="number" inputmode="decimal" min="2" max="1000" step="1" placeholder="Auto" autocomplete="off"></div>
-              <div><label class="opt-label" for="optHandleH">Height (mm)</label><input id="optHandleH" class="ctrl-input" type="number" inputmode="decimal" min="2" max="1000" step="1" placeholder="Auto" autocomplete="off"></div>
-              <div><label class="opt-label" for="optHandleX">Offset X (mm)</label><input id="optHandleX" class="ctrl-input" type="number" inputmode="decimal" step="1" placeholder="0" autocomplete="off"></div>
-              <div><label class="opt-label" for="optHandleY">Offset Y (mm)</label><input id="optHandleY" class="ctrl-input" type="number" inputmode="decimal" step="1" placeholder="0" autocomplete="off"></div>
+              <div><label class="opt-label" for="optHandleW">{% if lang_ko %}가로 (mm){% else %}Width (mm){% endif %}</label><input id="optHandleW" class="ctrl-input" type="number" inputmode="decimal" min="2" max="1000" step="1" placeholder="{% if lang_ko %}자동{% else %}Auto{% endif %}" autocomplete="off"></div>
+              <div><label class="opt-label" for="optHandleH">{% if lang_ko %}세로 (mm){% else %}Height (mm){% endif %}</label><input id="optHandleH" class="ctrl-input" type="number" inputmode="decimal" min="2" max="1000" step="1" placeholder="{% if lang_ko %}자동{% else %}Auto{% endif %}" autocomplete="off"></div>
+              <div><label class="opt-label" for="optHandleX">{% if lang_ko %}위치 X (mm){% else %}Offset X (mm){% endif %}</label><input id="optHandleX" class="ctrl-input" type="number" inputmode="decimal" step="1" placeholder="0" autocomplete="off"></div>
+              <div><label class="opt-label" for="optHandleY">{% if lang_ko %}위치 Y (mm){% else %}Offset Y (mm){% endif %}</label><input id="optHandleY" class="ctrl-input" type="number" inputmode="decimal" step="1" placeholder="0" autocomplete="off"></div>
             </div>
             <div class="cutout-foot">
-              <span class="cutout-hint">+X → right · +Y ↑ up · empty = auto</span>
-              <button type="button" class="chip chip-btn cutout-reset" id="optHandleReset">Reset</button>
+              <span class="cutout-hint">{% if lang_ko %}+X → 오른쪽 · +Y ↑ 위쪽 · 비우면 자동{% else %}+X → right · +Y ↑ up · empty = auto{% endif %}</span>
+              <button type="button" class="chip chip-btn cutout-reset" id="optHandleReset">{% if lang_ko %}초기화{% else %}Reset{% endif %}</button>
             </div>
             <p class="cutout-clamp" id="handleClampNote" role="status" aria-live="polite" hidden></p>
           </div>
         </div>
         <div class="opt-field" id="optFieldHandleMount" hidden>
-          <label class="opt-label" for="optHandleMount">Handle mount (top slot)</label>
+          <label class="opt-label" for="optHandleMount">{% if lang_ko %}손잡이 고정 방식 (상단 슬롯){% else %}Handle mount (top slot){% endif %}</label>
           <select id="optHandleMount" class="ctrl-input">
-            <option value="slot">Single carry slot (default)</option>
-            <option value="dual_lock">2-hole snap-in lock</option>
+            <option value="slot">{% if lang_ko %}단일 손잡이 슬롯 (기본){% else %}Single carry slot (default){% endif %}</option>
+            <option value="dual_lock">{% if lang_ko %}2구 스냅락{% else %}2-hole snap-in lock{% endif %}</option>
           </select>
-          <p class="cutout-hint">2-hole lock punches two symmetric mounting holes for a snap-in plastic handle instead of one long slot.</p>
+          <p class="cutout-hint">{% if lang_ko %}2구 잠금은 긴 슬롯 대신 스냅인 플라스틱 손잡이용 대칭 고정 구멍 2개를 뚫습니다.{% else %}2-hole lock punches two symmetric mounting holes for a snap-in plastic handle instead of one long slot.{% endif %}</p>
         </div>
         <div class="opt-field" id="optFieldCarryHandle" hidden>
-          <label class="opt-label" for="optCarryHandle">Plastic carry handle</label>
+          <label class="opt-label" for="optCarryHandle">{% if lang_ko %}플라스틱 손잡이{% else %}Plastic carry handle{% endif %}</label>
           <select id="optCarryHandle" class="ctrl-input">
-            <option value="none">None (card slot only)</option>
-            <option value="white">White snap-in handle</option>
-            <option value="black">Black snap-in handle</option>
-            <option value="clear">Clear snap-in handle</option>
+            <option value="none">{% if lang_ko %}없음 (카드 슬롯만){% else %}None (card slot only){% endif %}</option>
+            <option value="white">{% if lang_ko %}화이트 스냅인 손잡이{% else %}White snap-in handle{% endif %}</option>
+            <option value="black">{% if lang_ko %}블랙 스냅인 손잡이{% else %}Black snap-in handle{% endif %}</option>
+            <option value="clear">{% if lang_ko %}투명 스냅인 손잡이{% else %}Clear snap-in handle{% endif %}</option>
           </select>
-          <p class="cutout-hint">Snaps through the top carry cutout — with 2-hole lock the handle's two feet seat into the two lock holes.</p>
+          <p class="cutout-hint">{% if lang_ko %}상단 손잡이 컷아웃에 끼워 고정합니다 — 2구 잠금에서는 손잡이 두 다리가 잠금 구멍 2개에 들어갑니다.{% else %}Snaps through the top carry cutout — with 2-hole lock the handle's two feet seat into the two lock holes.{% endif %}</p>
         </div>
         <div class="opt-field" id="optFieldWindow" hidden>
           <div class="opt-grid">
             <div>
-              <label class="opt-label" for="optWindowStyle">Window cutout</label>
+              <label class="opt-label" for="optWindowStyle">{% if lang_ko %}창 컷아웃{% else %}Window cutout{% endif %}</label>
               <select id="optWindowStyle" class="ctrl-input">
-                <option value="none">No window</option>
-                <option value="rect">Rounded rectangle</option>
-                <option value="circle">Circle</option>
-                <option value="oval">Oval</option>
+                <option value="none">{% if lang_ko %}창 없음{% else %}No window{% endif %}</option>
+                <option value="rect">{% if lang_ko %}둥근 사각형{% else %}Rounded rectangle{% endif %}</option>
+                <option value="circle">{% if lang_ko %}원형{% else %}Circle{% endif %}</option>
+                <option value="oval">{% if lang_ko %}타원{% else %}Oval{% endif %}</option>
               </select>
             </div>
             <div>
-              <label class="opt-label" for="optWindowSize">Window size</label>
+              <label class="opt-label" for="optWindowSize">{% if lang_ko %}창 크기{% else %}Window size{% endif %}</label>
               <select id="optWindowSize" class="ctrl-input">
-                <option value="small">Small</option>
-                <option value="medium">Medium</option>
-                <option value="large">Large</option>
+                <option value="small">{% if lang_ko %}작게{% else %}Small{% endif %}</option>
+                <option value="medium">{% if lang_ko %}보통{% else %}Medium{% endif %}</option>
+                <option value="large">{% if lang_ko %}크게{% else %}Large{% endif %}</option>
               </select>
             </div>
           </div>
           <div class="cutout-controls" id="windowCutoutControls" hidden>
             <div class="opt-grid cutout-grid">
-              <div><label class="opt-label" for="optWindowW">Width (mm)</label><input id="optWindowW" class="ctrl-input" type="number" inputmode="decimal" min="2" max="1000" step="1" placeholder="Auto" autocomplete="off"></div>
-              <div><label class="opt-label" for="optWindowH">Height (mm)</label><input id="optWindowH" class="ctrl-input" type="number" inputmode="decimal" min="2" max="1000" step="1" placeholder="Auto" autocomplete="off"></div>
-              <div><label class="opt-label" for="optWindowX">Offset X (mm)</label><input id="optWindowX" class="ctrl-input" type="number" inputmode="decimal" step="1" placeholder="0" autocomplete="off"></div>
-              <div><label class="opt-label" for="optWindowY">Offset Y (mm)</label><input id="optWindowY" class="ctrl-input" type="number" inputmode="decimal" step="1" placeholder="0" autocomplete="off"></div>
+              <div><label class="opt-label" for="optWindowW">{% if lang_ko %}가로 (mm){% else %}Width (mm){% endif %}</label><input id="optWindowW" class="ctrl-input" type="number" inputmode="decimal" min="2" max="1000" step="1" placeholder="{% if lang_ko %}자동{% else %}Auto{% endif %}" autocomplete="off"></div>
+              <div><label class="opt-label" for="optWindowH">{% if lang_ko %}세로 (mm){% else %}Height (mm){% endif %}</label><input id="optWindowH" class="ctrl-input" type="number" inputmode="decimal" min="2" max="1000" step="1" placeholder="{% if lang_ko %}자동{% else %}Auto{% endif %}" autocomplete="off"></div>
+              <div><label class="opt-label" for="optWindowX">{% if lang_ko %}위치 X (mm){% else %}Offset X (mm){% endif %}</label><input id="optWindowX" class="ctrl-input" type="number" inputmode="decimal" step="1" placeholder="0" autocomplete="off"></div>
+              <div><label class="opt-label" for="optWindowY">{% if lang_ko %}위치 Y (mm){% else %}Offset Y (mm){% endif %}</label><input id="optWindowY" class="ctrl-input" type="number" inputmode="decimal" step="1" placeholder="0" autocomplete="off"></div>
             </div>
             <div class="cutout-foot">
-              <span class="cutout-hint">Size preset sets W/H · +X → right · +Y ↑ up</span>
-              <button type="button" class="chip chip-btn cutout-reset" id="optWindowReset">Reset</button>
+              <span class="cutout-hint">{% if lang_ko %}크기 프리셋이 가로/세로를 정합니다 · +X → 오른쪽 · +Y ↑ 위쪽{% else %}Size preset sets W/H · +X → right · +Y ↑ up{% endif %}</span>
+              <button type="button" class="chip chip-btn cutout-reset" id="optWindowReset">{% if lang_ko %}초기화{% else %}Reset{% endif %}</button>
             </div>
             <p class="cutout-clamp" id="windowClampNote" role="status" aria-live="polite" hidden></p>
           </div>
         </div>
         <div class="opt-field" id="optFieldHang" hidden>
-          <label class="opt-label" for="optHangTab">Retail hang tab</label>
+          <label class="opt-label" for="optHangTab">{% if lang_ko %}진열 행잉 탭{% else %}Retail hang tab{% endif %}</label>
           <select id="optHangTab" class="ctrl-input">
-            <option value="none">No hang tab</option>
-            <option value="round">Round hole</option>
-            <option value="euro">Euro slot</option>
+            <option value="none">{% if lang_ko %}탭 없음{% else %}No hang tab{% endif %}</option>
+            <option value="round">{% if lang_ko %}원형 구멍{% else %}Round hole{% endif %}</option>
+            <option value="euro">{% if lang_ko %}유로 슬롯{% else %}Euro slot{% endif %}</option>
           </select>
           <div class="cutout-controls" id="hangCutoutControls" hidden>
             <div class="opt-grid cutout-grid">
-              <div><label class="opt-label" for="optHangW">Hole width (mm)</label><input id="optHangW" class="ctrl-input" type="number" inputmode="decimal" min="1" max="500" step="0.5" placeholder="Auto" autocomplete="off"></div>
-              <div><label class="opt-label" for="optHangX">Offset X (mm)</label><input id="optHangX" class="ctrl-input" type="number" inputmode="decimal" step="0.5" placeholder="0" autocomplete="off"></div>
+              <div><label class="opt-label" for="optHangW">{% if lang_ko %}구멍 너비 (mm){% else %}Hole width (mm){% endif %}</label><input id="optHangW" class="ctrl-input" type="number" inputmode="decimal" min="1" max="500" step="0.5" placeholder="{% if lang_ko %}자동{% else %}Auto{% endif %}" autocomplete="off"></div>
+              <div><label class="opt-label" for="optHangX">{% if lang_ko %}위치 X (mm){% else %}Offset X (mm){% endif %}</label><input id="optHangX" class="ctrl-input" type="number" inputmode="decimal" step="0.5" placeholder="0" autocomplete="off"></div>
             </div>
             <div class="cutout-foot">
-              <span class="cutout-hint">+X → right · empty = auto</span>
-              <button type="button" class="chip chip-btn cutout-reset" id="optHangReset">Reset</button>
+              <span class="cutout-hint">{% if lang_ko %}+X → 오른쪽 · 비우면 자동{% else %}+X → right · empty = auto{% endif %}</span>
+              <button type="button" class="chip chip-btn cutout-reset" id="optHangReset">{% if lang_ko %}초기화{% else %}Reset{% endif %}</button>
             </div>
             <p class="cutout-clamp" id="hangClampNote" role="status" aria-live="polite" hidden></p>
           </div>
         </div>
         <div class="opt-checks">
-          <label class="opt-check" id="optFieldThumb" hidden><input type="checkbox" id="optThumbNotch"> Thumb / finger notch</label>
-          <label class="opt-check" id="optFieldTear" hidden><input type="checkbox" id="optTearStrip"> Tear strip (perforation)</label>
+          <label class="opt-check" id="optFieldThumb" hidden><input type="checkbox" id="optThumbNotch"> {% if lang_ko %}엄지 손가락 홈{% else %}Thumb / finger notch{% endif %}</label>
+          <label class="opt-check" id="optFieldTear" hidden><input type="checkbox" id="optTearStrip"> {% if lang_ko %}절취선 (타공선){% else %}Tear strip (perforation){% endif %}</label>
         </div>
         <div class="chip-row" id="optPresetChips"></div>
       </div>
 
       <div class="ctrl-group" id="insertGroup">
         <div class="ctrl-row">
-          <label class="ctrl-label" for="insertMode">Insert / Divider</label>
-          <label class="opt-check insert-3d-toggle" id="insertShow3dWrap" hidden><input type="checkbox" id="insertShow3d" checked> 3D hint</label>
+          <label class="ctrl-label" for="insertMode">{% if lang_ko %}인서트 / 칸막이{% else %}Insert / Divider{% endif %}</label>
+          <label class="opt-check insert-3d-toggle" id="insertShow3dWrap" hidden><input type="checkbox" id="insertShow3d" checked> {% if lang_ko %}3D 힌트{% else %}3D hint{% endif %}</label>
         </div>
         <select id="insertMode" class="ctrl-input">
-          <option value="none">None</option>
-          <option value="cross">Cross-grid divider (half-lap slots)</option>
-          <option value="tray">Die-cut tray insert (product cavities)</option>
+          <option value="none">{% if lang_ko %}없음{% else %}None{% endif %}</option>
+          <option value="cross">{% if lang_ko %}십자 칸막이 (반칼 슬롯){% else %}Cross-grid divider (half-lap slots){% endif %}</option>
+          <option value="tray">{% if lang_ko %}다이컷 트레이 인서트 (제품 홈){% else %}Die-cut tray insert (product cavities){% endif %}</option>
         </select>
-        <p class="ctrl-note" id="insertSyncNote">Synced to the box <strong>inside L × W × H</strong> minus clearance (1 mm per side). Insert parts sit in their own labelled section in paid exports.</p>
+        <p class="ctrl-note" id="insertSyncNote">{% if lang_ko %}박스 <strong>내경 L × W × H</strong>에서 여유(면당 1 mm)를 뺀 크기에 맞춰 자동 동기화됩니다. 인서트 파트는 유료 파일에서 별도 섹션으로 들어갑니다.{% else %}Synced to the box <strong>inside L × W × H</strong> minus clearance (1 mm per side). Insert parts sit in their own labelled section in paid exports.{% endif %}</p>
         <div id="insertCrossFields" hidden>
           <div class="opt-grid">
-            <div><label class="opt-label" for="insRows">Rows (1–6)</label><input id="insRows" class="ctrl-input" type="number" inputmode="numeric" min="1" max="6" step="1" value="2"></div>
-            <div><label class="opt-label" for="insCols">Cols (1–6)</label><input id="insCols" class="ctrl-input" type="number" inputmode="numeric" min="1" max="6" step="1" value="2"></div>
+            <div><label class="opt-label" for="insRows">{% if lang_ko %}행 (1–6){% else %}Rows (1–6){% endif %}</label><input id="insRows" class="ctrl-input" type="number" inputmode="numeric" min="1" max="6" step="1" value="2"></div>
+            <div><label class="opt-label" for="insCols">{% if lang_ko %}열 (1–6){% else %}Cols (1–6){% endif %}</label><input id="insCols" class="ctrl-input" type="number" inputmode="numeric" min="1" max="6" step="1" value="2"></div>
           </div>
         </div>
         <div id="insertTrayFields" hidden>
           <div class="opt-grid">
-            <div><label class="opt-label" for="insShape">Cavity shape</label>
-              <select id="insShape" class="ctrl-input"><option value="circle">Circle</option><option value="rect">Rectangle</option></select></div>
-            <div><label class="opt-label" for="insCount">Cavities (1–12)</label><input id="insCount" class="ctrl-input" type="number" inputmode="numeric" min="1" max="12" step="1" value="4"></div>
+            <div><label class="opt-label" for="insShape">{% if lang_ko %}홈 모양{% else %}Cavity shape{% endif %}</label>
+              <select id="insShape" class="ctrl-input"><option value="circle">{% if lang_ko %}원형{% else %}Circle{% endif %}</option><option value="rect">{% if lang_ko %}사각형{% else %}Rectangle{% endif %}</option></select></div>
+            <div><label class="opt-label" for="insCount">{% if lang_ko %}홈 개수 (1–12){% else %}Cavities (1–12){% endif %}</label><input id="insCount" class="ctrl-input" type="number" inputmode="numeric" min="1" max="12" step="1" value="4"></div>
           </div>
           <div class="opt-grid" id="insCircleRow">
-            <div><label class="opt-label" for="insDiam">Diameter (mm)</label><input id="insDiam" class="ctrl-input" type="number" inputmode="decimal" min="3" step="0.5" value="40"></div>
+            <div><label class="opt-label" for="insDiam">{% if lang_ko %}지름 (mm){% else %}Diameter (mm){% endif %}</label><input id="insDiam" class="ctrl-input" type="number" inputmode="decimal" min="3" step="0.5" value="40"></div>
           </div>
           <div class="opt-grid" id="insRectRow" hidden>
-            <div><label class="opt-label" for="insCw">Cavity L (mm)</label><input id="insCw" class="ctrl-input" type="number" inputmode="decimal" min="3" step="0.5" value="50"></div>
-            <div><label class="opt-label" for="insCh">Cavity W (mm)</label><input id="insCh" class="ctrl-input" type="number" inputmode="decimal" min="3" step="0.5" value="40"></div>
+            <div><label class="opt-label" for="insCw">{% if lang_ko %}홈 가로 (mm){% else %}Cavity L (mm){% endif %}</label><input id="insCw" class="ctrl-input" type="number" inputmode="decimal" min="3" step="0.5" value="50"></div>
+            <div><label class="opt-label" for="insCh">{% if lang_ko %}홈 세로 (mm){% else %}Cavity W (mm){% endif %}</label><input id="insCh" class="ctrl-input" type="number" inputmode="decimal" min="3" step="0.5" value="40"></div>
           </div>
         </div>
         <div id="insertCommonFields" hidden>
           <div class="opt-grid">
-            <div><label class="opt-label" for="insHeight">Height / skirt <span id="insHeightUnit">(% of H)</span></label><input id="insHeight" class="ctrl-input" type="number" inputmode="numeric" min="20" max="100" step="5" value="80"></div>
-            <div><label class="opt-label" for="insT">Insert board t (mm)</label><input id="insT" class="ctrl-input" type="number" inputmode="decimal" min="0.2" max="6" step="0.1" value="0.5"></div>
-            <div><label class="opt-label" for="insClear">Clearance (mm/side)</label><input id="insClear" class="ctrl-input" type="number" inputmode="decimal" min="0" max="10" step="0.5" value="1"></div>
+            <div><label class="opt-label" for="insHeight">{% if lang_ko %}높이 / 스커트 <span id="insHeightUnit">(H의 %)</span>{% else %}Height / skirt <span id="insHeightUnit">(% of H)</span>{% endif %}</label><input id="insHeight" class="ctrl-input" type="number" inputmode="numeric" min="20" max="100" step="5" value="80"></div>
+            <div><label class="opt-label" for="insT">{% if lang_ko %}인서트 원지 두께 (mm){% else %}Insert board t (mm){% endif %}</label><input id="insT" class="ctrl-input" type="number" inputmode="decimal" min="0.2" max="6" step="0.1" value="0.5"></div>
+            <div><label class="opt-label" for="insClear">{% if lang_ko %}여유 (mm/면){% else %}Clearance (mm/side){% endif %}</label><input id="insClear" class="ctrl-input" type="number" inputmode="decimal" min="0" max="10" step="0.5" value="1"></div>
           </div>
         </div>
         <div class="insert-info" id="insertInfo" aria-live="polite"></div>
@@ -265,102 +266,102 @@
 
       <div class="ctrl-group" id="finishGroup">
         <div class="ctrl-row">
-          <span class="ctrl-label">Outside finish</span>
+          <span class="ctrl-label">{% if lang_ko %}바깥면 재질{% else %}Outside finish{% endif %}</span>
           <span class="ctrl-value" id="outerColorHex">#BA8C62</span>
         </div>
-        <div class="swatch-row" id="outerFinishRow" role="group" aria-label="Outside finish colour">
-          <button type="button" class="swatch is-active" data-side="outer" data-material="kraft" data-finish="kraft" data-color="#ba8c62" data-texture="kraft"><span style="background:#ba8c62"></span>Kraft</button>
-          <button type="button" class="swatch" data-side="outer" data-material="white" data-finish="white" data-color="#f3efe4" data-texture="coated_white"><span style="background:#f3efe4"></span>White</button>
-          <button type="button" class="swatch" data-side="outer" data-material="charcoal" data-finish="black" data-color="#2f353b" data-texture="matte_black"><span style="background:#2f353b"></span>Matte Black</button>
-          <button type="button" class="swatch" data-side="outer" data-material="uncoated" data-preset="uncoated_kraft" data-color="#c79a68" data-texture="uncoated_kraft"><span style="background:#c79a68"></span>Uncoated Kraft</button>
-          <button type="button" class="swatch" data-side="outer" data-material="coated" data-preset="coated_white" data-color="#fbfaf4" data-texture="coated_white"><span style="background:#fbfaf4"></span>Coated White</button>
-          <button type="button" class="swatch" data-side="outer" data-material="recycled" data-preset="recycled" data-color="#b9a98f" data-texture="recycled"><span style="background:#b9a98f"></span>Recycled Speckled</button>
-          <label class="color-pick" title="Custom outside colour"><input id="outerColor" type="color" value="#ba8c62" aria-label="Custom outside colour"></label>
+        <div class="swatch-row" id="outerFinishRow" role="group" aria-label="{% if lang_ko %}바깥면 재질 색상{% else %}Outside finish colour{% endif %}">
+          <button type="button" class="swatch is-active" data-side="outer" data-material="kraft" data-finish="kraft" data-color="#ba8c62" data-texture="kraft"><span style="background:#ba8c62"></span>{% if lang_ko %}크라프트{% else %}Kraft{% endif %}</button>
+          <button type="button" class="swatch" data-side="outer" data-material="white" data-finish="white" data-color="#f3efe4" data-texture="coated_white"><span style="background:#f3efe4"></span>{% if lang_ko %}화이트{% else %}White{% endif %}</button>
+          <button type="button" class="swatch" data-side="outer" data-material="charcoal" data-finish="black" data-color="#2f353b" data-texture="matte_black"><span style="background:#2f353b"></span>{% if lang_ko %}매트 블랙{% else %}Matte Black{% endif %}</button>
+          <button type="button" class="swatch" data-side="outer" data-material="uncoated" data-preset="uncoated_kraft" data-color="#c79a68" data-texture="uncoated_kraft"><span style="background:#c79a68"></span>{% if lang_ko %}비코팅 크라프트{% else %}Uncoated Kraft{% endif %}</button>
+          <button type="button" class="swatch" data-side="outer" data-material="coated" data-preset="coated_white" data-color="#fbfaf4" data-texture="coated_white"><span style="background:#fbfaf4"></span>{% if lang_ko %}코팅 화이트{% else %}Coated White{% endif %}</button>
+          <button type="button" class="swatch" data-side="outer" data-material="recycled" data-preset="recycled" data-color="#b9a98f" data-texture="recycled"><span style="background:#b9a98f"></span>{% if lang_ko %}재생 펄프{% else %}Recycled Speckled{% endif %}</button>
+          <label class="color-pick" title="{% if lang_ko %}직접 바깥색 고르기{% else %}Custom outside colour{% endif %}"><input id="outerColor" type="color" value="#ba8c62" aria-label="{% if lang_ko %}직접 바깥색 고르기{% else %}Custom outside colour{% endif %}"></label>
         </div>
         <div class="ctrl-row finish-row-gap">
-          <span class="ctrl-label">Inside finish</span>
+          <span class="ctrl-label">{% if lang_ko %}안쪽면 재질{% else %}Inside finish{% endif %}</span>
           <span class="ctrl-value" id="innerColorHex">#BA8C62</span>
         </div>
-        <div class="swatch-row" id="innerFinishRow" role="group" aria-label="Inside finish colour">
-          <button type="button" class="swatch is-active" data-side="inner" data-finish="kraft" data-color="#ba8c62" data-texture="kraft"><span style="background:#ba8c62"></span>Kraft</button>
-          <button type="button" class="swatch" data-side="inner" data-finish="white" data-color="#f3efe4" data-texture="coated_white"><span style="background:#f3efe4"></span>White</button>
-          <button type="button" class="swatch" data-side="inner" data-finish="black" data-color="#2f353b" data-texture="matte_black"><span style="background:#2f353b"></span>Matte Black</button>
-          <button type="button" class="swatch" data-side="inner" data-preset="uncoated_kraft" data-color="#c79a68" data-texture="uncoated_kraft"><span style="background:#c79a68"></span>Uncoated Kraft</button>
-          <button type="button" class="swatch" data-side="inner" data-preset="coated_white" data-color="#fbfaf4" data-texture="coated_white"><span style="background:#fbfaf4"></span>Coated White</button>
-          <button type="button" class="swatch" data-side="inner" data-preset="recycled" data-color="#b9a98f" data-texture="recycled"><span style="background:#b9a98f"></span>Recycled Speckled</button>
-          <label class="color-pick" title="Custom inside colour"><input id="innerColor" type="color" value="#ba8c62" aria-label="Custom inside colour"></label>
+        <div class="swatch-row" id="innerFinishRow" role="group" aria-label="{% if lang_ko %}안쪽면 재질 색상{% else %}Inside finish colour{% endif %}">
+          <button type="button" class="swatch is-active" data-side="inner" data-finish="kraft" data-color="#ba8c62" data-texture="kraft"><span style="background:#ba8c62"></span>{% if lang_ko %}크라프트{% else %}Kraft{% endif %}</button>
+          <button type="button" class="swatch" data-side="inner" data-finish="white" data-color="#f3efe4" data-texture="coated_white"><span style="background:#f3efe4"></span>{% if lang_ko %}화이트{% else %}White{% endif %}</button>
+          <button type="button" class="swatch" data-side="inner" data-finish="black" data-color="#2f353b" data-texture="matte_black"><span style="background:#2f353b"></span>{% if lang_ko %}매트 블랙{% else %}Matte Black{% endif %}</button>
+          <button type="button" class="swatch" data-side="inner" data-preset="uncoated_kraft" data-color="#c79a68" data-texture="uncoated_kraft"><span style="background:#c79a68"></span>{% if lang_ko %}비코팅 크라프트{% else %}Uncoated Kraft{% endif %}</button>
+          <button type="button" class="swatch" data-side="inner" data-preset="coated_white" data-color="#fbfaf4" data-texture="coated_white"><span style="background:#fbfaf4"></span>{% if lang_ko %}코팅 화이트{% else %}Coated White{% endif %}</button>
+          <button type="button" class="swatch" data-side="inner" data-preset="recycled" data-color="#b9a98f" data-texture="recycled"><span style="background:#b9a98f"></span>{% if lang_ko %}재생 펄프{% else %}Recycled Speckled{% endif %}</button>
+          <label class="color-pick" title="{% if lang_ko %}직접 안쪽색 고르기{% else %}Custom inside colour{% endif %}"><input id="innerColor" type="color" value="#ba8c62" aria-label="{% if lang_ko %}직접 안쪽색 고르기{% else %}Custom inside colour{% endif %}"></label>
         </div>
         <div class="ctrl-row finish-row-gap">
-          <span class="ctrl-label">Surface</span>
-          <div class="seg" role="group" aria-label="Surface finish" id="glossSeg">
-            <button type="button" class="seg-btn is-active" data-gloss="0">Matte</button>
-            <button type="button" class="seg-btn" data-gloss="1">Gloss</button>
+          <span class="ctrl-label">{% if lang_ko %}표면{% else %}Surface{% endif %}</span>
+          <div class="seg" role="group" aria-label="{% if lang_ko %}표면 마감{% else %}Surface finish{% endif %}" id="glossSeg">
+            <button type="button" class="seg-btn is-active" data-gloss="0">{% if lang_ko %}매트{% else %}Matte{% endif %}</button>
+            <button type="button" class="seg-btn" data-gloss="1">{% if lang_ko %}글로스{% else %}Gloss{% endif %}</button>
           </div>
         </div>
         <div class="ctrl-row finish-row-gap">
-          <span class="ctrl-label">Finish / sheen</span>
+          <span class="ctrl-label">{% if lang_ko %}마감 / 광택{% else %}Finish / sheen{% endif %}</span>
         </div>
-        <div class="chip-row sheen-row" id="sheenSeg" role="group" aria-label="Finish and sheen">
-          <button type="button" class="chip chip-btn is-active" data-sheen="matte">Uncoated Matte</button>
-          <button type="button" class="chip chip-btn" data-sheen="satin">Silk Satin</button>
-          <button type="button" class="chip chip-btn" data-sheen="spot">Spot Gloss</button>
-          <button type="button" class="chip chip-btn" data-sheen="foil_gold">Metallic Foil · Gold</button>
-          <button type="button" class="chip chip-btn" data-sheen="foil_silver">Metallic Foil · Silver</button>
+        <div class="chip-row sheen-row" id="sheenSeg" role="group" aria-label="{% if lang_ko %}마감과 광택{% else %}Finish and sheen{% endif %}">
+          <button type="button" class="chip chip-btn is-active" data-sheen="matte">{% if lang_ko %}비코팅 매트{% else %}Uncoated Matte{% endif %}</button>
+          <button type="button" class="chip chip-btn" data-sheen="satin">{% if lang_ko %}실크 새틴{% else %}Silk Satin{% endif %}</button>
+          <button type="button" class="chip chip-btn" data-sheen="spot">{% if lang_ko %}스팟 글로스{% else %}Spot Gloss{% endif %}</button>
+          <button type="button" class="chip chip-btn" data-sheen="foil_gold">{% if lang_ko %}메탈릭 포일 · 골드{% else %}Metallic Foil · Gold{% endif %}</button>
+          <button type="button" class="chip chip-btn" data-sheen="foil_silver">{% if lang_ko %}메탈릭 포일 · 실버{% else %}Metallic Foil · Silver{% endif %}</button>
         </div>
-        <label class="opt-check flute-edge-check" id="fluteEdgeWrap"><input type="checkbox" id="fluteEdgeChk"> Corrugated flute edge shading (auto on E/B/C/BC-Flute)</label>
+        <label class="opt-check flute-edge-check" id="fluteEdgeWrap"><input type="checkbox" id="fluteEdgeChk"> {% if lang_ko %}골판지 플루트 단면 음영 (E/B/C/BC-플루트 자동){% else %}Corrugated flute edge shading (auto on E/B/C/BC-Flute){% endif %}</label>
       </div>
 
       <div class="ctrl-group" id="artGroup">
-        <span class="ctrl-label">Box design · 100% local</span>
-        <div class="seg seg-full" role="group" aria-label="Design mode" id="designModeSeg">
-          <button type="button" class="seg-btn is-active" data-designmode="panel">Panel Editor</button>
-          <button type="button" class="seg-btn" data-designmode="full">Full Sheet</button>
+        <span class="ctrl-label">{% if lang_ko %}박스 디자인 · 100% 로컬 처리{% else %}Box design · 100% local{% endif %}</span>
+        <div class="seg seg-full" role="group" aria-label="{% if lang_ko %}디자인 모드{% else %}Design mode{% endif %}" id="designModeSeg">
+          <button type="button" class="seg-btn is-active" data-designmode="panel">{% if lang_ko %}패널 편집기{% else %}Panel Editor{% endif %}</button>
+          <button type="button" class="seg-btn" data-designmode="full">{% if lang_ko %}전체 원지{% else %}Full Sheet{% endif %}</button>
         </div>
 
         <div id="panelEditor">
           <div class="ctrl-row edit-side-row">
-            <span class="opt-label">Editing side</span>
-            <div class="seg" role="group" aria-label="Editing side" id="editSideSeg">
-              <button type="button" class="seg-btn is-active" data-side="outer">Outside</button>
-              <button type="button" class="seg-btn" data-side="inner">Inside</button>
+            <span class="opt-label">{% if lang_ko %}편집 면{% else %}Editing side{% endif %}</span>
+            <div class="seg" role="group" aria-label="{% if lang_ko %}편집 면{% else %}Editing side{% endif %}" id="editSideSeg">
+              <button type="button" class="seg-btn is-active" data-side="outer">{% if lang_ko %}바깥면{% else %}Outside{% endif %}</button>
+              <button type="button" class="seg-btn" data-side="inner">{% if lang_ko %}안쪽면{% else %}Inside{% endif %}</button>
             </div>
           </div>
-          <p class="ctrl-note">Pick a panel below, or tap a face on the 2D dieline. Text is laid out upright on the folded box; the 2D dieline shows how it sits on the flat sheet.</p>
-          <div class="panel-chips" id="panelChips" role="group" aria-label="Panels"></div>
-          <p class="panel-edit-head" id="panelEditHead">Top / Lid · Outside</p>
+          <p class="ctrl-note">{% if lang_ko %}아래에서 패널을 고르거나 2D 전개도의 면을 탭하세요. 접힌 박스에서 글자가 바로 서도록 배치하며, 2D 전개도에는 펼친 원지에서의 위치대로 보입니다.{% else %}Pick a panel below, or tap a face on the 2D dieline. Text is laid out upright on the folded box; the 2D dieline shows how it sits on the flat sheet.{% endif %}</p>
+          <div class="panel-chips" id="panelChips" role="group" aria-label="{% if lang_ko %}패널{% else %}Panels{% endif %}"></div>
+          <p class="panel-edit-head" id="panelEditHead">{% if lang_ko %}덮개 / 윗면 · 바깥면{% else %}Top / Lid · Outside{% endif %}</p>
 
           <div id="panelForm">
             <div class="opt-field">
-              <label class="opt-check"><input type="checkbox" id="ppBgCustom"> Custom background <span class="pp-inherit" id="ppInheritHint"></span></label>
+              <label class="opt-check"><input type="checkbox" id="ppBgCustom"> {% if lang_ko %}사용자 배경색{% else %}Custom background{% endif %} <span class="pp-inherit" id="ppInheritHint"></span></label>
               <div class="pp-bg-row">
-                <input id="ppBgColor" type="color" value="#ffffff" aria-label="Panel background colour">
-                <div class="pp-swatches" id="ppBgSwatches" role="group" aria-label="Suggested panel colours"></div>
+                <input id="ppBgColor" type="color" value="#ffffff" aria-label="{% if lang_ko %}패널 배경색{% else %}Panel background colour{% endif %}">
+                <div class="pp-swatches" id="ppBgSwatches" role="group" aria-label="{% if lang_ko %}추천 패널 색{% else %}Suggested panel colours{% endif %}"></div>
               </div>
             </div>
 
             <div class="opt-field">
-              <label class="opt-label" for="ppText1">Text · line 1</label>
-              <input id="ppText1" class="ctrl-input" type="text" maxlength="40" placeholder="e.g. Brand name" autocomplete="off">
-              <label class="opt-label pp-label-gap" for="ppText2">Text · line 2 <span class="pp-opt">(optional)</span></label>
-              <input id="ppText2" class="ctrl-input" type="text" maxlength="40" placeholder="e.g. 250 g · Small batch" autocomplete="off">
+              <label class="opt-label" for="ppText1">{% if lang_ko %}문구 · 1줄{% else %}Text · line 1{% endif %}</label>
+              <input id="ppText1" class="ctrl-input" type="text" maxlength="40" placeholder="{% if lang_ko %}예: 브랜드명{% else %}e.g. Brand name{% endif %}" autocomplete="off">
+              <label class="opt-label pp-label-gap" for="ppText2">{% if lang_ko %}문구 · 2줄{% else %}Text · line 2{% endif %} <span class="pp-opt">{% if lang_ko %}(선택){% else %}(optional){% endif %}</span></label>
+              <input id="ppText2" class="ctrl-input" type="text" maxlength="40" placeholder="{% if lang_ko %}예: 250 g · 소량 생산{% else %}e.g. 250 g · Small batch{% endif %}" autocomplete="off">
               <div class="pp-text-opts">
-                <label class="pp-inline" for="ppTextColor">Colour <input id="ppTextColor" type="color" value="#1b2a33"></label>
-                <label class="opt-check"><input type="checkbox" id="ppBold" checked> Bold</label>
+                <label class="pp-inline" for="ppTextColor">{% if lang_ko %}색{% else %}Colour{% endif %} <input id="ppTextColor" type="color" value="#1b2a33"></label>
+                <label class="opt-check"><input type="checkbox" id="ppBold" checked> {% if lang_ko %}굵게{% else %}Bold{% endif %}</label>
               </div>
               <div class="art-slider-row">
-                <label for="ppTextSize">Size</label>
+                <label for="ppTextSize">{% if lang_ko %}크기{% else %}Size{% endif %}</label>
                 <input id="ppTextSize" type="range" min="6" max="36" step="1" value="16">
                 <output id="ppTextSizeVal">16%</output>
               </div>
-              <div class="seg seg-full" role="group" aria-label="Text alignment" id="ppAlignSeg">
-                <button type="button" class="seg-btn" data-align="left">Left</button>
-                <button type="button" class="seg-btn is-active" data-align="center">Center</button>
-                <button type="button" class="seg-btn" data-align="right">Right</button>
+              <div class="seg seg-full" role="group" aria-label="{% if lang_ko %}문구 정렬{% else %}Text alignment{% endif %}" id="ppAlignSeg">
+                <button type="button" class="seg-btn" data-align="left">{% if lang_ko %}왼쪽{% else %}Left{% endif %}</button>
+                <button type="button" class="seg-btn is-active" data-align="center">{% if lang_ko %}가운데{% else %}Center{% endif %}</button>
+                <button type="button" class="seg-btn" data-align="right">{% if lang_ko %}오른쪽{% else %}Right{% endif %}</button>
               </div>
             </div>
 
             <div class="opt-field">
-              <label class="opt-label" for="ppLogoUpload">Logo / image</label>
+              <label class="opt-label" for="ppLogoUpload">{% if lang_ko %}로고 / 이미지{% else %}Logo / image{% endif %}</label>
               <input id="ppLogoUpload" class="pp-file" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml">
               <div id="ppLogoControls" hidden>
                 <div class="art-file" id="ppLogoName"></div>
@@ -380,183 +381,183 @@
                   <output id="ppLogoYVal">0%</output>
                 </div>
                 <div class="art-slider-row">
-                  <label for="ppLogoRot">Rotate</label>
+                  <label for="ppLogoRot">{% if lang_ko %}회전{% else %}Rotate{% endif %}</label>
                   <input id="ppLogoRot" type="range" min="-180" max="180" step="5" value="0">
                   <output id="ppLogoRotVal">0°</output>
                 </div>
                 <div class="art-actions">
-                  <button type="button" class="mini-btn" id="ppLogoReset">Reset logo</button>
-                  <button type="button" class="mini-btn" id="ppLogoRemove">Remove logo</button>
+                  <button type="button" class="mini-btn" id="ppLogoReset">{% if lang_ko %}로고 초기화{% else %}Reset logo{% endif %}</button>
+                  <button type="button" class="mini-btn" id="ppLogoRemove">{% if lang_ko %}로고 삭제{% else %}Remove logo{% endif %}</button>
                 </div>
               </div>
             </div>
             <div class="art-actions pp-actions">
-              <button type="button" class="mini-btn" id="ppResetPanel">Reset this panel</button>
+              <button type="button" class="mini-btn" id="ppResetPanel">{% if lang_ko %}이 패널 초기화{% else %}Reset this panel{% endif %}</button>
             </div>
           </div>
         </div>
 
         <div id="fullSheetPanel" hidden>
-          <label class="upload-label" for="artworkUpload">Upload designer / agency artwork (PNG · JPG · WebP · SVG)
+          <label class="upload-label" for="artworkUpload">{% if lang_ko %}디자이너 / 에이전시 아트워크 업로드 (PNG · JPG · WebP · SVG){% else %}Upload designer / agency artwork (PNG · JPG · WebP · SVG){% endif %}
             <input id="artworkUpload" type="file" accept="image/png,image/jpeg,image/webp,image/svg+xml">
           </label>
-          <div class="seg seg-full" role="group" aria-label="Artwork preview mode" id="artModeSeg">
-            <button type="button" class="seg-btn is-active" data-artmode="2d">2D dieline overlay</button>
-            <button type="button" class="seg-btn" data-artmode="3d">Wrap on 3D box</button>
+          <div class="seg seg-full" role="group" aria-label="{% if lang_ko %}아트워크 미리보기 모드{% else %}Artwork preview mode{% endif %}" id="artModeSeg">
+            <button type="button" class="seg-btn is-active" data-artmode="2d">{% if lang_ko %}2D 전개도 위에 표시{% else %}2D dieline overlay{% endif %}</button>
+            <button type="button" class="seg-btn" data-artmode="3d">{% if lang_ko %}3D 박스에 감기{% else %}Wrap on 3D box{% endif %}</button>
           </div>
           <div id="artControls" hidden>
             <div class="art-file" id="artFileName"></div>
             <div class="art-slider-row">
-              <label for="artOpacity">Opacity</label>
+              <label for="artOpacity">{% if lang_ko %}불투명도{% else %}Opacity{% endif %}</label>
               <input id="artOpacity" type="range" min="0" max="100" value="85">
               <output id="artOpacityVal">85%</output>
             </div>
             <div class="art-slider-row">
-              <label for="artScale">Scale</label>
+              <label for="artScale">{% if lang_ko %}크기{% else %}Scale{% endif %}</label>
               <input id="artScale" type="range" min="40" max="160" step="1" value="100">
               <output id="artScaleVal">100%</output>
             </div>
             <div class="art-nudge">
-              <label>X offset (mm) <input id="artOffX" type="number" step="1" value="0" inputmode="decimal"></label>
-              <label>Y offset (mm) <input id="artOffY" type="number" step="1" value="0" inputmode="decimal"></label>
+              <label>{% if lang_ko %}X 오프셋 (mm){% else %}X offset (mm){% endif %} <input id="artOffX" type="number" step="1" value="0" inputmode="decimal"></label>
+              <label>{% if lang_ko %}Y 오프셋 (mm){% else %}Y offset (mm){% endif %} <input id="artOffY" type="number" step="1" value="0" inputmode="decimal"></label>
             </div>
             <div class="art-actions">
-              <button type="button" class="mini-btn" id="artFit">Fit to sheet</button>
-              <button type="button" class="mini-btn" id="artFlip">Flip H</button>
-              <button type="button" class="mini-btn" id="artClear">Clear artwork</button>
+              <button type="button" class="mini-btn" id="artFit">{% if lang_ko %}원지에 맞추기{% else %}Fit to sheet{% endif %}</button>
+              <button type="button" class="mini-btn" id="artFlip">{% if lang_ko %}좌우 반전{% else %}Flip H{% endif %}</button>
+              <button type="button" class="mini-btn" id="artClear">{% if lang_ko %}아트워크 삭제{% else %}Clear artwork{% endif %}</button>
             </div>
           </div>
-          <p class="ctrl-note">Full-sheet artwork wraps one flat image over the whole blank. Use Panel Editor above for per-panel colours, text and logos.</p>
+          <p class="ctrl-note">{% if lang_ko %}전체 원지 아트워크는 원지 전체에 이미지 하나를 감아 줍니다. 패널별 색·문구·로고는 위의 패널 편집기를 쓰세요.{% else %}Full-sheet artwork wraps one flat image over the whole blank. Use Panel Editor above for per-panel colours, text and logos.{% endif %}</p>
         </div>
 
-        <p class="ctrl-note">Design is processed locally in your browser: your artwork never leaves your device for previews. Only when you export the artwork PDF is the final logo image (PNG/JPEG/WebP) sent once to render the PDF, then immediately discarded; nothing is stored.</p>
-        <p class="ctrl-note">The paid $5 print PDF (launch rate, regular $7) can output either the clean dieline only, or your panel design (colours, text, logo) in true 1:1 mm with the cut / crease / perf layers on top — pick Dieline only or With artwork in the export bar below.</p>
+        <p class="ctrl-note">{% if lang_ko %}디자인은 브라우저 안에서만 처리됩니다: 미리보기를 위해 아트워크가 기기를 벗어나지 않습니다. 아트워크 PDF를 내보낼 때만 최종 로고 이미지(PNG/JPEG/WebP)가 PDF 렌더링을 위해 한 번 전송된 뒤 바로 삭제되고, 아무것도 저장되지 않습니다.{% else %}Design is processed locally in your browser: your artwork never leaves your device for previews. Only when you export the artwork PDF is the final logo image (PNG/JPEG/WebP) sent once to render the PDF, then immediately discarded; nothing is stored.{% endif %}</p>
+        <p class="ctrl-note">{% if lang_ko %}유료 인쇄 PDF($4 · 약 5,500원)는 깨끗한 도면만, 또는 패널 디자인(색·문구·로고)을 1:1 mm로 재단/접기/절취선 위에 얹어 출력합니다 — 아래 내보내기 영역에서 ‘도면만’ 또는 ‘아트워크 포함’을 고르세요.{% else %}The paid $5 print PDF (launch rate, regular $7) can output either the clean dieline only, or your panel design (colours, text, logo) in true 1:1 mm with the cut / crease / perf layers on top — pick Dieline only or With artwork in the export bar below.{% endif %}</p>
       </div>
 
       <div class="ctrl-group">
-        <span class="ctrl-label">Layers</span>
+        <span class="ctrl-label">{% if lang_ko %}레이어{% else %}Layers{% endif %}</span>
         <div class="layer-toggles">
-          <label><input type="checkbox" data-layer="cut" checked> <span class="dot dot-cut"></span>Cut</label>
-          <label><input type="checkbox" data-layer="fold" checked> <span class="dot dot-fold"></span>Fold</label>
-          <label><input type="checkbox" data-layer="bleed" checked> <span class="dot dot-bleed"></span>Bleed</label>
-          <label id="layerPerfToggle" hidden><input type="checkbox" data-layer="perf" checked> <span class="dot dot-perf"></span>Perforation</label>
-          <label><input type="checkbox" data-layer="annotations" checked> Dimensions</label>
+          <label><input type="checkbox" data-layer="cut" checked> <span class="dot dot-cut"></span>{% if lang_ko %}재단{% else %}Cut{% endif %}</label>
+          <label><input type="checkbox" data-layer="fold" checked> <span class="dot dot-fold"></span>{% if lang_ko %}접기{% else %}Fold{% endif %}</label>
+          <label><input type="checkbox" data-layer="bleed" checked> <span class="dot dot-bleed"></span>{% if lang_ko %}도련{% else %}Bleed{% endif %}</label>
+          <label id="layerPerfToggle" hidden><input type="checkbox" data-layer="perf" checked> <span class="dot dot-perf"></span>{% if lang_ko %}절취선{% else %}Perforation{% endif %}</label>
+          <label><input type="checkbox" data-layer="annotations" checked> {% if lang_ko %}치수선{% else %}Dimensions{% endif %}</label>
         </div>
       </div>
 
       <div class="ctrl-group" id="projectsGroup">
         <div class="ctrl-row">
-          <span class="ctrl-label">My projects · saved on this device</span>
-          <span class="ctrl-value" id="projectsCount">0 saved</span>
+          <span class="ctrl-label">{% if lang_ko %}내 프로젝트 · 이 기기에 저장{% else %}My projects · saved on this device{% endif %}</span>
+          <span class="ctrl-value" id="projectsCount">{% if lang_ko %}0개 저장{% else %}0 saved{% endif %}</span>
         </div>
-        <input id="projectName" class="ctrl-input" type="text" maxlength="60" placeholder="Project name (e.g. Coffee mailer v2)" autocomplete="off">
+        <input id="projectName" class="ctrl-input" type="text" maxlength="60" placeholder="{% if lang_ko %}프로젝트 이름 (예: 커피 메일러 v2){% else %}Project name (e.g. Coffee mailer v2){% endif %}" autocomplete="off">
         <div class="project-actions">
-          <button type="button" class="btn btn-kraft btn-sm" id="saveDraftBtn">Save Draft</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="openProjectsBtn">Saved Projects</button>
+          <button type="button" class="btn btn-kraft btn-sm" id="saveDraftBtn">{% if lang_ko %}임시 저장{% else %}Save Draft{% endif %}</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="openProjectsBtn">{% if lang_ko %}저장한 프로젝트{% else %}Saved Projects{% endif %}</button>
         </div>
-        <p class="ctrl-note">No login — saved in this browser only (localStorage). Export a <span class="mono">.parceldie.json</span> backup to move it to another device.</p>
+        <p class="ctrl-note">{% if lang_ko %}로그인 없이 이 브라우저(localStorage)에만 저장됩니다. 다른 기기로 옮기려면 <span class="mono">.parceldie.json</span> 백업을 내보내세요.{% else %}No login — saved in this browser only (localStorage). Export a <span class="mono">.parceldie.json</span> backup to move it to another device.{% endif %}</p>
       </div>
 
     </form>
   </aside>
 
   <div class="gen-stage">
-    <div class="stage-tabs" role="tablist" aria-label="Preview mode">
-      <button type="button" role="tab" class="stage-tab is-active" data-view="3d" aria-selected="true">3D Fold Preview</button>
-      <button type="button" role="tab" class="stage-tab" data-view="2d" aria-selected="false">2D Dieline</button>
-      <button type="button" role="tab" class="stage-tab" data-view="yield" aria-selected="false">Sheet Yield</button>
+    <div class="stage-tabs" role="tablist" aria-label="{% if lang_ko %}미리보기 모드{% else %}Preview mode{% endif %}">
+      <button type="button" role="tab" class="stage-tab is-active" data-view="3d" aria-selected="true">{% if lang_ko %}3D 접힘 미리보기{% else %}3D Fold Preview{% endif %}</button>
+      <button type="button" role="tab" class="stage-tab" data-view="2d" aria-selected="false">{% if lang_ko %}2D 전개도{% else %}2D Dieline{% endif %}</button>
+      <button type="button" role="tab" class="stage-tab" data-view="yield" aria-selected="false">{% if lang_ko %}원지 수율{% else %}Sheet Yield{% endif %}</button>
       <div class="stage-legend" aria-hidden="true">
-        <span><i class="lg lg-cut"></i>Cut</span>
-        <span><i class="lg lg-fold"></i>Fold</span>
-        <span><i class="lg lg-bleed"></i>Bleed</span>
-        <span id="legendPerf" hidden><i class="lg lg-perf"></i>Perf</span>
-        <span id="legendInsert" hidden><i class="lg lg-insert"></i>Insert</span>
+        <span><i class="lg lg-cut"></i>{% if lang_ko %}재단{% else %}Cut{% endif %}</span>
+        <span><i class="lg lg-fold"></i>{% if lang_ko %}접기{% else %}Fold{% endif %}</span>
+        <span><i class="lg lg-bleed"></i>{% if lang_ko %}도련{% else %}Bleed{% endif %}</span>
+        <span id="legendPerf" hidden><i class="lg lg-perf"></i>{% if lang_ko %}절취선{% else %}Perf{% endif %}</span>
+        <span id="legendInsert" hidden><i class="lg lg-insert"></i>{% if lang_ko %}인서트{% else %}Insert{% endif %}</span>
       </div>
     </div>
 
     <div class="stage-body">
       <div id="view2d" class="view view-2d" hidden>
-        <div id="dielineSvg" class="svg-wrap" role="img" aria-label="2D dieline preview"><div class="svg-loading">Building your dieline…</div></div>
+        <div id="dielineSvg" class="svg-wrap" role="img" aria-label="{% if lang_ko %}2D 전개도 미리보기{% else %}2D dieline preview{% endif %}"><div class="svg-loading">{% if lang_ko %}도면을 그리는 중…{% else %}Building your dieline…{% endif %}</div></div>
       </div>
       <div id="view3d" class="view view-3d">
-        <p class="canvas-hint">Drag to spin · pinch or − / + to zoom · ⟳ Auto rotates 360°</p>
-        <canvas id="fold3d" tabindex="0" aria-label="3D fold preview — drag to orbit, pinch or plus/minus to zoom"></canvas>
+        <p class="canvas-hint">{% if lang_ko %}드래그해서 회전 · 핀치 또는 − / + 로 확대 · ⟳ 자동은 360° 회전{% else %}Drag to spin · pinch or − / + to zoom · ⟳ Auto rotates 360°{% endif %}</p>
+        <canvas id="fold3d" tabindex="0" aria-label="{% if lang_ko %}3D 접힘 미리보기 — 드래그로 회전, 핀치나 +/−로 확대/축소{% else %}3D fold preview — drag to orbit, pinch or plus/minus to zoom{% endif %}"></canvas>
         <div class="fold-bar">
-          <div class="fold-pill" role="group" aria-label="Fold preview from open to close">
-            <span class="fold-pill-end" aria-hidden="true">Open</span>
-            <input id="foldSlider" type="range" min="0" max="100" value="100" aria-label="Fold amount: Open (0 percent flat) to Close (100 percent closed box)">
-            <span class="fold-pill-end" aria-hidden="true">Close</span>
+          <div class="fold-pill" role="group" aria-label="{% if lang_ko %}펼침부터 닫힘까지 접기 미리보기{% else %}Fold preview from open to close{% endif %}">
+            <span class="fold-pill-end" aria-hidden="true">{% if lang_ko %}펼침{% else %}Open{% endif %}</span>
+            <input id="foldSlider" type="range" min="0" max="100" value="100" aria-label="{% if lang_ko %}접힘 정도: 펼침(0%)부터 닫힌 박스(100%)까지{% else %}Fold amount: Open (0 percent flat) to Close (100 percent closed box){% endif %}">
+            <span class="fold-pill-end" aria-hidden="true">{% if lang_ko %}닫힘{% else %}Close{% endif %}</span>
           </div>
           <div class="fold-actions">
-            <button type="button" data-fold="0">Flat 0%</button>
-            <button type="button" data-fold="50">Half 50%</button>
-            <button type="button" data-fold="100" class="is-active">Closed 100%</button>
+            <button type="button" data-fold="0">{% if lang_ko %}펼침 0%{% else %}Flat 0%{% endif %}</button>
+            <button type="button" data-fold="50">{% if lang_ko %}반 50%{% else %}Half 50%{% endif %}</button>
+            <button type="button" data-fold="100" class="is-active">{% if lang_ko %}닫힘 100%{% else %}Closed 100%{% endif %}</button>
             <span class="fold-pct" id="foldPct">100%</span>
-            <button type="button" class="share-3d-btn" id="share3dBtn" title="Copy a link that opens this exact box, colours and text in 3D — no login needed">Copy 3D link</button>
+            <button type="button" class="share-3d-btn" id="share3dBtn" title="{% if lang_ko %}이 박스·색·문구 그대로 3D로 여는 링크 복사 — 로그인 불필요{% else %}Copy a link that opens this exact box, colours and text in 3D — no login needed{% endif %}">{% if lang_ko %}3D 링크 복사{% else %}Copy 3D link{% endif %}</button>
           </div>
         </div>
-        <div class="cam-bar" role="group" aria-label="3D camera views">
+        <div class="cam-bar" role="group" aria-label="{% if lang_ko %}3D 카메라 시점{% else %}3D camera views{% endif %}">
           <div class="cam-presets">
-            <button type="button" class="cam-btn cam-auto" id="autoSpinBtn" aria-pressed="false" title="Slowly rotate the box 360° — tap again or touch the box to stop"><span class="cam-auto-ico" aria-hidden="true">⟳</span> Auto</button>
-            <button type="button" class="cam-btn" data-cam="iso">Iso</button>
-            <button type="button" class="cam-btn" data-cam="front">Front</button>
-            <button type="button" class="cam-btn" data-cam="back">Back</button>
-            <button type="button" class="cam-btn" data-cam="top">Top</button>
-            <button type="button" class="cam-btn" data-cam="side">Side</button>
-            <button type="button" class="cam-btn" data-cam="reset">Reset</button>
+            <button type="button" class="cam-btn cam-auto" id="autoSpinBtn" aria-pressed="false" title="{% if lang_ko %}박스를 천천히 360° 회전 — 다시 누르거나 박스를 터치하면 멈춤{% else %}Slowly rotate the box 360° — tap again or touch the box to stop{% endif %}"><span class="cam-auto-ico" aria-hidden="true">⟳</span> {% if lang_ko %}자동{% else %}Auto{% endif %}</button>
+            <button type="button" class="cam-btn" data-cam="iso">{% if lang_ko %}등각{% else %}Iso{% endif %}</button>
+            <button type="button" class="cam-btn" data-cam="front">{% if lang_ko %}앞면{% else %}Front{% endif %}</button>
+            <button type="button" class="cam-btn" data-cam="back">{% if lang_ko %}뒷면{% else %}Back{% endif %}</button>
+            <button type="button" class="cam-btn" data-cam="top">{% if lang_ko %}위면{% else %}Top{% endif %}</button>
+            <button type="button" class="cam-btn" data-cam="side">{% if lang_ko %}옆면{% else %}Side{% endif %}</button>
+            <button type="button" class="cam-btn" data-cam="reset">{% if lang_ko %}초기화{% else %}Reset{% endif %}</button>
           </div>
           <div class="zoom-group">
-            <button type="button" class="cam-btn cam-zoom" id="zoomOut" aria-label="Zoom out">−</button>
+            <button type="button" class="cam-btn cam-zoom" id="zoomOut" aria-label="{% if lang_ko %}축소{% else %}Zoom out{% endif %}">−</button>
             <span class="zoom-pct" id="zoomPct">100%</span>
-            <button type="button" class="cam-btn cam-zoom" id="zoomIn" aria-label="Zoom in">+</button>
-            <button type="button" class="cam-btn cam-save" id="save3dPng" title="Download a free PNG mockup of this 3D view">Save 3D PNG</button>
-            <button type="button" class="cam-btn cam-save" id="saveSheetPng" title="Download a free 2×2 studio mockup sheet (Iso Closed · Open 55% · Front · Top) — no internal dimensions">Mockup Sheet</button>
+            <button type="button" class="cam-btn cam-zoom" id="zoomIn" aria-label="{% if lang_ko %}확대{% else %}Zoom in{% endif %}">+</button>
+            <button type="button" class="cam-btn cam-save" id="save3dPng" title="{% if lang_ko %}이 3D 화면을 무료 PNG 목업으로 저장{% else %}Download a free PNG mockup of this 3D view{% endif %}">{% if lang_ko %}3D PNG 저장{% else %}Save 3D PNG{% endif %}</button>
+            <button type="button" class="cam-btn cam-save" id="saveSheetPng" title="{% if lang_ko %}무료 2×2 스튜디오 목업 시트 저장 (등각 닫힘 · 펼침 55% · 앞면 · 윗면) — 내부 치수 없음{% else %}Download a free 2×2 studio mockup sheet (Iso Closed · Open 55% · Front · Top) — no internal dimensions{% endif %}">{% if lang_ko %}목업 시트{% else %}Mockup Sheet{% endif %}</button>
           </div>
         </div>
         <details class="studio-details">
-          <summary class="studio-summary">Studio · backdrop, lighting &amp; material</summary>
-            <div class="studio-bar" id="studioBar" aria-label="Studio backdrop and lighting">
+          <summary class="studio-summary">{% if lang_ko %}스튜디오 · 배경, 조명 & 재질{% else %}Studio · backdrop, lighting &amp; material{% endif %}</summary>
+            <div class="studio-bar" id="studioBar" aria-label="{% if lang_ko %}스튜디오 배경과 조명{% else %}Studio backdrop and lighting{% endif %}">
               <div class="studio-field">
-                <label for="studioBackdrop">Backdrop</label>
+                <label for="studioBackdrop">{% if lang_ko %}배경{% else %}Backdrop{% endif %}</label>
                 <select id="studioBackdrop" class="ctrl-input">
-                  <option value="warm">Warm Studio</option>
-                  <option value="white">Clean White</option>
-                  <option value="gradient">Soft Gradient</option>
-                  <option value="dark">Dark Luxury</option>
-                  <option value="kraftdesk">Kraft Desk</option>
+                  <option value="warm">{% if lang_ko %}웜 스튜디오{% else %}Warm Studio{% endif %}</option>
+                  <option value="white">{% if lang_ko %}클린 화이트{% else %}Clean White{% endif %}</option>
+                  <option value="gradient">{% if lang_ko %}소프트 그라데이션{% else %}Soft Gradient{% endif %}</option>
+                  <option value="dark">{% if lang_ko %}다크 럭셔리{% else %}Dark Luxury{% endif %}</option>
+                  <option value="kraftdesk">{% if lang_ko %}크라프트 책상{% else %}Kraft Desk{% endif %}</option>
                 </select>
               </div>
               <div class="studio-field">
-                <label for="studioLighting">Lighting</label>
+                <label for="studioLighting">{% if lang_ko %}조명{% else %}Lighting{% endif %}</label>
                 <select id="studioLighting" class="ctrl-input">
-                  <option value="softbox">Softbox</option>
-                  <option value="dramatic">Dramatic Side</option>
-                  <option value="topflatlay">Top Flatlay</option>
+                  <option value="softbox">{% if lang_ko %}소프트박스{% else %}Softbox{% endif %}</option>
+                  <option value="dramatic">{% if lang_ko %}드라마틱 사이드{% else %}Dramatic Side{% endif %}</option>
+                  <option value="topflatlay">{% if lang_ko %}탑 플랫레이{% else %}Top Flatlay{% endif %}</option>
                 </select>
               </div>
               <div class="studio-field">
-                <label for="studioMaterial">Material / finish boost</label>
+                <label for="studioMaterial">{% if lang_ko %}재질 / 마감 강조{% else %}Material / finish boost{% endif %}</label>
                 <select id="studioMaterial" class="ctrl-input">
-                  <option value="auto">Match swatch</option>
-                  <option value="kraft_corrugated">Kraft Corrugated</option>
-                  <option value="uncoated_matte">Uncoated Matte</option>
-                  <option value="silk_satin">Silk Satin</option>
-                  <option value="spot_gloss">Spot Gloss</option>
-                  <option value="foil_gold">Metallic Foil · Gold</option>
-                  <option value="foil_silver">Metallic Foil · Silver</option>
+                  <option value="auto">{% if lang_ko %}선택 재질과 맞추기{% else %}Match swatch{% endif %}</option>
+                  <option value="kraft_corrugated">{% if lang_ko %}크라프트 골판지{% else %}Kraft Corrugated{% endif %}</option>
+                  <option value="uncoated_matte">{% if lang_ko %}비코팅 매트{% else %}Uncoated Matte{% endif %}</option>
+                  <option value="silk_satin">{% if lang_ko %}실크 새틴{% else %}Silk Satin{% endif %}</option>
+                  <option value="spot_gloss">{% if lang_ko %}스팟 글로스{% else %}Spot Gloss{% endif %}</option>
+                  <option value="foil_gold">{% if lang_ko %}메탈릭 포일 · 골드{% else %}Metallic Foil · Gold{% endif %}</option>
+                  <option value="foil_silver">{% if lang_ko %}메탈릭 포일 · 실버{% else %}Metallic Foil · Silver{% endif %}</option>
                 </select>
               </div>
             </div>
         </details>
         <details class="example-details">
-          <summary class="example-summary">Try a mockup example</summary>
-        <div class="example-strip" id="exampleStrip" aria-label="Design mockup examples">
-          <span class="example-label">Try a mockup example:</span>
-          <div class="example-chips" role="group" aria-label="One-click design mockup examples">
-            <button type="button" class="chip chip-btn example-chip" data-example="coffee_kraft">☕ Minimal Coffee Kraft</button>
-            <button type="button" class="chip chip-btn example-chip" data-example="black_gold_candle">🕯️ Luxury Black &amp; Gold Candle</button>
-            <button type="button" class="chip chip-btn example-chip" data-example="pastel_skincare">🌿 Pastel Skincare Tuck</button>
-            <button type="button" class="chip chip-btn example-chip" data-example="bakery_window">🥐 Bakery Window Box</button>
+          <summary class="example-summary">{% if lang_ko %}목업 예시 체험{% else %}Try a mockup example{% endif %}</summary>
+        <div class="example-strip" id="exampleStrip" aria-label="{% if lang_ko %}디자인 목업 예시{% else %}Design mockup examples{% endif %}">
+          <span class="example-label">{% if lang_ko %}목업 예시 체험:{% else %}Try a mockup example:{% endif %}</span>
+          <div class="example-chips" role="group" aria-label="{% if lang_ko %}원클릭 디자인 목업 예시{% else %}One-click design mockup examples{% endif %}">
+            <button type="button" class="chip chip-btn example-chip" data-example="coffee_kraft">☕ {% if lang_ko %}미니멀 커피 크라프트{% else %}Minimal Coffee Kraft{% endif %}</button>
+            <button type="button" class="chip chip-btn example-chip" data-example="black_gold_candle">🕯️ {% if lang_ko %}럭셔리 블랙 & 골드 캔들{% else %}Luxury Black &amp; Gold Candle{% endif %}</button>
+            <button type="button" class="chip chip-btn example-chip" data-example="pastel_skincare">🌿 {% if lang_ko %}파스텔 스킨케어 텍{% else %}Pastel Skincare Tuck{% endif %}</button>
+            <button type="button" class="chip chip-btn example-chip" data-example="bakery_window">🥐 {% if lang_ko %}베이커리 창 박스{% else %}Bakery Window Box{% endif %}</button>
           </div>
         </div>
         </details>
@@ -565,43 +566,43 @@
         <div class="yield-wrap">
           <div class="yield-head">
             <div>
-              <h3 class="yield-title">Sheet Yield / Nesting</h3>
-              <p class="fine">Max boxes per press sheet (ups), utilisation, waste and sheets needed for this exact blank (<span class="mono" id="yieldBlankSize">—</span>).</p>
+              <h3 class="yield-title">{% if lang_ko %}원지 수율 / 네스팅{% else %}Sheet Yield / Nesting{% endif %}</h3>
+              <p class="fine">{% if lang_ko %}이 전개도(<span class="mono" id="yieldBlankSize">—</span>)를 원지 한 장에 최대 몇 개(업수) 넣는지, 활용률·폐지율·필요 원지 수를 계산합니다.{% else %}Max boxes per press sheet (ups), utilisation, waste and sheets needed for this exact blank (<span class="mono" id="yieldBlankSize">—</span>).{% endif %}</p>
             </div>
-            <a class="btn btn-ghost btn-sm" id="yieldOpenPage" href="/sheet-calculator">Open full calculator →</a>
+            <a class="btn btn-ghost btn-sm" id="yieldOpenPage" href="/sheet-calculator">{% if lang_ko %}전체 계산기 열기 →{% else %}Open full calculator →{% endif %}</a>
           </div>
           <div class="yield-grid">
             <div class="yield-controls">
-              <label class="opt-label" for="yieldSheet">Press sheet</label>
+              <label class="opt-label" for="yieldSheet">{% if lang_ko %}원지 규격{% else %}Press sheet{% endif %}</label>
               <select id="yieldSheet" class="ctrl-input">
-                {% for p in [{'key':'sra3','label':'SRA3 450 × 320','w':450,'h':320},{'key':'a2','label':'A2 594 × 420','w':594,'h':420},{'key':'a1','label':'A1 841 × 594','w':841,'h':594},{'key':'b2','label':'B2 707 × 500','w':707,'h':500},{'key':'b1','label':'B1 1000 × 707','w':1000,'h':707},{'key':'mm700x1000','label':'700 × 1000 mm','w':700,'h':1000},{'key':'in28x40','label':'28 × 40 in (711 × 1016 mm)','w':711,'h':1016},{'key':'custom','label':'Custom sheet…','w':'','h':''}] %}
+                {% for p in [{'key':'sra3','label':'SRA3 450 × 320','w':450,'h':320},{'key':'a2','label':'A2 594 × 420','w':594,'h':420},{'key':'a1','label':'A1 841 × 594','w':841,'h':594},{'key':'b2','label':'B2 707 × 500','w':707,'h':500},{'key':'b1','label':'B1 1000 × 707','w':1000,'h':707},{'key':'mm700x1000','label':'700 × 1000 mm','w':700,'h':1000},{'key':'in28x40','label':'28 × 40 in (711 × 1016 mm)','w':711,'h':1016},{'key':'custom','label':('직접 입력…' if lang_ko else 'Custom sheet…'),'w':'','h':''}] %}
                 <option value="{{ p.key }}" data-w="{{ p.w }}" data-h="{{ p.h }}"{% if p.key == 'mm700x1000' %} selected{% endif %}>{{ p.label }}</option>
                 {% endfor %}
               </select>
               <div class="yield-custom" id="yieldCustomRow" hidden>
-                <label>Sheet W (mm) <input id="yieldSheetW" type="number" inputmode="decimal" min="50" step="1" value="700"></label>
-                <label>Sheet H (mm) <input id="yieldSheetH" type="number" inputmode="decimal" min="50" step="1" value="1000"></label>
+                <label>{% if lang_ko %}원지 가로 (mm){% else %}Sheet W (mm){% endif %} <input id="yieldSheetW" type="number" inputmode="decimal" min="50" step="1" value="700"></label>
+                <label>{% if lang_ko %}원지 세로 (mm){% else %}Sheet H (mm){% endif %} <input id="yieldSheetH" type="number" inputmode="decimal" min="50" step="1" value="1000"></label>
               </div>
               <div class="yield-row">
-                <label>Margin (mm) <input id="yieldMargin" type="number" inputmode="decimal" min="0" max="150" step="1" value="10"></label>
-                <label>Gripper (mm) <input id="yieldGripper" type="number" inputmode="decimal" min="0" max="120" step="1" value="12"></label>
-                <label>Gap (mm) <input id="yieldGap" type="number" inputmode="decimal" min="0" max="80" step="1" value="4"></label>
+                <label>{% if lang_ko %}여백 (mm){% else %}Margin (mm){% endif %} <input id="yieldMargin" type="number" inputmode="decimal" min="0" max="150" step="1" value="10"></label>
+                <label>{% if lang_ko %}그리퍼 (mm){% else %}Gripper (mm){% endif %} <input id="yieldGripper" type="number" inputmode="decimal" min="0" max="120" step="1" value="12"></label>
+                <label>{% if lang_ko %}간격 (mm){% else %}Gap (mm){% endif %} <input id="yieldGap" type="number" inputmode="decimal" min="0" max="80" step="1" value="4"></label>
               </div>
               <div class="yield-row">
-                <label>Order qty (pcs) <input id="yieldQty" type="number" inputmode="numeric" min="50" max="50000" step="50" value="1000"></label>
-                <label>Makeready (%) <input id="yieldMakeready" type="number" inputmode="decimal" min="0" max="30" step="1" value="5"></label>
+                <label>{% if lang_ko %}주문 수량 (개){% else %}Order qty (pcs){% endif %} <input id="yieldQty" type="number" inputmode="numeric" min="50" max="50000" step="50" value="1000"></label>
+                <label>{% if lang_ko %}셋업 손실 (%){% else %}Makeready (%){% endif %} <input id="yieldMakeready" type="number" inputmode="decimal" min="0" max="30" step="1" value="5"></label>
               </div>
               <div class="yield-stats" id="yieldStats" aria-live="polite"></div>
             </div>
             <div class="yield-diagram-wrap">
-              <div id="yieldSvg" class="yield-svg" role="img" aria-label="Sheet nesting diagram"></div>
-              <p class="fine" id="yieldNote">Nesting uses the blank bounding box (flat extent). Rotation, mixed rows and a 5% makeready buffer are evaluated automatically.</p>
+              <div id="yieldSvg" class="yield-svg" role="img" aria-label="{% if lang_ko %}원지 네스팅 배치도{% else %}Sheet nesting diagram{% endif %}"></div>
+              <p class="fine" id="yieldNote">{% if lang_ko %}네스팅은 전개 원지의 외곽 사각형을 기준으로 계산합니다. 회전·혼합 배열·5% 셋업 손실은 자동으로 평가됩니다.{% else %}Nesting uses the blank bounding box (flat extent). Rotation, mixed rows and a 5% makeready buffer are evaluated automatically.{% endif %}</p>
             </div>
           </div>
         </div>
       </div>
       <div id="genError" class="gen-error" role="alert" hidden></div>
-      <noscript><p class="gen-error">The live 2D dieline and 3D fold preview need JavaScript. Turn it on and reload — the DIM weight calculator works without it.</p></noscript>
+      <noscript><p class="gen-error">{% if lang_ko %}실시간 2D 전개도와 3D 접힘 미리보기는 JavaScript가 필요합니다. 켜고 새로고침하세요 — 부피무게 계산기는 JavaScript 없이도 됩니다.{% else %}The live 2D dieline and 3D fold preview need JavaScript. Turn it on and reload — the DIM weight calculator works without it.{% endif %}</p></noscript>
     </div>
 
     <div class="stats-row" id="statsRow" aria-live="polite"></div>
@@ -609,101 +610,176 @@
     <div class="cost-panel" id="costPanel">
       <div class="cost-head">
         <div>
-          <span class="ctrl-label">Weight &amp; quick cost estimator</span>
-          <span class="pill cost-pill">Estimates · not a factory quote</span>
+          <span class="ctrl-label">{% if lang_ko %}무게 & 빠른 원가 계산기{% else %}Weight &amp; quick cost estimator{% endif %}</span>
+          <span class="pill cost-pill">{% if lang_ko %}추정치 · 공장 견적 아님{% else %}Estimates · not a factory quote{% endif %}</span>
         </div>
         <div class="cost-links">
-          <a href="/dim-weight-calculator">DIM weight calculator →</a>
-          <a href="/sheet-calculator" id="costSheetLink">Sheet yield →</a>
+          <a href="/dim-weight-calculator">{% if lang_ko %}부피무게 계산기 →{% else %}DIM weight calculator →{% endif %}</a>
+          <a href="/sheet-calculator" id="costSheetLink">{% if lang_ko %}원지 수율 →{% else %}Sheet yield →{% endif %}</a>
         </div>
       </div>
       <details class="cost-details">
-        <summary class="cost-summary">Open weight &amp; cost estimator — inputs &amp; shipping</summary>
+        <summary class="cost-summary">{% if lang_ko %}무게 & 원가 계산기 열기 — 입력값 & 배송{% else %}Open weight &amp; cost estimator — inputs &amp; shipping{% endif %}</summary>
         <div class="cost-grid">
           <div class="cost-readout" id="costReadout" aria-live="polite"></div>
           <div class="cost-inputs">
-            <label>Product weight (g) <input id="costProductG" type="number" inputmode="decimal" min="0" step="10" value="250"></label>
-            <label>Order qty <input id="costQty" type="number" inputmode="numeric" min="1" max="100000" step="100" value="1000"></label>
-            <label>Paper $/m² <input id="costPaperM2" type="number" inputmode="decimal" min="0" step="0.05" placeholder="auto"></label>
-            <label>Print $/box <input id="costPrintBox" type="number" inputmode="decimal" min="0" step="0.01" value="0.10"></label>
-            <label>Print setup $ <input id="costSetup" type="number" inputmode="decimal" min="0" step="5" value="35"></label>
-            <label>Die plate $ <input id="costDie" type="number" inputmode="decimal" min="0" step="10" value="120"></label>
-            <label>Shipping +% <input id="costShipPct" type="number" inputmode="decimal" min="0" max="100" step="1" value="8"></label>
-            <label>Board gsm override <input id="costGsm" type="number" inputmode="numeric" min="40" max="2500" step="10" placeholder="auto"></label>
+            <label>{% if lang_ko %}제품 무게 (g){% else %}Product weight (g){% endif %} <input id="costProductG" type="number" inputmode="decimal" min="0" step="10" value="250"></label>
+            <label>{% if lang_ko %}주문 수량{% else %}Order qty{% endif %} <input id="costQty" type="number" inputmode="numeric" min="1" max="100000" step="100" value="1000"></label>
+            <label>{% if lang_ko %}원지 $/m²{% else %}Paper $/m²{% endif %} <input id="costPaperM2" type="number" inputmode="decimal" min="0" step="0.05" placeholder="{% if lang_ko %}자동{% else %}auto{% endif %}"></label>
+            <label>{% if lang_ko %}인쇄 $/박스{% else %}Print $/box{% endif %} <input id="costPrintBox" type="number" inputmode="decimal" min="0" step="0.01" value="0.10"></label>
+            <label>{% if lang_ko %}인쇄 셋업 ${% else %}Print setup ${% endif %} <input id="costSetup" type="number" inputmode="decimal" min="0" step="5" value="35"></label>
+            <label>{% if lang_ko %}칼판 ${% else %}Die plate ${% endif %} <input id="costDie" type="number" inputmode="decimal" min="0" step="10" value="120"></label>
+            <label>{% if lang_ko %}배송 +%{% else %}Shipping +%{% endif %} <input id="costShipPct" type="number" inputmode="decimal" min="0" max="100" step="1" value="8"></label>
+            <label>{% if lang_ko %}원지 평량 덮어쓰기{% else %}Board gsm override{% endif %} <input id="costGsm" type="number" inputmode="numeric" min="40" max="2500" step="10" placeholder="{% if lang_ko %}자동{% else %}auto{% endif %}"></label>
           </div>
         </div>
         <div class="cost-ship" id="costShipReadout"></div>
-        <p class="cost-disclaimer" id="costDisclaimer">Estimates only — paper price, print setup, die-cut plate and freight vary by mill, region and quantity. Confirm with your printer before ordering.</p>
+        <p class="cost-disclaimer" id="costDisclaimer">{% if lang_ko %}추정치입니다 — 원지 가격·인쇄 셋업비·칼판·운임은 지종, 지역, 수량에 따라 달라집니다. 발주 전에 인쇄소에서 확인하세요.{% else %}Estimates only — paper price, print setup, die-cut plate and freight vary by mill, region and quantity. Confirm with your printer before ordering.{% endif %}</p>
       </details>
     </div>
+  </div>
 
-    <div class="export-bar">
-      <div class="export-copy">
-        <p class="guarantee-line" id="genGuarantee"><strong>Print-shop rejects this file due to a file defect? 1 free fix within 24h — or 100% refund.</strong> <a href="/refund">Full refund policy →</a></p>
-        <p><strong>Free preview is unlimited.</strong> Clean 1:1 files — SVG + vector PDF + DXF + <strong>Illustrator-compatible layered PDF (.ai)</strong> (editable CUT / CREASE / GLUE) with separate layers — are <strong>$5 one-time</strong> <span class="launch-inline">· launch rate, regular $7 through Jan 24, 2027</span>. Commercial use included. No auto-renewal, ever.</p>
-        <p class="export-trust"><strong>Instant download</strong> after payment + <strong>{{ redownload_days }}-day re-download link</strong> (no account required) — shown on the thank-you page, or re-sent by email on request. <a href="/redownload">How →</a> · {{ kr_price_note_en }} <span lang="ko">({{ kr_price_note_ko }})</span></p>
-        <p class="export-pass" id="exportPass">
-          {% if pass_info.active %}
-            Pass active{% if pass_info.unlimited %} · unlimited{% else %} · {{ pass_info.credits_remaining }} credit{{ '' if pass_info.credits_remaining == 1 else 's' }} left{% endif %}
-          {% else %}
-            Free preview · no pass yet
-          {% endif %}
-        </p>
-      </div>
-      <div class="export-actions">
-        <button type="button" class="btn btn-ghost btn-export" id="btnPreviewPng" title="Free watermarked PNG preview — shows the structure name and box L × W × H only (no flat, cut or bleed dimensions)">
-          <span class="fmt-badge fmt-png" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.4" fill="currentColor" stroke="none"/><path d="M4 17l5-4.5 3.5 3 2.5-2.2L20 17"/></svg></span>
-          <span class="btn-txt"><span class="btn-name">Watermarked PNG</span><small>free</small></span>
-        </button>
-        <button type="button" class="btn btn-ghost btn-export" id="btnTestFold" title="Free watermarked A4 test-fold PDF — preview resolution, no vector layers. For folding test only — not for print-shop delivery.">
-          <span class="fmt-badge fmt-pdf" aria-hidden="true">A4</span>
-          <span class="btn-txt"><span class="btn-name">Free A4 test-fold PDF</span><small>free · preview res</small></span>
-        </button>
-        <button type="button" class="btn btn-ghost btn-export" id="btnShare3d" title="Copy a link that opens this exact box, colours and text in 3D — no login needed">
-          <span class="fmt-badge fmt-share" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/></svg></span>
-          <span class="btn-txt"><span class="btn-name">Copy 3D share link</span><small>free</small></span>
-        </button>
-        <button type="button" class="btn btn-kraft btn-export" data-export="svg" title="SVG — clean 1:1 mm vector dieline with separate CUT / CREASE / GLUE / BLEED layers ($5 one-time pass · launch rate, regular $7)">
-          <span class="fmt-badge fmt-svg" aria-hidden="true">SVG</span>
-          <span class="btn-txt"><span class="btn-name">SVG</span><small>$5 pass</small></span>
-        </button>
-        <button type="button" class="btn btn-kraft btn-export" data-export="pdf" title="Print PDF — clean 1:1 mm vector dieline or artwork proof, single sheet or tiled A4 / US Letter ($5 one-time pass · launch rate, regular $7)">
-          <span class="fmt-badge fmt-pdf" aria-hidden="true">PDF</span>
-          <span class="btn-txt"><span class="btn-name">Print PDF</span><small>$5 pass</small></span>
-        </button>
-        <button type="button" class="btn btn-kraft btn-export" data-export="ai" title="AI (.ai) — Illustrator-compatible layered PDF at 1:1 mm with editable vector CUT / CREASE / GLUE strokes; opens directly in Adobe Illustrator. It is a PDF-based .ai, not a native Illustrator binary ($5 one-time pass · launch rate, regular $7)">
-          <span class="fmt-badge fmt-ai" aria-hidden="true">Ai</span>
-          <span class="btn-txt"><span class="btn-name">AI (.ai) layered PDF</span><small>$5 pass</small></span>
-        </button>
-        <button type="button" class="btn btn-kraft btn-export" data-export="dxf" title="DXF — CAD drafting file at 1:1 mm with CUT / CREASE / GLUE / BLEED / ANNOTATIONS layers ($5 one-time pass · launch rate, regular $7)">
-          <span class="fmt-badge fmt-dxf" aria-hidden="true">DXF</span>
-          <span class="btn-txt"><span class="btn-name">DXF</span><small>$5 pass</small></span>
-        </button>
-      </div>
-      <p class="export-sample">Sample first, free: <a href="/api/sample/mailer-box-layered.svg" download>real layered sample (SVG)</a> · <a href="/api/sample/mailer-box-layered.pdf" download>PDF</a> · <a href="/api/sample/tuck-end-carton-layered.svg" download>glued sample (GLUE layer)</a> · <a href="/pricing#sample">all free samples →</a></p>
-      <div class="print-options" id="printOptions">
-        <div class="print-opt">
-          <span class="ctrl-label">Print PDF mode</span>
-          <div class="seg" role="group" aria-label="Print PDF mode" id="printModeSeg">
-            <button type="button" class="seg-btn is-active" data-printmode="dieline">Dieline only</button>
-            <button type="button" class="seg-btn" data-printmode="artwork">With artwork · 1:1 proof</button>
-          </div>
+  <div class="export-bar">
+    <div class="export-copy">
+      {% if lang_ko %}
+      <p class="guarantee-line" id="genGuarantee"><strong>인쇄소가 이 파일의 결함으로 거절하면? 24시간 내 무료 수정본 1회 — 또는 100% 환불.</strong> <a href="/refund">환불 정책 전체 →</a></p>
+      <p><strong>무료 미리보기는 무제한입니다.</strong> 깨끗한 1:1 파일 — SVG + 벡터 PDF + DXF + <strong>일러스트레이터 호환 레이어드 PDF(.ai)</strong>(CUT / CREASE / GLUE 편집 가능, 레이어 분리) — 은 <strong>{{ ko_price_display }}</strong> 1회 결제입니다. 상업 이용 포함. 자동 갱신은 없습니다.</p>
+      <p class="export-trust"><strong>결제 즉시 다운로드</strong> + <strong>{{ redownload_days }}일 재다운로드 링크</strong>(계정 불필요) — 감사 페이지에 표시되며, 요청 시 메일로도 다시 보내 드립니다. <a href="/redownload">안내 →</a> · <span class="kr-note">{{ kr_price_note_ko }}</span></p>
+      <p class="export-pass" id="exportPass">
+        {% if pass_info.active %}
+          이용권 사용 중{% if pass_info.unlimited %} · 무제한{% else %} · 크레딧 {{ pass_info.credits_remaining }}건 남음{% endif %}
+        {% else %}
+          무료 미리보기 · 아직 이용권 없음
+        {% endif %}
+      </p>
+      {% else %}
+      <p class="guarantee-line" id="genGuarantee"><strong>Print-shop rejects this file due to a file defect? 1 free fix within 24h — or 100% refund.</strong> <a href="/refund">Full refund policy →</a></p>
+      <p><strong>Free preview is unlimited.</strong> Clean 1:1 files — SVG + vector PDF + DXF + <strong>Illustrator-compatible layered PDF (.ai)</strong> (editable CUT / CREASE / GLUE) with separate layers — are <strong>$5 one-time</strong> <span class="launch-inline">· launch rate, regular $7 through Jan 24, 2027</span>. Commercial use included. No auto-renewal, ever.</p>
+      <p class="export-trust"><strong>Instant download</strong> after payment + <strong>{{ redownload_days }}-day re-download link</strong> (no account required) — shown on the thank-you page, or re-sent by email on request. <a href="/redownload">How →</a> · <span class="price-locale-note">{{ kr_price_note_en }}</span></p>
+      <p class="export-pass" id="exportPass">
+        {% if pass_info.active %}
+          Pass active{% if pass_info.unlimited %} · unlimited{% else %} · {{ pass_info.credits_remaining }} credit{{ '' if pass_info.credits_remaining == 1 else 's' }} left{% endif %}
+        {% else %}
+          Free preview · no pass yet
+        {% endif %}
+      </p>
+      {% endif %}
+    </div>
+    <div class="export-actions">
+      {% if lang_ko %}<div class="export-buy-head"><span>인쇄용 파일 구매</span><span class="export-buy-price">{{ ko_price_display }} 1회 결제</span></div>{% endif %}
+      <button type="button" class="btn btn-ghost btn-export" id="btnPreviewPng" title="{% if lang_ko %}무료 워터마크 2D PNG 미리보기 — 구조 이름과 박스 L × W × H만 표시 (전개 원지·재단·도련 치수 없음){% else %}Free watermarked PNG preview — shows the structure name and box L × W × H only (no flat, cut or bleed dimensions){% endif %}">
+        <span class="fmt-badge fmt-png" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.4" fill="currentColor" stroke="none"/><path d="M4 17l5-4.5 3.5 3 2.5-2.2L20 17"/></svg></span>
+          <span class="btn-txt"><span class="btn-name">{% if lang_ko %}무료 2D PNG{% else %}Watermarked PNG{% endif %}</span><small>{% if lang_ko %}무료{% else %}free{% endif %}</small></span>
+      </button>
+      <button type="button" class="btn btn-ghost btn-export" id="btnTestFold" title="{% if lang_ko %}무료 워터마크 A4 가접기 PDF — 미리보기 해상도, 벡터 레이어 없음. 접어보기 전용 — 인쇄소 납품용 아님.{% else %}Free watermarked A4 test-fold PDF — preview resolution, no vector layers. For folding test only — not for print-shop delivery.{% endif %}">
+        <span class="fmt-badge fmt-pdf" aria-hidden="true">A4</span>
+        <span class="btn-txt"><span class="btn-name">{% if lang_ko %}무료 A4 가접기 PDF{% else %}Free A4 test-fold PDF{% endif %}</span><small>{% if lang_ko %}무료 · 미리보기 해상도{% else %}free · preview res{% endif %}</small></span>
+      </button>
+      <button type="button" class="btn btn-ghost btn-export" id="btnShare3d" title="{% if lang_ko %}이 박스·색·문구 그대로 3D로 여는 링크 복사 — 로그인 불필요{% else %}Copy a link that opens this exact box, colours and text in 3D — no login needed{% endif %}">
+        <span class="fmt-badge fmt-share" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/></svg></span>
+        <span class="btn-txt"><span class="btn-name">{% if lang_ko %}3D 공유 링크{% else %}Copy 3D share link{% endif %}</span><small>{% if lang_ko %}무료{% else %}free{% endif %}</small></span>
+      </button>
+      <button type="button" class="btn btn-kraft btn-export" data-export="svg" title="{% if lang_ko %}SVG — CUT / CREASE / GLUE / BLEED 레이어가 분리된 깨끗한 1:1 mm 벡터 도면 ({{ ko_price_display }} 1회 이용권){% else %}SVG — clean 1:1 mm vector dieline with separate CUT / CREASE / GLUE / BLEED layers ($5 one-time pass · launch rate, regular $7){% endif %}">
+        <span class="fmt-badge fmt-svg" aria-hidden="true">SVG</span>
+        <span class="btn-txt"><span class="btn-name">SVG</span><small>{% if lang_ko %}$4 · 약 5,500원{% else %}$5 pass{% endif %}</small></span>
+      </button>
+      <button type="button" class="btn btn-kraft btn-export" data-export="pdf" title="{% if lang_ko %}인쇄용 PDF — 깨끗한 1:1 mm 벡터 도면 또는 아트워크 시안, 한 장 또는 A4 / US Letter 분할 ({{ ko_price_display }} 1회 이용권){% else %}Print PDF — clean 1:1 mm vector dieline or artwork proof, single sheet or tiled A4 / US Letter ($5 one-time pass · launch rate, regular $7){% endif %}">
+        <span class="fmt-badge fmt-pdf" aria-hidden="true">PDF</span>
+        <span class="btn-txt"><span class="btn-name">{% if lang_ko %}인쇄용 PDF{% else %}Print PDF{% endif %}</span><small>{% if lang_ko %}$4 · 약 5,500원{% else %}$5 pass{% endif %}</small></span>
+      </button>
+      <button type="button" class="btn btn-kraft btn-export" data-export="ai" title="{% if lang_ko %}AI (.ai) — CUT / CREASE / GLUE 벡터 레이어를 편집할 수 있는 1:1 mm 일러스트레이터 호환 레이어드 PDF; 어도비 일러스트레이터에서 바로 열립니다. PDF 기반 .ai이며 네이티브 일러스트레이터 바이너리가 아닙니다 ({{ ko_price_display }} 1회 이용권){% else %}AI (.ai) — Illustrator-compatible layered PDF at 1:1 mm with editable vector CUT / CREASE / GLUE strokes; opens directly in Adobe Illustrator. It is a PDF-based .ai, not a native Illustrator binary ($5 one-time pass · launch rate, regular $7){% endif %}">
+        <span class="fmt-badge fmt-ai" aria-hidden="true">Ai</span>
+        <span class="btn-txt"><span class="btn-name">{% if lang_ko %}AI (.ai) 레이어드 PDF{% else %}AI (.ai) layered PDF{% endif %}</span><small>{% if lang_ko %}$4 · 약 5,500원{% else %}$5 pass{% endif %}</small></span>
+      </button>
+      <button type="button" class="btn btn-kraft btn-export" data-export="dxf" title="{% if lang_ko %}DXF — CUT / CREASE / GLUE / BLEED / ANNOTATIONS 레이어가 있는 1:1 mm CAD 도면 파일 ({{ ko_price_display }} 1회 이용권){% else %}DXF — CAD drafting file at 1:1 mm with CUT / CREASE / GLUE / BLEED / ANNOTATIONS layers ($5 one-time pass · launch rate, regular $7){% endif %}">
+        <span class="fmt-badge fmt-dxf" aria-hidden="true">DXF</span>
+        <span class="btn-txt"><span class="btn-name">DXF</span><small>{% if lang_ko %}$4 · 약 5,500원{% else %}$5 pass{% endif %}</small></span>
+      </button>
+    </div>
+    <p class="export-sample">{% if lang_ko %}먼저 무료 샘플로 확인: <a href="/api/sample/mailer-box-layered.svg" download>실제 레이어 샘플 (SVG)</a> · <a href="/api/sample/mailer-box-layered.pdf" download>PDF</a> · <a href="/api/sample/tuck-end-carton-layered.svg" download>GLUE 레이어 샘플</a> · <a href="/pricing#sample">무료 샘플 전체 →</a>{% else %}Sample first, free: <a href="/api/sample/mailer-box-layered.svg" download>real layered sample (SVG)</a> · <a href="/api/sample/mailer-box-layered.pdf" download>PDF</a> · <a href="/api/sample/tuck-end-carton-layered.svg" download>glued sample (GLUE layer)</a> · <a href="/pricing#sample">all free samples →</a>{% endif %}</p>
+    <div class="print-options" id="printOptions">
+      <div class="print-opt">
+        <span class="ctrl-label">{% if lang_ko %}인쇄 PDF 모드{% else %}Print PDF mode{% endif %}</span>
+        <div class="seg" role="group" aria-label="{% if lang_ko %}인쇄 PDF 모드{% else %}Print PDF mode{% endif %}" id="printModeSeg">
+          <button type="button" class="seg-btn is-active" data-printmode="dieline">{% if lang_ko %}도면만{% else %}Dieline only{% endif %}</button>
+          <button type="button" class="seg-btn" data-printmode="artwork">{% if lang_ko %}아트워크 포함 · 1:1 시안{% else %}With artwork · 1:1 proof{% endif %}</button>
         </div>
-        <div class="print-opt">
-          <span class="ctrl-label">Sheet</span>
-          <div class="seg" role="group" aria-label="Print sheet size" id="printSheetSeg">
-            <button type="button" class="seg-btn is-active" data-sheet="single">1:1 Single sheet</button>
-            <button type="button" class="seg-btn" data-sheet="a4">Tiled A4</button>
-            <button type="button" class="seg-btn" data-sheet="letter">Tiled US Letter</button>
-          </div>
-        </div>
-        <p class="print-plan-badge" id="printPlanBadge" aria-live="polite">Free preview: working out the A4 / US Letter tile count…</p>
-        <p class="print-note" id="printNote">Every sheet prints at 100% with a 50 mm test ruler. Tiled pages carry a 10 mm overlap, Row / Col labels, cut frame lines and + registration marks.</p>
       </div>
+      <div class="print-opt">
+        <span class="ctrl-label">{% if lang_ko %}용지{% else %}Sheet{% endif %}</span>
+        <div class="seg" role="group" aria-label="{% if lang_ko %}인쇄 용지 크기{% else %}Print sheet size{% endif %}" id="printSheetSeg">
+          <button type="button" class="seg-btn is-active" data-sheet="single">{% if lang_ko %}1:1 한 장{% else %}1:1 Single sheet{% endif %}</button>
+          <button type="button" class="seg-btn" data-sheet="a4">{% if lang_ko %}A4 분할{% else %}Tiled A4{% endif %}</button>
+          <button type="button" class="seg-btn" data-sheet="letter">{% if lang_ko %}US Letter 분할{% else %}Tiled US Letter{% endif %}</button>
+        </div>
+      </div>
+      <p class="print-plan-badge" id="printPlanBadge" aria-live="polite">{% if lang_ko %}무료 미리보기: A4 / US Letter 타일 매수를 계산 중…{% else %}Free preview: working out the A4 / US Letter tile count…{% endif %}</p>
+      <p class="print-note" id="printNote">{% if lang_ko %}모든 용지는 50 mm 기준자를 포함해 100%로 출력됩니다. 분할 페이지는 10 mm 겹침, 행/열 번호, 재단 프레임, + 기준 표시가 들어갑니다.{% else %}Every sheet prints at 100% with a 50 mm test ruler. Tiled pages carry a 10 mm overlap, Row / Col labels, cut frame lines and + registration marks.{% endif %}</p>
     </div>
   </div>
 </section>
 
+{% if lang_ko %}
+<section class="section alt gen-info">
+  <div class="wrap grid-2">
+    <div>
+      <h2 class="section-title">이 구조 소개</h2>
+      <p>{{ meta.blurb }}</p>
+      <p class="fine">주로 쓰는 곳: {{ meta.uses }}</p>
+      <h3 class="sub-h">파라메트릭 패널 공식</h3>
+      <p class="fine">L, W, H는 내경 치수(외경 모드에서는 외경); t = 원지 두께입니다. 아래 모든 패널은 입력한 숫자로 실시간 다시 계산됩니다.</p>
+      <div class="table-scroll">
+        <table class="div-table">
+          <thead><tr><th>패널 / 기능</th><th>공식</th></tr></thead>
+          <tbody>
+            {% for k, v in meta.formulas %}
+            <tr><td><strong>{{ k }}</strong></td><td class="mono">{{ v }}</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div>
+      <h2 class="section-title">인기 규격</h2>
+      <div class="chip-row">
+        {% for p in meta.presets %}
+        <a class="chip chip-link" href="/dieline/{{ slug }}/{{ p[0] }}x{{ p[1] }}x{{ p[2] }}mm?lang=ko">{{ meta.name }} {{ p[0] }}×{{ p[1] }}×{{ p[2] }} mm</a>
+        {% endfor %}
+      </div>
+      <h3 class="sub-h">무료 미리보기 vs 유료 이용권</h3>
+      <div class="table-scroll">
+        <table class="div-table compare">
+          <thead><tr><th>기능</th><th>무료</th><th>{{ ko_price_display }} 1회</th></tr></thead>
+          <tbody>
+            <tr><td>부피무게(DIM) 계산기 & 박스 최적화</td><td>✓</td><td>✓</td></tr>
+            <tr><td>모든 레이어가 있는 전체 2D 전개도</td><td>✓</td><td>✓</td></tr>
+            <tr><td>인터랙티브 3D 접힘 미리보기</td><td>✓</td><td>✓</td></tr>
+            <tr><td>바깥면 / 안쪽면 재질 + 패널별 색·문구·로고</td><td>✓</td><td>✓</td></tr>
+            <tr><td>3D 목업 PNG 저장 (현재 화면)</td><td>✓</td><td>✓</td></tr>
+            <tr><td>3D 공유 링크 복사 (보는 사람은 로그인 불필요)</td><td>✓</td><td>✓</td></tr>
+            <tr><td>워터마크 2D PNG 미리보기 (박스 L × W × H만)</td><td>✓</td><td>✓</td></tr>
+            <tr><td>무료 A4 가접기 PDF — 워터마크 · 미리보기 해상도 · 벡터 레이어 없음 (접어보기 전용)</td><td>✓</td><td>✓</td></tr>
+            <tr><td>무료 레이어 샘플 파일 (SVG + PDF)</td><td>✓</td><td>✓</td></tr>
+            <tr><td>깨끗한 1:1 SVG + 벡터 PDF + DXF</td><td>—</td><td>✓</td></tr>
+            <tr><td>일러스트레이터 호환 레이어드 PDF(.ai) — CUT / CREASE / GLUE 편집</td><td>—</td><td>✓</td></tr>
+            <tr><td>인쇄용 PDF: 도면만 또는 아트워크 + 도면 1:1 시안</td><td>—</td><td>✓</td></tr>
+            <tr><td>가정용 분할 PDF (깨끗한 A4 / US Letter, 10 mm 겹침)</td><td>—</td><td>✓</td></tr>
+            <tr><td>CUT / CREASE / GLUE / BLEED 레이어 분리</td><td>—</td><td>✓</td></tr>
+            <tr><td>치수 & 스펙 시트</td><td>—</td><td>✓</td></tr>
+            <tr><td>결제 즉시 다운로드 + {{ redownload_days }}일 재다운로드 링크 (계정 불필요)</td><td>—</td><td>✓</td></tr>
+            <tr><td>파일 결함 보장: 24시간 내 무료 수정본 1회 또는 100% 환불 (14일 내 신청)</td><td>—</td><td>✓</td></tr>
+            <tr><td>상업 이용</td><td>—</td><td>✓</td></tr>
+            <tr><td>자동 갱신</td><td>—</td><td>없음</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="disclaimer-box">
+        <strong>재단 전에:</strong> 칼판이나 양산 발주 전에 반드시 실제 원지로 샘플(가접기)을 먼저 접어 보세요. 골판지 압착과 접힘 보정, 두께는 지종과 결 방향에 따라 달라집니다. 3D 미리보기는 운동학적 참고용입니다.
+      </div>
+    </div>
+  </div>
+</section>
+{% else %}
 <section class="section alt gen-info">
   <div class="wrap grid-2">
     <div>
@@ -763,27 +839,28 @@
     </div>
   </div>
 </section>
+{% endif %}
 
 {% if related %}
-<section class="section alt related-section" aria-label="More box structures">
+<section class="section alt related-section" aria-label="{% if lang_ko %}더 많은 박스 구조{% else %}More box structures{% endif %}">
   <div class="wrap">
     <div class="section-head">
       <div>
-        <p class="eyebrow">More templates</p>
-        <h2 class="section-title">Related box structures</h2>
+        <p class="eyebrow">{% if lang_ko %}더 많은 템플릿{% else %}More templates{% endif %}</p>
+        <h2 class="section-title">{% if lang_ko %}관련 박스 구조{% else %}Related box structures{% endif %}</h2>
       </div>
-      <a class="btn btn-ghost" href="/dielines">See all {{ structures|length }} unique structures →</a>
-      <a class="btn btn-ghost" href="/dielines?view=templates">See all {{ template_count }} size templates →</a>
+      <a class="btn btn-ghost" href="/dielines{% if lang_ko %}?lang=ko{% endif %}">{% if lang_ko %}{{ structures|length }}종 고유 구조 모두 보기 →{% else %}See all {{ structures|length }} unique structures →{% endif %}</a>
+      <a class="btn btn-ghost" href="/dielines?view=templates{% if lang_ko %}&lang=ko{% endif %}">{% if lang_ko %}{{ template_count }}종 규격 템플릿 모두 보기 →{% else %}See all {{ template_count }} size templates →{% endif %}</a>
     </div>
     <div class="struct-grid related-grid">
       {% for s in related %}
       <article class="struct-card">
-        <a class="struct-thumb" href="{{ s.href }}" aria-label="{{ s.title }} preview: flat 2D dieline and folded 3D box" tabindex="-1">
-          <img class="thumb-img" src="{{ s.thumb }}" alt="{{ s.title }} — real 2D dieline and 3D folded box preview" width="264" height="168" loading="lazy" decoding="async">
+        <a class="struct-thumb" href="{{ s.href }}{% if lang_ko and '?' not in s.href %}?lang=ko{% endif %}" aria-label="{{ s.title }} {% if lang_ko %}미리보기: 펼친 2D 전개도와 접힌 3D 박스{% else %}preview: flat 2D dieline and folded 3D box{% endif %}" tabindex="-1">
+          <img class="thumb-img" src="{{ s.thumb }}" alt="{{ s.title }} — {% if lang_ko %}실제 2D 전개도와 3D 접힘 박스 미리보기{% else %}real 2D dieline and 3D folded box preview{% endif %}" width="264" height="168" loading="lazy" decoding="async">
         </a>
         <div class="struct-meta">
           <span class="struct-code">{{ s.code }}</span>
-          <h3><a href="{{ s.href }}">{{ s.title }}</a></h3>
+          <h3><a href="{{ s.href }}{% if lang_ko and '?' not in s.href %}?lang=ko{% endif %}">{{ s.title }}</a></h3>
           <p class="struct-sub">{{ s.sub }}</p>
         </div>
       </article>
@@ -798,52 +875,52 @@
     <header class="sp-head">
       <div class="sp-head-row">
         <div>
-          <p class="eyebrow">Box library · {{ structures|length }} structures</p>
-          <h3 id="structurePickerTitle">Choose a box structure</h3>
+          <p class="eyebrow">{% if lang_ko %}박스 라이브러리 · {{ structures|length }}종 구조{% else %}Box library · {{ structures|length }} structures{% endif %}</p>
+          <h3 id="structurePickerTitle">{% if lang_ko %}박스 구조 선택{% else %}Choose a box structure{% endif %}</h3>
         </div>
-        <button type="button" class="sp-close" id="structurePickerClose" aria-label="Close structure picker">×</button>
+        <button type="button" class="sp-close" id="structurePickerClose" aria-label="{% if lang_ko %}구조 선택 닫기{% else %}Close structure picker{% endif %}">×</button>
       </div>
       <label class="sp-search" for="structurePickerSearch">
         <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-        <input id="structurePickerSearch" type="search" placeholder="Search {{ structures|length }} structures — mailer, window, pizza, FEFCO 0427…" autocomplete="off" spellcheck="false" aria-label="Search box structures">
+        <input id="structurePickerSearch" type="search" placeholder="{% if lang_ko %}{{ structures|length }}종 구조 검색 — 메일러, 창, 피자, FEFCO 0427…{% else %}Search {{ structures|length }} structures — mailer, window, pizza, FEFCO 0427…{% endif %}" autocomplete="off" spellcheck="false" aria-label="{% if lang_ko %}박스 구조 검색{% else %}Search box structures{% endif %}">
       </label>
-      <div class="sp-tabs" id="structurePickerTabs" role="group" aria-label="Filter structures by category">
-        <button type="button" class="sp-tab is-active" data-cat="all" aria-pressed="true">All <span class="sp-tab-count">{{ structures|length }}</span></button>
+      <div class="sp-tabs" id="structurePickerTabs" role="group" aria-label="{% if lang_ko %}카테고리로 구조 걸러보기{% else %}Filter structures by category{% endif %}">
+        <button type="button" class="sp-tab is-active" data-cat="all" aria-pressed="true">{% if lang_ko %}전체{% else %}All{% endif %} <span class="sp-tab-count">{{ structures|length }}</span></button>
         {% for c in categories if c.id != 'all' %}
-        <button type="button" class="sp-tab" data-cat="{{ c.id }}" aria-pressed="false">{{ c.label }} <span class="sp-tab-count">{{ (structures|selectattr('category', 'equalto', c.id)|list)|length }}</span></button>
+        <button type="button" class="sp-tab" data-cat="{{ c.id }}" aria-pressed="false">{% if lang_ko %}{{ {'ecommerce':'이커머스 메일러','food':'식품·베이커리','beauty':'화장품·웰니스','apparel':'의류·리테일','gift':'선물·이벤트','shipping':'배송·고하중','display':'진열·카운터'}.get(c.id, c.label) }}{% else %}{{ c.label }}{% endif %} <span class="sp-tab-count">{{ (structures|selectattr('category', 'equalto', c.id)|list)|length }}</span></button>
         {% endfor %}
       </div>
     </header>
     <div class="sp-body" id="structurePickerBody">
-      <p class="sp-count" id="structurePickerCount" aria-live="polite">Showing {{ structures|length }} of {{ structures|length }} structures</p>
+      <p class="sp-count" id="structurePickerCount" aria-live="polite">{% if lang_ko %}{{ structures|length }}종 중 {{ structures|length }}종 표시{% else %}Showing {{ structures|length }} of {{ structures|length }} structures{% endif %}</p>
       <div class="sp-grid" id="structurePickerGrid">
         {% for s in structures %}
-        <a class="sp-card{{ ' is-active' if s.slug == slug }}" href="/dieline/{{ s.slug }}" data-cat="{{ s.category }}" data-slug="{{ s.slug }}" data-search="{{ s.search }}"{% if s.slug == slug %} aria-current="page"{% endif %}>
-          <span class="sp-thumb"><img src="{{ pbr_thumb(s.slug) }}" alt="{{ s.name }} — folded 3D box preview" width="360" height="270" loading="lazy" decoding="async"></span>
+        <a class="sp-card{{ ' is-active' if s.slug == slug }}" href="/dieline/{{ s.slug }}{% if lang_ko %}?lang=ko{% endif %}" data-cat="{{ s.category }}" data-slug="{{ s.slug }}" data-search="{{ s.search }}"{% if s.slug == slug %} aria-current="page"{% endif %}>
+          <span class="sp-thumb"><img src="{{ pbr_thumb(s.slug) }}" alt="{{ s.name }} — {% if lang_ko %}접힌 3D 박스 미리보기{% else %}folded 3D box preview{% endif %}" width="360" height="270" loading="lazy" decoding="async"></span>
           <span class="sp-card-text">
             <span class="sp-card-name">{{ s.name }}</span>
-            <span class="sp-card-meta">{{ s.code }} · {{ s.category_label }}</span>
+            <span class="sp-card-meta">{{ s.code }} · {% if lang_ko %}{{ {'all':'전체','ecommerce':'이커머스 메일러','food':'식품·베이커리','beauty':'화장품·웰니스','apparel':'의류·리테일','gift':'선물·이벤트','shipping':'배송·고하중','display':'진열·카운터'}.get(s.category, s.category_label) }}{% else %}{{ s.category_label }}{% endif %}</span>
           </span>
         </a>
         {% endfor %}
       </div>
-      <p class="sp-empty" id="structurePickerEmpty" hidden>No structures match that search. Try “mailer”, “window”, “pizza”, “cupcake” or clear the filters.</p>
+      <p class="sp-empty" id="structurePickerEmpty" hidden>{% if lang_ko %}검색과 맞는 구조가 없습니다. “메일러”, “창”, “피자”, “컵케이크”로 찾거나 필터를 지워 보세요.{% else %}No structures match that search. Try “mailer”, “window”, “pizza”, “cupcake” or clear the filters.{% endif %}</p>
     </div>
   </div>
 </dialog>
 
 <dialog id="projectsDialog" class="pay-dialog projects-dialog" aria-labelledby="projectsTitle">
   <div class="pay-dialog-inner">
-    <button class="dialog-close" type="button" id="projectsClose" aria-label="Close">×</button>
-    <p class="eyebrow">Local project vault · no login</p>
-    <h3 id="projectsTitle">Saved Projects</h3>
-    <p class="pay-sub">Saved in this browser (localStorage). Load, duplicate or delete a box draft — or back it up as a <span class="mono">.parceldie.json</span> file.</p>
+    <button class="dialog-close" type="button" id="projectsClose" aria-label="{% if lang_ko %}닫기{% else %}Close{% endif %}">×</button>
+    <p class="eyebrow">{% if lang_ko %}로컬 프로젝트 보관함 · 로그인 없음{% else %}Local project vault · no login{% endif %}</p>
+    <h3 id="projectsTitle">{% if lang_ko %}저장한 프로젝트{% else %}Saved Projects{% endif %}</h3>
+    <p class="pay-sub">{% if lang_ko %}이 브라우저(localStorage)에 저장됩니다. 박스 초안을 불러오기·복제·삭제하거나 <span class="mono">.parceldie.json</span> 파일로 백업하세요.{% else %}Saved in this browser (localStorage). Load, duplicate or delete a box draft — or back it up as a <span class="mono">.parceldie.json</span> file.{% endif %}</p>
     <div class="project-list" id="projectsList"></div>
     <div class="project-dialog-actions">
-      <button type="button" class="btn btn-ghost btn-sm" id="exportProjectsBtn">Export .parceldie.json</button>
-      <button type="button" class="btn btn-ghost btn-sm" id="importProjectsBtn">Import .parceldie.json</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="exportProjectsBtn">{% if lang_ko %}내보내기 .parceldie.json{% else %}Export .parceldie.json{% endif %}</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="importProjectsBtn">{% if lang_ko %}가져오기 .parceldie.json{% else %}Import .parceldie.json{% endif %}</button>
       <input type="file" id="projectImportInput" accept=".json,application/json" hidden>
-      <button type="button" class="btn btn-ink btn-sm" id="projectsDoneBtn">Done</button>
+      <button type="button" class="btn btn-ink btn-sm" id="projectsDoneBtn">{% if lang_ko %}완료{% else %}Done{% endif %}</button>
     </div>
   </div>
 </dialog>
