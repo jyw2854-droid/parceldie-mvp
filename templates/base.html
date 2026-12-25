@@ -59,7 +59,7 @@
     <div class="footer-brand">
       <div class="brand-name footer-logo">Parcel<em>Die</em></div>
       <p>Fit the parcel. Get the die. Free DIM weight calculator, {{ structures|length }} parametric dielines and a live 3D fold preview — clean print-ready files for a one-time pass, never a subscription.</p>
-      <p class="fine">Support: <a href="mailto:{{ support_email }}">{{ support_email }}</a>{% if demo_mode %} · Demo mode: simulated checkout, no live payments yet{% endif %}</p>
+      <p class="fine">Support: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}){% if demo_mode %} · Demo mode: simulated checkout, no live payments yet{% endif %}</p>
     </div>
     <div>
       <h4>Dielines — E-commerce</h4>
@@ -81,6 +81,8 @@
         <li><a href="/dim-weight-calculator">DIM weight calculator</a></li>
         <li><a href="/sheet-calculator">Sheet yield / nesting calculator</a></li>
         <li><a href="/pricing">Pricing</a></li>
+        <li><a href="/refund">File-defect guarantee &amp; refunds</a></li>
+        <li><a href="/redownload">90-day re-download</a></li>
         <li><a href="/ko" hreflang="ko" lang="ko">한국어</a></li>
         <li><a href="/terms">Terms of use</a></li>
         <li><a href="/privacy">Privacy</a></li>
@@ -107,17 +109,19 @@
     <button class="dialog-close" type="button" data-close-dialog aria-label="Close">×</button>
     <p class="eyebrow">One-time payment · no auto-renewal</p>
     <h3 id="payTitle">Unlock clean 1:1 files</h3>
-    <p class="pay-sub">Every paid pass includes SVG + vector PDF + DXF + <strong>AI (Illustrator-compatible PDF, .ai)</strong> with separate Cut / Fold / Bleed layers, the <strong>artwork + dieline 1:1 print PDF</strong> (and <strong>tiled A4 / US Letter pages</strong> for a home printer test), the dimensions sheet and a <strong>commercial-use licence</strong>. Nothing renews. Nothing is stored about your design except a one-way hash.</p>
+    <p class="pay-sub">Every paid pass includes SVG + vector PDF + DXF + <strong>Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE vector</strong> with separate Cut / Fold / Bleed layers, the <strong>artwork + dieline 1:1 print PDF</strong> (and <strong>tiled A4 / US Letter pages</strong> for a home printer test), the dimensions sheet and a <strong>commercial-use licence</strong>. Nothing renews. Nothing is stored about your design except a one-way hash.</p>
+    <p class="pay-guarantee" id="payGuarantee"><strong>Print-shop rejects this file due to a file defect? 1 free fix within 24h — or 100% refund.</strong> <a href="/refund">Full refund policy →</a> <span class="pay-guarantee-fine">14-day claim window · Single, 5-Pack and 30-Day passes.</span></p>
     <div class="pay-tiers" role="group" aria-label="Pass options">
       {% for t in tiers %}
       <button type="button" class="pay-tier {{ 'is-featured' if t.id == 'single' }}" data-tier="{{ t.id }}">
         <span class="pay-tier-name">{{ t.name }}</span>
-        <span class="pay-tier-price">{% if t.launch_event %}<s class="was-price">{{ t.regular_price }}</s> {% endif %}{{ t.price }} <small>once</small></span>
-        {% if t.launch_event %}<span class="pay-tier-launch">Launch Event · Ends Jan 24, 2027</span>{% endif %}
+        <span class="pay-tier-price">{% if t.launch_event %}<s class="was-price">{{ t.regular_price }}</s> {% endif %}{{ t.price }} <small>one-time</small></span>
+        {% if t.launch_event %}<span class="pay-tier-launch">Launch rate · regular {{ t.regular_price }}</span>{% endif %}
         <span class="pay-tier-tag">{{ t.tagline }}</span>
       </button>
       {% endfor %}
     </div>
+    <p class="pay-trust"><strong>Instant download</strong> after payment + <strong>{{ redownload_days }}-day re-download link</strong> (no account required) — shown on the thank-you page, or re-sent by email on request. <a href="/redownload">How re-download works →</a></p>
     <div id="sandboxPanel" class="sandbox-panel" hidden>
       <p class="sandbox-flag"><strong>DEMO / SANDBOX CHECKOUT</strong> — no real payment is processed and no card is charged.</p>
       <p id="sandboxDetail" class="sandbox-detail"></p>
@@ -127,7 +131,7 @@
       </div>
     </div>
     <p id="payMessage" class="pay-message" role="alert"></p>
-    <p class="pay-fine">Card processor: {{ payment_label }} · Free preview (watermarked) stays free forever · Questions: <a href="mailto:{{ support_email }}">{{ support_email }}</a></p>
+    <p class="pay-fine">Card processor: {{ payment_label }} · {{ kr_price_note_en }} · Free preview (watermarked) stays free · Questions: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }})</p>
   </div>
 </dialog>
 

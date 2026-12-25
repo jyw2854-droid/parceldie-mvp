@@ -100,7 +100,8 @@
       }
       P.Initialize({
         token: PD.payment.paddle_client_token,
-        checkout: { settings: { displayMode: 'overlay', theme: 'light' } }
+        checkout: { settings: { displayMode: 'overlay', theme: 'light' } },
+        eventCallback: function (evt) { try { PD.handlePaddleEvent(evt); } catch (e) { /* ignore */ } }
       });
       PD._paddleReady = true;
       return P;
@@ -116,37 +117,169 @@
     }).then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); });
   }
 
+  // ---------------------------------------------------------------- checkout wait state
+  // One live overlay checkout at a time. 'checkout.closed' from Paddle.js (or closing our
+  // dialog) must ALWAYS clear the waiting state and re-enable the Buy buttons, so nobody is
+  // left staring at a "Checking payment…" message after closing the window without paying.
+  PD._checkout = { active: false, orderId: null, claimCode: null, gen: 0, timer: null, busy: false };
+
+  function setBusy(busy) {
+    PD._checkout.busy = !!busy;
+    document.querySelectorAll('.pay-tier, .js-buy').forEach(function (b) {
+      if (busy) {
+        if (!b.dataset.pdBusyWas) b.dataset.pdBusyWas = b.disabled ? '1' : '0';
+        b.disabled = true;
+        b.setAttribute('aria-busy', 'true');
+      } else {
+        b.disabled = (b.dataset.pdBusyWas === '1');
+        delete b.dataset.pdBusyWas;
+        b.removeAttribute('aria-busy');
+      }
+    });
+  }
+
+  function stopCheckoutWatch() {
+    PD._checkout.gen += 1;
+    PD._checkout.active = false;
+    if (PD._checkout.timer) { clearTimeout(PD._checkout.timer); PD._checkout.timer = null; }
+  }
+
+  function resetCheckoutState(msg) {
+    stopCheckoutWatch();
+    PD._checkout.orderId = null;
+    PD._checkout.claimCode = null;
+    setBusy(false);
+    if (msg !== undefined) setMsg(msg || '');
+  }
+  PD.cancelCheckoutWait = function (msg) { resetCheckoutState(msg); };
+
+  function absoluteUrl(u) {
+    if (!u) return '';
+    if (/^https?:\/\//i.test(u)) return u;
+    return window.location.origin + (u.charAt(0) === '/' ? u : '/' + u);
+  }
+
+  PD.showRedownloadLink = function (url) {
+    var abs = absoluteUrl(url);
+    if (!abs) return;
+    try { sessionStorage.setItem('pd_redownload_last', abs); } catch (e) { /* ignore */ }
+    var bar = document.getElementById('pdRedownloadBar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'pdRedownloadBar';
+      bar.className = 'redownload-bar';
+      bar.setAttribute('role', 'status');
+      var main = document.querySelector('main') || document.body;
+      if (main.firstChild) main.insertBefore(bar, main.firstChild); else main.appendChild(bar);
+    }
+    bar.innerHTML = '<div class="wrap"><strong>Payment received — your pass is active.</strong> ' +
+      'Save your ' + (PD.redownloadDays || 90) + '-day re-download link (no account needed): ' +
+      '<a class="redownload-bar-link" href="' + abs + '" rel="nofollow">' + abs + '</a></div>';
+  };
+
+  PD.finishPaid = function (j) {
+    stopCheckoutWatch();
+    PD._checkout.orderId = null;
+    PD._checkout.claimCode = null;
+    setBusy(false);
+    setMsg('Payment received — pass activated.');
+    if (j && j.redownload_url) {
+      PD.showRedownloadLink(j.redownload_url);
+      try { sessionStorage.setItem('pd_redownload_last', absoluteUrl(j.redownload_url)); } catch (e) { /* ignore */ }
+    }
+    PD.toast('Payment received — your pass is active.');
+    var done = function () {
+      PD.closeDialog();
+      if (PD._after) { var f = PD._after; PD._after = null; try { f(); } catch (e) { /* ignore */ } }
+    };
+    if (window.fetch && PD.refreshPass) PD.refreshPass().then(done, done); else done();
+  };
+
   // Poll until the payment webhook marks the order paid (or the attempts run out).
+  // Generation-guarded: closing the checkout (or the dialog) cancels every pending tick.
   function pollClaim(orderId, claimCode) {
+    var st = PD._checkout;
+    var myGen = st.gen;
     var attempts = 0;
     var maxAttempts = 20;
     function tick() {
+      if (myGen !== st.gen || !st.active) return;
       attempts += 1;
+      st.timer = null;
       claimPass(orderId, claimCode).then(function (res) {
+        if (myGen !== st.gen) return;
         var j = res.body || {};
-        if (res.status === 200 && j.ready && j.pass_token) {
-          setMsg('Payment received — pass activated.');
-          PD.toast('Payment received — your pass is active.');
-          PD.refreshPass().then(function () {
-            PD.closeDialog();
-            if (PD._after) { var f = PD._after; PD._after = null; try { f(); } catch (e) { /* ignore */ } }
-          });
-          return;
-        }
+        if (res.status === 200 && j.ready && j.pass_token) { PD.finishPaid(j); return; }
         if (res.status >= 400 && res.status !== 404) {
-          setMsg(j.message || 'Could not activate your pass yet.');
+          resetCheckoutState(j.message || 'Could not activate your pass yet.');
           return;
         }
         if (attempts < maxAttempts) {
-          setTimeout(tick, 2500);
+          st.timer = setTimeout(tick, 2500);
         } else {
-          setMsg('Payment is still being confirmed. Open /thanks?order=' + encodeURIComponent(orderId) + ' in a moment if your pass is not active yet.');
+          resetCheckoutState('Payment is still being confirmed. If you completed payment, your pass activates at /thanks?order=' +
+            encodeURIComponent(orderId) + ' — or email ParcelDie Support. You will not be charged twice.');
         }
       }).catch(function () {
-        if (attempts < maxAttempts) setTimeout(tick, 2500);
+        if (myGen !== st.gen) return;
+        if (attempts < maxAttempts) st.timer = setTimeout(tick, 2500);
       });
     }
-    setTimeout(tick, 1500);
+    st.timer = setTimeout(tick, 1500);
+  }
+
+  // Paddle Billing event names: checkout.closed | checkout.completed | checkout.payment.failed |
+  // checkout.payment.error | checkout.error | checkout.updated ...
+  PD.handlePaddleEvent = function (evt) {
+    var name = String((evt && (evt.name || evt.event || evt.type)) || '').toLowerCase();
+    var data = (evt && evt.data) || {};
+    try { window.dispatchEvent(new CustomEvent('pd:paddle-event', { detail: { name: name, data: data } })); } catch (e) { /* ignore */ }
+    if (name === 'checkout.completed' || name.indexOf('payment.success') >= 0) {
+      // webhook may lag a moment; the poll picks it up. Ask for one quick confirm if watching.
+      confirmOnce(PD._checkout.orderId, PD._checkout.claimCode);
+      return;
+    }
+    if (name === 'checkout.closed' || name === 'checkout.close' || name.indexOf('closed') >= 0) {
+      var status = String(data.status || '').toLowerCase();
+      if (status === 'completed' || status === 'paid' || status === 'billed') {
+        confirmOnce(PD._checkout.orderId, PD._checkout.claimCode);
+        return;
+      }
+      onCheckoutClosed();
+      return;
+    }
+    if (name === 'checkout.payment.failed' || name === 'checkout.payment.error' || name === 'checkout.error') {
+      if (PD._checkout.active) resetCheckoutState('Payment did not go through — no charge was taken. You can try again.');
+    }
+  };
+
+  function confirmOnce(orderId, claimCode) {
+    var st = PD._checkout;
+    if (!st.active || !orderId || !claimCode) return;
+    var myGen = st.gen;
+    claimPass(orderId, claimCode).then(function (res) {
+      if (myGen !== st.gen) return;
+      var j = res.body || {};
+      if (res.status === 200 && j.ready && j.pass_token) PD.finishPaid(j);
+    }).catch(function () { /* the poll timer keeps trying */ });
+  }
+
+  function onCheckoutClosed() {
+    var st = PD._checkout;
+    var orderId = st.orderId, claimCode = st.claimCode;
+    if (!st.active && !orderId) return;
+    stopCheckoutWatch();
+    var clear = function () {
+      resetCheckoutState('Checkout window closed — no payment was taken. You can try again anytime.');
+    };
+    if (orderId && claimCode) {
+      // One last check: the webhook may have marked the order paid right as the window closed.
+      claimPass(orderId, claimCode).then(function (res) {
+        var j = res.body || {};
+        if (res.status === 200 && j.ready && j.pass_token) { PD.finishPaid(j); }
+        else { clear(); PD.toast('Checkout closed — no payment was taken.'); }
+      }).catch(function () { clear(); });
+    } else { clear(); }
   }
 
   // ---------------------------------------------------------------- dialog
@@ -154,6 +287,9 @@
   function dialogEl() { return document.getElementById('payDialog'); }
 
   PD.closeDialog = function () {
+    // Closing our dialog while a Paddle overlay is still being waited on cancels the wait
+    // cleanly (no stuck “Checking payment…” state, Buy buttons re-enabled).
+    if (PD._checkout && PD._checkout.active) resetCheckoutState('');
     var d = dialogEl();
     if (d && d.open) d.close();
   };
@@ -161,6 +297,7 @@
   PD.openDialog = function (tier, opts) {
     var d = dialogEl();
     if (!d) return;
+    if (PD._checkout && PD._checkout.active) resetCheckoutState('');
     PD._after = (opts && opts.onSuccess) || null;
     var panel = document.getElementById('sandboxPanel');
     var msg = document.getElementById('payMessage');
@@ -179,10 +316,12 @@
   }
 
   PD.buy = function (tier) {
+    if (PD._checkout && PD._checkout.active) return;   // one checkout at a time
     setMsg('');
     var panel = document.getElementById('sandboxPanel');
     if (panel) panel.hidden = true;
     setMsg('Starting checkout…');
+    setBusy(true);
     fetch('/api/checkout', {
       method: 'POST', credentials: 'same-origin',
       headers: { 'Content-Type': 'application/json' },
@@ -191,10 +330,12 @@
       .then(function (res) {
         var j = res.body || {};
         if (!res.status || res.status >= 400 || !j.ok) {
+          setBusy(false);
           setMsg(j.message || 'Checkout is not available right now.');
           return;
         }
         if (j.mode === 'sandbox') {
+          setBusy(false);
           PD._sandboxOrder = j.order_id;
           var detail = document.getElementById('sandboxDetail');
           if (detail) detail.textContent = j.order_id + ' · ' + tier + ' · $' + (j.amount_cents / 100).toFixed(2) + ' USD · status pending';
@@ -214,21 +355,28 @@
             var P = ensurePaddle();
             if (P && P.Checkout && P.Checkout.open) {
               try {
+                // Arm the waiter BEFORE opening the overlay so an instant close is caught too.
+                stopCheckoutWatch();
+                PD._checkout.orderId = j.order_id;
+                PD._checkout.claimCode = j.claim_code;
+                PD._checkout.active = true;
                 P.Checkout.open({ transactionId: txn });
-                setMsg('Complete the payment in the Paddle window — your pass activates automatically.');
+                setMsg('Waiting for payment confirmation in the Paddle window… Closing the window cancels with no charge.');
                 pollClaim(j.order_id, j.claim_code);
                 return;
-              } catch (e) { /* fall through */ }
+              } catch (e) { resetCheckoutState(''); }
             }
+            setBusy(false);
             setMsg('Paddle checkout created (transaction ' + txn + '). Paddle.js overlay is not loaded on this deployment — open Paddle with this transaction id.');
             return;
           }
           window.location.href = j.checkout_url;
           return;
         }
+        setBusy(false);
         setMsg('Unexpected checkout response.');
       })
-      .catch(function () { setMsg('Network error — please try again.'); });
+      .catch(function () { setBusy(false); setMsg('Network error — please try again.'); });
   };
 
   function completeSandbox() {
@@ -245,7 +393,9 @@
         if (btn) btn.disabled = false;
         var j = res.body || {};
         if (res.status >= 400 || !j.ok) { setMsg(j.message || 'Sandbox checkout failed.'); return; }
+        if (j.redownload_url) PD.showRedownloadLink(j.redownload_url);
         PD.toast('Sandbox pass active — no real charge was made (demo mode).');
+        resetCheckoutState('');
         PD.closeDialog();
         PD.refreshPass().then(function () {
           if (PD._after) { var f = PD._after; PD._after = null; try { f(); } catch (e) { /* ignore */ } }

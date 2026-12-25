@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div class="wrap narrow-left">
+    <p class="eyebrow">Guarantee · Refund policy</p>
+    <h1>If a print shop rejects our file, we fix it — or refund 100%.</h1>
+    <p class="lede"><strong>Print-shop rejects this file due to a file defect? 1 free fix within 24h — or 100% refund.</strong> Clear scope, clear procedure, no endless revision loops. Last updated: December 25, 2026.</p>
+    <p class="guarantee-line"><strong>Applies to every paid pass: Single ($5) · 5-Pack ($19) · 30-Day ($29).</strong> Claim within <strong>14 days</strong> of purchase with the print shop’s rejection screenshot or email.</p>
+  </div>
+</section>
+
+<section class="section legal refund-page">
+  <div class="wrap narrow">
+    <h2>1. What is covered — file defects on our side</h2>
+    <p>The guarantee covers a <strong>defect in the file itself</strong>, proven by a print shop rejection:</p>
+    <ul class="refund-list refund-covered">
+      <li><strong>Missing layer</strong> — a CUT, CREASE, GLUE, BLEED or PERF layer that should be in the file (per its spec sheet) is absent or empty when it should not be.</li>
+      <li><strong>1:1 scale error</strong> — the file does not print at true 1:1 mm (for example, a measured panel or the 50 mm test ruler is off).</li>
+      <li><strong>Broken or missing lines</strong> — cut or crease lines that are visibly broken, disconnected, or missing where the structure requires them.</li>
+      <li><strong>File will not open</strong> — the downloaded SVG, PDF, DXF or .ai (Illustrator-compatible PDF) is corrupted or cannot be opened by the print shop’s software.</li>
+      <li><strong>Dimension mismatch</strong> — the panel dimensions in the file differ from the L × W × H you entered for that design (beyond normal board-thickness allowance shown in the preview).</li>
+    </ul>
+
+    <h2>2. What is not covered</h2>
+    <ul class="refund-list refund-excluded">
+      <li><strong>Your own dimension input mistakes</strong> — e.g. entering the product size instead of the box inside size, or a wrong unit. Check the free 3D preview and the free A4 test-fold PDF before you order.</li>
+      <li><strong>Wrong board thickness or material choice</strong> — e.g. picking E-flute (1.5 mm) when the production board is B-flute (3 mm).</li>
+      <li><strong>Print-shop equipment or finishing limits</strong> — die-cutting tolerance, minimum panel size, flute crush, lamination, foil, or the shop’s own imposed allowances.</li>
+      <li><strong>Artwork / design issues</strong> — your uploaded logo resolution, colours, spelling, bleed artwork, or print colour matching. Artwork is printed from the design you supplied.</li>
+      <li><strong>Normal tolerance variation</strong> — flute compression and crease take-up vary by mill and grain direction. Always fold a physical dummy first.</li>
+    </ul>
+
+    <h2>3. How to claim — 14 days, one free fix within 24h, then a full refund</h2>
+    <ol class="refund-steps">
+      <li><strong>Within 14 days of purchase</strong>, email <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}) with: your <strong>order ID</strong>, the affected file format, and the print shop’s <strong>rejection screenshot or email</strong> stating the reason.</li>
+      <li><strong>We send one free fix within 24 hours</strong> (corrected file for the same structure and the same dimensions you ordered).</li>
+      <li><strong>If the corrected file still fails for the same reason</strong> — or the defect cannot be fixed — we refund <strong>100% of the pass price</strong> to your original payment method.</li>
+      <li><strong>Same reason repeating after a fix</strong> ends the case as a refund — no repeated free-revision loop.</li>
+    </ol>
+    <p class="fine">Each single-dieline file covers one structure at one size. Re-issuing the file for a different size is covered only when the reason is a file defect as listed in section 1.</p>
+
+    <h2>4. Effect of a refund</h2>
+    <ul class="refund-list">
+      <li>A refund <strong>ends the commercial-use licence</strong> for the refunded file. You may no longer manufacture, print, sell or distribute packaging made from that dieline, and you should delete the file and any copies.</li>
+      <li>Access to the refunded pass ends — the pass cookie and any {{ redownload_days }}-day re-download link stop working for that order.</li>
+      <li>For a 5-Pack or 30-Day pass, a refund for a covered defect ends the whole pass (remaining credits / days are not kept).</li>
+    </ul>
+
+    <h2>5. Re-downloads — {{ redownload_days }} days, no account needed</h2>
+    <p>Payment gives you an <strong>instant download</strong>. The thank-you page also shows your <strong>{{ redownload_days }}-day re-download link</strong> (no account required) so you can get the files again on another device — the same pass, the same credits. Lost the link? Email <a href="mailto:{{ support_email }}">ParcelDie Support</a> with your order ID within {{ redownload_days }} days and we will re-send it to the email on your order. <a href="/redownload">Re-download details →</a></p>
+
+    <h2>6. Other refunds</h2>
+    <p>Files are delivered digitally and instantly, so outside the file-defect guarantee, refunds are at our discretion. If something went wrong with a payment (for example a duplicate charge or a checkout that never completed), contact <a href="mailto:{{ support_email }}">ParcelDie Support</a> with your order ID — nothing is auto-renewed and we never store your card.</p>
+
+    <div class="ko-summary" lang="ko">
+      <h2>한국어 요약</h2>
+      <ul>
+        <li><strong>보장 대상:</strong> 인쇄소가 <em>파일 자체의 결함</em>으로 거절한 경우 — 레이어 누락, 1:1 축척 오류, 선 끊김, 파일 열림 불가, 입력한 치수와 다른 패널 치수.</li>
+        <li><strong>보장 제외:</strong> 직접 입력한 치수 착오, 재료·보드 두께 선택 오류, 인쇄소 장비·후가공 한계, 디자인 아트워크 문제.</li>
+        <li><strong>절차:</strong> 결제 후 <strong>14일 이내</strong> 인쇄소 거절 사유(캡처 또는 메일)를 ParcelDie Support에 보내면 <strong>24시간 내 수정본 1회 무료</strong> → 그래도 같은 사유로 해결되지 않으면 <strong>전액 환불</strong>. 수정 후 같은 사유가 반복되면 환불로 종료합니다.</li>
+        <li><strong>환불 시</strong> 해당 파일의 상업 이용 라이선스와 재다운로드 권한이 종료됩니다.</li>
+        <li><strong>적용 범위:</strong> 단건($5) · 5건 팩($19) · 30일권($29) 모두 동일합니다.</li>
+        <li>문의: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }})</li>
+      </ul>
+    </div>
+
+    <p class="fine">This policy is a plain-language summary for an early-stage product and is not legal advice. Also see <a href="/terms">Terms of use</a> and <a href="/privacy">Privacy</a>.</p>
+  </div>
+</section>
+{% endblock %}

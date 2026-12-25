@@ -67,7 +67,7 @@ class KoLandingTests(unittest.TestCase):
 
     def test_hero_ctas_and_tool_links(self):
         html = self._ko()
-        for href in ("/dielines?layout=3d", "/dieline/mailer-box", "/dieline/long-carry-mailer",
+        for href in ("/dielines?layout=3d&lang=ko", "/dieline/mailer-box?lang=ko", "/dieline/long-carry-mailer?lang=ko",
                      "/dim-weight-calculator", "/sheet-calculator"):
             self.assertIn('href="%s"' % href, html, href)
 

@@ -103,6 +103,31 @@ def _resolve_site_url(env=None) -> str:
 
 SUPPORT_EMAIL = _resolve_support_email()
 SITE_URL = _resolve_site_url()
+
+# Honest studio-rendered design mockups (static/mockups/*.webp). Shown with the label
+# "Studio Render · Not a customer review" — never presented as customer photos or reviews.
+STUDIO_MOCKUPS = [
+    {"file": "mailer-box-kraft.webp", "slug": "mailer-box", "title": "Mailer Box · kraft botanical",
+     "title_ko": "메일러 박스 · 크라프트 보태니컬", "note": "Corrugated mailer, botanical line art",
+     "note_ko": "골판지 메일러 박스 · 보태니컬 라인 아트"},
+    {"file": "gable-box-bakery.webp", "slug": "gable-box", "title": "Gable Box · bakery",
+     "title_ko": "게이블 손잡이 박스 · 베이커리", "note": "Gable carry box with die-cut handle",
+     "note_ko": "손잡이 일체형 베이커리 박스"},
+    {"file": "magnetic-book-box-luxury.webp", "slug": "magnetic-book-box", "title": "Magnetic Book Box · luxury",
+     "title_ko": "자석 책형 선물 박스 · 럭셔리", "note": "Magnetic flap rigid gift box",
+     "note_ko": "자석 앞날개 선물 박스"},
+    {"file": "tuck-end-skincare.webp", "slug": "tuck-end-carton", "title": "Reverse Tuck End · skincare",
+     "title_ko": "리버스 텍 단상자 · 스킨케어", "note": "Skincare folding carton",
+     "note_ko": "화장품 단상자"},
+]
+
+# Public layered sample downloads (/api/sample/<slug>-layered.svg|pdf). Genuine engine output.
+# mailer-box is a snap-lock structure (no glue seam by design); tuck-end-carton is the glued
+# companion sample so print shops can inspect the GLUE hatch layer too.
+_SAMPLE_SPECS = {
+    "mailer-box": {"L": "200", "W": "150", "H": "50", "board": "eflute", "bleed": "3"},
+    "tuck-end-carton": {"L": "100", "W": "60", "H": "140", "board": "eflute", "bleed": "3"},
+}
 DB_PATH = os.environ.get("PARCELDIE_DB", os.path.join(BASE_DIR, "instance", "parceldie.db"))
 COOKIE_SECURE = os.environ.get("PARCELDIE_COOKIE_SECURE", "0") == "1"
 BEHIND_PROXY = os.environ.get("PARCELDIE_BEHIND_PROXY", "0") == "1"
@@ -258,8 +283,14 @@ def _gen_params_from_request():
     }
 
 
-def _doc_from_query(slug: str):
+def _doc_from_query(slug: str, default_dims: bool = False):
     args = request.args
+    L, W, H = args.get("L"), args.get("W"), args.get("H")
+    if default_dims and any(v in (None, "") for v in (L, W, H)):
+        d = geo.STRUCTURES[slug]["default"]
+        L = L if L not in (None, "") else str(d["L"])
+        W = W if W not in (None, "") else str(d["W"])
+        H = H if H not in (None, "") else str(d["H"])
     board = args.get("board") or None
     t = args.get("t")
     if t not in (None, ""):
@@ -278,7 +309,7 @@ def _doc_from_query(slug: str):
             options[k] = args.get(k)
     insert_params = ins_mod.insert_from_query(args)
     doc = geo.build_dieline(
-        slug, args.get("L"), args.get("W"), args.get("H"),
+        slug, L, W, H,
         units=args.get("units", "mm"), mode=args.get("mode", "inner"),
         t=t, board=board, bleed=bleed, options=options,
         insert=insert_params if insert_params.get("mode") != "none" else None,
@@ -316,6 +347,12 @@ def inject_globals():
         "template_count": len(cp.PRESETS),
         "pbr_thumb": pbr_thumb,
         "pbr_thumb_preset": pbr_thumb_preset,
+        "studio_mockups": [m for m in STUDIO_MOCKUPS
+                           if os.path.exists(os.path.join(BASE_DIR, "static", "mockups", m["file"]))],
+        "redownload_days": STORE.REDOWNLOAD_DAYS,
+        "guarantee_line": "Print-shop rejects this file due to a file defect? 1 free fix within 24h — or 100% refund.",
+        "kr_price_note_en": "Korea reference: about ₩7,000 · about ₩5,500 with the automatic $4 Korea price · overseas card fee may apply.",
+        "kr_price_note_ko": "약 7,000원 / 한국 자동 할인 $4 적용 시 약 5,500원 · 해외 결제 수수료 별도 가능",
     }
 
 
@@ -592,7 +629,7 @@ def _render_preset(slug, canonical_path=None):
     return render_template("generator.html", page="generator", slug=structure, meta=m, pre=pre, preset=p,
                            meta_json=m, title=title, meta_desc=meta_desc,
                            canonical="%s%s" % (SITE_URL or "", canonical_path or ("/template/%s" % p["slug"])),
-                           initial_doc=doc, related=related)
+                           initial_doc=doc, related=related, lang_ko=(request.args.get("lang") == "ko"))
 
 
 @app.route("/template/<slug>")
@@ -630,7 +667,8 @@ def dieline_page(slug):
     _track_event("dieline_view")
     return render_template("generator.html", page="generator", slug=slug, meta=m, pre=pre, preset=None,
                            meta_json=_structure_meta(slug), title=title, meta_desc=meta_desc, canonical=canonical,
-                           initial_doc=_initial_doc(slug, pre, options or None), related=related)
+                           initial_doc=_initial_doc(slug, pre, options or None), related=related,
+                           lang_ko=(request.args.get("lang") == "ko"))
 
 
 _SIZE_RE = re.compile(r"^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)(?:-?(mm|cm|in))?$", re.I)
@@ -660,14 +698,44 @@ def _render_generator(slug, pre, canonical_path):
                            meta_json=m, title=title, meta_desc=meta_desc,
                            canonical="%s%s" % (SITE_URL or "", canonical_path),
                            initial_doc=_initial_doc(slug, pre),
-                           related=[s for s in _structures_public() if s["slug"] != slug and s["category"] == m["category"]])
+                           related=[s for s in _structures_public() if s["slug"] != slug and s["category"] == m["category"]],
+                           lang_ko=(request.args.get("lang") == "ko"))
 
 
 @app.route("/pricing")
 def pricing_page():
     return render_template("pricing.html", page="pricing",
-                           title="Pricing — $5 Launch Event One-Time Dieline Pass (normally $7), No Subscription | %s" % BRAND,
-                           meta_desc="Free preview forever. $5 one-time Launch Event price (through Jan 24, 2027 — normally $7) for a print-ready dieline (SVG + vector PDF + DXF + Illustrator-compatible AI/PDF, commercial use). $19 five-pack, $29 30-day pass. No auto-renewal, ever.")
+                           title="Pricing — $5 One-Time Dieline Pass (Launch Rate, Regular $7), No Subscription | %s" % BRAND,
+                           meta_desc="Free preview, a free layered sample file and a free watermarked A4 test-fold PDF. $5 one-time Launch rate (regular $7 after Jan 24, 2027) for clean 1:1 files (SVG + vector PDF + DXF + Illustrator-compatible .ai PDF, commercial use). 14-day file-defect guarantee. $19 five-pack, $29 30-day pass. No auto-renewal, ever.")
+
+
+@app.route("/refund")
+def refund_page():
+    return render_template("refund.html", page="refund",
+                           title="File-Defect Guarantee & Refund Policy | %s" % BRAND,
+                           meta_desc="ParcelDie 14-day file-defect guarantee: if a print shop rejects our file because of a defect (missing layer, 1:1 scale error, broken lines, unopenable file, panel size mismatch), we fix it once free within 24h or refund 100%. Covered / excluded scope, procedure and licence terms.")
+
+
+@app.route("/redownload")
+def redownload_page():
+    return render_template("redownload.html", page="redownload", expired=False,
+                           title="Re-download your files — 90-day link, no account | %s" % BRAND,
+                           meta_desc="ParcelDie order files can be re-downloaded for 90 days with the link shown after payment — no account required. Lost the link? Email ParcelDie Support with your order ID.")
+
+
+@app.route("/redownload/<token>")
+def redownload_token_page(token):
+    status, payload = STORE.redownload_pass_token(str(token or ""))
+    if status == "ok":
+        resp = make_response(redirect("/thanks?order=%s&redownload=1" % payload["order"]["id"]))
+        resp.set_cookie(COOKIE_NAME, payload["pass_token"], max_age=60 * 60 * 24 * 365, httponly=True,
+                        samesite="Lax", secure=COOKIE_SECURE)
+        return resp
+    if status == "expired":
+        return render_template("redownload.html", page="redownload", expired=True,
+                               title="Re-download link expired | %s" % BRAND,
+                               meta_desc="This ParcelDie 90-day re-download link has expired."), 410
+    abort(404)
 
 
 @app.route("/terms")
@@ -685,7 +753,8 @@ def privacy_page():
 @app.route("/thanks")
 def thanks_page():
     return render_template("thanks.html", page="thanks", title="Thank you | %s" % BRAND,
-                           meta_desc="Your ParcelDie pass.", order=request.args.get("order", ""))
+                           meta_desc="Your ParcelDie pass.", order=request.args.get("order", ""),
+                           redownload=(request.args.get("redownload") == "1"))
 
 
 @app.route("/thumb/<slug>.svg")
@@ -752,7 +821,7 @@ def thumb2d_preset_svg(slug):
 
 @app.route("/robots.txt")
 def robots():
-    lines = ["User-agent: *", "Allow: /", "Disallow: /api/", "Disallow: /thanks", "", "Sitemap: %s/sitemap.xml" % _base_url()]
+    lines = ["User-agent: *", "Allow: /", "Disallow: /api/", "Disallow: /thanks", "Disallow: /redownload", "", "Sitemap: %s/sitemap.xml" % _base_url()]
     return Response("\n".join(lines) + "\n", mimetype="text/plain")
 
 
@@ -761,7 +830,7 @@ def sitemap():
     base = _base_url()
     urls = [("/", "1.0"), ("/ko", "0.9"), ("/dim-weight-calculator", "0.9"), ("/sheet-calculator", "0.8"),
             ("/dielines", "0.9"), ("/pricing", "0.8"),
-            ("/terms", "0.3"), ("/privacy", "0.3")]
+            ("/terms", "0.3"), ("/privacy", "0.3"), ("/refund", "0.4")]
     for slug in geo.STRUCTURE_ORDER:
         urls.append(("/dieline/%s" % slug, "0.9"))
         for (L, W, H) in geo.STRUCTURES[slug]["presets"][:3]:
@@ -815,6 +884,60 @@ def api_preview_png(slug):
     resp = Response(png, mimetype="image/png")
     resp.headers["Content-Disposition"] = 'inline; filename="parceldie-preview-%s.png"' % slug
     resp.headers["X-ParcelDie-Preview"] = "watermarked-low-res"
+    return resp
+
+
+# --------------------------------------------------------------------------- public sample files
+
+
+def _sample_doc(slug):
+    spec = _SAMPLE_SPECS[slug]
+    return geo.build_dieline(slug, spec["L"], spec["W"], spec["H"], units="mm", mode="inner",
+                             board=spec["board"], t=None, bleed=spec["bleed"])
+
+
+@app.route("/api/sample/<slug>-layered.svg")
+@app.route("/api/sample/<slug>-layered.pdf")
+def api_sample_layered(slug):
+    """Public real layered sample (free, no pass): genuine engine output to inspect layer quality."""
+    fmt = request.path.rsplit(".", 1)[-1].lower()
+    if slug not in _SAMPLE_SPECS or fmt not in ("svg", "pdf"):
+        return jsonify({"ok": False, "error": "not_found", "message": "Unknown sample file."}), 404
+    doc = _sample_doc(slug)
+    inner = doc["dims"]["inner"]
+    base = "parceldie-sample-%s-%gx%gx%gmm-eflute-layered" % (slug, inner["L"], inner["W"], inner["H"])
+    if fmt == "svg":
+        data, ctype = ex.to_svg(doc), "image/svg+xml"
+    else:
+        data, ctype = ex.to_pdf(doc), "application/pdf"
+    resp = Response(data, mimetype=ctype)
+    resp.headers["Content-Disposition"] = 'attachment; filename="%s.%s"' % (base, fmt)
+    resp.headers["X-ParcelDie-Sample"] = "%s-%gx%gx%gmm-eflute" % (slug, inner["L"], inner["W"], inner["H"])
+    resp.headers["X-ParcelDie-Pass"] = "free-sample"
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    _track_event("sample_download")
+    return resp
+
+
+@app.route("/api/testfold/<slug>.pdf")
+def api_testfold_pdf(slug):
+    """Free watermarked preview-resolution A4 test-fold PDF (no pass, no vector layers)."""
+    if slug not in geo.STRUCTURES:
+        return jsonify({"ok": False, "error": "unknown_structure", "message": "Unknown box structure."}), 404
+    if not _rate_limit("testfold", 120, 600):
+        return jsonify({"ok": False, "error": "rate_limited", "message": "Too many test-fold downloads — try again in a minute."}), 429
+    doc = _doc_from_query(slug, default_dims=True)
+    try:
+        data = pk.to_free_test_fold_pdf(doc, "a4")
+    except pk.PrintError as e:
+        return jsonify({"ok": False, "error": e.code, "message": e.message}), e.status
+    inner = doc["dims"]["inner"]
+    fname = "parceldie-testfold-a4-%s-%gx%gx%gmm-watermarked.pdf" % (slug, inner["L"], inner["W"], inner["H"])
+    resp = Response(data, mimetype="application/pdf")
+    resp.headers["Content-Disposition"] = 'attachment; filename="%s"' % fname
+    resp.headers["X-ParcelDie-Preview"] = "test-fold-watermarked-preview-resolution-no-vector-layers"
+    resp.headers["Cache-Control"] = "no-store"
+    _track_event("free_testfold")
     return resp
 
 
@@ -1071,6 +1194,8 @@ def api_checkout_claim():
         res = pay.claim_pass(CFG, STORE, str(body.get("order_id") or ""), str(body.get("claim_code") or ""))
     except pay.CheckoutError as e:
         return jsonify({"ok": False, "error": e.code, "message": e.message}), e.status
+    if res.get("redownload_token"):
+        res["redownload_url"] = _base_url() + "/redownload/" + str(res.pop("redownload_token"))
     resp = make_response(jsonify(res))
     if res.get("pass_token"):
         resp.set_cookie(COOKIE_NAME, res["pass_token"], max_age=60 * 60 * 24 * 365, httponly=True,
@@ -1122,6 +1247,8 @@ def api_checkout_sandbox_complete():
         res = pay.complete_sandbox(CFG, STORE, body.get("order_id", ""))
     except pay.CheckoutError as e:
         return jsonify({"ok": False, "error": e.code, "message": e.message}), e.status
+    if res.get("redownload_token"):
+        res["redownload_url"] = _base_url() + "/redownload/" + str(res.pop("redownload_token"))
     resp = make_response(jsonify(res))
     if res.get("pass_token"):
         resp.set_cookie(COOKIE_NAME, res["pass_token"], max_age=60 * 60 * 24 * 365, httponly=True,

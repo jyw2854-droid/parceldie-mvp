@@ -883,3 +883,145 @@ def _tiled_pdf(doc, design, mode, tile):
     ex._pdf_spec_page(c, doc, extra_rows=extra)
     c.save()
     return buf.getvalue()
+
+
+# --------------------------------------------------------------------------- free A4 test-fold PDF (watermarked, preview resolution, no vector layers)
+
+FREE_TESTFOLD_MAX_PX = 1000   # deliberately preview-resolution raster (~2.3 px/mm on A4)
+
+
+def free_testfold_plan(doc, tile="a4"):
+    """Tile plan for the free A4 / Letter test-fold PDF (same grid as the paid tiled PDF)."""
+    return tile_plan(doc, tile)
+
+
+def to_free_test_fold_pdf(doc, tile="a4"):
+    """FREE watermarked preview-resolution A4 test-fold PDF — for folding a paper dummy at home.
+
+    Built ONLY from the free low-resolution preview raster (the same watermarked PNG served at
+    /api/preview/<slug>.png, max 1000 px) cropped over A4 / US Letter tiles at 1:1 mm. The file
+    carries the diagonal PARCELDIE PREVIEW watermark, a hard "TEST-FOLD COPY" header band and a
+    large translucent "NOT FOR PRODUCTION" stamp on every page.
+
+    It contains NO vector CUT / CREASE / GLUE layers — the dieline is a preview-resolution
+    bitmap only, so it cannot be sent to a print shop as production artwork. The paid one-time
+    pass unlocks the clean 1:1 vector SVG / PDF / DXF / AI files.
+    """
+    from PIL import Image
+
+    tile = tile if tile in TILE_SPECS else "a4"
+    plan = tile_plan(doc, tile)
+    if plan["pages"] > MAX_TILES:
+        raise PrintError("too_many_pages",
+                         "This box needs %d %s pages — more than the %d page limit. Use a smaller size or the paid 1:1 single-sheet PDF."
+                         % (plan["pages"], plan["name"], MAX_TILES), 400)
+    tw, th = plan["tile_w"], plan["tile_h"]
+    cw, ch = plan["content_w"], plan["content_h"]
+    step_x = cw - TILE_OVERLAP
+    step_y = ch - TILE_OVERLAP
+    page_w, page_h = plan["page_w"], plan["page_h"]
+    rows, cols, pages = plan["rows"], plan["cols"], plan["pages"]
+
+    # Preview-resolution raster only: exactly what the free watermarked preview shows.
+    png = ex.to_preview_png(doc, max_px=FREE_TESTFOLD_MAX_PX)
+    img = Image.open(io.BytesIO(png)).convert("RGB")
+    scale = min(FREE_TESTFOLD_MAX_PX / page_w, FREE_TESTFOLD_MAX_PX / page_h)
+    W = max(200, int(page_w * scale))
+    H = max(200, int(page_h * scale))
+    sheet_img = img.crop((0, 0, min(W, img.width), min(H, img.height)))
+    reader = ImageReader(sheet_img)
+
+    buf = io.BytesIO()
+    c = rl_canvas.Canvas(buf, pagesize=(tw * RL_MM, th * RL_MM), pageCompression=1)
+    try:
+        c.setTitle("%s (%s) - FREE A4 test-fold copy (watermarked preview, no vector layers)"
+                   % (doc["name"], doc["code"]))
+        c.setAuthor("ParcelDie")
+        c.setSubject("Free watermarked preview-resolution A4 test-fold PDF - for folding test only, not for production")
+        c.setCreator("ParcelDie free test-fold")
+    except Exception:
+        pass
+
+    def Y(sy):
+        """Tile-local y-down (from page top, mm) -> PDF mm."""
+        return th - sy
+
+    idx = 0
+    for r in range(rows):
+        for col in range(cols):
+            idx += 1
+            ox, oy = col * step_x, r * step_y
+            x1 = min(ox + cw, page_w)
+            y1 = min(oy + ch, page_h)
+            rw, rh = x1 - ox, y1 - oy
+
+            # ---- the watermarked preview raster, placed at 1:1 mm and clipped to this tile
+            c.saveState()
+            p = c.beginPath()
+            p.rect(TILE_MARGIN * RL_MM, Y(TILE_LABEL_H + rh) * RL_MM, rw * RL_MM, rh * RL_MM)
+            c.clipPath(p, stroke=0, fill=0)
+            c.translate((TILE_MARGIN - ox) * RL_MM, (th - page_h - TILE_LABEL_H + oy) * RL_MM)
+            c.drawImage(reader, 0, 0, page_w * RL_MM, page_h * RL_MM)
+            c.restoreState()
+
+            # ---- big translucent stamp over the whole tile (never a dieline layer)
+            c.saveState()
+            try:
+                c.setFillColorRGB(0.45, 0.08, 0.16)
+                c.setFillAlpha(0.11)
+            except Exception:
+                c.setFillColorRGB(0.85, 0.55, 0.6)
+            c.translate((tw / 2.0) * RL_MM, (th / 2.0) * RL_MM)
+            c.rotate(-28)
+            stamp = "TEST-FOLD COPY - NOT FOR PRODUCTION"
+            fs = _pt(7.0)
+            try:
+                sw = pdfmetrics.stringWidth(stamp, "Helvetica-Bold", fs)
+            except Exception:
+                sw = 120 * RL_MM
+            c.setFont("Helvetica-Bold", fs)
+            c.drawCentredString(0, 16 * RL_MM, stamp)
+            c.drawCentredString(0, -22 * RL_MM, stamp)
+            c.restoreState()
+
+            # ---- cut frame around the content rect + corner crop ticks
+            c.saveState()
+            c.setStrokeColorRGB(0.08, 0.08, 0.08)
+            c.setLineWidth(0.9)
+            fx0, fx1 = TILE_MARGIN, TILE_MARGIN + rw
+            fy_bottom, fy_top = Y(TILE_LABEL_H + rh), Y(TILE_LABEL_H)
+            c.rect(fx0 * RL_MM, fy_bottom * RL_MM, rw * RL_MM, rh * RL_MM, stroke=1, fill=0)
+            c.setLineWidth(0.6)
+            for (cx, cy, dx, dy) in ((fx0, fy_bottom, -1, -1), (fx1, fy_bottom, 1, -1),
+                                     (fx0, fy_top, -1, 1), (fx1, fy_top, 1, 1)):
+                c.line(cx * RL_MM, cy * RL_MM, (cx + dx * 4.0) * RL_MM, cy * RL_MM)
+                c.line(cx * RL_MM, cy * RL_MM, cx * RL_MM, (cy + dy * 4.0) * RL_MM)
+            c.restoreState()
+
+            # ---- label band (top of the tile)
+            c.saveState()
+            c.setFillColorRGB(1, 1, 1)
+            c.rect(0, Y(TILE_LABEL_H) * RL_MM, tw * RL_MM, TILE_LABEL_H * RL_MM, stroke=0, fill=1)
+            c.setStrokeColorRGB(*LINE)
+            c.setLineWidth(0.5)
+            c.line(4 * RL_MM, Y(TILE_LABEL_H) * RL_MM, (tw - 4) * RL_MM, Y(TILE_LABEL_H) * RL_MM)
+            text_w = tw - 10.0 - 60.0
+            c.setFillColorRGB(0.55, 0.08, 0.16)
+            l1 = "FREE A4 TEST-FOLD COPY - watermarked, preview resolution, NO vector layers - FOLDING TEST ONLY"
+            f1 = _font_for(l1, True)
+            c.setFont(f1, _pt(2.75))
+            c.drawString(5 * RL_MM, Y(5.4) * RL_MM, _fit_text(l1, f1, 2.75, text_w))
+            c.setFillColorRGB(*INK)
+            l2 = "Row %d/%d · Col %d/%d · Page %d of %d · %s tile · overlap %g mm · Not for print production or print-shop delivery" % (
+                r + 1, rows, col + 1, cols, idx, pages, plan["name"], TILE_OVERLAP)
+            f2 = _font_for(l2, False)
+            c.setFont(f2, _pt(2.2))
+            c.drawString(5 * RL_MM, Y(9.2) * RL_MM, _fit_text(l2, f2, 2.2, text_w))
+            l3 = "PRINT 100% (Actual Size) · Cut on the frame line and tape the overlap · Clean 1:1 vector CUT / CREASE / GLUE = $5 one-time pass"
+            f3 = _font_for(l3, False)
+            c.setFont(f3, _pt(2.2))
+            c.drawString(5 * RL_MM, Y(12.9) * RL_MM, _fit_text(l3, f3, 2.2, text_w))
+            c.restoreState()
+            c.showPage()
+    c.save()
+    return buf.getvalue()

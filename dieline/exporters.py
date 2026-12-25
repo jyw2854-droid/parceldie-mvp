@@ -136,14 +136,16 @@ def to_svg(doc) -> bytes:
     out = []
     out.append('<?xml version="1.0" encoding="UTF-8"?>')
     out.append(
-        '<svg xmlns="http://www.w3.org/2000/svg" version="1.1" width="%smm" height="%smm" '
+        '<svg xmlns="http://www.w3.org/2000/svg" xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape" '
+        'version="1.1" width="%smm" height="%smm" '
         'viewBox="0 0 %s %s">' % (_fmt(pw, 2), _fmt(ph, 2), _fmt(pw, 2), _fmt(ph, 2))
     )
     title = "%s (%s) — %s" % (doc["name"], doc["code"], "dieline 1:1 mm")
     out.append("  <title>%s</title>" % escape(title))
     desc = (
         "ParcelDie dieline. Sheet %.1f × %.1f mm. Board %.2f mm. Bleed %.1f mm. "
-        "Layers: cut, fold, bleed, perf (perforation), annotations%s." % (
+        "Layers: CUT, CREASE (fold), GLUE (adhesive area, when the structure has a glued seam), "
+        "BLEED, PERF (perforation), ANNOTATIONS%s." % (
             doc["sheet"]["w"], doc["sheet"]["h"], doc["params"]["t"], doc["params"]["bleed"],
             ", insert-cut, insert-slots, insert-fold, insert-annotations"
             if (doc.get("insert") or {}).get("active") else "")
@@ -153,7 +155,7 @@ def to_svg(doc) -> bytes:
         "ParcelDie dieline signature %s — one-time pass, commercial use allowed" % doc["signature"]))
 
     # bleed layer
-    out.append('  <g id="bleed" fill="none" stroke="%s" stroke-width="0.25" stroke-dasharray="1.2 1.6" stroke-linecap="butt">' % BLEED_COLOR)
+    out.append('  <g id="bleed" data-layer="BLEED" inkscape:groupmode="layer" inkscape:label="BLEED" fill="none" stroke="%s" stroke-width="0.25" stroke-dasharray="1.2 1.6" stroke-linecap="butt">' % BLEED_COLOR)
     for lp in doc["layers"]["bleed"]:
         pts = lp["points"]
         d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts) + " Z"
@@ -164,7 +166,7 @@ def to_svg(doc) -> bytes:
     glues = glue_faces(doc)
     if glues:
         out.insert(2, '  <defs><pattern id="glueHatch" patternUnits="userSpaceOnUse" width="3.2" height="3.2" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="3.2" stroke="%s" stroke-width="0.45" stroke-opacity="0.8"/></pattern></defs>' % GLUE_HATCH_COLOR)
-        out.append('  <g id="glue-area" data-layer="GLUE_AREA">')
+        out.append('  <g id="glue-area" data-layer="GLUE" inkscape:groupmode="layer" inkscape:label="GLUE">')
         for gf in glues:
             pts = gf["points"]
             d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts) + " Z"
@@ -172,7 +174,7 @@ def to_svg(doc) -> bytes:
         out.append("  </g>")
 
     # fold layer
-    out.append('  <g id="fold" fill="none" stroke="%s" stroke-width="0.25" stroke-dasharray="3 1.5" stroke-linecap="butt" stroke-linejoin="round">' % FOLD_COLOR)
+    out.append('  <g id="fold" data-layer="CREASE" inkscape:groupmode="layer" inkscape:label="CREASE" fill="none" stroke="%s" stroke-width="0.25" stroke-dasharray="3 1.5" stroke-linecap="butt" stroke-linejoin="round">' % FOLD_COLOR)
     for lp in doc["layers"]["fold"]:
         pts = lp["points"]
         d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts)
@@ -184,7 +186,7 @@ def to_svg(doc) -> bytes:
     # perforation / tear strip layer
     perf_lines = doc["layers"].get("perf", [])
     if perf_lines:
-        out.append('  <g id="perf" fill="none" stroke="%s" stroke-width="0.28" stroke-dasharray="4 1.5" stroke-linecap="butt">' % PERF_COLOR)
+        out.append('  <g id="perf" data-layer="PERF" inkscape:groupmode="layer" inkscape:label="PERF" fill="none" stroke="%s" stroke-width="0.28" stroke-dasharray="4 1.5" stroke-linecap="butt">' % PERF_COLOR)
         for lp in perf_lines:
             pts = lp["points"]
             d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts)
@@ -192,7 +194,7 @@ def to_svg(doc) -> bytes:
         out.append("  </g>")
 
     # cut layer (outline + holes)
-    out.append('  <g id="cut" fill="none" stroke="%s" stroke-width="0.3" stroke-linejoin="round" stroke-linecap="round">' % CUT_COLOR)
+    out.append('  <g id="cut" data-layer="CUT" inkscape:groupmode="layer" inkscape:label="CUT" fill="none" stroke="%s" stroke-width="0.3" stroke-linejoin="round" stroke-linecap="round">' % CUT_COLOR)
     for lp in doc["layers"]["cut"] + doc["layers"].get("holes", []):
         pts = lp["points"]
         d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts) + (" Z" if lp.get("closed", True) else "")
@@ -200,7 +202,7 @@ def to_svg(doc) -> bytes:
     out.append("  </g>")
 
     # annotations layer
-    out.append('  <g id="annotations" fill="%s" stroke="none" font-family="Helvetica, Arial, sans-serif">' % ANN_COLOR)
+    out.append('  <g id="annotations" data-layer="ANNOTATIONS" inkscape:groupmode="layer" inkscape:label="ANNOTATIONS" fill="%s" stroke="none" font-family="Helvetica, Arial, sans-serif">' % ANN_COLOR)
     for a in doc["layers"]["annotations"]:
         if a["kind"] == "title":
             out.append('    <text x="%s" y="%s" font-size="3" font-weight="bold">%s</text>' % (
@@ -243,7 +245,7 @@ def to_svg(doc) -> bytes:
     # insert / divider section (paid exports only — the free PNG ignores doc["insert"])
     ins = doc.get("insert") or {}
     if ins.get("active"):
-        out.append('  <g id="insert-cut" fill="none" stroke="%s" stroke-width="0.3" stroke-linejoin="round" stroke-linecap="round">' % CUT_COLOR)
+        out.append('  <g id="insert-cut" data-layer="INSERT_CUT" inkscape:groupmode="layer" inkscape:label="INSERT_CUT" fill="none" stroke="%s" stroke-width="0.3" stroke-linejoin="round" stroke-linecap="round">' % CUT_COLOR)
         for lp in ins.get("cut", []) + ins.get("holes", []):
             pts = lp["points"]
             d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts) + " Z"

@@ -1,0 +1,37 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="page-head">
+  <div class="wrap narrow-left">
+    {% if expired %}
+    <p class="eyebrow">Re-download · link expired</p>
+    <h1>This re-download link has expired</h1>
+    <p class="lede">ParcelDie re-download links work for <strong>{{ redownload_days }} days</strong> after purchase. If you still need your files, just email us with your order ID — we’ll check the order and re-send your files.</p>
+    {% else %}
+    <p class="eyebrow">Re-download · no account needed</p>
+    <h1>Get your files again within {{ redownload_days }} days — no account.</h1>
+    <p class="lede">Payment gives you an <strong>instant download</strong> on the thank-you page. The same page shows your <strong>{{ redownload_days }}-day re-download link</strong>: open it on any device to restore your pass (same files, same credits).</p>
+    {% endif %}
+  </div>
+</section>
+
+<section class="section legal">
+  <div class="wrap narrow">
+    <h2>How the {{ redownload_days }}-day link works</h2>
+    <ol class="refund-steps">
+      <li><strong>After payment</strong>, the thank-you page (<span class="mono">/thanks?order=…</span>) shows your re-download link — save or bookmark it.</li>
+      <li><strong>Open the link on another device or browser</strong> (or later on the same one): your pass is restored on the same credit, so already-purchased formats keep working.</li>
+      <li><strong>Valid for {{ redownload_days }} days</strong> from purchase. It restores the same pass — it does not add credits or extend a 30-Day pass.</li>
+      <li><strong>Lost the link?</strong> Email <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}) with your order ID within {{ redownload_days }} days and we’ll resend it to the email used at checkout.</li>
+    </ol>
+
+    <h2>The link is not working</h2>
+    <ul class="refund-list">
+      <li><strong>“Expired”</strong> — the {{ redownload_days }}-day window has passed. Email <a href="mailto:{{ support_email }}">ParcelDie Support</a> with your order ID and we’ll check what we can do.</li>
+      <li><strong>“Not found”</strong> — the link may be incomplete. Copy the whole link from your thank-you page or email again; a new link is issued each time a payment is claimed.</li>
+      <li><strong>Pass shows “Free preview”</strong> — make sure cookies are enabled for parceldie.com and open the link again.</li>
+    </ul>
+
+    <p class="fine">Your pass is kept in an HttpOnly cookie on your browser. We keep a one-way hash of the order and link — never your design. See <a href="/privacy">Privacy</a> and <a href="/refund">Refund policy</a>.</p>
+  </div>
+</section>
+{% endblock %}

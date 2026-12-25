@@ -15,6 +15,27 @@
   </div>
 </section>
 
+{% if lang_ko %}
+<div class="wrap">
+  <div class="ko-helper" id="koHelper" role="note" lang="ko">
+    <div class="ko-helper-head">
+      <strong>한국어 안내</strong>
+      <span>화면은 영어로 표시되지만, 핵심 조작과 버튼은 아래에서 한국어로 안내합니다.</span>
+      <button type="button" class="ko-helper-close" id="koHelperClose" aria-label="한국어 안내 닫기">×</button>
+    </div>
+    <ul class="ko-helper-list">
+      <li><b>치수 입력</b> — 왼쪽 <em>Dimensions</em>의 L · W · H에 박스 <b>안치수(mm)</b>를 넣으면 2D 전개도와 3D 접기 미리보기가 바로 바뀝니다.</li>
+      <li><b>미리보기</b> — <em>3D Fold Preview</em>(3D 접기) · <em>2D Dieline</em>(2D 전개도) · <em>Sheet Yield</em>(원지 수율). <em>Open ─●─ Close</em> 슬라이더로 접어 볼 수 있습니다.</li>
+      <li><b>무료로 받기</b> — <em>Watermarked PNG</em>(워터마크 PNG) · <em>Free A4 test-fold PDF</em>(워터마크 A4 가접기 PDF — 접어보기 전용 · 미리보기 해상도 · 벡터 레이어 없음) · <em>Copy 3D share link</em>(3D 공유 링크).</li>
+      <li><b>유료 1회 결제 $5</b> — <em>SVG</em> · <em>Print PDF</em>(인쇄 PDF) · <em>AI (.ai) layered PDF</em>(일러스트레이터 호환 레이어드 PDF — CUT / CREASE / GLUE 편집 가능) · <em>DXF</em>. 결제 즉시 다운로드 + 90일 재다운로드 링크(계정 불필요).</li>
+      <li><b>보장</b> — 인쇄소가 파일 결함으로 거절하면 24시간 내 무료 수정본 1회 — 또는 100% 환불. <a href="/refund">환불 정책</a> · <a href="/pricing#sample">무료 레이어 샘플 파일</a></li>
+      <li><b>결제 참고</b> — {{ kr_price_note_ko }}</li>
+    </ul>
+  </div>
+</div>
+<script>(function(){var b=document.getElementById('koHelperClose');if(b)b.addEventListener('click',function(){var h=document.getElementById('koHelper');if(h)h.hidden=true;});})();</script>
+{% endif %}
+
 <section class="wrap gen-layout">
   <aside class="gen-controls" aria-label="Dieline settings">
     <form id="genForm" novalidate>
@@ -409,7 +430,7 @@
         </div>
 
         <p class="ctrl-note">Design is processed locally in your browser: your artwork never leaves your device for previews. Only when you export the artwork PDF is the final logo image (PNG/JPEG/WebP) sent once to render the PDF, then immediately discarded; nothing is stored.</p>
-        <p class="ctrl-note">The paid $5 print PDF (Launch Event — normally $7) can output either the clean dieline only, or your panel design (colours, text, logo) in true 1:1 mm with the cut / crease / perf layers on top — pick Dieline only or With artwork in the export bar below.</p>
+        <p class="ctrl-note">The paid $5 print PDF (launch rate, regular $7) can output either the clean dieline only, or your panel design (colours, text, logo) in true 1:1 mm with the cut / crease / perf layers on top — pick Dieline only or With artwork in the export bar below.</p>
       </div>
 
       <div class="ctrl-group">
@@ -618,7 +639,9 @@
 
     <div class="export-bar">
       <div class="export-copy">
-        <p><strong>Free preview is unlimited.</strong> Clean 1:1 files — SVG + vector PDF + DXF + AI (Illustrator-compatible PDF) with Cut / Fold / Bleed layers — are <strong>$5 one-time</strong> <span class="launch-inline">· Launch Event through Jan 24, 2027 (normally $7)</span>. Commercial use included. No auto-renewal, ever.</p>
+        <p class="guarantee-line" id="genGuarantee"><strong>Print-shop rejects this file due to a file defect? 1 free fix within 24h — or 100% refund.</strong> <a href="/refund">Full refund policy →</a></p>
+        <p><strong>Free preview is unlimited.</strong> Clean 1:1 files — SVG + vector PDF + DXF + <strong>Illustrator-compatible layered PDF (.ai)</strong> (editable CUT / CREASE / GLUE) with separate layers — are <strong>$5 one-time</strong> <span class="launch-inline">· launch rate, regular $7 through Jan 24, 2027</span>. Commercial use included. No auto-renewal, ever.</p>
+        <p class="export-trust"><strong>Instant download</strong> after payment + <strong>{{ redownload_days }}-day re-download link</strong> (no account required) — shown on the thank-you page, or re-sent by email on request. <a href="/redownload">How →</a> · {{ kr_price_note_en }} <span lang="ko">({{ kr_price_note_ko }})</span></p>
         <p class="export-pass" id="exportPass">
           {% if pass_info.active %}
             Pass active{% if pass_info.unlimited %} · unlimited{% else %} · {{ pass_info.credits_remaining }} credit{{ '' if pass_info.credits_remaining == 1 else 's' }} left{% endif %}
@@ -632,27 +655,32 @@
           <span class="fmt-badge fmt-png" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.4" fill="currentColor" stroke="none"/><path d="M4 17l5-4.5 3.5 3 2.5-2.2L20 17"/></svg></span>
           <span class="btn-txt"><span class="btn-name">Watermarked PNG</span><small>free</small></span>
         </button>
+        <button type="button" class="btn btn-ghost btn-export" id="btnTestFold" title="Free watermarked A4 test-fold PDF — preview resolution, no vector layers. For folding test only — not for print-shop delivery.">
+          <span class="fmt-badge fmt-pdf" aria-hidden="true">A4</span>
+          <span class="btn-txt"><span class="btn-name">Free A4 test-fold PDF</span><small>free · preview res</small></span>
+        </button>
         <button type="button" class="btn btn-ghost btn-export" id="btnShare3d" title="Copy a link that opens this exact box, colours and text in 3D — no login needed">
           <span class="fmt-badge fmt-share" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/></svg></span>
           <span class="btn-txt"><span class="btn-name">Copy 3D share link</span><small>free</small></span>
         </button>
-        <button type="button" class="btn btn-kraft btn-export" data-export="svg" title="SVG — clean 1:1 mm vector dieline with Cut / Fold / Bleed layers ($5 one-time pass · Launch Event, normally $7)">
+        <button type="button" class="btn btn-kraft btn-export" data-export="svg" title="SVG — clean 1:1 mm vector dieline with separate CUT / CREASE / GLUE / BLEED layers ($5 one-time pass · launch rate, regular $7)">
           <span class="fmt-badge fmt-svg" aria-hidden="true">SVG</span>
           <span class="btn-txt"><span class="btn-name">SVG</span><small>$5 pass</small></span>
         </button>
-        <button type="button" class="btn btn-kraft btn-export" data-export="pdf" title="Print PDF — clean 1:1 mm vector dieline or artwork proof, single sheet or tiled A4 / US Letter ($5 one-time pass · Launch Event, normally $7)">
+        <button type="button" class="btn btn-kraft btn-export" data-export="pdf" title="Print PDF — clean 1:1 mm vector dieline or artwork proof, single sheet or tiled A4 / US Letter ($5 one-time pass · launch rate, regular $7)">
           <span class="fmt-badge fmt-pdf" aria-hidden="true">PDF</span>
           <span class="btn-txt"><span class="btn-name">Print PDF</span><small>$5 pass</small></span>
         </button>
-        <button type="button" class="btn btn-kraft btn-export" data-export="ai" title="AI · Illustrator — Illustrator-compatible PDF (.ai) at 1:1 mm with vector Cut / Fold / Bleed layers; opens directly in Adobe Illustrator ($5 one-time pass · Launch Event, normally $7)">
+        <button type="button" class="btn btn-kraft btn-export" data-export="ai" title="AI (.ai) — Illustrator-compatible layered PDF at 1:1 mm with editable vector CUT / CREASE / GLUE strokes; opens directly in Adobe Illustrator. It is a PDF-based .ai, not a native Illustrator binary ($5 one-time pass · launch rate, regular $7)">
           <span class="fmt-badge fmt-ai" aria-hidden="true">Ai</span>
-          <span class="btn-txt"><span class="btn-name">AI · Illustrator</span><small>$5 pass</small></span>
+          <span class="btn-txt"><span class="btn-name">AI (.ai) layered PDF</span><small>$5 pass</small></span>
         </button>
-        <button type="button" class="btn btn-kraft btn-export" data-export="dxf" title="DXF — CAD drafting file at 1:1 mm with CUT / FOLD / BLEED / ANNOTATIONS layers ($5 one-time pass · Launch Event, normally $7)">
+        <button type="button" class="btn btn-kraft btn-export" data-export="dxf" title="DXF — CAD drafting file at 1:1 mm with CUT / CREASE / GLUE / BLEED / ANNOTATIONS layers ($5 one-time pass · launch rate, regular $7)">
           <span class="fmt-badge fmt-dxf" aria-hidden="true">DXF</span>
           <span class="btn-txt"><span class="btn-name">DXF</span><small>$5 pass</small></span>
         </button>
       </div>
+      <p class="export-sample">Sample first, free: <a href="/api/sample/mailer-box-layered.svg" download>real layered sample (SVG)</a> · <a href="/api/sample/mailer-box-layered.pdf" download>PDF</a> · <a href="/api/sample/tuck-end-carton-layered.svg" download>glued sample (GLUE layer)</a> · <a href="/pricing#sample">all free samples →</a></p>
       <div class="print-options" id="printOptions">
         <div class="print-opt">
           <span class="ctrl-label">Print PDF mode</span>
@@ -714,12 +742,16 @@
             <tr><td>Save 3D mockup PNG (current view)</td><td>✓</td><td>✓</td></tr>
             <tr><td>Copy 3D share link (no login for the viewer)</td><td>✓</td><td>✓</td></tr>
             <tr><td>Watermarked PNG preview (box L × W × H only)</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Free A4 test-fold PDF — watermarked, preview resolution, no vector layers (folding test only)</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Free layered sample file (SVG + PDF)</td><td>✓</td><td>✓</td></tr>
             <tr><td>Clean 1:1 SVG + vector PDF + DXF</td><td>—</td><td>✓</td></tr>
-            <tr><td>AI · Illustrator — Illustrator-compatible PDF (.ai), 1:1 vector</td><td>—</td><td>✓</td></tr>
+            <tr><td>Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE</td><td>—</td><td>✓</td></tr>
             <tr><td>Print PDF: dieline only or artwork + dieline 1:1 proof</td><td>—</td><td>✓</td></tr>
-            <tr><td>Print-at-home tiled PDF (A4 / US Letter, 10 mm overlap)</td><td>—</td><td>✓</td></tr>
-            <tr><td>Separate CUT / FOLD / BLEED layers</td><td>—</td><td>✓</td></tr>
+            <tr><td>Print-at-home tiled PDF (clean A4 / US Letter, 10 mm overlap)</td><td>—</td><td>✓</td></tr>
+            <tr><td>Separate CUT / CREASE / GLUE / BLEED layers</td><td>—</td><td>✓</td></tr>
             <tr><td>Dimensions &amp; spec sheet</td><td>—</td><td>✓</td></tr>
+            <tr><td>Instant download + {{ redownload_days }}-day re-download link (no account)</td><td>—</td><td>✓</td></tr>
+            <tr><td>File-defect guarantee: 1 free fix within 24h or 100% refund (14-day claim)</td><td>—</td><td>✓</td></tr>
             <tr><td>Commercial use</td><td>—</td><td>✓</td></tr>
             <tr><td>Auto-renewal</td><td>—</td><td>Never</td></tr>
           </tbody>
@@ -816,7 +848,7 @@
   </div>
 </dialog>
 
-<script id="pageData" type="application/json">{{ {"slug": slug, "meta": meta_json, "pre": pre, "boards": boards, "demoMode": demo_mode, "paymentLabel": payment_label, "passActive": pass_info.active, "doc": initial_doc, "preset": (preset.slug if preset else none)}|tojson }}</script>
+<script id="pageData" type="application/json">{{ {"slug": slug, "meta": meta_json, "pre": pre, "boards": boards, "demoMode": demo_mode, "paymentLabel": payment_label, "passActive": pass_info.active, "doc": initial_doc, "preset": (preset.slug if preset else none), "langKo": lang_ko}|tojson }}</script>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/three-lite.js') }}?v={{ asset_v }}"></script>

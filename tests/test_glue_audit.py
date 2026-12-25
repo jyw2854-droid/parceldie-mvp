@@ -89,7 +89,7 @@ class GlueExportLayerTests(unittest.TestCase):
             ids = {c.get("id") for c in root.findall(NS + "g")}
             self.assertIn("glue-area", ids, slug)
             self.assertIn("glueHatch", svg)
-            self.assertIn("data-layer=\"GLUE_AREA\"", svg)
+            self.assertIn("data-layer=\"GLUE\"", svg)
             self.assertIn("glue-legend", svg)
             gs = [c for c in root.findall(NS + "g") if c.get("id") == "glue-area"][0]
             self.assertEqual(len(gs.findall(NS + "path")), len(doc["layers"]["glue"]))

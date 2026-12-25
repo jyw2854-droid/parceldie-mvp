@@ -28,13 +28,13 @@
     <p>Payments are processed by our payment provider (Paddle or Stripe when connected). We never see or store your card number; the provider shares only the order reference and status with us.{% if demo_mode %} This deployment is in <strong>demo / sandbox mode</strong>: checkout is simulated and no real payment details are collected.{% endif %}</p>
 
     <h2>Data retention &amp; your rights</h2>
-    <p>Orders and passes are kept while the service operates so passes remain valid. You can ask us to delete your pass records and unlocks at any time by writing to <a href="mailto:{{ support_email }}">{{ support_email }}</a>; we will respond within 30 days and will honour deletion requests where we are not required to keep a record (for example a tax receipt).</p>
+    <p>Orders and passes are kept while the service operates so passes remain valid. You can ask us to delete your pass records and unlocks at any time by writing to <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}); we will respond within 30 days and will honour deletion requests where we are not required to keep a record (for example a tax receipt).</p>
 
     <h2>Security</h2>
     <p>Traffic is served over HTTPS in production. The pass cookie is HttpOnly and SameSite=Lax. Pass tokens are stored only as SHA-256 hashes.</p>
 
     <h2>Contact</h2>
-    <p>{{ brand }} · <a href="mailto:{{ support_email }}">{{ support_email }}</a></p>
+    <p>{{ brand }} · <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }})</p>
   </div>
 </section>
 {% endblock %}

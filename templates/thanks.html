@@ -3,10 +3,34 @@
 <section class="page-head">
   <div class="wrap narrow-left">
     <p class="eyebrow">Checkout</p>
-    <h1 id="thanksTitle">Checking your pass…</h1>
+    <h1 id="thanksTitle">{% if redownload %}Restoring your pass…{% else %}Checking your pass…{% endif %}</h1>
     <p class="lede" id="thanksBody">If your payment just completed, your pass activates here automatically. You can close this tab or go back to your dieline.</p>
-    <p class="hero-cta"><a class="btn btn-ink" href="/dielines">Back to dielines</a> <a class="btn btn-ghost" href="/pricing">Pricing</a></p>
+    <p class="hero-cta">
+      <button type="button" class="btn btn-kraft" id="thanksRetry" hidden>Reopen checkout</button>
+      <a class="btn btn-ink" href="/dielines">Back to dielines</a>
+      <a class="btn btn-ghost" href="/pricing">Pricing</a>
+    </p>
     <p class="fine" id="thanksOrder" data-order="{{ order }}">Order: {{ order or '—' }}</p>
+    <div class="redownload-box" id="thanksRedownload" hidden>
+      <strong>Your {{ redownload_days }}-day re-download link</strong>
+      <p>Save this link — open it on any device to restore your pass (same files, same credits, no account required). Lost it? Email <a href="mailto:{{ support_email }}">ParcelDie Support</a> within {{ redownload_days }} days.</p>
+      <p class="redownload-url"><a id="thanksRedownloadLink" href="#" rel="nofollow"></a></p>
+      <button type="button" class="btn btn-ghost btn-sm" id="thanksRedownloadCopy">Copy link</button>
+    </div>
+    <p class="fine" id="thanksSupport">Questions: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}) · <a href="/refund">File-defect guarantee &amp; refund policy</a> · <a href="/redownload">Re-download help</a></p>
+  </div>
+</section>
+
+<section class="section alt">
+  <div class="wrap narrow">
+    <div class="reward-banner" id="photoReward">
+      <div>
+        <p class="eyebrow">$0 event · real photos wanted</p>
+        <h3>Test-printed your box? Send 1 real photo → get a FREE 5-Pack ($19 value)!</h3>
+        <p>Print &amp; fold any ParcelDie dieline at home (the free watermarked A4 test-fold PDF works), snap one real photo and email it to <a href="mailto:{{ support_email }}">ParcelDie Support</a> with your order ID or dieline link. $0 to enter · one 5-Pack per person · we publish your photo only with your permission.</p>
+      </div>
+      <a class="btn btn-kraft btn-lg" href="mailto:{{ support_email }}?subject=ParcelDie%20real%20photo%20-%20free%205-Pack">Send my photo</a>
+    </div>
   </div>
 </section>
 {% endblock %}
@@ -18,6 +42,29 @@
   var orderEl = document.getElementById('thanksOrder');
   var order = (orderEl && orderEl.dataset.order) || '';
   var stop = false;
+  var closedNoPay = false;
+  var retryBtn = document.getElementById('thanksRetry');
+  var rdlBox = document.getElementById('thanksRedownload');
+  var rdlLink = document.getElementById('thanksRedownloadLink');
+  var rdlCopy = document.getElementById('thanksRedownloadCopy');
+  var txn = '';
+  try { txn = new URLSearchParams(window.location.search).get('_ptxn') || ''; } catch (e) { txn = ''; }
+
+  function showRedownload(url){
+    if (!url || !rdlBox || !rdlLink) return;
+    rdlLink.href = url;
+    rdlLink.textContent = url;
+    rdlBox.hidden = false;
+    try { sessionStorage.setItem('pd_redownload_' + (order || 'last'), url); } catch (e) { /* ignore */ }
+  }
+  if (rdlCopy) {
+    rdlCopy.addEventListener('click', function(){
+      try {
+        navigator.clipboard.writeText(rdlLink.textContent || '');
+        if (window.PD && PD.toast) PD.toast('Re-download link copied.');
+      } catch (e) { /* ignore */ }
+    });
+  }
   function showPass(d){
     if (d && d.pass && d.pass.active){
       el.textContent = 'Your pass is active.';
@@ -31,7 +78,7 @@
       if (showPass(d)) { stop = true; return; }
       if (stop) return;
       el.textContent = 'Waiting for payment confirmation…';
-      body.textContent = 'If you just paid, your pass activates here automatically as soon as the payment provider confirms the order. This page checks again every few seconds.';
+      body.textContent = 'If you just paid, your pass activates here automatically as soon as the payment provider confirms the order. This page checks again every few seconds. If you closed the payment window without paying, nothing was charged.';
     }).catch(function(){ el.textContent = 'Could not check your pass.'; });
   }
   function claim(code){
@@ -41,29 +88,99 @@
       body: JSON.stringify({ order_id: order, claim_code: code })
     }).then(function(r){return r.json().then(function(j){return {status:r.status, body:j};});});
   }
+  function showClosedNoPay(){
+    if (stop) return;
+    stop = true;
+    el.textContent = 'Checkout closed — no payment was taken';
+    body.textContent = 'The payment window was closed before payment completed, so nothing was charged. You can reopen checkout below or go back to your dieline.';
+    if (retryBtn) retryBtn.hidden = false;
+  }
+  function tryClaimOnce(code){
+    return claim(code).then(function(res){
+      var j = res.body || {};
+      if (res.status === 200 && j.ready && j.pass_token) {
+        try { sessionStorage.removeItem('pd_claim_' + order); } catch (e) { /* ignore */ }
+        if (j.redownload_url) showRedownload(j.redownload_url);
+        stop = true;
+        return refresh().then(function(){ return true; });
+      }
+      return false;
+    }).catch(function(){ return false; });
+  }
   function poll(n){
     if (stop) return;
     var code = '';
     try { code = sessionStorage.getItem('pd_claim_' + order) || ''; } catch (e) { code = ''; }
     if (!order || !code) { refresh(); return; }
+    if (closedNoPay) {
+      el.textContent = 'Checking whether the payment went through…';
+      tryClaimOnce(code).then(function(ok){ if (!ok) showClosedNoPay(); });
+      return;
+    }
     el.textContent = 'Confirming your payment…';
     claim(code).then(function(res){
       var j = res.body || {};
       if (res.status === 200 && j.ready && j.pass_token) {
         try { sessionStorage.removeItem('pd_claim_' + order); } catch (e) { /* ignore */ }
+        if (j.redownload_url) showRedownload(j.redownload_url);
+        stop = true;
         refresh();
         return;
       }
       if (res.status >= 400 && res.status !== 404) {
         el.textContent = 'Could not activate your pass.';
-        body.textContent = j.message || 'Please contact support with your order ID.';
+        body.textContent = j.message || 'Please contact ParcelDie Support with your order ID.';
         return;
       }
       if (n > 0) setTimeout(function(){ poll(n - 1); }, 2500);
       else setTimeout(function(){ poll(12); }, 10000);
     }).catch(function(){ if (n > 0) setTimeout(function(){ poll(n - 1); }, 2500); else setTimeout(function(){ poll(12); }, 10000); });
   }
+  // Paddle.js events (main.js forwards them): closing the overlay must never leave a stuck
+  // "Checking payment" state — confirm once, then say clearly that nothing was charged.
+  window.addEventListener('pd:paddle-event', function (e) {
+    var d = (e && e.detail) || {};
+    var name = String(d.name || '');
+    var status = String((d.data && d.data.status) || '').toLowerCase();
+    if (name === 'checkout.closed') {
+      if (status === 'completed' || status === 'paid' || status === 'billed') { poll(4); return; }
+      closedNoPay = true;
+      var code = '';
+      try { code = sessionStorage.getItem('pd_claim_' + order) || ''; } catch (err) { code = ''; }
+      if (order && code) {
+        setTimeout(function(){
+          if (stop) return;
+          tryClaimOnce(code).then(function(ok){ if (!ok) showClosedNoPay(); });
+        }, 2500);
+      } else {
+        setTimeout(showClosedNoPay, 2500);
+      }
+    } else if (name === 'checkout.completed') {
+      poll(6);
+    } else if (name === 'checkout.payment.failed' || name === 'checkout.payment.error' || name === 'checkout.error') {
+      el.textContent = 'Payment did not go through — no charge was taken.';
+      body.textContent = 'You can try again with the button below. Nothing was charged.';
+      if (retryBtn) retryBtn.hidden = false;
+    }
+  });
+  if (retryBtn) {
+    retryBtn.addEventListener('click', function () {
+      var P = window.Paddle;
+      if (P && P.Checkout && P.Checkout.open && txn) {
+        stop = false; closedNoPay = false; retryBtn.hidden = true;
+        try { P.Checkout.open({ transactionId: txn }); } catch (e) { /* ignore */ }
+      } else {
+        window.location.href = '/pricing';
+      }
+    });
+  }
+  // Restored via a 90-day re-download link: the server already set the pass cookie.
+  {% if redownload %}
+  el.textContent = 'Checking your pass…';
+  poll(0);
+  {% else %}
   poll(20);
+  {% endif %}
 })();
 </script>
 {% endblock %}

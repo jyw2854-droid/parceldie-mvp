@@ -105,7 +105,7 @@ class PageTests(unittest.TestCase):
         j = self.c.get("/api/pricing").get_json()
         by_id = {t["id"]: t for t in j["tiers"]}
         self.assertEqual(by_id["single"]["price_cents"], 500)
-        self.assertEqual(by_id["single"]["launch_badge"], "Launch Event · Ends Jan 24, 2027")
+        self.assertEqual(by_id["single"]["launch_badge"], "Launch rate · $5 one-time (regular $7)")
         # pricing page displays struck-through $7 -> $5, the launch badge and the $5 CTA
         # (in demo/test mode the button reads "Sandbox checkout · $5"; the live Paddle
         # "Buy for $5" label is asserted in test_launch_readiness.py)
@@ -113,12 +113,12 @@ class PageTests(unittest.TestCase):
         self.assertIn("Sandbox checkout · $5", html)
         self.assertIn("Sandbox checkout · $19", html)
         self.assertIn("Sandbox checkout · $29", html)
-        self.assertIn("LAUNCH EVENT · Ends Jan 24, 2027", html)
+        self.assertIn("Launch rate · regular $7", html)
         self.assertIn('<s class="was-price">$7</s> $5', html)
         # home page hero + paywall dialog carry the same launch event price
         home = self.c.get("/").data.decode()
         self.assertIn("$5 once", home)
-        self.assertIn("Launch Event", home)
+        self.assertIn("launch rate", home)
         self.assertIn('<s class="was-price">$7</s> $5', home)
         gen = self.c.get("/dieline/mailer-box").data.decode()
         self.assertIn("$5 pass", gen)

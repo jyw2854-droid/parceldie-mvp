@@ -4,7 +4,8 @@
   <div class="wrap narrow-left">
     <p class="eyebrow">Pricing · the whole list</p>
     <h1>Pay once for the file you need. <span class="hl">Never a subscription.</span></h1>
-    <p class="lede">Preview, calculate and fold in 3D for free — forever, without an account. When you need clean print-ready files, buy a one-time pass. No auto-renewal, no card vault, no “commercial use” upsell.</p>
+    <p class="lede">Preview, calculate and fold in 3D for free — no account. Try the free layered sample file and fold a watermarked A4 test copy at home. When the fit is right, a clean <strong>$5 one-time</strong> pass unlocks the print-ready files. No auto-renewal, no card vault, no “commercial use” upsell.</p>
+    <p class="guarantee-line pricing-guarantee"><strong>Print-shop rejects this file due to a file defect? 1 free fix within 24h — or 100% refund.</strong> <a href="/refund">Full refund policy →</a></p>
     {% if demo_mode %}
     <p class="demo-inline"><strong>DEMO / SANDBOX CHECKOUT</strong> — payment keys are not connected on this deployment. Checkout is simulated for review; no card is charged and no real payment is taken.</p>
     {% endif %}
@@ -15,7 +16,7 @@
   <div class="tier-grid tier-grid-4">
     <div class="tier-card">
       <h3>Free preview</h3>
-      <p class="tier-price">$0 <small>forever</small></p>
+      <p class="tier-price">$0 <small>no account</small></p>
       <p class="tier-note">No account required</p>
       <ul>
         <li>Full DIM weight &amp; box-size optimizer</li>
@@ -23,43 +24,88 @@
         <li>Interactive 3D fold preview · {{ structures|length }} unique structures</li>
         <li>Panel Editor: finish colours, per-panel text &amp; logos (preview)</li>
         <li>Copy 3D share link · no login for the viewer</li>
-        <li>Free tile count (e.g. 2×2 = 4 A4 pages) + watermarked PNG (box L×W×H only)</li>
+        <li>Watermarked PNG preview (box L×W×H only)</li>
+        <li><strong>Free A4 test-fold PDF</strong> — watermarked, preview resolution, no vector layers</li>
+        <li><strong>Free layered sample file</strong> (SVG + PDF, CUT / CREASE / GLUE)</li>
       </ul>
       <a class="btn btn-ink" href="/dielines">Open a generator</a>
+      <p class="tier-fine"><a href="/api/testfold/mailer-box.pdf">Get the free A4 test-fold PDF →</a></p>
     </div>
     {% for t in tiers %}
     <div class="tier-card{{ ' is-featured' if t.id == 'single' }}" id="{{ t.id }}">
       {% if t.id == 'single' %}<span class="tier-flag">Best value to start</span>{% endif %}
       <h3>{{ t.name }}</h3>
-      {% if t.launch_event %}<span class="launch-badge">LAUNCH EVENT · Ends Jan 24, 2027</span>{% endif %}
+      {% if t.launch_event %}<span class="launch-badge launch-badge-quiet">Launch rate · regular {{ t.regular_price }}</span>{% endif %}
       <p class="tier-price">{% if t.launch_event %}<s class="was-price">{{ t.regular_price }}</s> {% endif %}{{ t.price }} <small>one-time</small></p>
       <p class="tier-note">{{ t.per }}</p>
       <ul>
         {% if t.id == 'single' %}
-        <li><strong>1 dieline</strong> — clean 1:1 SVG + vector PDF + DXF + AI (Illustrator-compatible PDF, .ai)</li>
+        <li><strong>1 dieline</strong> — clean 1:1 SVG + vector PDF + DXF + Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE</li>
         <li><strong>Artwork + dieline 1:1 print PDF</strong> — your panel colours, text &amp; logo under the Cut / Fold / Perf lines, 50 mm scale ruler</li>
         <li><strong>Print-at-home tiled PDF</strong> — A4 or US Letter pages, 10 mm overlap, Row/Col labels, registration marks</li>
-        <li>Separate CUT / FOLD / BLEED layers (DXF layers included)</li>
+        <li>Separate CUT / CREASE / GLUE / BLEED layers (SVG &amp; DXF)</li>
         <li>Dimensions &amp; specification sheet page</li>
+        <li><strong>Instant download + {{ redownload_days }}-day re-download link</strong> (no account required)</li>
         <li>Commercial use licence included</li>
         {% elif t.id == 'pack5' %}
         <li><strong>5 dieline credits</strong> — $3.80 per box</li>
-        <li>Each credit unlocks all formats (SVG, PDF, DXF, AI) for one design</li>
+        <li>Each credit unlocks all formats (SVG, PDF, DXF, .ai PDF) for one design</li>
         <li>Credits never expire</li>
+        <li>Instant download + {{ redownload_days }}-day re-download link</li>
         <li>Commercial use licence included</li>
         {% else %}
         <li><strong>Unlimited dielines for 30 days</strong></li>
         <li>All {{ structures|length }} structures &amp; 100 templates, all formats</li>
         <li>One payment — <strong>does NOT auto-renew</strong></li>
+        <li>Instant download + {{ redownload_days }}-day re-download link</li>
         <li>Commercial use licence included</li>
         {% endif %}
       </ul>
+      <p class="tier-guarantee"><strong>Print-shop rejects this file due to a file defect? 1 free fix within 24h — or 100% refund.</strong> <a href="/refund">Details →</a></p>
       <button type="button" class="btn {{ 'btn-kraft' if t.id == 'single' else 'btn-ink' }} js-buy" data-tier="{{ t.id }}">
         {{ 'Buy for ' + t.price if not demo_mode else 'Sandbox checkout · ' + t.price }}
       </button>
       <p class="tier-fine">{{ t.note }}</p>
+      {% if t.id == 'single' %}<p class="tier-fine kr-note">{{ kr_price_note_en }} <span lang="ko">{{ kr_price_note_ko }}</span> · <a href="/ko" lang="ko">한국어</a></p>{% endif %}
     </div>
     {% endfor %}
+  </div>
+
+  <div class="sample-strip" id="sample">
+    <div class="sample-head">
+      <p class="eyebrow">Try before you pay · $0</p>
+      <h2 class="section-title">Inspect the real file — free, no account</h2>
+      <p class="section-sub">Two genuine files straight from the same export engine as the paid pass. Check the layer quality before you spend anything.</p>
+    </div>
+    <div class="sample-grid">
+      <div class="sample-card">
+        <span class="sample-tag">Layered sample · SVG + PDF</span>
+        <h3>Mailer Box — 200 × 150 × 50 mm, E-flute</h3>
+        <p>Real engine output with separate layers: <b>CUT</b> (red solid), <b>CREASE</b> (blue dashed), <b>BLEED</b> (green dotted) and <b>ANNOTATIONS</b>. Mailer Box is a snap-lock structure — glue-free by design — so it has no GLUE seam.</p>
+        <div class="sample-actions">
+          <a class="btn btn-ink btn-sm" href="/api/sample/mailer-box-layered.svg" download>Sample SVG (layers)</a>
+          <a class="btn btn-ghost btn-sm" href="/api/sample/mailer-box-layered.pdf" download>Sample PDF</a>
+        </div>
+      </div>
+      <div class="sample-card">
+        <span class="sample-tag">Glued sample · SVG + PDF</span>
+        <h3>Reverse Tuck End Carton — 100 × 60 × 140 mm, E-flute</h3>
+        <p>Same engine, with a real <b>GLUE</b> adhesive area (45° hatch) alongside CUT and CREASE — see exactly how the glue layer print shops will receive looks.</p>
+        <div class="sample-actions">
+          <a class="btn btn-ink btn-sm" href="/api/sample/tuck-end-carton-layered.svg" download>Sample SVG (layers)</a>
+          <a class="btn btn-ghost btn-sm" href="/api/sample/tuck-end-carton-layered.pdf" download>Sample PDF</a>
+        </div>
+      </div>
+      <div class="sample-card">
+        <span class="sample-tag">Free A4 test-fold · PDF</span>
+        <h3>Fold a paper dummy at home</h3>
+        <p><strong>For folding test only — watermarked, preview resolution, no vector layers.</strong> Print on A4 at 100%, tape the overlap and fold the real locks. It is a bitmap preview (not for print-shop delivery); the paid pass gives you the clean 1:1 vector files.</p>
+        <div class="sample-actions">
+          <a class="btn btn-ink btn-sm" href="/api/testfold/mailer-box.pdf">Mailer Box A4 test-fold PDF</a>
+          <a class="btn btn-ghost btn-sm" href="/dieline/mailer-box">Any box: generate its A4 test-fold →</a>
+        </div>
+      </div>
+    </div>
   </div>
 
   <div class="table-scroll pricing-compare">
@@ -71,11 +117,16 @@
         <tr><td>DIM calculator &amp; box optimizer</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
         <tr><td>2D dieline + 3D fold preview</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
         <tr><td>Watermarked PNG preview (box L × W × H only)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>Free A4 test-fold PDF — watermarked, preview resolution, no vector layers</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>Free layered sample file (SVG + PDF)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
         <tr><td>Clean SVG + vector PDF + DXF (1:1 mm)</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
-        <tr><td>AI · Illustrator — Illustrator-compatible PDF (.ai) at 1:1 mm</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
+        <tr><td>Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
         <tr><td>Artwork + dieline 1:1 print PDF (panel colours, text, logo)</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
-        <tr><td>Tiled A4 / US Letter print-at-home PDF (10 mm overlap)</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
+        <tr><td>Tiled A4 / US Letter print-at-home PDF (clean, 10 mm overlap)</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
         <tr><td>Copy 3D share link + free tile-count preview</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>Separate CUT / CREASE / GLUE / BLEED layers</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>Instant download + {{ redownload_days }}-day re-download link (no account)</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+        <tr><td>File-defect guarantee: 1 free fix within 24h or 100% refund (14-day claim)</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
         <tr><td>Per-dieline price</td><td>—</td><td>$5.00 <s class="was-inline">$7.00</s></td><td>$3.80</td><td>—</td></tr>
         <tr><td>Credits expire?</td><td>—</td><td>Used on download</td><td>Never</td><td>Pass ends after 30 days</td></tr>
         <tr><td>Commercial use</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
@@ -90,15 +141,16 @@
     <div>
       <h2 class="section-title">Why “no subscription”?</h2>
       <p>Most packaging tools hide the price until after a login, then lock downloads inside a monthly plan with auto-renewal — and charge extra for commercial use. We think a box dieline is a small, one-off piece of work, so we priced it that way.</p>
-      <p>You see the full dieline, the 3D fold and every number before paying anything. When you download, the clean files are yours to print, send to your die maker and sell products made from them.</p>
+      <p>You see the full dieline, the 3D fold and every number before paying anything. You can even download a real layered sample and fold a watermarked A4 test copy first. When you download, the clean files are yours to print, send to your die maker and sell products made from them.</p>
     </div>
     <div>
       <h2 class="section-title">Simple, fair rules</h2>
       <ul class="tick-list">
         <li><strong>One payment = one pass.</strong> No stored card, no recurring charge.</li>
-        <li><strong>All formats per dieline.</strong> SVG, PDF, DXF and AI (Illustrator-compatible PDF) — plus the artwork print PDF and the tiled A4 / US Letter pages — for the same design share one credit.</li>
+        <li><strong>All formats per dieline.</strong> SVG, PDF, DXF and Illustrator-compatible layered PDF (.ai) — plus the artwork print PDF and the tiled A4 / US Letter pages — for the same design share one credit.</li>
         <li><strong>Commercial use included</strong> for products you design, make and sell.</li>
-        <li><strong>Tolerance check is on you.</strong> Always cut a physical dummy first — see <a href="/terms">Terms</a>.</li>
+        <li><strong>File-defect guarantee.</strong> If a print shop rejects our file because of our defect, we fix it once free within 24h or refund 100% — see <a href="/refund">the full refund policy</a>.</li>
+        <li><strong>Always cut a physical dummy first.</strong> Flute compression and crease take-up vary by mill and grain direction — the free A4 test-fold PDF is there for exactly that.</li>
         <li><strong>We keep a hash, not your design.</strong> Only a one-way signature is stored — see <a href="/privacy">Privacy</a>.</li>
       </ul>
     </div>
@@ -110,12 +162,14 @@
     <p class="eyebrow">FAQ</p>
     <h2 class="section-title">Billing questions</h2>
     <details><summary>Will I be charged again next month?</summary><p>No. Every pass is a single payment. The 30-Day Unlimited Pass simply stops at the end of 30 days; nothing renews and no card is kept.</p></details>
-    <details><summary>Is the $5 price a trial or a subscription?</summary><p>No, it is a one-time payment for one dieline. It is our Launch Event price: <strong>$5 instead of the regular $7</strong>, available through <strong>Jan 24, 2027</strong>. It does not renew and nothing is charged again.</p></details>
+    <details><summary>What does the $5 price include? Is it a trial?</summary><p>No, it is a one-time payment for one dieline. Clean 1:1 SVG, vector PDF, DXF and the Illustrator-compatible layered PDF (.ai), the artwork print PDF, the tiled A4 / US Letter pages, the spec sheet and commercial use. <strong>$5</strong> is our launch rate (regular $7) through <strong>Jan 24, 2027</strong>. It does not renew and nothing is charged again.</p></details>
+    <details><summary>What if a print shop rejects the file?</summary><p>If the print shop rejects the file because of a file defect on our side — a missing layer, 1:1 scale error, broken line, unopenable file, or panel dimensions that don’t match what you entered — email <strong>ParcelDie Support</strong> within <strong>14 days</strong> of purchase with the print shop’s rejection screenshot or email. We send one free fix within 24h, or refund 100% if the fix does not resolve it. Not covered: wrong dimensions you entered, wrong board thickness choice, print-shop equipment limits and artwork/design issues. <a href="/refund">Full scope →</a></p></details>
+    <details><summary>How do I get my files back on another device?</summary><p>Right after payment the thank-you page shows your <strong>{{ redownload_days }}-day re-download link</strong> (no account required). Save it and open it on any device — your pass comes back on the same credit. Lost the link? Email <a href="mailto:{{ support_email }}">ParcelDie Support</a> with your order ID within {{ redownload_days }} days. <a href="/redownload">More →</a></p></details>
     <details><summary>What counts as one dieline?</summary><p>One structure at one size and board setting. Changing the size creates a new design; downloading SVG, PDF, AI, DXF, the artwork print PDF and the tiled A4 / US Letter pages for the same design spends only one credit.</p></details>
-    <details><summary>Is the AI file a native Adobe Illustrator file?</summary><p>It is an <strong>Illustrator-compatible PDF (.ai)</strong>: a true vector PDF with an .ai extension, saved at 1:1 mm with the CUT / CREASE / PERF / BLEED strokes. Modern Adobe Illustrator opens it directly as an editable vector document. It is not a proprietary native Illustrator CS/CC binary file, so “Illustrator-compatible PDF (.ai)” is the honest description.</p></details>
+    <details><summary>Is the AI file a native Adobe Illustrator file?</summary><p>It is an <strong>Illustrator-compatible layered PDF (.ai)</strong>: a true vector PDF with an .ai extension, saved at 1:1 mm with editable CUT / CREASE / GLUE strokes. Modern Adobe Illustrator opens it directly as an editable vector document. It is not a proprietary native Illustrator CS/CC binary file, so “Illustrator-compatible layered PDF (.ai)” is the honest description.</p></details>
     <details><summary>Does the print PDF include my Panel Editor design?</summary><p>Yes — choose “With artwork · 1:1 proof” in the export bar and the PDF carries your outside/inside finish colours, per-panel background colours, 1–2 lines of text and an uploaded logo at true 1:1 mm, with the cut, crease and perforation layers on top and a 50 mm test ruler. Choose “Dieline only” for the clean engineering drawing.</p></details>
-    <details><summary>Can I use the files commercially?</summary><p>Yes. Purchased exports come with a commercial-use licence for packaging you design, manufacture and sell. You may not resell the dieline files themselves as a template library.</p></details>
-    <details><summary>How do I get my files back on another device?</summary><p>Your pass is kept in an HttpOnly cookie on this browser. Contact <a href="mailto:{{ support_email }}">{{ support_email }}</a> with your order ID if you need it moved.{% if demo_mode %} (Demo mode: orders are simulated and only exist on this server.){% endif %}</p></details>
+    <details><summary>Can I use the files commercially?</summary><p>Yes. Purchased exports come with a commercial-use licence for packaging you design, manufacture and sell. You may not resell the dieline files themselves as a template library. A refund ends the commercial-use licence for that file.</p></details>
+    <details><summary>What is the free A4 test-fold PDF — can I send it to a print shop?</summary><p>No. The free A4 test-fold PDF is <strong>for folding test only</strong>: watermarked, preview resolution (bitmap), and it contains no vector layers. Print it at 100% on A4, tape the overlap and fold a dummy at home. For print-shop delivery you need the paid clean 1:1 vector files.</p></details>
   </div>
 </section>
 {% endblock %}

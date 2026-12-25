@@ -40,10 +40,10 @@ TIERS = {
         # (pri_01mak925vys8r1ywvyvd4wng6x) and restore price/price_cents to $7 / 700 here.
         "regular_price": "$7", "regular_price_cents": 700,
         "launch_event": True, "launch_ends": "2027-01-24", "launch_ends_label": "Jan 24, 2027",
-        "launch_badge": "Launch Event · Ends Jan 24, 2027",
+        "launch_badge": "Launch rate · $5 one-time (regular $7)",
         "credits": 1, "unlimited": False, "valid_days": None,
-        "tagline": "Launch Event $5 (normally $7) · SVG + PDF + DXF + AI (PDF)", "per": "one box design, all formats (SVG, PDF, DXF, AI)",
-        "note": "Launch Event price through Jan 24, 2027. One-time payment. No auto-renewal.",
+        "tagline": "SVG + PDF + DXF + AI (.ai) · 1 dieline", "per": "one box design, all formats (SVG, PDF, DXF, AI)",
+        "note": "One-time payment. No auto-renewal. Launch rate through Jan 24, 2027 (regular $7).",
     },
     "pack5": {
         "id": "pack5", "name": "5-Dieline Pack", "price": "$19", "price_cents": 1900,
@@ -425,7 +425,9 @@ CREATE TABLE IF NOT EXISTS orders (
     status TEXT NOT NULL,
     created_at TEXT NOT NULL,
     paid_at TEXT,
-    claim_hash TEXT
+    claim_hash TEXT,
+    redownload_hash TEXT,
+    redownload_expires_at TEXT
 );
 CREATE TABLE IF NOT EXISTS passes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -515,10 +517,16 @@ class Store:
             # Lightweight migration for databases created before the claim column existed.
             if self.backend == "postgresql":
                 c.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS claim_hash TEXT")
+                c.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS redownload_hash TEXT")
+                c.execute("ALTER TABLE orders ADD COLUMN IF NOT EXISTS redownload_expires_at TEXT")
             else:
                 cols = {r["name"] for r in c.execute("PRAGMA table_info(orders)").fetchall()}
                 if "claim_hash" not in cols:
                     c.execute("ALTER TABLE orders ADD COLUMN claim_hash TEXT")
+                if "redownload_hash" not in cols:
+                    c.execute("ALTER TABLE orders ADD COLUMN redownload_hash TEXT")
+                if "redownload_expires_at" not in cols:
+                    c.execute("ALTER TABLE orders ADD COLUMN redownload_expires_at TEXT")
 
     # ------------------------------------------------------------------ orders
 
@@ -566,6 +574,53 @@ class Store:
             c.execute("UPDATE passes SET token_hash=? WHERE id=?", (hash_token(token), p["id"]))
             c.execute("UPDATE orders SET claim_hash=NULL WHERE id=?", (order_id,))
             return token
+
+    REDOWNLOAD_DAYS = 90
+
+    def issue_redownload_token(self, order_id: str, days: int = 90):
+        """Create a 90-day re-download token for a paid order and return the raw token once.
+
+        Only its SHA-256 hash and expiry are stored on the order. The link lets the buyer
+        restore their pass cookie (same pass, same credits) on any device without an account.
+        """
+        if not order_id:
+            return None
+        token = "rdl_" + secrets.token_urlsafe(24)
+        exp = _iso(_now() + timedelta(days=days or self.REDOWNLOAD_DAYS))
+        with self.lock, self._conn() as c:
+            r = c.execute("SELECT id, status FROM orders WHERE id=?", (order_id,)).fetchone()
+            if not r or r["status"] not in ("paid", "sandbox_paid"):
+                return None
+            c.execute("UPDATE orders SET redownload_hash=?, redownload_expires_at=? WHERE id=?",
+                      (hash_token(token), exp, order_id))
+        return token
+
+    def redownload_pass_token(self, token: str):
+        """Exchange a valid 90-day re-download token for a fresh pass token on the same pass.
+
+        Returns (status, payload): 'ok' (payload has order + pass_token), 'invalid',
+        'expired' or 'not_paid'. Credits and expiry of the pass are untouched — only the
+        browser cookie token is rotated to the new one.
+        """
+        if not token:
+            return "invalid", None
+        h = hash_token(token)
+        with self.lock, self._conn() as c:
+            r = c.execute("SELECT * FROM orders WHERE redownload_hash=?", (h,)).fetchone()
+            if not r:
+                return "invalid", None
+            order = dict(r)
+            if order["status"] not in ("paid", "sandbox_paid"):
+                return "not_paid", order
+            exp = _parse(order.get("redownload_expires_at") or "")
+            if not exp or _now() >= exp:
+                return "expired", order
+            p = c.execute("SELECT * FROM passes WHERE order_id=?", (order["id"],)).fetchone()
+            if not p:
+                return "invalid", order
+            new_token = "pd_" + secrets.token_urlsafe(24)
+            c.execute("UPDATE passes SET token_hash=? WHERE id=?", (hash_token(new_token), p["id"]))
+            return "ok", {"order": order, "pass_token": new_token, "expires_at": order.get("redownload_expires_at")}
 
     def get_order(self, oid: str):
         with self.lock, self._conn() as c:

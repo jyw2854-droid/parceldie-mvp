@@ -136,8 +136,13 @@ def claim_pass(cfg: PaymentConfig, store: st.Store, order_id: str, claim_code: s
         if not token:
             raise CheckoutError("already_claimed",
                                 "This order's pass was already delivered to a browser. Contact support with your order ID.", 409)
-        return {"ok": True, "ready": True, "order_id": order_id, "status": status,
-                "pass_token": token, "pass": store.pass_info(token)}
+        out = {"ok": True, "ready": True, "order_id": order_id, "status": status,
+               "pass_token": token, "pass": store.pass_info(token)}
+        rdl = store.issue_redownload_token(order_id)
+        if rdl:
+            out["redownload_token"] = rdl
+            out["redownload_days"] = store.REDOWNLOAD_DAYS
+        return out
     raise CheckoutError("order_failed", "This order is not payable (status: %s)." % status, 409)
 
 
@@ -150,9 +155,14 @@ def complete_sandbox(cfg: PaymentConfig, store: st.Store, order_id: str):
     if order["status"] != "pending":
         raise CheckoutError("already_completed", "This sandbox order was already completed.", 409)
     order, prow, token = store.complete_order(order_id, provider_ref="sandbox", paid=False)
-    return {"ok": True, "mode": "sandbox", "order_id": order_id, "status": order["status"],
-            "pass_token": token, "pass": store.pass_info(token),
-            "notice": "Sandbox payment simulated — no real charge was made."}
+    out = {"ok": True, "mode": "sandbox", "order_id": order_id, "status": order["status"],
+           "pass_token": token, "pass": store.pass_info(token),
+           "notice": "Sandbox payment simulated — no real charge was made."}
+    rdl = store.issue_redownload_token(order_id)
+    if rdl:
+        out["redownload_token"] = rdl
+        out["redownload_days"] = store.REDOWNLOAD_DAYS
+    return out
 
 
 # --------------------------------------------------------------------------- Paddle

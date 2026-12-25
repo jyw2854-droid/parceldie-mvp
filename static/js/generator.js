@@ -231,7 +231,7 @@
 
   function syncUrl() {
     try {
-      var u = '/dieline/' + state.slug + '?' + qs();
+      var u = '/dieline/' + state.slug + '?' + qs() + (PAGE.langKo ? '&lang=ko' : '');
       window.history.replaceState(null, '', u);
     } catch (e) { /* ignore */ }
   }
@@ -1401,6 +1401,19 @@
   }
 
   // ------------------------------------------------------------------ exports
+
+  // Free watermarked A4 test-fold PDF — preview-resolution raster, no vector layers, folding test only.
+  function downloadTestFold() {
+    if (!doc) return;
+    var url = '/api/testfold/' + state.slug + '.pdf?' + qs();
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = '';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(function () { a.remove(); }, 800);
+    if (window.PD) window.PD.toast('Free A4 test-fold PDF downloaded — watermarked, preview resolution, no vector layers (folding test only).');
+  }
 
   function _fnameFromResp(r, fmt) {
     var cd = r.headers.get('Content-Disposition') || '';
@@ -3200,6 +3213,8 @@
       b.addEventListener('click', function () { exportFile(b.dataset.export, false); });
     });
     if (els.previewPng) els.previewPng.addEventListener('click', downloadPreviewPng);
+    var tfBtn = document.getElementById('btnTestFold');
+    if (tfBtn) tfBtn.addEventListener('click', downloadTestFold);
     window.addEventListener('resize', function () { if (state.view === '3d' && foldView) foldView.resize(); });
     // Mobile browser bars / rotation change the canvas height without always firing window.resize.
     if (window.ResizeObserver && els.canvas3d && foldView) {

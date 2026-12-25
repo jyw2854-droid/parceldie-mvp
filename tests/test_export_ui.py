@@ -34,9 +34,11 @@ class ExportUiContractTests(unittest.TestCase):
 
     def test_ai_button_present_and_honest(self):
         b = self._button('data-export="ai"')
-        self.assertIn('AI · Illustrator', b)
+        self.assertIn('AI (.ai) layered PDF', b)
         self.assertIn('$5 pass', b)
-        self.assertIn('Illustrator-compatible PDF (.ai)', b)
+        self.assertIn('Illustrator-compatible layered PDF', b)
+        self.assertIn('editable vector CUT / CREASE / GLUE', b)
+        self.assertIn('not a native Illustrator binary', b)
         self.assertIn('fmt-badge fmt-ai', b)
         self.assertIn('>Ai<', b)
 
@@ -76,17 +78,17 @@ class ExportUiContractTests(unittest.TestCase):
         self.assertIn("height: 20px", tail)
 
     def test_ai_copy_on_pricing_paywall_and_generator(self):
-        self.assertIn("Illustrator-compatible PDF", self.pricing)
+        self.assertIn("Illustrator-compatible layered PDF", self.pricing)
         self.assertIn(".ai", self.pricing)
         self.assertIn("Is the AI file a native Adobe Illustrator file?", self.pricing)
         self.assertIn("not a proprietary native Illustrator CS/CC binary", self.pricing)
         # paywall dialog (base.html) mentions the AI export
-        self.assertIn("AI (Illustrator-compatible PDF, .ai)", self.html)
+        self.assertIn("Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE", self.html)
         # generator export copy and compare table mention AI + free PNG L×W×H only
-        self.assertIn("AI (Illustrator-compatible PDF)", self.html)
-        self.assertIn("AI · Illustrator — Illustrator-compatible PDF (.ai), 1:1 vector", self.html)
+        self.assertIn("Illustrator-compatible layered PDF (.ai)", self.html)
+        self.assertIn("Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE", self.html)
         self.assertIn("Watermarked PNG preview (box L × W × H only)", self.html)
-        self.assertIn("AI (Illustrator-compatible PDF)", self.index)
+        self.assertIn("Illustrator-compatible layered PDF", self.index)
 
     def test_ai_route_wired_in_js(self):
         js = self.c.get("/static/js/generator.js").data.decode()

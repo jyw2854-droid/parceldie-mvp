@@ -540,7 +540,7 @@ class ShareAndMarkupContractTests(unittest.TestCase):
                        'data-sheet="a4"', 'data-sheet="letter"', 'id="printPlanBadge"',
                        'id="btnShare3d"', 'id="share3dBtn"', 'Copy 3D share link', 'Copy 3D link',
                        'btn-name">Print PDF<', 'data-export="pdf"', 'fmt-pdf',
-                       'data-export="ai"', 'AI · Illustrator', 'Illustrator-compatible PDF (.ai)'):
+                       'data-export="ai"', 'AI (.ai) layered PDF', 'Illustrator-compatible layered PDF (.ai)'):
             self.assertIn(needle, self.html, needle)
         self.assertIn("With artwork · 1:1 proof", self.html)
         self.assertIn("Tiled A4", self.html)
