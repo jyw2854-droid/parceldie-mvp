@@ -650,7 +650,7 @@
         {% if pass_info.active %}
           이용권 사용 중{% if pass_info.unlimited %} · 무제한{% else %} · 크레딧 {{ pass_info.credits_remaining }}건 남음{% endif %}
         {% else %}
-          무료 미리보기 · 아직 이용권 없음
+          무료 미리보기 · 이용권 없음
         {% endif %}
       </p>
       {% else %}
@@ -963,7 +963,7 @@
       </div>
     </header>
     <div class="sp-body" id="structurePickerBody">
-      <p class="sp-count" id="structurePickerCount" aria-live="polite">{% if lang_ko %}{{ structures|length }}종 중 {{ structures|length }}종 표시{% else %}Showing {{ structures|length }} of {{ structures|length }} structures{% endif %}</p>
+      <p class="sp-count" id="structurePickerCount" aria-live="polite">{% if lang_ko %}전체 {{ structures|length }}종 구조 표시 중{% else %}Showing {{ structures|length }} of {{ structures|length }} structures{% endif %}</p>
       <div class="sp-grid" id="structurePickerGrid">
         {% for s in structures %}
         <a class="sp-card{{ ' is-active' if s.slug == slug }}" href="/dieline/{{ s.slug }}{% if lang_ko %}?lang=ko{% endif %}" data-cat="{{ s.category }}" data-slug="{{ s.slug }}" data-search="{{ s.search }}"{% if s.slug == slug %} aria-current="page"{% endif %}>

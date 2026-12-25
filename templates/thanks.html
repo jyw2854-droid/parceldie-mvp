@@ -6,7 +6,7 @@
     <h1 id="thanksTitle">{% if redownload %}Restoring your pass…{% else %}Checking your pass…{% endif %}</h1>
     <p class="lede" id="thanksBody">If your payment just completed, your pass activates here automatically. You can close this tab or go back to your dieline.</p>
     <p class="hero-cta">
-      <button type="button" class="btn btn-kraft" id="thanksRetry" hidden>Reopen checkout</button>
+      <button type="button" class="btn btn-kraft" id="thanksRetry" hidden>{{ '결제 창 다시 열기' if lang_ko|default(false) else 'Reopen checkout' }}</button>
       <a class="btn btn-ink" href="/dielines">Back to dielines</a>
       <a class="btn btn-ghost" href="/pricing">Pricing</a>
     </p>
@@ -37,6 +37,8 @@
 {% block scripts %}
 <script>
 (function(){
+  var KO = {{ 'true' if lang_ko|default(false) else 'false' }};
+  function T(en, ko) { return KO ? ko : en; }
   var el = document.getElementById('thanksTitle');
   var body = document.getElementById('thanksBody');
   var orderEl = document.getElementById('thanksOrder');
@@ -91,8 +93,8 @@
   function showClosedNoPay(){
     if (stop) return;
     stop = true;
-    el.textContent = 'Checkout closed — no payment was taken';
-    body.textContent = 'The payment window was closed before payment completed, so nothing was charged. You can reopen checkout below or go back to your dieline.';
+    el.textContent = T('Checkout closed — no payment was taken', '결제 창이 닫혔어요 — 결제되지 않았습니다');
+    body.textContent = T('The payment window was closed before payment completed, so nothing was charged. You can reopen checkout below or go back to your dieline.', '결제가 완료되기 전에 결제 창이 닫혀 결제되지 않았습니다. 아래에서 결제 창을 다시 열거나 도면으로 돌아가세요.');
     if (retryBtn) retryBtn.hidden = false;
   }
   function tryClaimOnce(code){

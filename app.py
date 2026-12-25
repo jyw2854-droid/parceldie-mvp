@@ -379,9 +379,9 @@ def security_headers(resp):
         "Content-Security-Policy",
         "default-src 'self'; img-src 'self' data: blob: https://saaslineup.com https://huzzler.so "
         "https://www.startupinspire.com https://cdn.startupslab.site https://indiehustles.com https://fazier.com; "
-        "style-src 'self' 'unsafe-inline'; "
-        "script-src 'self' 'unsafe-inline' https://cdn.paddle.com; "
-        "connect-src 'self' https://*.paddle.com; frame-src https://*.paddle.com; "
+        "style-src 'self' 'unsafe-inline' https://cdn.paddle.com; "
+        "script-src 'self' 'unsafe-inline' https://cdn.paddle.com https://public.profitwell.com; "
+        "connect-src 'self' https://*.paddle.com https://public.profitwell.com; frame-src https://*.paddle.com; "
         "frame-ancestors 'self'; base-uri 'self'",
     )
     if request.path.startswith("/api/"):
@@ -843,7 +843,8 @@ def privacy_page():
 def thanks_page():
     return render_template("thanks.html", page="thanks", title="Thank you | %s" % BRAND,
                            meta_desc="Your ParcelDie pass.", order=request.args.get("order", ""),
-                           redownload=(request.args.get("redownload") == "1"))
+                           redownload=(request.args.get("redownload") == "1"),
+                           lang_ko=(request.args.get("lang") == "ko"))
 
 
 @app.route("/thumb/<slug>.svg")
@@ -1239,15 +1240,25 @@ def api_divisors():
 # --------------------------------------------------------------------------- API: pass & checkout
 
 
+def _public_payment():
+    """Browser-facing payment config: never expose the internal provider label, and carry the
+    page locale (lang_ko) when the caller asks for it so a refresh cannot flip the UI back to EN."""
+    payment = CFG.public_config()
+    payment.pop("mode_label", None)
+    if request.args.get("lang") == "ko":
+        payment["lang_ko"] = True
+    return payment
+
+
 @app.route("/api/pass")
 def api_pass():
     token = _pass_token()
-    return jsonify({"ok": True, "pass": STORE.pass_info(token), "payment": CFG.public_config()})
+    return jsonify({"ok": True, "pass": STORE.pass_info(token), "payment": _public_payment()})
 
 
 @app.route("/api/pricing")
 def api_pricing():
-    return jsonify({"ok": True, "tiers": [st.TIERS[k] for k in st.TIER_ORDER], "payment": CFG.public_config()})
+    return jsonify({"ok": True, "tiers": [st.TIERS[k] for k in st.TIER_ORDER], "payment": _public_payment()})
 
 
 @app.route("/api/checkout", methods=["POST"])

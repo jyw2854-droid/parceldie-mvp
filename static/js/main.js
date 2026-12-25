@@ -61,7 +61,7 @@
       } else if (p && p.status === 'expired') {
         ep.textContent = isKo() ? '이용권 만료' : 'Pass expired';
       } else {
-        ep.textContent = isKo() ? '무료 미리보기 · 아직 이용권 없음' : 'Free preview · no pass yet';
+        ep.textContent = isKo() ? '무료 미리보기 · 이용권 없음' : 'Free preview · no pass yet';
       }
     }
     document.querySelectorAll('[data-export]').forEach(function (btn) {
@@ -71,11 +71,23 @@
   };
 
   PD.refreshPass = function () {
-    return fetch('/api/pass', { credentials: 'same-origin' })
+    // `/api/pass` returns the shared payment config (no locale fields). Merging it blindly used
+    // to wipe the page-rendered `lang_ko` flag, flipping the Korean UI ("$4 · 약 5,500원") back to
+    // the English "$5 pass" right after load. Keep the page's locale fields and pass lang=ko.
+    var url = '/api/pass' + (isKo() ? '?lang=ko' : '');
+    return fetch(url, { credentials: 'same-origin' })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         PD.pass = d.pass;
-        if (d.payment) PD.payment = d.payment;
+        if (d.payment) {
+          var prev = PD.payment || {};
+          var next = {};
+          Object.keys(d.payment).forEach(function (k) { next[k] = d.payment[k]; });
+          ['lang_ko', 'single_display'].forEach(function (k) {
+            if (next[k] === undefined && prev[k] !== undefined) next[k] = prev[k];
+          });
+          PD.payment = next;
+        }
         PD.updateBadge(d.pass);
         PD.emitPass(d.pass);
         return d;
@@ -290,7 +302,7 @@
       claimPass(orderId, claimCode).then(function (res) {
         var j = res.body || {};
         if (res.status === 200 && j.ready && j.pass_token) { PD.finishPaid(j); }
-        else { clear(); PD.toast('Checkout closed — no payment was taken.'); }
+        else { clear(); PD.toast(M('Checkout closed — no payment was taken.', '결제 창이 닫혔어요 — 결제되지 않았습니다.')); }
       }).catch(function () { clear(); });
     } else { clear(); }
   }

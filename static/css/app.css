@@ -1047,7 +1047,12 @@ dialog.struct-picker[open] { display: flex; }
 /* ---------- mm | in unit toggle, maker compatibility strip, buyer reassurance (2026-12-25) */
 .seg-unit .seg-btn { min-width: 44px; padding: 6px 12px; }
 .unit-note { margin-top: 6px; }
-.buy-reassure { flex: 1 0 100%; margin: 2px 0 0; font-size: .78rem; font-weight: 700; color: #123f33; background: var(--green-soft); border: 1px solid #bfe0d2; border-radius: 99px; padding: 6px 12px; text-align: center; letter-spacing: .01em; }
+/* Never use a percentage flex-basis on a vertical axis: inside flex-column pricing cards
+   (`flex-basis: 100%` stretched this line to the card's full height — an 896px mint blob
+   covering the Buy buttons). Default is a normal, content-sized block. */
+.buy-reassure { flex: 0 0 auto; width: 100%; align-self: stretch; margin: 2px 0 0; font-size: .78rem; font-weight: 700; color: #123f33; background: var(--green-soft); border: 1px solid #bfe0d2; border-radius: 10px; line-height: 1.4; padding: 6px 12px; height: auto; min-height: 0; text-align: center; letter-spacing: .01em; }
+/* Horizontal, wrapping parent (`export-actions` inside `.export-bar`): basis 100% is width only. */
+.export-actions .buy-reassure { flex: 0 0 100%; width: 100%; }
 .pay-reassure { margin: 8px 0 10px; font-size: .82rem; }
 .tier-card .buy-reassure { margin: 8px 0 10px; font-size: .76rem; padding: 6px 8px; line-height: 1.3; }
 .export-scale-note { flex: 1 1 100%; margin: 2px 0 0; font-size: .76rem; color: var(--muted); line-height: 1.45; }

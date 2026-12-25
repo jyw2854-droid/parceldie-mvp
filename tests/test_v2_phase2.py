@@ -94,11 +94,11 @@ class VendorThreeTests(unittest.TestCase):
         csp = r.headers.get("Content-Security-Policy", "")
         self.assertIn("script-src 'self'", csp)
         self.assertIn("default-src 'self'", csp)
-        # only Paddle checkout may come from outside
+        # only Paddle checkout (and the ProfitWell snippet its bundle loads) may come from outside
         m = re.search(r"script-src([^;]+);", csp)
         self.assertIsNotNone(m)
         hosts = [h for h in m.group(1).split() if h.startswith("http")]
-        self.assertEqual(hosts, ["https://cdn.paddle.com"])
+        self.assertEqual(hosts, ["https://cdn.paddle.com", "https://public.profitwell.com"])
 
 
 class FoldPBRParityTests(unittest.TestCase):

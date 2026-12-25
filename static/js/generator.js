@@ -1982,10 +1982,10 @@
   // ------------------------------------------------------------------ structure options UI
 
   var OPT_PRESETS = [
-    { id: 'gift', label: 'Gift Window', need: 'window_style', set: { window_style: 'rect', window_size: 'medium' } },
-    { id: 'handle', label: 'Carry Handles', need: 'handle_style', set: null },
-    { id: 'hang', label: 'Retail Hang', need: 'hang_tab', set: { hang_tab: 'round' } },
-    { id: 'tear', label: 'Tear Strip', need: 'tear_strip', set: { tear_strip: 'on' } }
+    { id: 'gift', label: 'Gift Window', ko: '선물 창', need: 'window_style', set: { window_style: 'rect', window_size: 'medium' } },
+    { id: 'handle', label: 'Carry Handles', ko: '캐리 손잡이', need: 'handle_style', set: null },
+    { id: 'hang', label: 'Retail Hang', ko: '매장 걸이', need: 'hang_tab', set: { hang_tab: 'round' } },
+    { id: 'tear', label: 'Tear Strip', ko: '뜯는 띠', need: 'tear_strip', set: { tear_strip: 'on' } }
   ];
 
   function optValid(key, val) {
@@ -2104,7 +2104,7 @@
         var b = document.createElement('button');
         b.type = 'button';
         b.className = 'chip chip-btn';
-        b.textContent = p.label;
+        b.textContent = T(p.label, p.ko);
         b.dataset.optPreset = p.id;
         b.addEventListener('click', function () {
           var set = p.set;
@@ -3158,8 +3158,9 @@
       if (emptyEl) emptyEl.hidden = shown > 0;
       if (countEl) {
         countEl.textContent = (shown === total && !curQ && curCat === 'all')
-          ? 'Showing all ' + total + ' structures'
-          : 'Showing ' + shown + ' of ' + total + ' structures' + (curQ ? ' for “' + curQ + '”' : '');
+          ? T('Showing all ' + total + ' structures', '전체 ' + total + '종 구조 표시 중')
+          : T('Showing ' + shown + ' of ' + total + ' structures' + (curQ ? ' for “' + curQ + '”' : ''),
+              shown + ' / ' + total + '종 구조 표시 중' + (curQ ? ' · “' + curQ + '” 검색' : ''));
       }
       if (body) body.scrollTop = 0;
     }
