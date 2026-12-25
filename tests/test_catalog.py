@@ -329,14 +329,17 @@ class CatalogPageTests(unittest.TestCase):
             self.assertIn("/dieline/%s<" % slug, xml)
 
     def test_unpaid_exports_still_402_for_new_bases(self):
+        from dieline import production_spec as _spec
         for slug in ("flip-top-box", "drawer-box", "octagon-box", "hsc-box", "suitcase-box"):
             m = g.STRUCTURES[slug]
             qs = "L=%s&W=%s&H=%s&board=%s&bleed=3" % (m["default"]["L"], m["default"]["W"], m["default"]["H"], m["board"])
+            beta = _spec.gate_for(slug, g.STRUCTURES)["beta"]
             for fmt in ("svg", "pdf", "ai", "dxf"):
                 r = self.c.get("/api/export/%s/%s?%s" % (slug, fmt, qs))
-                self.assertEqual(r.status_code, 402, "%s %s" % (slug, fmt))
+                # Phase 0 sales gate: unverified (beta) structures are 403, verified need a pass (402)
+                self.assertEqual(r.status_code, 403 if beta else 402, "%s %s" % (slug, fmt))
             r = self.c.post("/api/export/%s/pdf?%s" % (slug, qs), json={"mode": "dieline", "sheet": "single"})
-            self.assertEqual(r.status_code, 402, "%s print pdf" % slug)
+            self.assertEqual(r.status_code, 403 if beta else 402, "%s print pdf" % slug)
 
     def test_health_reports_catalog(self):
         j = self.c.get("/api/health").get_json()

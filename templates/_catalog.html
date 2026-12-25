@@ -4,8 +4,10 @@
    `layout` is 'both' (2D dieline + 3D folded, default) or '3d' (big clean 3D-only grid). #}
 {% set is3d = layout == '3d' %}
 {% set tab = catalog_tab or 'popular' %}
-{% set lq = '?layout=3d' if is3d else '' %}
-{% set amp = '&amp;layout=3d' if is3d else '' %}
+{% set lang_ko = lang_ko|default(false) %}
+{% set lq = ('?layout=3d&lang=ko' if lang_ko else '?layout=3d') if is3d else ('?lang=ko' if lang_ko else '') %}
+{% set amp = ('&amp;layout=3d&lang=ko' if lang_ko else '&amp;layout=3d') if is3d else ('&amp;lang=ko' if lang_ko else '') %}
+{% set lk = '?lang=ko' if lang_ko else '' %}
 <div class="catalog" id="catalog" data-view="{{ view }}" data-layout="{{ '3d' if is3d else 'both' }}" data-tab="{{ tab }}">
   <nav class="tier-tabs" aria-label="Structure collections">
     <a class="tier-tab{{ ' is-active' if tab == 'popular' }}" href="/dielines{{ lq }}"{% if tab == 'popular' %} aria-current="page"{% endif %}>Best Sellers <span class="cat-count">{{ tab_counts.popular }}</span></a>
@@ -66,7 +68,7 @@
   <div class="struct-grid tpl-grid" id="structGrid">
     {% for p in presets %}
     <article class="struct-card tpl-card" data-cat="{{ p.category }}" data-slug="{{ p.slug }}" data-search="{{ p.search }}">
-      <a class="struct-thumb{{ ' is-split' if not is3d }}" href="{{ p.href }}" aria-label="{{ p.title }} {{ 'folded 3D box preview' if is3d else 'preview: flat 2D dieline and folded 3D box' }}" tabindex="-1">
+      <a class="struct-thumb{{ ' is-split' if not is3d }}" href="{{ p.href }}{{ lk }}" aria-label="{{ p.title }} {{ 'folded 3D box preview' if is3d else 'preview: flat 2D dieline and folded 3D box' }}" tabindex="-1">
         {% if not is3d %}<img class="thumb-2d" src="{{ p.thumb2d }}" alt="" width="264" height="168" loading="lazy" decoding="async">{% endif %}
         <img class="thumb-img" src="{{ p.thumb_pbr or p.thumb3d }}"
              data-src-both="{{ p.thumb_pbr or p.thumb3d }}" data-src-3d="{{ p.thumb_pbr or p.thumb3d }}"
@@ -75,8 +77,9 @@
       </a>
       <div class="struct-meta">
         <span class="struct-code">{{ p.code }}</span>
+        {% if p.structure in beta_slugs %}<span class="pill pill-beta">{{ 'Beta / 미리보기 전용' if lang_ko else 'Beta / preview only' }}</span>{% endif %}
         <span class="tpl-cat">{{ p.category_label }}</span>
-        <h3><a href="{{ p.href }}">{{ p.title }}</a></h3>
+        <h3><a href="{{ p.href }}{{ lk }}">{{ p.title }}</a></h3>
         <p class="struct-uses">{{ p.use }}</p>
         {% if p.features %}
         <div class="tpl-feats">
@@ -85,7 +88,7 @@
         {% endif %}
         <div class="struct-foot">
           <span class="struct-default">{{ p.board_label }} · {{ p.structure_name }}</span>
-          <a class="struct-link" href="{{ p.href }}">Customize in 3D →</a>
+          <a class="struct-link" href="{{ p.href }}{{ lk }}">Customize in 3D →</a>
         </div>
       </div>
     </article>
@@ -102,7 +105,7 @@
     </div>
     {% endif %}
     <article class="struct-card" data-cat="{{ s.category }}" data-tier="{{ s.tier }}" data-rank="{{ s.rank }}" data-slug="{{ s.slug }}" data-search="{{ s.search }}">
-      <a class="struct-thumb{{ ' is-split' if not is3d }}" href="{{ s.href }}" aria-label="{{ s.name }} {{ 'folded 3D box preview' if is3d else 'preview: flat 2D dieline and folded 3D box' }}" tabindex="-1">
+      <a class="struct-thumb{{ ' is-split' if not is3d }}" href="{{ s.href }}{{ lk }}" aria-label="{{ s.name }} {{ 'folded 3D box preview' if is3d else 'preview: flat 2D dieline and folded 3D box' }}" tabindex="-1">
         {% if not is3d %}<img class="thumb-2d" src="{{ s.thumb2d }}" alt="" width="264" height="168" loading="lazy" decoding="async">{% endif %}
         <img class="thumb-img" src="{{ s.thumb_pbr or s.thumb3d }}"
              data-src-both="{{ s.thumb_pbr or s.thumb3d }}" data-src-3d="{{ s.thumb_pbr or s.thumb3d }}"
@@ -111,13 +114,14 @@
       </a>
       <div class="struct-meta">
         <span class="struct-code">{{ s.code }}</span>
+        {% if s.beta %}<span class="pill pill-beta">{{ 'Beta / 미리보기 전용' if lang_ko else 'Beta / preview only' }}</span>{% endif %}
         <span class="tpl-cat">{{ s.category_label }}</span>
-        <h3><a href="{{ s.href }}">{{ s.name }}</a></h3>
+        <h3><a href="{{ s.href }}{{ lk }}">{{ s.name }}</a></h3>
         <p class="struct-sub">{{ s.sub }}</p>
         <p class="struct-uses">{{ s.uses }}</p>
         <div class="struct-foot">
           <span class="struct-default">{{ s.default.L }}×{{ s.default.W }}×{{ s.default.H }} mm · {{ s.board_label }}</span>
-          <a class="struct-link" href="{{ s.href }}">Open generator →</a>
+          <a class="struct-link" href="{{ s.href }}{{ lk }}">Open generator →</a>
         </div>
       </div>
     </article>

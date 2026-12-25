@@ -32,6 +32,7 @@ from typing import Optional
 
 from . import inserts as _inserts
 from . import fold_choreo as _fold_choreo
+from . import production_spec as _spec
 
 # --------------------------------------------------------------------------- constants
 
@@ -71,14 +72,18 @@ STRUCTURES = {
         "labels": {"L": "Length (left–right)", "W": "Width (front–back)", "H": "Height (wall)"},
         "presets": [(200, 150, 50), (250, 200, 80), (300, 220, 80), (150, 120, 40)],
         "formulas": [
-            ("Base", "(L + t) × (W + t)"),
-            ("Back wall", "(L + t) × (H + t)"),
-            ("Front wall", "(L + t) × (H + t/2)"),
-            ("Lid", "(L + t) × (W + t/2)"),
-            ("Front tuck", "(L − 2t − 3) × (H − 2t − 2), rounded corners, slides inside front wall"),
-            ("Side wing", "outer wall H + roll (3t + 0.5) + inner wall (H − t)"),
-            ("Corner ear ×4", "H outward × (H − 2t) along the wall edge"),
-            ("Lid ear ×2", "(H − t) × (W + t/2 − 3t)"),
+            ("Side double-roll wall (per side)", "s_side = 2t + g, g = 2.5t"),
+            ("Outer length", "outer_L = L + 2·s_side"),
+            ("Outer width / height", "outer_W = W + 2t · outer_H = H + 2t"),
+            ("Base panel", "(L + 2(t + g)) × W"),
+            ("Back wall / front wall", "(L + 2(t + g)) × (H + t)"),
+            ("Lid", "(L + 2(t + g)) × (W + t)"),
+            ("Front tuck flap", "max(20, L − 2t − 3) × clamp(H − 2t − 2, 8.0, max(8, H))"),
+            ("Outer wall ×2", "(H + t) × W"),
+            ("Roll ×2", "g = 2.5t × W"),
+            ("Inner wall ×2", "(H + t) × W, lock tabs tab_l = clamp(0.4(H − t), 1, 5)"),
+            ("Lid ear ×2", "H × (W + t − 3t), folds outside the rolled side wall"),
+            ("Corner ear ×4", "(H − 2t) × H"),
         ],
         "uses": "D2C brands, subscription kits, candles, apparel, corporate gifting.",
     },
@@ -94,10 +99,13 @@ STRUCTURES = {
         "presets": [(300, 200, 150), (400, 300, 250), (250, 180, 120), (600, 400, 400)],
         "formulas": [
             ("Panels ×4", "(L + t), (W + t), (L + t), (W + t)"),
-            ("Body height", "H + t"),
-            ("Major top / bottom flaps (on length panels)", "(W − 3) / 2 each"),
-            ("Minor flaps (on width panels)", "(L − 3) / 2 each"),
-            ("Glue tab", "clamp(0.35·(W + t), 18, 35)"),
+            ("Body height", "H (score panel)"),
+            ("Slot gap", "max(3.0, 1.0t)"),
+            ("Flap depth (major = minor)", "(W − slot_gap) / 2"),
+            ("Glue tab", "clamp(8t, 30.0, 50.0)"),
+            ("Blank height", "2 × flap_depth + H"),
+            ("Blank width", "glue_tab + 2 × ((L + t) + (W + t))"),
+            ("Outer", "cavity + 2t on every axis"),
         ],
         "uses": "Outbound shipping, subscription boxes, warehouse cartons, Amazon FBA sends.",
     },
@@ -132,9 +140,12 @@ STRUCTURES = {
         "presets": [(70, 50, 130), (90, 60, 150), (110, 50, 170), (80, 80, 80)],
         "formulas": [
             ("Panels ×4", "(L + t), (W + t), (L + t), (W + t)"),
+            ("Glue tab", "clamp(0.18W, 10.0, 15.0) — included in blank width"),
             ("Closures ×2 (both on front)", "(L + t) × W"),
-            ("Tuck flap ×2", "(L − 2t − 1.5) × clamp(0.25·H, 8, 15)"),
-            ("Dust flap ×4", "(W + t) × 0.6·W with tapered tip"),
+            ("Tuck flap ×2", "(L − 2·max(1, 1.5t)) × clamp(0.35H, 12.0, 25.0)"),
+            ("Dust flap ×4", "(W + t) × min((W − slot_gap)/2 − t, (L − slot_gap)/2), slot_gap = max(2, 2t)"),
+            ("Blank width", "glue_tab + 2 × ((L + t) + (W + t))"),
+            ("Outer", "cavity + 2t on every axis"),
         ],
         "uses": "Premium retail cartons, skincare, boutique candles, gift set boxes.",
     },
@@ -242,11 +253,14 @@ STRUCTURES = {
         "presets": [(160, 90, 100), (200, 120, 90), (110, 60, 80), (180, 90, 90)],
         "formulas": [
             ("Panels ×4", "(L + t), (W + t), (L + t), (W + t), wall height H + t"),
-            ("Roof rise", "0.5·W above the walls"),
-            ("Roof panel", "(L + t) × √(rise² + ((W + t)/2)²), folded 90° − roof pitch"),
+            ("Body height (outer, body only)", "body_H = H + 2t"),
+            ("Roof rise", "roof_H = max(18, 0.5W)"),
+            ("Handle height", "handle_H = clamp(0.55·(W + t), 25, 60)"),
+            ("Total height (DIM)", "total_H = body_H + roof_H + handle_H (computed from geometry)"),
+            ("Roof panel", "(L + t) × √(roof_H² + ((W + t)/2)²), folded 90° − roof pitch"),
             ("Handle panel ×2", "(L + t) × clamp(0.55·(W + t), 25, 60), reverse crease"),
             ("Finger hole ×2", "stadium slot, length min(L + t − 25, 120), height 20"),
-            ("Gable end ×2", "triangle, base W + t, height rise"),
+            ("Gable end ×2", "triangle, base W + t, height roof_H"),
             ("Bottom", "1-2-3 snap-lock (same geometry as the snap-lock carton)"),
         ],
         "uses": "Bakery and cupcake boxes, takeaway meals, party favours, gift sets, meal kits.",
@@ -411,10 +425,11 @@ def _layer_gap(t):
 
 
 class GeometryError(ValueError):
-    def __init__(self, code: str, message: str):
+    def __init__(self, code: str, message: str, extra: dict | None = None):
         super().__init__(message)
         self.code = code
         self.message = message
+        self.extra = dict(extra or {})
 
 
 # --------------------------------------------------------------------------- small vector helpers
@@ -1726,10 +1741,11 @@ def _mirror_faces(faces, cx, prefix_from, prefix_to):
 
 
 def _build_rsc(L, W, H, t, bottom=True):
-    Lm, Wm, Hm = L + t, W + t, H + t
-    g = min(35.0, max(18.0, 0.35 * Wm))
-    tl = max(3.0, W / 2.0 - 1.5)   # flaps on length panels (cover W)
-    tw = max(3.0, L / 2.0 - 1.5)   # flaps on width panels (cover L)
+    sd = _spec.rsc_dims(L, W, H, t)
+    Lm, Wm, Hm = sd["long_panel"], sd["short_panel"], sd["body_H"]
+    g = sd["glue_tab"]
+    fd = sd["flap_depth"]
+    half_slot = sd["slot_gap"] / 2.0
     x = [0.0, Lm, Lm + Wm, 2 * Lm + Wm, 2 * Lm + 2 * Wm]
     x5 = x[4] + g
     ch = min(6.0, g * 0.3, Hm * 0.1)
@@ -1747,15 +1763,19 @@ def _build_rsc(L, W, H, t, bottom=True):
                     parent="p4", hinge=((x[4], tr), (x[4], Hm - tr)), angle=90.0, small=True,
                     nudge=(0.0, 0.0, gap)))
     for i in range(4):
-        fl = tl if i % 2 == 0 else tw
-        # major flaps (front/back) fold over the minor side flaps: layer them 2 x gap apart
+        # FEFCO 0201: every flap is based on W (major = minor = (W − slot_gap) / 2) and real
+        # slot gaps (width slot_gap, depth flap_depth) are drawn between neighbouring flaps.
         side_flap = (i % 2 == 1)
-        faces.append(_f("tf%d" % (i + 1), "TOP FLAP", rect(x[i], -fl, x[i + 1], 0), parent=ids[i],
-                        hinge=((x[i], 0), (x[i + 1], 0)), angle=90.0, small=True,
+        xa = x[i] + half_slot
+        xb = x[i + 1] - half_slot
+        if xb - xa < 2.0:
+            xa, xb = x[i], x[i + 1]
+        faces.append(_f("tf%d" % (i + 1), "TOP FLAP", rect(xa, -fd, xb, 0), parent=ids[i],
+                        hinge=((xa, 0), (xb, 0)), angle=90.0, small=True,
                         nudge=(0.0, -gap if side_flap else gap, 0.0)))
         if bottom:
-            faces.append(_f("bf%d" % (i + 1), "BOTTOM FLAP", rect(x[i], Hm, x[i + 1], Hm + fl), parent=ids[i],
-                            hinge=((x[i], Hm), (x[i + 1], Hm)), angle=90.0, small=True,
+            faces.append(_f("bf%d" % (i + 1), "BOTTOM FLAP", rect(xa, Hm, xb, Hm + fd), parent=ids[i],
+                            hinge=((xa, Hm), (xb, Hm)), angle=90.0, small=True,
                             nudge=(0.0, gap if side_flap else -gap, 0.0)))
     faces[0]["print"] = True
     return {"faces": faces, "holes": [], "extra_folds": []}
@@ -1838,6 +1858,50 @@ def _add_bottom_dust(faces, Wm, Hm, dust_d, x1, x2, x3, x4, gap=0.4):
         poly = [(xa, Hm), (xa, Hm + dust_d - c), (xa + c, Hm + dust_d), (xb - c, Hm + dust_d), (xb, Hm + dust_d - c), (xb, Hm)]
         faces.append(_f("bot_dust_" + pid, "DUST", poly, parent=pid, hinge=((xa, Hm), (xb, Hm)), angle=90.0, small=True,
                         nudge=(0.0, gap, 0.0)))
+
+
+def _add_top_dust(faces, Hm, dust_d, x1, x2, x3, x4, gap=0.4):
+    for pid, xa, xb in (("side_l", x1, x2), ("side_r", x3, x4)):
+        c = min(dust_d * 0.3, 0.2 * (xb - xa))
+        poly = [(xa, 0), (xa, -(dust_d - c)), (xa + c, -dust_d), (xb - c, -dust_d), (xb, -(dust_d - c)), (xb, 0)]
+        faces.append(_f("top_dust_" + pid, "DUST", poly, parent=pid, hinge=((xa, 0), (xb, 0)), angle=90.0, small=True,
+                        nudge=(0.0, -gap, 0.0)))
+
+
+def _build_ste(L, W, H, t):
+    """ECMA A20.20.03.03 straight tuck end — spec §2.3 single-source geometry."""
+    sd = _spec.ste_dims(L, W, H, t)
+    Lm, Wm, Hm = sd["score_L"], sd["score_W"], sd["body_H"]
+    g = sd["glue_tab"]
+    closure_d, tuck_w, tuck_d, dust_d = sd["closure_d"], sd["tuck_w"], sd["tuck_d"], sd["dust_depth"]
+    x = [0.0, Lm, Lm + Wm, 2 * Lm + Wm, 2 * Lm + 2 * Wm]
+    x5 = x[4] + g
+    ids = ["front", "side_l", "back", "side_r"]
+    labels = ["FRONT", "SIDE", "BACK", "SIDE"]
+    faces = []
+    for i in range(4):
+        faces.append(_f(ids[i], labels[i], rect(x[i], 0, x[i + 1], Hm), parent=ids[i - 1] if i else None,
+                        hinge=((x[i], 0), (x[i], Hm)) if i else None, angle=90.0))
+    tp = min(4.0, Hm * 0.1)
+    faces.append(_f("glue", "GLUE", [(x[4], 0), (x5, tp), (x5 - 3.0, Hm - tp), (x[4], Hm)],
+                    parent="side_r", hinge=((x[4], 0), (x[4], Hm)), angle=90.0, small=True,
+                    nudge=(0.0, 0.0, _layer_gap(t))))
+    # both closures hinge on the front panel (top and bottom tucks from the front)
+    faces.append(_f("top_closure", "TOP", rect(x[0], -closure_d, x[1], 0), parent="front",
+                    hinge=((x[0], 0), (x[1], 0)), angle=90.0))
+    tcx0 = x[0] + (Lm - tuck_w) / 2.0
+    faces.append(_f("top_tuck", "TUCK", rect(tcx0, -closure_d - tuck_d, tcx0 + tuck_w, -closure_d),
+                    parent="top_closure", hinge=((tcx0, -closure_d), (tcx0 + tuck_w, -closure_d)), angle=90.0, small=True))
+    faces.append(_f("bot_closure", "BOTTOM", rect(x[0], Hm, x[1], Hm + closure_d), parent="front",
+                    hinge=((x[0], Hm), (x[1], Hm)), angle=90.0))
+    btx0 = x[0] + (Lm - tuck_w) / 2.0
+    faces.append(_f("bot_tuck", "TUCK", rect(btx0, Hm + closure_d, btx0 + tuck_w, Hm + closure_d + tuck_d),
+                    parent="bot_closure", hinge=((btx0, Hm + closure_d), (btx0 + tuck_w, Hm + closure_d)), angle=90.0, small=True))
+    gap = _layer_gap(t)
+    _add_top_dust(faces, Hm, dust_d, x[1], x[2], x[3], x[4], gap=gap)
+    _add_bottom_dust(faces, Wm, Hm, dust_d, x[1], x[2], x[3], x[4], gap=gap)
+    faces[0]["print"] = True
+    return {"faces": faces, "holes": [], "extra_folds": []}
 
 
 def _notch_poly(xa, xb, y0, depth, rn, chm, y_edge):
@@ -2154,16 +2218,15 @@ def _build_display_tray(L, W, H, t):
 
 def _build_gable(L, W, H, t):
     b = _tuck_body(L, W, H, t)  # reuse body (we will strip its top closure/tuck/dust and rebuild the gable top)
+    gd = _spec.gable_dims(L, W, H, t)
     x, Hm, Lm, Wm, g = b["x"], b["Hm"], b["Lm"], b["Wm"], b["g"]
     faces = [f for f in b["faces"] if f["id"] in ("front", "side_l", "back", "side_r", "glue")]
     holes = []
     extra_folds = []
-    rise = max(18.0, 0.5 * W)
-    half = Wm / 2.0
-    alpha = math.atan2(rise, half)
-    roof_len = math.hypot(rise, half)
-    handle_h = min(60.0, max(25.0, 0.55 * Wm))
-    roof_ang = 90.0 - math.degrees(alpha)
+    rise = gd["rise"]
+    roof_len = gd["roof_len"]
+    handle_h = gd["handle_h"]
+    roof_ang = gd["roof_ang"]
     hole_w = max(24.0, min(Lm - 25.0, 120.0))
     hole_h = 20.0
     for pid, xa, xb in (("front", x[0], x[1]), ("back", x[2], x[3])):
@@ -2179,7 +2242,7 @@ def _build_gable(L, W, H, t):
                         hinge=((xa, 0), (xb, 0)), angle=0.0))
     # 1-2-3 bottom
     _add_snap_bottom(faces, x, Hm, Lm, Wm, t)
-    return {"faces": faces, "holes": holes, "extra_folds": extra_folds}
+    return {"faces": faces, "holes": holes, "extra_folds": extra_folds, "gable": gd}
 
 
 def _build_pillow(L, W, H, t):
@@ -2339,88 +2402,90 @@ _BUILDERS = {
 
 
 def _build_mailer(L, W, H, t):
-    Lm, Wm, Hm = L + t, W + t, H + t
-    Hf = H + t / 2.0
-    Hb = Hm
-    lid_d = W + t / 2.0
-    tuck_w = max(20.0, Lm - 2 * t - 3.0)
-    tuck_d = max(8.0, min(H - 2 * t - 2.0, lid_d - 8.0))
-    ear_w = min(tuck_d, 0.35 * tuck_w)
-    outer_w = max(10.0, H)
-    roll_w = max(2.5, 2.5 * t)
-    inner_len = max(10.0, W - t)
+    """FEFCO 0427 roll-end mailer — spec §2.1 single-source build-up.
+
+    Side (left-right) wall is a rolled double wall: s_side = 2t + g (g = 2.5t).  The base panel
+    spans L + 2(t + g) so the exterior is cavity_L + 2·s_side; front / back walls are single
+    walls (outer_W = cavity_W + 2t).
+    """
+    md = _spec.mailer_dims(L, W, H, t)
+    g = md["g"]
+    wall_H = md["wall_H"]
+    back_H = md["back_wall_H"]
+    front_H = md["front_wall_H"]
+    base_L = md["base_L"]
+    base_W = md["base_W"]
+    lid_d = md["lid_d"]
+    tuck_w = md["tuck_w"]
+    tuck_d = md["tuck_d"]
+    tab_l = md["tab_l"]
+    inner_body = md["inner_body"]
+    tab_w = md["tab_w"]
+    lel = md["lid_ear_len"]
+    lew = md["lid_ear_drop"]
+    ear_len = md["ear_len"]
+    ear_out = md["ear_out"]
     gap = _layer_gap(t)
-    # lock tabs are part of the inner wall: wall + tab end flush on the base plane (z = 0)
-    tab_l = min(5.0, max(1.0, 0.4 * (H - t)))
-    inner_w = max(2.0, outer_w - tab_l)
-    wing = outer_w + roll_w + inner_w
+    wing = inner_body + tab_l + g + wall_H
     bx0 = wing
-    bx1 = bx0 + Lm
+    bx1 = bx0 + base_L
     y_tuck_top = 0.0
     y_lid_top = tuck_d
     y_lid_bot = y_lid_top + lid_d
-    by0 = y_lid_bot + Hb
-    y_base_bot = by0 + Wm
+    by0 = y_lid_bot + back_H
+    y_base_bot = by0 + base_W
     faces = []
     faces.append(_f("base", "BASE", rect(bx0, by0, bx1, y_base_bot)))
-    faces.append(_f("back", "BACK WALL", rect(bx0, by0 - Hb, bx1, by0), parent="base",
+    faces.append(_f("back", "BACK WALL", rect(bx0, by0 - back_H, bx1, by0), parent="base",
                     hinge=((bx0, by0), (bx1, by0)), angle=90.0))
     faces.append(_f("lid", "LID", rect(bx0, y_lid_top, bx1, y_lid_bot), parent="back",
-                    hinge=((bx0, y_lid_bot), (bx1, y_lid_bot)), angle=90.0, print=True))
+                    hinge=((bx0, y_lid_bot), (bx1, y_lid_bot)), angle=90.0, print=True, nudge=(0.0, 0.0, gap)))
     # tuck flap (slides inside the front wall) with rounded outer corners
-    tx0 = bx0 + (Lm - tuck_w) / 2.0
+    tx0 = bx0 + (base_L - tuck_w) / 2.0
     tx1 = tx0 + tuck_w
     tr = min(9.0, tuck_w * 0.2, tuck_d * 0.45)
     pts = rounded_rect(tx0, y_tuck_top, tx1, y_lid_top, tr, n=6)
-    faces.append(_f("tuck", "TUCK FLAP", pts, parent="lid", hinge=((tx0 + tr, y_lid_top), (tx1 - tr, y_lid_top)), angle=90.0))
-    # lid dust ears
-    lel = max(10.0, lid_d - 3 * t)
-    lew = max(8.0, H - t)
+    faces.append(_f("tuck", "TUCK FLAP", pts, parent="lid", hinge=((tx0 + tr, y_lid_top), (tx1 - tr, y_lid_top)), angle=90.0, nudge=(0.0, 0.0, gap)))
+    # lid dust ears hang down OUTSIDE the rolled side wall (nudged outward)
     ch = min(8.0, lew * 0.3, lel * 0.2)
     ya = y_lid_top + (lid_d - lel) / 2.0
     yb = ya + lel
-    # the lid dust ears hang down OUTSIDE the rolled side wall (nudged outward): nudged inward
-    # they landed in the roll channel and the roll strip cut 101 mm across them
     faces.append(_f("lid_ear_l", "LID EAR", [(bx0, ya), (bx0 - lew, ya + ch), (bx0 - lew, yb - ch), (bx0, yb)],
-                    parent="lid", hinge=((bx0, ya), (bx0, yb)), angle=90.0, small=True, nudge=(-gap, 0.0, 0.0)))
+                    parent="lid", hinge=((bx0, ya), (bx0, yb)), angle=90.0, small=True, nudge=(-gap, 0.0, gap)))
     faces.append(_f("lid_ear_r", "LID EAR", [(bx1, ya), (bx1 + lew, ya + ch), (bx1 + lew, yb - ch), (bx1, yb)],
-                    parent="lid", hinge=((bx1, ya), (bx1, yb)), angle=90.0, small=True, nudge=(gap, 0.0, 0.0)))
+                    parent="lid", hinge=((bx1, ya), (bx1, yb)), angle=90.0, small=True, nudge=(gap, 0.0, gap)))
     # front wall
-    faces.append(_f("front", "FRONT WALL", rect(bx0, y_base_bot, bx1, y_base_bot + Hf), parent="base",
+    faces.append(_f("front", "FRONT WALL", rect(bx0, y_base_bot, bx1, y_base_bot + front_H), parent="base",
                     hinge=((bx0, y_base_bot), (bx1, y_base_bot)), angle=90.0))
-    ear_len = max(6.0, H - 2 * t)
-    ear_out = max(6.0, H)
     ech = min(ear_out * 0.22, ear_len * 0.25)
-    ya = y_base_bot + (Hf - ear_len) / 2.0
+    ya = y_base_bot + (front_H - ear_len) / 2.0
     yb = ya + ear_len
     faces.append(_f("front_ear_l", "CORNER EAR", [(bx0, ya), (bx0 - ear_out, ya + ech), (bx0 - ear_out, yb - ech), (bx0, yb)],
                     parent="front", hinge=((bx0, ya), (bx0, yb)), angle=90.0, small=True, nudge=(2 * gap, 0.0, 0.0)))
     faces.append(_f("front_ear_r", "CORNER EAR", [(bx1, ya), (bx1 + ear_out, ya + ech), (bx1 + ear_out, yb - ech), (bx1, yb)],
                     parent="front", hinge=((bx1, ya), (bx1, yb)), angle=90.0, small=True, nudge=(-2 * gap, 0.0, 0.0)))
-    ya = (by0 - Hb) + (Hb - ear_len) / 2.0
+    ya = (by0 - back_H) + (back_H - ear_len) / 2.0
     yb = ya + ear_len
     faces.append(_f("back_ear_l", "CORNER EAR", [(bx0, ya), (bx0 - ear_out, ya + ech), (bx0 - ear_out, yb - ech), (bx0, yb)],
                     parent="back", hinge=((bx0, ya), (bx0, yb)), angle=90.0, small=True, nudge=(3 * gap, 0.0, 0.0)))
     faces.append(_f("back_ear_r", "CORNER EAR", [(bx1, ya), (bx1 + ear_out, ya + ech), (bx1 + ear_out, yb - ech), (bx1, yb)],
                     parent="back", hinge=((bx1, ya), (bx1, yb)), angle=90.0, small=True, nudge=(-3 * gap, 0.0, 0.0)))
     # left wing: outer wall + roll + inner wall with locking tabs
-    yc0 = by0 + (Wm - inner_len) / 2.0
     lw = []
-    lw.append(_f("wl_outer", "SIDE WALL", rect(bx0 - outer_w, by0, bx0, by0 + Wm), parent="base",
-                 hinge=((bx0, by0), (bx0, by0 + Wm)), angle=90.0))
-    lw.append(_f("wl_roll", "ROLL", rect(bx0 - outer_w - roll_w, yc0, bx0 - outer_w, yc0 + inner_len), parent="wl_outer",
-                 hinge=((bx0 - outer_w, yc0), (bx0 - outer_w, yc0 + inner_len)), angle=90.0, small=True))
-    xr = bx0 - outer_w - roll_w
-    xf = xr - inner_w
-    tab_w = min(22.0, max(8.0, 0.16 * inner_len))
-    t1 = yc0 + 0.25 * inner_len
-    t2 = yc0 + 0.75 * inner_len
-    poly = [(xf, yc0), (xr, yc0), (xr, yc0 + inner_len), (xf, yc0 + inner_len),
+    lw.append(_f("wl_outer", "SIDE WALL", rect(bx0 - wall_H, by0, bx0, by0 + base_W), parent="base",
+                 hinge=((bx0, by0), (bx0, by0 + base_W)), angle=90.0))
+    xr = bx0 - wall_H - g
+    lw.append(_f("wl_roll", "ROLL", rect(xr, by0, bx0 - wall_H, by0 + base_W), parent="wl_outer",
+                 hinge=((bx0 - wall_H, by0), (bx0 - wall_H, by0 + base_W)), angle=90.0, small=True))
+    xf = xr - inner_body
+    t1 = by0 + 0.25 * base_W
+    t2 = by0 + 0.75 * base_W
+    poly = [(xf, by0), (xr, by0), (xr, by0 + base_W), (xf, by0 + base_W),
             (xf, t2 + tab_w / 2.0), (xf - tab_l, t2 + tab_w / 2.0), (xf - tab_l, t2 - tab_w / 2.0), (xf, t2 - tab_w / 2.0),
             (xf, t1 + tab_w / 2.0), (xf - tab_l, t1 + tab_w / 2.0), (xf - tab_l, t1 - tab_w / 2.0), (xf, t1 - tab_w / 2.0)]
-    lw.append(_f("wl_inner", "INNER WALL", poly, parent="wl_roll", hinge=((xr, yc0), (xr, yc0 + inner_len)), angle=90.0))
+    lw.append(_f("wl_inner", "INNER WALL", poly, parent="wl_roll", hinge=((xr, by0), (xr, by0 + base_W)), angle=90.0))
     faces += lw
-    faces += _mirror_faces(lw, bx0 + Lm / 2.0, "wl_", "wr_")
+    faces += _mirror_faces(lw, bx0 + base_L / 2.0, "wl_", "wr_")
     # base lock slots
     holes = []
     sw = tab_w + 1.0
@@ -2428,7 +2493,7 @@ def _build_mailer(L, W, H, t):
     for ty in (t1, t2):
         holes.append({"points": rect(bx0 + 1.2, ty - sw / 2.0, bx0 + 1.2 + sd, ty + sw / 2.0), "face": "base", "kind": "slot"})
         holes.append({"points": rect(bx1 - 1.2 - sd, ty - sw / 2.0, bx1 - 1.2, ty + sw / 2.0), "face": "base", "kind": "slot"})
-    return {"faces": faces, "holes": holes, "extra_folds": []}
+    return {"faces": faces, "holes": holes, "extra_folds": [], "mailer": md}
 
 
 _ACROSS_FLATS_FACTOR = {"hexagon-box": math.sqrt(3) / 2.0, "octagon-box": math.cos(math.pi / 8.0)}
@@ -2438,7 +2503,7 @@ _BUILDERS = {
     "rsc-shipping-box": _build_rsc,
     "hsc-box": _build_hsc,
     "tuck-end-carton": lambda L, W, H, t: _build_tuck(L, W, H, t, reverse=True),
-    "straight-tuck-end": lambda L, W, H, t: _build_tuck(L, W, H, t, reverse=False),
+    "straight-tuck-end": _build_ste,
     "sleeve-box": _build_sleeve,
     "two-piece-box": _build_two_piece,
     "auto-lock-bottom": _build_auto_lock,
@@ -2546,15 +2611,23 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
         except (TypeError, ValueError):
             raise GeometryError("bad_thickness", "Board thickness must be a number.")
         board_key = board if board in BOARD_BY_KEY else None
-    if not math.isfinite(t) or t < 0.1 or t > 12.0:
-        raise GeometryError("bad_thickness", "Board thickness must be between 0.1 and 12 mm.")
+    if not math.isfinite(t) or t < _spec.CUSTOM_T_MIN or t > _spec.CUSTOM_T_MAX:
+        raise GeometryError("bad_thickness",
+                            "Board thickness must be between %g and %g mm (you entered %s mm)."
+                            % (_spec.CUSTOM_T_MIN, _spec.CUSTOM_T_MAX, ("%g" % t) if math.isfinite(t) else t))
     if not math.isfinite(bleed) or bleed < 0 or bleed > 20:
         raise GeometryError("bad_bleed", "Bleed must be between 0 and 20 mm.")
+
+    # Phase 2 board × structure matrix — blocked combinations never build or export.
+    bchk = _spec.board_check(structure, board_key or "", t)
+    if bchk["level"] == "block":
+        raise GeometryError("board_blocked", bchk["message"],
+                            {"level": "block", "alternative": bchk.get("alternative"), "board": board_key, "t": t})
 
     f = UNITS[units]
     Lv, Wv, Hv = L * f, W * f, H * f
     if mode == "outer":
-        Lin, Win, Hin = Lv - 2 * t, Wv - 2 * t, Hv - 2 * t
+        Lin, Win, Hin = _spec.outer_to_inner(structure, Lv, Wv, Hv, t)
     else:
         Lin, Win, Hin = Lv, Wv, Hv
     hex_derived = None
@@ -2583,7 +2656,8 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
     # ---- staggered fold choreography (fold_s / fold_e) for every structure (v2 Phase 1)
     # Handcrafted choreographies (long-carry-mailer) are preserved untouched by the helper.
     if not res.get("pillow"):
-        _fold_choreo.assign_fold_windows(faces, up_axis="y" if structure in _TUBE_STRUCTURES else "z")
+        _fold_choreo.assign_fold_windows(faces, up_axis="y" if structure in _TUBE_STRUCTURES else "z",
+                                         structure=structure)
     # ---- glue metadata: every adhesive / bond face carries is_glue=True (explicit kw or GLUE/SEAM/PASTE label)
     for _fc in faces:
         _lb = (_fc.get("label") or "").upper()
@@ -2995,6 +3069,39 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
     sig_src = json.dumps(sig_obj, sort_keys=True)
     signature = hashlib.sha256(sig_src.encode("utf-8")).hexdigest()[:32]
 
+    # ---- Phase 1: separated dimension types (cavity / score / blank / outer) + formula table
+    outer_d = _spec.inner_to_outer(structure, Lin, Win, Hin, t)
+    score_d = _spec.score_dims(structure, Lin, Win, Hin, t)
+    gate = _spec.gate_for(structure, STRUCTURES)
+    warnings = []
+    board_warning = None
+    if bchk.get("level") == "warn" and bchk.get("message"):
+        board_warning = bchk["message"]
+        warnings.append(board_warning)
+    warnings.extend(_spec.blank_warnings(flat_w, flat_h))
+    formula_table = None
+    if structure in _spec.PHASE1_CORE:
+        rows, clamps, fwarn = _spec.formula_rows(structure, Lin, Win, Hin, t)
+        warnings.extend(fwarn)
+        cavity = {"L": r3(Lin), "W": r3(Win), "H": r3(Hin)}
+        outer_t = {"L": r3(outer_d["L"]), "W": r3(outer_d["W"]), "H": r3(outer_d["H"])}
+        dim_types = _spec.dimension_types(structure, cavity, outer_t, score_d, flat_w, flat_h, bleed)
+        formula_table = {
+            "single_source": "dieline/production_spec.py",
+            "rows": rows,
+            "clamps": clamps,
+            "dims": dim_types,
+            "warnings": list(warnings),
+            "cores": [[r3(minx), r3(miny)], [r3(maxx), r3(maxy)]],
+        }
+    extra_dims = {}
+    gd = res.get("gable")
+    if gd:
+        extra_dims["gable"] = {
+            "body_H": r3(gd["body_H"]), "roof_H": r3(gd["roof_H"]), "handle_H": r3(gd["handle_H"]),
+            "total_H": r3(gd["total_H"]), "body_outer_H": r3(gd["outer_body_H"]),
+        }
+
     doc = {
         "ok": True,
         "structure": structure,
@@ -3007,10 +3114,20 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
         },
         "dims": {
             "inner": {"L": r3(Lin), "W": r3(Win), "H": r3(Hin)},
+            "cavity": {"L": r3(Lin), "W": r3(Win), "H": r3(Hin)},
+            "score": ({"L": r3(score_d["L"]), "W": r3(score_d["W"])} if score_d else None),
+            "blank": {"excl_bleed": {"L": r3(flat_w), "W": r3(flat_h)},
+                      "incl_bleed": {"L": r3(flat_w + 2 * bleed), "W": r3(flat_h + 2 * bleed)}},
             "mfg": {"L": r3(Lin + t), "W": r3(Win + t), "H": r3(Hin + t)},
-            "outer": {"L": r3(Lin + 2 * t), "W": r3(Win + 2 * t), "H": r3(Hin + 2 * t)},
+            "outer": {"L": r3(outer_d["L"]), "W": r3(outer_d["W"]), "H": r3(outer_d["H"])},
             "across_flats": r3(Win) if structure in _ACROSS_FLATS_FACTOR else None,
+            **extra_dims,
         },
+        "gate": gate,
+        "warnings": warnings,
+        "board_check": {"level": bchk["level"], "message": bchk.get("message"),
+                        "alternative": bchk.get("alternative")},
+        "formula_table": formula_table,
         "sheet": {
             "w": r3(flat_w), "h": r3(flat_h), "minx": r3(minx), "miny": r3(miny), "maxx": r3(maxx), "maxy": r3(maxy),
             "margin": r3(margin), "page_w": r3(page_w), "page_h": r3(page_h),

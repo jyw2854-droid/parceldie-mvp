@@ -124,6 +124,9 @@ class SideHandleTests(unittest.TestCase):
                         tuple(g.STRUCTURES[slug]["presets"][-1])]
             for (L, W, H) in variants:
                 for board in ("fc350", "eflute"):
+                    from dieline import production_spec as _spec
+                    if _spec.board_check(slug, board, g.BOARD_BY_KEY[board]["t"])["level"] == "block":
+                        continue  # blocked by the Phase 2 board × structure matrix
                     with self.subTest(slug=slug, L=L, W=W, H=H, board=board):
                         doc = build(slug, L, W, H, board=board, handle_style="side_oval")
                         hs = holes_of(doc, "handle")

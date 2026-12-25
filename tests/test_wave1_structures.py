@@ -238,11 +238,15 @@ class Wave1WebTests(unittest.TestCase):
         for slug in WAVE1_28:
             m = g.STRUCTURES[slug]
             qs = "L=%s&W=%s&H=%s&board=%s&bleed=3" % (m["default"]["L"], m["default"]["W"], m["default"]["H"], m["board"])
+            from dieline import production_spec as _spec
+            beta = _spec.gate_for(slug, g.STRUCTURES)["beta"]
+            # Phase 0 sales gate: unverified (beta) structures are 403 preview-only; verified need a pass (402)
+            want = 403 if beta else 402
             for fmt in ("svg", "pdf", "ai", "dxf"):
                 r = self.c.get("/api/export/%s/%s?%s" % (slug, fmt, qs))
-                self.assertEqual(r.status_code, 402, "%s %s" % (slug, fmt))
+                self.assertEqual(r.status_code, want, "%s %s" % (slug, fmt))
             r = self.c.post("/api/export/%s/pdf?%s" % (slug, qs), json={"mode": "dieline", "sheet": "single"})
-            self.assertEqual(r.status_code, 402, "%s print pdf" % slug)
+            self.assertEqual(r.status_code, want, "%s print pdf" % slug)
 
     def test_catalog_default_47_is_honest_45_unique_structures(self):
         # v2 Phase 1: default /dielines = Best Sellers 24; the full 101 lives in ?view=all

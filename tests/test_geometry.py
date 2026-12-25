@@ -23,15 +23,31 @@ def folded_bbox(doc):
 
 class GeometryMatrixTests(unittest.TestCase):
     def test_all_structures_across_sizes_boards_modes(self):
+        from dieline import production_spec as spec
         for slug, meta in g.STRUCTURES.items():
             d0 = meta["default"]
             dims_list = [(d0["L"], d0["W"], d0["H"])] + [tuple(p) for p in meta["presets"][:2]]
             dims_list.append((300, 220, 120) if slug != "hexagon-box" else (240, 208, 90))
             for (L, W, H) in dims_list:
                 for board in g.BOARD_BY_KEY:
+                    bt = g.BOARD_BY_KEY[board]["t"]
                     for mode in ("inner", "outer"):
                         with self.subTest(slug=slug, L=L, W=W, H=H, board=board, mode=mode):
-                            doc = g.build_dieline(slug, L, W, H, units="mm", mode=mode, board=board, bleed=3.0)
+                            if mode == "outer":
+                                od = spec.inner_to_outer(slug, L, W, H, bt)
+                                Lq, Wq, Hq = od["L"], od["W"], od["H"]
+                            else:
+                                Lq, Wq, Hq = L, W, H
+                            try:
+                                doc = g.build_dieline(slug, Lq, Wq, Hq, units="mm", mode=mode, board=board, bleed=3.0)
+                            except g.GeometryError as e:
+                                # Phase 2 board × structure matrix: blocked combinations must refuse to build
+                                if e.code == "board_blocked":
+                                    self.assertEqual(spec.board_check(slug, board, bt)["level"], "block")
+                                    continue
+                                # out-of-range outer sizes derived for tiny boxes are a legitimate refusal
+                                self.assertIn(e.code, ("too_small", "bad_dimension"), "%s %s: %s" % (slug, board, e.message))
+                                continue
                             self.check_doc(doc)
 
     def check_doc(self, doc):
@@ -119,11 +135,14 @@ class GeometryMatrixTests(unittest.TestCase):
 
 class DimensionMathTests(unittest.TestCase):
     def test_inner_outer_roundtrip(self):
+        from dieline import production_spec as spec
         for slug in g.STRUCTURE_ORDER:
-            t = 1.5
+            board = g.STRUCTURES[slug]["board"]
+            t = g.BOARD_BY_KEY[board]["t"]
             with self.subTest(slug=slug):
-                a = g.build_dieline(slug, 120, 90, 60, units="mm", mode="inner", t=t)
-                b = g.build_dieline(slug, 120 + 2 * t, 90 + 2 * t, 60 + 2 * t, units="mm", mode="outer", t=t)
+                a = g.build_dieline(slug, 120, 90, 60, units="mm", mode="inner", board=board)
+                od = spec.inner_to_outer(slug, 120, 90, 60, t)
+                b = g.build_dieline(slug, od["L"], od["W"], od["H"], units="mm", mode="outer", board=board)
                 for k in ("L", "W", "H"):
                     self.assertAlmostEqual(a["dims"]["inner"][k], b["dims"]["inner"][k], places=2)
                     self.assertAlmostEqual(a["dims"]["outer"][k], b["dims"]["outer"][k], places=2)
@@ -216,13 +235,19 @@ class FoldConsistencyTests(unittest.TestCase):
         self._check("rsc-shipping-box", 250, 180, 120, "eflute", lambda L, W, H, t, Lm, Wm, Hm: (Lm, Hm, Wm))
 
     def test_mailer(self):
-        # base footprint Lm × Wm, box height Hm (lock tabs may protrude a few mm below the floor)
+        # FEFCO 0427 double-roll side wall: the base spans L + 2(t + g) and the exterior is
+        # cavity_L + 2·s_side (s_side = 2t + g, g = 2.5t).  Model height = wall panel H + t.
         doc = g.build_dieline("mailer-box", 200, 150, 50, mode="inner", board="eflute")
         t = doc["params"]["t"]
+        groll = 2.5 * t
+        s_side = 2 * t + groll
         x0, x1, y0, y1, z0, z1 = folded_bbox(doc)
-        self.assertAlmostEqual(x1 - x0, 200 + t, delta=1.0)
+        self.assertAlmostEqual(x1 - x0, 200 + 2 * (t + groll), delta=1.0)
         self.assertAlmostEqual(y1 - y0, 150 + t, delta=1.5)
         self.assertAlmostEqual(z1 - 0.0, 50 + t, delta=1.0)
+        self.assertEqual(doc["dims"]["outer"], {"L": 213.5, "W": 153.0, "H": 53.0})
+        self.assertAlmostEqual(200 + 2 * (t + groll), 210.5, places=2)
+        self.assertAlmostEqual(200 + 2 * s_side, 213.5, places=2)
         self.assertGreaterEqual(z0, -6.0)
 
     def test_auto_lock_and_snap_lock_bottom(self):

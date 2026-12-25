@@ -424,10 +424,16 @@ class PrintUnlockedTests(unittest.TestCase):
         self.assertIn("single-sheet", j["message"])
 
     def test_all_12_structures_render_dieline_and_tiled(self):
+        from dieline import production_spec as _spec
         for slug in g.STRUCTURE_ORDER:
             d0 = g.STRUCTURES[slug]["default"]
             q = qs(d0["L"], d0["W"], d0["H"], slug=slug)
             r = self.cu.post("/api/export/%s/pdf?%s" % (slug, q), json={"mode": "dieline", "sheet": "single"})
+            if _spec.gate_for(slug, g.STRUCTURES)["beta"]:
+                # Phase 0 sales gate: unverified structures are preview-only (no paid download)
+                self.assertEqual(r.status_code, 403, slug)
+                self.assertEqual(r.get_json()["error"], "beta_preview_only")
+                continue
             self.assertEqual(r.status_code, 200, slug)
             self.assertEqual(_page_count(r.data), 2, slug)
             doc = g.build_dieline(slug, d0["L"], d0["W"], d0["H"], board=g.STRUCTURES[slug]["board"])

@@ -599,6 +599,15 @@ def build_hint3d(insert_doc, world_faces, Lin, Win, Hin, box_t):
     cl = float(p.get("clearance") or 1.0)
     ix0, ix1 = min(x0, x1) + cl, max(x0, x1) - cl
     iy0, iy1 = min(y0, y1) + cl, max(y0, y1) - cl
+    # The insert lives inside the usable CAVITY: when the floor face spans the outer footprint
+    # (e.g. the FEFCO 0427 mailer base runs under the double-roll side wall), clamp the hint to
+    # the cavity size centred on the floor footprint.
+    if ix1 - ix0 > Lin:
+        cxm = (ix0 + ix1) / 2.0
+        ix0, ix1 = cxm - Lin / 2.0, cxm + Lin / 2.0
+    if iy1 - iy0 > Win:
+        cym = (iy0 + iy1) / 2.0
+        iy0, iy1 = cym - Win / 2.0, cym + Win / 2.0
     if ix1 - ix0 < 4.0 or iy1 - iy0 < 4.0:
         return None
     polys = []

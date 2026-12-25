@@ -297,7 +297,7 @@
           <h2 class="section-title">박스 패키징에 필요한 기능을 한 곳에</h2>
           <p class="section-sub">장난감 수준의 템플릿이 아니라, 실제 칼선 제작과 인쇄소 발주를 염두에 두고 만든 파라메트릭 박스 도면 생성기입니다.</p>
         </div>
-        <a class="btn btn-ghost" href="/dielines">101종 구조 모두 보기 →</a>
+        <a class="btn btn-ghost" href="/dielines?lang=ko">101종 구조 모두 보기 →</a>
       </div>
       <div class="ko-feature-grid">
         <div class="ko-feature">
@@ -572,7 +572,7 @@
       <h4>인기 박스 구조</h4>
       <ul class="footer-links">
         {% for f in ko_featured %}
-        <li><a href="/dieline/{{ f.slug }}">{{ f.ko }}</a></li>
+        <li><a href="/dieline/{{ f.slug }}?lang=ko">{{ f.ko }}</a></li>
         {% endfor %}
       </ul>
     </div>

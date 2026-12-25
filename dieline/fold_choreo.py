@@ -353,7 +353,7 @@ def _z_windows(faces, by_id, children, depth, order, part_kinds):
     return out
 
 
-def windows_for(faces, up_axis="z"):
+def windows_for(faces, up_axis="z", structure=None):
     """Return {face_id: (fold_s, fold_e)} for every hinged face."""
     if not faces:
         return {}
@@ -371,11 +371,40 @@ def windows_for(faces, up_axis="z"):
             root = root_of_part.get(part)
             part_kinds[part] = _part_kind(part, root)
     if up_axis == "y":
-        return _tube_windows(faces, by_id, children, roots, depth, order, root_of_part, part_kinds)
-    return _z_windows(faces, by_id, children, depth, order, part_kinds)
+        wins = _tube_windows(faces, by_id, children, roots, depth, order, root_of_part, part_kinds)
+    else:
+        wins = _z_windows(faces, by_id, children, depth, order, part_kinds)
+    if structure == "mailer-box":
+        wins = _mailer_overrides(by_id, wins)
+    return wins
 
 
-def assign_fold_windows(faces, up_axis="z"):
+def _mailer_overrides(by_id, wins):
+    """FEFCO 0427: the lid's two side lock ears turn inward 90° FIRST, before the lid closes down.
+
+    The ears hang off the lid's left / right edges; folding them fully while the lid is still
+    open (ears finish before the lid hinge starts) keeps them from sweeping through the rolled
+    side wall and lets them drop outside it as the lid lands.
+    """
+    out = dict(wins)
+    ear_ids = [fid for fid in by_id if (by_id[fid].get("label") or "").upper() == "LID EAR"]
+    lid_ids = [fid for fid in by_id if (by_id[fid].get("label") or "").upper() == "LID"]
+    if not ear_ids or not lid_ids:
+        return out
+    ear_win = _clamp_window(0.40, 0.52)
+    lid_win = _clamp_window(0.540, 0.80)
+    for fid in ear_ids:
+        out[fid] = ear_win
+    for fid in lid_ids:
+        out[fid] = lid_win
+    # the tuck flap only turns after the lid has landed
+    for fid, f in by_id.items():
+        if (f.get("label") or "").upper() == "TUCK FLAP":
+            out[fid] = _clamp_window(0.78, 0.94)
+    return out
+
+
+def assign_fold_windows(faces, up_axis="z", structure=None):
     """Assign fold_s / fold_e to every hinged face that has no handcrafted window yet.
 
     Returns the number of faces that received a window. If the structure already carries any
@@ -385,7 +414,7 @@ def assign_fold_windows(faces, up_axis="z"):
         return 0
     if any(f.get("fold_s") is not None or f.get("fold_e") is not None for f in faces):
         return 0
-    wins = windows_for(faces, up_axis=up_axis)
+    wins = windows_for(faces, up_axis=up_axis, structure=structure)
     n = 0
     for f in faces:
         w = wins.get(f.get("id"))

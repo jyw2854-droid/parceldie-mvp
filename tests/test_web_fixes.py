@@ -88,7 +88,9 @@ class ShareableUrlSanitisingTests(unittest.TestCase):
         self.assertEqual(pre["t"], "2.5")
         self.assertIsNotNone(doc)
         self.assertAlmostEqual(doc["params"]["t"], 2.5, places=3)
-        self.assertAlmostEqual(doc["dims"]["outer"]["L"] - doc["dims"]["inner"]["L"], 5.0, places=2)
+        # FEFCO 0427 mailer: outer L grows by 2·s_side = 2(2t + 2.5t) = 9t = 22.5 mm
+        self.assertAlmostEqual(doc["dims"]["outer"]["L"] - doc["dims"]["inner"]["L"], 22.5, places=2)
+        self.assertAlmostEqual(doc["dims"]["outer"]["W"] - doc["dims"]["inner"]["W"], 5.0, places=2)
 
     def test_out_of_range_custom_thickness_is_ignored(self):
         pre, doc = self._pre_doc("?t=99")

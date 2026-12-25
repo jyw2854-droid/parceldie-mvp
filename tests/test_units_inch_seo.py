@@ -111,7 +111,7 @@ class InchUnitToggleTests(unittest.TestCase):
         pd = _page_data(r)
         self.assertEqual(pd["pre"]["t"], "2.5")
         self.assertEqual(pd["pre"]["t_disp"], "0.1")
-        self.assertRegex(r, r'id="customT"[^>]*step="0\.01"[^>]*min="0\.004"[^>]*max="0\.47"[^>]*value="0\.1"')
+        self.assertRegex(r, r'id="customT"[^>]*step="0\.01"[^>]*min="0\.012"[^>]*max="0\.315"[^>]*value="0\.1"')
 
     def test_legacy_units_in_link_is_normalised_to_mm_with_inch_display(self):
         r = self.c.get("/dieline/mailer-box?L=7.87&W=5.91&H=1.97&units=in&board=eflute&bleed=3")
@@ -269,22 +269,35 @@ class CricutLaserSeoTests(unittest.TestCase):
 
     def test_title_pattern_for_all_101_structure_pages(self):
         self.assertEqual(len(geo.STRUCTURES), 101)
+        from dieline import production_spec as spec
         c = APP.test_client()
         for slug, meta in geo.STRUCTURES.items():
             with self.subTest(slug=slug):
                 html = c.get("/dieline/%s" % slug).data.decode()
-                self.assertIn("<title>%s</title>" % (EN_TITLE % meta["name"].replace("&", "&amp;")), html)
+                if spec.is_verified(meta["code"]):
+                    self.assertIn("<title>%s</title>" % (EN_TITLE % meta["name"].replace("&", "&amp;")), html)
+                else:
+                    # Phase 0 sales gate: unverified structures never carry a Print-Ready title
+                    self.assertIn("<title>%s — Free Dieline Preview (Beta / preview only) | ParcelDie</title>"
+                                  % meta["name"].replace("&", "&amp;"), html)
+                    self.assertNotIn("Print-Ready", html.split("</title>")[0])
                 self.assertIn("Cricut Design Space", html)
                 self.assertIn("1:1 true-scale SVG &amp; DXF", html)
                 self.assertIn('class="maker-strip"', html)
 
     def test_101_korean_pages_have_korean_meta(self):
+        from dieline import production_spec as spec
         c = APP.test_client()
         for slug in ("mailer-box", "tuck-end-carton", "long-carry-mailer", "heart-box", "rsc-shipping-box"):
             html = c.get("/dieline/%s?lang=ko" % slug).data.decode()
             desc = _meta_desc(html)
-            self.assertIn("커팅기(크리컷·실루엣)·레이저 커터 호환 1:1 SVG/DXF", desc, slug)
-            self.assertIn("레이저 커터", html, slug)
+            if spec.is_verified(geo.STRUCTURES[slug]["code"]):
+                self.assertIn("커팅기(크리컷·실루엣)·레이저 커터 호환 1:1 SVG/DXF", desc, slug)
+                self.assertIn("레이저 커터", html, slug)
+            else:
+                # Phase 0 sales gate: unverified structures are Beta / preview only
+                self.assertIn("Beta / 미리보기 전용", desc, slug)
+                self.assertIn("Beta / 미리보기 전용", html, slug)
 
 
 class TrustReassuranceAndCleanFooterTests(unittest.TestCase):

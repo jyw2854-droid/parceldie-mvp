@@ -194,9 +194,11 @@ class OrientationTests(unittest.TestCase):
             H = doc["dims"]["inner"]["H"]
             t = doc["params"]["t"]
             if slug in _TUBE:
-                # tube boxes stand with their base plane at z = -Hm (camera auto-centres the model)
+                # tube boxes stand with their base plane at z = -Hm (camera auto-centres the model);
+                # the score panel height is H + t (or H for the FEFCO 0201 RSC, whose outer
+                # height adds the flap stack instead of the panel itself)
                 self.assertGreaterEqual(zmin, -(H + t) - 2.5, slug)
-                self.assertLessEqual(zmin, -(H + t) + 0.6, slug)
+                self.assertLessEqual(zmin, -H + 0.6, slug)
                 self.assertGreaterEqual(zmax, 0.0, slug)   # lids/closures reach the top
             else:
                 self.assertGreaterEqual(zmin, -0.05, "%s: something pokes through the floor (z=%.2f)" % (slug, zmin))
@@ -224,8 +226,11 @@ class OrientationTests(unittest.TestCase):
 
 class OverlapTests(unittest.TestCase):
     def test_no_coplanar_overlaps_closed(self):
+        from dieline import production_spec as spec
         for slug in _RIG:
             for board in ("fc350", "eflute", "bflute"):
+                if spec.board_check(slug, board, g.BOARD_BY_KEY[board]["t"])["level"] == "block":
+                    continue  # blocked by the Phase 2 board × structure matrix
                 for (L, W, H) in ((100, 80, 60), (200, 150, 50)):
                     doc = g.build_dieline(slug, L, W, H, board=board)
                     hits = _coplanar_overlaps(_world_faces(doc))

@@ -27,6 +27,7 @@ from dieline import nesting as nest
 from dieline import payments as pay
 from dieline import popularity as pop
 from dieline import printkit as pk
+from dieline import production_spec as spec
 from dieline import store as st
 from dieline import thumbs as th
 
@@ -248,6 +249,7 @@ def _structures_public():
             m["category"], cat_labels.get(m["category"], m["category"]), board_label,
             "%g x %g x %g mm" % (d0["L"], d0["W"], d0["H"]),
         ]).lower()
+        gate = spec.gate_for(slug, geo.STRUCTURES)
         out.append({
             "slug": slug, "name": m["name"], "code": m["code"], "category": m["category"], "sub": m["sub"],
             "blurb": m["blurb"], "uses": m["uses"], "default": m["default"], "board": m["board"],
@@ -258,18 +260,23 @@ def _structures_public():
             "thumb2d": "/thumb2d/%s.svg" % slug,
             "thumb3d": "/thumb3d/%s.svg" % slug, "thumb_pbr": _pbr_thumb_url(slug), "search": search,
             "tier": pop.tier(slug), "rank": pop.rank(slug),
+            "verified": gate["verified"], "beta": gate["beta"], "sellable": gate["sellable"],
+            "badge": gate["badge"], "badge_ko": gate["badge_ko"],
         })
     return out
 
 
 def _structure_meta(slug):
     m = geo.STRUCTURES[slug]
+    gate = spec.gate_for(slug, geo.STRUCTURES)
     return {
         "slug": slug, "name": m["name"], "code": m["code"], "category": m["category"], "sub": m["sub"],
         "blurb": m["blurb"], "uses": m["uses"], "default": m["default"], "board": m["board"],
         "fields": m.get("fields", ["L", "W", "H"]), "labels": m["labels"], "presets": m["presets"],
         "formulas": m["formulas"], "w_derived": m.get("w_derived"), "options": geo.structure_options(slug),
         "cutouts": geo.cutout_options(slug),
+        "verified": gate["verified"], "beta": gate["beta"], "sellable": gate["sellable"],
+        "badge": gate["badge"], "badge_ko": gate["badge_ko"], "gate_reason": gate["reason"],
     }
 
 
@@ -351,6 +358,12 @@ def inject_globals():
                            if os.path.exists(os.path.join(BASE_DIR, "static", "mockups", m["file"]))],
         "redownload_days": STORE.REDOWNLOAD_DAYS,
         "guarantee_line": "Print-shop rejects this file due to a file defect? 1 free fix within 24h — or 100% refund.",
+        "gate_summary": spec.gate_summary(geo.STRUCTURES),
+        "beta_slugs": [sl for sl, mm in geo.STRUCTURES.items() if not spec.is_verified(mm.get("code"))],
+        "beta_badge": spec.BETA_BADGE,
+        "beta_badge_ko": spec.BETA_BADGE_KO,
+        "verified_count": sum(1 for s in geo.STRUCTURES.values() if spec.is_verified(s.get("code"))),
+        "beta_count": sum(1 for s in geo.STRUCTURES.values() if not spec.is_verified(s.get("code"))),
         # One clean price per locale: English views show $5 one-time only; Korean views show the
         # verified live KR Paddle override $4 (≈₩5,500) only. No competing numbers on one screen.
         "kr_price_note_en": "Regional pricing auto-applied at checkout",
@@ -488,11 +501,12 @@ def catalog():
     if q and tab == "popular":
         tab = "all"
     all_public = _structures_public()
+    lang_ko = request.args.get("lang") == "ko"
     if tab == "templates":
         return render_template("catalog.html", page="dielines", view="templates", catalog_tab="templates",
                                preselect_cat=cat, presets=cp.PRESETS,
                                cat_counts=cp.category_counts(), q=q, layout=layout,
-                               all_count=len(all_public),
+                               all_count=len(all_public), lang_ko=lang_ko,
                                title="Box Dieline Templates — 100 Ready-to-Customize Boxes with 3D Preview | %s" % BRAND,
                                meta_desc="Browse 100 ready-to-customize box templates across 7 categories, each built on one of 101 distinct parametric structures — mailer boxes, pizza and cake boxes, tuck cartons, drawer boxes, polygon gift boxes, shipping cartons and counter displays. Every template exports 1:1 true-scale SVG & DXF for Cricut Design Space, Silhouette, Glowforge and laser cutting — or print-shop ready PDF.")
     if tab == "popular":
@@ -527,6 +541,7 @@ def catalog():
     return render_template("catalog.html", page="dielines", view="structures", catalog_tab=tab,
                            preselect_cat=cat, structures=shown, all_count=len(all_public),
                            presets=cp.PRESETS, cat_counts=struct_counts, q=q, layout=layout,
+                           lang_ko=lang_ko,
                            tab_counts={"popular": pop.BEST_SELLER_COUNT, "practical": pop.PRACTICAL_COUNT,
                                        "specialty": pop.SPECIALTY_COUNT, "all": pop.ALL_COUNT},
                            title=title, meta_desc=meta_desc)
@@ -637,12 +652,12 @@ def _clean_pre(slug, q):
         "L": L, "W": W, "H": H,
         "units": "mm", "unit": unit_param, "mode": mode, "board": q.get("board") or m["board"], "bleed": bleed_raw,
     }
-    # custom board thickness link: ?t=2.5 (with or without board=)
+    # custom board thickness link: ?t=2.5 (with or without board=) — explicit allowed range 0.3–8.0 mm
     t_raw = q.get("t")
     if t_raw not in (None, ""):
         try:
             tv = float(t_raw)
-            if math.isfinite(tv) and 0.1 <= tv <= 12:
+            if math.isfinite(tv) and spec.CUSTOM_T_MIN <= tv <= spec.CUSTOM_T_MAX:
                 pre["board"] = "custom"
                 pre["t"] = "%g" % tv
         except (TypeError, ValueError):
@@ -699,13 +714,20 @@ def _render_preset(slug, canonical_path=None):
         pre["unit"] = unit_q
     doc = _initial_doc(structure, pre, options=p["options"])
     pre = _display_pre(pre)
-    title = "%s — Free Dieline Generator & 3D Fold Preview | %s" % (p["title"], BRAND)
-    meta_desc = ("%s Free parametric %s dieline preset at %d × %d × %d mm in %s, with %s. "
-                 "Tweak the size (mm or inches), preview 2D and 3D for free, then export print-shop ready OR DIY "
-                 "cutting-machine ready 1:1 true-scale SVG, PDF, DXF and AI (PDF) for $5 once (Launch Event, normally $7) "
-                 "— Cricut Design Space, Silhouette, Glowforge and laser-cutting compatible.") % (
-        p["use"], m["name"].lower(), p["L"], p["W"], p["H"], p["board_label"],
-        (" / ".join(p["features"]) if p["features"] else "all panels recalculated live"))
+    if m.get("beta"):
+        title = "%s — Free Dieline Preview (Beta / preview only) | %s" % (p["title"], BRAND)
+        meta_desc = ("%s Free parametric %s dieline preset at %d × %d × %d mm in %s. Beta / preview only — "
+                     "this structure has no verified FEFCO/ECMA code or signed-off mockup yet, so free 2D/3D "
+                     "preview is available but the paid download is disabled.") % (
+            p["use"], m["name"].lower(), p["L"], p["W"], p["H"], p["board_label"])
+    else:
+        title = "%s — Free Dieline Generator & 3D Fold Preview | %s" % (p["title"], BRAND)
+        meta_desc = ("%s Free parametric %s dieline preset at %d × %d × %d mm in %s, with %s. "
+                     "Tweak the size (mm or inches), preview 2D and 3D for free, then export print-shop ready OR DIY "
+                     "cutting-machine ready 1:1 true-scale SVG, PDF, DXF and AI (PDF) for $5 once (Launch Event, normally $7) "
+                     "— Cricut Design Space, Silhouette, Glowforge and laser-cutting compatible.") % (
+            p["use"], m["name"].lower(), p["L"], p["W"], p["H"], p["board_label"],
+            (" / ".join(p["features"]) if p["features"] else "all panels recalculated live"))
     related = []
     for q in cp.PRESETS:
         if q["slug"] != p["slug"] and (q["category"] == p["category"] or q["structure"] == structure):
@@ -741,12 +763,19 @@ def dieline_page(slug):
             options[k] = q.get(k)
     canonical = "%s/dieline/%s" % (SITE_URL or "", slug)
     lang_ko = request.args.get("lang") == "ko"
-    title = "%s Dieline Template — Free Preview, Print-Ready SVG & PDF | %s" % (m["name"], BRAND)
-    meta_desc = "%s Free parametric %s dieline template at your exact L×W×H (mm or inches) with board-thickness allowance, Cut/Fold/Bleed layers and live 3D fold preview. Print-shop ready OR DIY cutting-machine ready: 1:1 true-scale SVG & DXF cut lines for Cricut Design Space, Silhouette, Glowforge and laser cutting, plus vector PDF/AI." % (
-        m["blurb"], m["name"].lower())
-    if lang_ko:
-        title = "%s 박스 도면 생성기 (%s) — 무료 3D 접힘 미리보기 & 1:1 내보내기 | %s" % (m["name"], m["code"], BRAND)
-        meta_desc = "%s 박스 내경 L×W×H(mm·인치)와 원지 두께를 반영한 파라메트릭 칼선, 재단/접기/도련 레이어, 무료 2D 전개도와 3D 접힘 미리보기. 인쇄소 발주용이거나 커팅기(크리컷·실루엣)·레이저 커터 호환 1:1 SVG/DXF로 직접 재단 — 1:1 SVG·PDF·DXF·AI 파일은 $4 (약 5,500원) 1회 결제 · 한국 자동 할인 적용." % m["blurb"]
+    if m.get("beta"):
+        # Phase 0 sales gate: unverified structures are preview-only — never claim print-ready.
+        title = ("%s 박스 도면 — 무료 미리보기 (Beta / 미리보기 전용) | %s" % (m["name"], BRAND) if lang_ko
+                 else "%s — Free Dieline Preview (Beta / preview only) | %s" % (m["name"], BRAND))
+        meta_desc = ("%s 이 구조는 아직 FEFCO/ECMA 코드와 실물 목업 검증이 끝나지 않아 Beta / 미리보기 전용입니다 — 무료 2D·3D 미리보기와 워터마크 PNG만 제공되며 유료 다운로드는 비활성화됩니다." % m["blurb"] if lang_ko
+                     else "%s Beta / preview only — this structure has no verified FEFCO/ECMA code and signed-off mockup yet, so free 2D/3D preview and a watermarked PNG are available but the paid download is disabled." % m["blurb"])
+    else:
+        title = "%s Dieline Template — Free Preview, Print-Ready SVG & PDF | %s" % (m["name"], BRAND)
+        meta_desc = "%s Free parametric %s dieline template at your exact L×W×H (mm or inches) with board-thickness allowance, Cut/Fold/Bleed layers and live 3D fold preview. Print-shop ready OR DIY cutting-machine ready: 1:1 true-scale SVG & DXF cut lines for Cricut Design Space, Silhouette, Glowforge and laser cutting, plus vector PDF/AI." % (
+            m["blurb"], m["name"].lower())
+        if lang_ko:
+            title = "%s 박스 도면 생성기 (%s) — 무료 3D 접힘 미리보기 & 1:1 내보내기 | %s" % (m["name"], m["code"], BRAND)
+            meta_desc = "%s 박스 내경 L×W×H(mm·인치)와 원지 두께를 반영한 파라메트릭 칼선, 재단/접기/도련 레이어, 무료 2D 전개도와 3D 접힘 미리보기. 인쇄소 발주용이거나 커팅기(크리컷·실루엣)·레이저 커터 호환 1:1 SVG/DXF로 직접 재단 — 1:1 SVG·PDF·DXF·AI 파일은 $4 (약 5,500원) 1회 결제 · 한국 자동 할인 적용." % m["blurb"]
     related = [{"href": "/dieline/%s" % s["slug"], "thumb": "/thumb/%s.svg" % s["slug"], "code": s["code"],
                 "title": s["name"], "sub": s["sub"], "slug": s["slug"]}
                for s in _structures_public() if s["slug"] != slug and s["category"] == m["category"]]
@@ -787,10 +816,19 @@ def _render_generator(slug, pre, canonical_path):
     ou = (orig.get("units") or "mm").lower()
     if ou not in ("mm", "cm", "in"):
         ou = "mm"
-    title = "%s %s×%s×%s %s Dieline Template — Free Preview, Print-Ready SVG & PDF | %s" % (
-        m["name"], orig["L"], orig["W"], orig["H"], ou, BRAND)
-    meta_desc = "Generate the %s dieline template for a %s × %s × %s %s box: parametric panels, board allowance, Cut/Fold/Bleed layers and 3D fold preview. Clean 1:1 true-scale SVG, PDF, DXF and Illustrator-compatible AI (PDF) — print-shop ready or Cricut Design Space, Silhouette, Glowforge and laser-cutting ready — with a $5 one-time pass (Launch Event — normally $7)." % (
-        m["name"].lower(), orig["L"], orig["W"], orig["H"], ou)
+    if m.get("beta"):
+        title = ("%s %s×%s×%s %s 박스 도면 — 무료 미리보기 (Beta / 미리보기 전용) | %s" % (m["name"], orig["L"], orig["W"], orig["H"], ou, BRAND)
+                 if request.args.get("lang") == "ko" else
+                 "%s %s×%s×%s %s — Free Dieline Preview (Beta / preview only) | %s" % (m["name"], orig["L"], orig["W"], orig["H"], ou, BRAND))
+        meta_desc = ("Preview the %s dieline for a %s × %s × %s %s box free (2D + 3D). Beta / preview only — paid download is disabled until its formula and mockup are verified." % (
+            m["name"].lower(), orig["L"], orig["W"], orig["H"], ou) if request.args.get("lang") != "ko" else
+            "%s × %s × %s %s %s 박스 미리보기(2D·3D) 무료 — Beta / 미리보기 전용이라 유료 다운로드는 아직 비활성화입니다." % (
+                orig["L"], orig["W"], orig["H"], ou, m["name"]))
+    else:
+        title = "%s %s×%s×%s %s Dieline Template — Free Preview, Print-Ready SVG & PDF | %s" % (
+            m["name"], orig["L"], orig["W"], orig["H"], ou, BRAND)
+        meta_desc = "Generate the %s dieline template for a %s × %s × %s %s box: parametric panels, board allowance, Cut/Fold/Bleed layers and 3D fold preview. Clean 1:1 true-scale SVG, PDF, DXF and Illustrator-compatible AI (PDF) — print-shop ready or Cricut Design Space, Silhouette, Glowforge and laser-cutting ready — with a $5 one-time pass (Launch Event — normally $7)." % (
+            m["name"].lower(), orig["L"], orig["W"], orig["H"], ou)
     work = dict(orig)
     if ou != "mm":
         factor = 10.0 if ou == "cm" else 25.4
@@ -971,7 +1009,9 @@ def sitemap():
 @app.errorhandler(geo.GeometryError)
 def handle_geometry_error(e):
     if request.path.startswith("/api/"):
-        return jsonify({"ok": False, "error": e.code, "message": e.message}), 400
+        body = {"ok": False, "error": e.code, "message": e.message}
+        body.update(getattr(e, "extra", {}) or {})
+        return jsonify(body), 400
     return e.message, 400
 
 
@@ -1049,6 +1089,18 @@ def api_testfold_pdf(slug):
     return resp
 
 
+def _beta_export_response(slug):
+    """Phase 0 sales gate: unverified (Beta / preview only) structures cannot be bought/downloaded."""
+    gate = spec.gate_for(slug, geo.STRUCTURES)
+    if not gate["beta"]:
+        return None
+    return jsonify({
+        "ok": False, "error": "beta_preview_only",
+        "message": "This structure is Beta / preview only — paid download is disabled until its formula spec and mockup are verified. Free preview and the watermarked PNG stay free.",
+        "gate": gate,
+    }), 403
+
+
 _EXPORT_FORMATS = {
     "svg": ("image/svg+xml", "svg", ex.to_svg),
     "pdf": ("application/pdf", "pdf", ex.to_pdf),
@@ -1065,6 +1117,9 @@ def api_export(slug, fmt):
     if fmt not in _EXPORT_FORMATS:
         return jsonify({"ok": False, "error": "bad_format", "message": "Format must be svg, pdf, ai or dxf."}), 400
     doc = _doc_from_query(slug)  # validation first; bad inputs -> 400
+    blocked = _beta_export_response(slug)
+    if blocked is not None:
+        return blocked
     token = _pass_token()
     ok, code, info = STORE.authorize_export(token, doc["signature"])
     if not ok:
@@ -1130,6 +1185,9 @@ def api_export_print(slug):
     if not _rate_limit("printpdf", 300, 600):
         return jsonify({"ok": False, "error": "rate_limited", "message": "Too many PDF exports — try again in a minute."}), 429
     doc = _doc_from_query(slug)  # validation first: bad dimensions -> 400
+    blocked = _beta_export_response(slug)
+    if blocked is not None:
+        return blocked
     body = request.get_json(silent=True)
     if body is None:
         body = {}

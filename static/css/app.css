@@ -1141,3 +1141,22 @@ dialog.struct-picker[open] { display: flex; }
   .wedge-sub { font-size: .64rem; }
   .wedge-cta { font-size: .88rem; padding: 12px 12px; }
 }
+
+/* ---- Phase 0/1 production spec: Beta gate badge, notices, formula single-source table ---- */
+.pill-beta { background: #fde8d7; color: #8a3b0c; border: 1px solid #f0b98a; font-weight: 700; }
+.beta-notice { margin: 14px 0 4px; padding: 12px 16px; border-radius: 12px; background: #fff4e8; border: 1px solid #f0b98a; color: #5a2a08; font-size: 14px; line-height: 1.55; }
+.beta-notice a { color: #8a3b0c; font-weight: 700; text-decoration: underline; white-space: nowrap; }
+.beta-export-note { color: #5a2a08; background: #fff4e8; border: 1px solid #f0b98a; border-radius: 10px; padding: 10px 12px; }
+.btn-export:disabled, .btn-export[aria-disabled="true"] { opacity: 0.45; cursor: not-allowed; filter: grayscale(0.4); }
+.gen-warnings { margin: 10px 0; padding: 10px 14px; border-radius: 10px; background: #fff8e1; border: 1px solid #e8c76a; color: #5c4300; font-size: 13.5px; line-height: 1.5; }
+.gen-warnings .gen-warning { margin: 4px 0; }
+.dim-types { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 8px; margin: 10px 0 14px; }
+.dim-type { border: 1px solid #e2dccd; border-radius: 10px; padding: 8px 10px; background: #fbf8f1; display: flex; flex-direction: column; gap: 2px; }
+.dim-type span { font-size: 11.5px; color: #6b6455; text-transform: none; letter-spacing: 0; }
+.dim-type strong { font-size: 13.5px; font-variant-numeric: tabular-nums; }
+.formula-table td, .formula-table th { vertical-align: top; }
+.formula-table tr.is-clamp-active td { background: #fff2d9; }
+.clamp-notes { margin-top: 8px; }
+.clamp-note { font-size: 12.5px; color: #5a5548; margin: 4px 0; line-height: 1.45; }
+.clamp-note.is-active { color: #8a3b0c; background: #fff2d9; border-radius: 8px; padding: 4px 8px; }
+.clamp-note code { font-size: 12px; }

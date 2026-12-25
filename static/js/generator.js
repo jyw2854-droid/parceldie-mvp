@@ -10,6 +10,10 @@
   var LANG_KO = !!PAGE.langKo;
   function T(en, ko) { return LANG_KO ? ko : en; }
   var DEBOUNCE_MS = 250;
+  // Phase 0 sales gate: Beta / preview only structures can never export paid files.
+  var BETA = !!PAGE.beta;
+  // Phase 2 custom thickness allowed range (mm) — out-of-range input is an explicit error, never clamped.
+  var CUSTOM_T_MIN = 0.3, CUSTOM_T_MAX = 8.0;
   // Display / input unit ('mm' | 'in'). The backend is ALWAYS millimetres (single source of truth,
   // zero rounding drift): state.L/W/H, state.t and cutout mm values stay in mm and every API
   // request sends units=mm. Only on-screen inputs and the stats bar are converted (1 in = 25.4 mm).
@@ -78,7 +82,7 @@
   }
   if (PAGE.pre.t != null && PAGE.pre.t !== '') {
     var preT = parseFloat(PAGE.pre.t);
-    if (isFinite(preT) && preT >= 0.1 && preT <= 12) { state.t = preT; state.board = 'custom'; }
+    if (isFinite(preT) && preT >= CUSTOM_T_MIN && preT <= CUSTOM_T_MAX) { state.t = preT; state.board = 'custom'; }
   }
   // Catalog preset (/template/<slug>): start with the preset's exact structural options
   if (PAGE.pre && PAGE.pre.opt) {
@@ -106,7 +110,7 @@
     bleed: $('bleedInput'), bleedValue: $('bleedValue'),
     dielineSvg: $('dielineSvg'), view2d: $('view2d'), view3d: $('view3d'),
     canvas3d: $('fold3d'), foldSlider: $('foldSlider'), foldPct: $('foldPct'),
-    stats: $('statsRow'), error: $('genError'),
+    stats: $('statsRow'), error: $('genError'), warnings: $('genWarnings'),
     previewPng: $('btnPreviewPng'),
     optHandle: $('optHandleStyle'), optWindow: $('optWindowStyle'), optWindowSize: $('optWindowSize'),
     optHang: $('optHangTab'), optThumb: $('optThumbNotch'), optTear: $('optTearStrip'),
@@ -245,8 +249,8 @@
     });
     if (els.customT) {
       els.customT.step = inch ? '0.01' : '0.1';
-      els.customT.min = inch ? '0.004' : '0.1';
-      els.customT.max = inch ? '0.47' : '12';
+      els.customT.min = inch ? '0.012' : '0.3';
+      els.customT.max = inch ? '0.315' : '8.0';
     }
     document.querySelectorAll('.unit-lbl').forEach(function (x) { x.textContent = inch ? (LANG_KO ? '(인치)' : '(in)') : '(mm)'; });
     document.querySelectorAll('.unit-suffix').forEach(function (x) { x.textContent = inch ? 'in' : 'mm'; });
@@ -259,7 +263,8 @@
   function boardParam() {
     if (state.board === 'custom') {
       var t = parseFloat(state.t);
-      if (!isFinite(t) || t < 0.1 || t > 12) t = displayToMm(parseFloat(els.customT.value)) || 1.5;
+      if (!isFinite(t) || t < CUSTOM_T_MIN || t > CUSTOM_T_MAX) t = displayToMm(parseFloat(els.customT.value));
+      if (!isFinite(t) || t < CUSTOM_T_MIN || t > CUSTOM_T_MAX) t = 1.5;
       return 't=' + encodeURIComponent(round4(t));
     }
     return 'board=' + encodeURIComponent(state.board);
@@ -308,6 +313,63 @@
     els.error.hidden = false;
   }
   function hideError() { if (els.error) els.error.hidden = true; }
+
+  // Phase 0/2: paid export buttons are disabled while the structure is Beta / preview only or
+  // while the current inputs are in an error state.
+  function setExportsEnabled(on) {
+    var enabled = !!on && !BETA;
+    document.querySelectorAll('[data-export]').forEach(function (b) {
+      b.disabled = !enabled;
+      if (enabled) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true');
+    });
+  }
+
+  function fmtRowNum(v) {
+    var n = Number(v);
+    if (!isFinite(n)) return String(v);
+    var x = n.toFixed(2).replace(/0+$/, '').replace(/\.$/, '');
+    return x;
+  }
+
+  function renderWarnings(d) {
+    var box = els.warnings || $('genWarnings');
+    if (!box) return;
+    var ws = (d && d.warnings) || [];
+    if (!ws.length) { box.hidden = true; box.innerHTML = ''; return; }
+    box.innerHTML = ws.map(function (w) { return '<p class="gen-warning">' + escHtml(w) + '</p>'; }).join('');
+    box.hidden = false;
+  }
+
+  function renderFormula(d) {
+    var ft = d && d.formula_table;
+    if (!ft) return;   // non-core structures keep the static server-rendered formula table
+    var body = $('formulaTableBody');
+    if (body) {
+      body.innerHTML = (ft.rows || []).map(function (r) {
+        var cls = (r.clamp && r.clamp.active) ? ' class="is-clamp-active"' : '';
+        return '<tr' + cls + '><td><strong>' + escHtml(r.label) + '</strong></td><td class="mono">' +
+          escHtml(r.formula) + '</td><td class="mono">' + escHtml(r.value || '') + '</td></tr>';
+      }).join('');
+    }
+    var dt = $('dimTypes');
+    if (dt) {
+      var labels = LANG_KO
+        ? { cavity: '내부 유효치수 (cavity)', score: '접는선 간 (score)', blank: '전개 원지 · 블리드 제외', blank_bleed: '전개 원지 · 블리드 포함', outer: '최대 외형 (outer · DIM)' }
+        : { cavity: 'Cavity · inside usable', score: 'Score · crease-to-crease', blank: 'Blank · excl. bleed', blank_bleed: 'Blank · incl. bleed', outer: 'Outer · max assembled (DIM)' };
+      dt.innerHTML = (ft.dims || []).map(function (x) {
+        return '<div class="dim-type" data-dim="' + escHtml(x.key) + '"><span>' + (labels[x.key] || escHtml(x.label)) +
+          '</span><strong>' + escHtml(x.value) + '</strong></div>';
+      }).join('');
+    }
+    var cn = $('clampNotes');
+    if (cn) {
+      cn.innerHTML = (ft.clamps || []).map(function (c) {
+        return '<p class="clamp-note' + (c.active ? ' is-active' : '') + '"><code>' + escHtml(c.expr) + '</code> → ' +
+          fmtRowNum(c.value) + ' mm' + (c.active ? ' <strong>' + T('(clamp active: raw ', '(clamp 발동: 원값 ') + fmtRowNum(c.raw) + ' mm)</strong>' : '') +
+          ' <span class="fine">' + escHtml(c.note || '') + '</span></p>';
+      }).join('');
+    }
+  }
 
   function isNgonSlug(s) { return s === 'hexagon-box' || s === 'octagon-box'; }
 
@@ -374,11 +436,19 @@
       .then(function (res) {
         if (my !== seq) return;
         if (!res.ok || !res.body.ok) {
-          showError((res.body && res.body.message) || 'Could not build the dieline for these values.');
+          // Phase 2: an error state invalidates the previous summary and disables paid exports.
+          var emsg = (res.body && res.body.message) || 'Could not build the dieline for these values.';
+          if (res.body && res.body.error === 'board_blocked' && res.body.alternative) {
+            emsg += ' ' + T('Suggested alternative: ', '추천 대체 구조: ') + res.body.alternative + ' → /dieline/' + res.body.alternative;
+          }
+          showError(emsg);
+          setExportsEnabled(false);
+          renderWarnings(null);
           return;
         }
         hideError();
         doc = res.body;
+        setExportsEnabled(!BETA);
         renderAll();
         if (typeof after === 'function') after();
         else if (after && typeof after.after === 'function') after.after();
@@ -386,6 +456,7 @@
       .catch(function () {
         if (my !== seq) return;
         showError('Network error — could not build the dieline.');
+        setExportsEnabled(false);
       });
   }
 
@@ -404,6 +475,8 @@
     }
     render2D(doc);
     renderStats(doc);
+    renderFormula(doc);
+    renderWarnings(doc);
     syncCutoutNotes();
     renderInsertInfo();
     fetchPrintPlan();
@@ -1512,6 +1585,11 @@
     if (isNgonSlug(d.structure)) {
       cells[1] = [T('Across flats', '마주보는 변'), fmtLen(dims.across_flats, 1)];
     }
+    if (dims.gable) {
+      cells.push([T('Height: body / roof / handle', '높이 구성: 몸통 / 지붕 / 손잡이'),
+        fmtLen(dims.gable.body_H, 1) + ' + ' + fmtLen(dims.gable.roof_H, 1) + ' + ' + fmtLen(dims.gable.handle_H, 1)]);
+      cells.push([T('Total height (DIM)', '총 높이 (DIM)'), fmtLen(dims.gable.total_H, 1)]);
+    }
     els.stats.innerHTML = cells.map(function (c) {
       return '<div class="stat"><span>' + c[0] + '</span><strong>' + c[1] + '</strong></div>';
     }).join('');
@@ -1553,6 +1631,10 @@
 
   function exportFile(fmt, isRetry) {
     if (!doc) return;
+    if (BETA) {
+      if (window.PD) window.PD.toast(T('Beta / preview only — paid download is disabled for this structure.', 'Beta / 미리보기 전용 — 이 구조는 유료 다운로드가 비활성화되어 있습니다.'), true);
+      return;
+    }
     if (fmt === 'pdf') { exportPrintPdf(isRetry); return; }
     var url = '/api/export/' + state.slug + '/' + fmt + '?' + qs();
     fetch(url, { credentials: 'same-origin' })
@@ -1582,6 +1664,10 @@
   // 1:1 artwork + dieline proof or the tiled A4 / Letter pages. Paywall (402) is identical.
   function exportPrintPdf(isRetry, override) {
     if (!doc) return;
+    if (BETA) {
+      if (window.PD) window.PD.toast(T('Beta / preview only — paid download is disabled for this structure.', 'Beta / 미리보기 전용 — 이 구조는 유료 다운로드가 비활성화되어 있습니다.'), true);
+      return;
+    }
     var o = override || state.print;
     var mode = o.mode === 'artwork' ? 'artwork' : 'dieline';
     var sheet = (o.sheet === 'a4' || o.sheet === 'letter') ? o.sheet : 'single';
@@ -3332,19 +3418,32 @@
       fetchDoc();
     });
     els.customT.addEventListener('input', function () {
-      var v = parseFloat(els.customT.value);
-      if (isInch()) v = v * MM_PER_IN;
-      if (!isFinite(v) || v < 0.1 || v > 12) return;   // ignore empty / partial / out-of-range while typing
+      var raw = parseFloat(els.customT.value);
+      if (els.customT.value === '' || !isFinite(raw)) return;   // still typing
+      var v = isInch() ? raw * MM_PER_IN : raw;
+      if (v < CUSTOM_T_MIN || v > CUSTOM_T_MAX) {
+        // Phase 2 T12: out-of-range thickness is an explicit error with the allowed range —
+        // never silently clamped or swapped back to another thickness.
+        showError(T('Custom board thickness must be between 0.3 and 8.0 mm (you entered ' + fmtDisplay(v, 1) + ').',
+                    '직접 입력 원지 두께는 0.3–8.0 mm 범위여야 합니다 (입력값: ' + fmtDisplay(v, 1) + ').'));
+        setExportsEnabled(false);
+        return;
+      }
       state.t = v;
       updateThickLabel();
       scheduleFetch();
     });
     els.customT.addEventListener('change', function () {
-      var v = parseFloat(els.customT.value);
-      if (isInch()) v = v * MM_PER_IN;
-      if (!isFinite(v) || v < 0.1 || v > 12) { v = state.t != null ? state.t : 1.5; }
+      var raw = parseFloat(els.customT.value);
+      if (els.customT.value === '' || !isFinite(raw)) return;
+      var v = isInch() ? raw * MM_PER_IN : raw;
+      if (v < CUSTOM_T_MIN || v > CUSTOM_T_MAX) {
+        showError(T('Custom board thickness must be between 0.3 and 8.0 mm (you entered ' + fmtDisplay(v, 1) + ').',
+                    '직접 입력 원지 두께는 0.3–8.0 mm 범위여야 합니다 (입력값: ' + fmtDisplay(v, 1) + ').'));
+        setExportsEnabled(false);
+        return;
+      }
       state.t = v;
-      els.customT.value = dispVal(v);
       updateThickLabel();
       fetchDoc();
     });
@@ -3451,6 +3550,7 @@
       return;
     }
     // First paint comes from the document the server already embedded (no API round trip).
+    if (BETA) setExportsEnabled(false);
     if (PAGE.doc && PAGE.doc.sheet && PAGE.doc.layers) {
       doc = PAGE.doc;
       renderAll();

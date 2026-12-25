@@ -128,6 +128,13 @@ class Wave2GeometryTests(unittest.TestCase):
         return any(g._pt_on_seg(p, poly[i], poly[(i + 1) % n], eps=1e-2) for i in range(n))
 
     def _check_build(self, slug, L, W, H, board, mode):
+        from dieline import production_spec as _spec
+        _bt = g.BOARD_BY_KEY[board]["t"]
+        if _spec.board_check(slug, board, _bt)["level"] == "block":
+            return  # blocked by the Phase 2 board × structure matrix
+        if mode == "outer":
+            od = _spec.inner_to_outer(slug, L, W, H, _bt)
+            L, W, H = od["L"], od["W"], od["H"]
         doc = g.build_dieline(slug, L, W, H, units="mm", mode=mode, board=board, bleed=3.0)
         st = doc["stats"]
         sh = doc["sheet"]
@@ -531,11 +538,15 @@ class Wave2WebTests(unittest.TestCase):
             m = g.STRUCTURES[slug]
             qs = "L=%s&W=%s&H=%s&board=%s&bleed=3" % (
                 m["default"]["L"], m["default"]["W"], m["default"]["H"], m["board"])
+            from dieline import production_spec as _spec
+            beta = _spec.gate_for(slug, g.STRUCTURES)["beta"]
+            # Phase 0 sales gate: unverified (beta) structures are 403 preview-only; verified need a pass (402)
+            want = 403 if beta else 402
             for fmt in ("svg", "pdf", "ai", "dxf"):
                 r = self.c.get("/api/export/%s/%s?%s" % (slug, fmt, qs))
-                self.assertEqual(r.status_code, 402, "%s %s" % (slug, fmt))
+                self.assertEqual(r.status_code, want, "%s %s" % (slug, fmt))
             r = self.c.post("/api/export/%s/pdf?%s" % (slug, qs), json={"mode": "dieline", "sheet": "single"})
-            self.assertEqual(r.status_code, 402, "%s print pdf" % slug)
+            self.assertEqual(r.status_code, want, "%s print pdf" % slug)
 
     def test_catalog_default_100_is_honest_final_view(self):
         # v2 Phase 1: default /dielines = Best Sellers 24; the full 101 lives in ?view=all

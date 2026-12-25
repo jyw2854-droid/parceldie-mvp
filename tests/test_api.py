@@ -245,15 +245,21 @@ class PaywallTests(unittest.TestCase):
         return r2.get_json()
 
     def test_unpaid_exports_blocked(self):
+        from dieline import production_spec as _spec
         for slug in g.STRUCTURE_ORDER:
             d0 = g.STRUCTURES[slug]["default"]
             qs = "L=%s&W=%s&H=%s&units=mm&mode=inner&board=%s&bleed=3" % (
                 d0["L"], d0["W"], d0["H"], g.STRUCTURES[slug]["board"])
+            beta = _spec.gate_for(slug, g.STRUCTURES)["beta"]
             for fmt in ("svg", "pdf", "ai", "dxf"):
                 r = self.c.get("/api/export/%s/%s?%s" % (slug, fmt, qs))
-                self.assertEqual(r.status_code, 402, (slug, fmt))
-                j = r.get_json()
-                self.assertEqual(j["error"], "no_pass")
+                if beta:
+                    # Phase 0 sales gate: unverified structures can never be exported
+                    self.assertEqual(r.status_code, 403, (slug, fmt))
+                    self.assertEqual(r.get_json()["error"], "beta_preview_only")
+                else:
+                    self.assertEqual(r.status_code, 402, (slug, fmt))
+                    self.assertEqual(r.get_json()["error"], "no_pass")
                 self.assertNotIn(b"%PDF", r.data)
                 self.assertNotIn(b"<svg", r.data)
 
@@ -398,8 +404,7 @@ class PaywallTests(unittest.TestCase):
         res = self._buy("single", c1)
         tok = res["pass_token"]
         c2 = APP.test_client()
-        r = c2.get("/api/export/sleeve-box/svg?L=160&W=100&H=40&units=mm&mode=inner&board=fc350&bleed=3",
-                   headers={"X-Pass-Token": tok})
+        r = c2.get("/api/export/mailer-box/svg?" + mailer_qs(), headers={"X-Pass-Token": tok})
         self.assertEqual(r.status_code, 200)
 
 

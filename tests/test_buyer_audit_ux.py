@@ -242,7 +242,7 @@ class LiveDebouncedUpdatesTests(unittest.TestCase):
         m = re.search(r"els\.customT\.addEventListener\('input', function \(\) \{(.*?)\}\);", self.js, re.S)
         self.assertIsNotNone(m)
         body = m.group(1)
-        self.assertIn("if (!isFinite(v) || v < 0.1 || v > 12) return;", body)
+        self.assertIn("if (v < CUSTOM_T_MIN || v > CUSTOM_T_MAX) {", body)
         self.assertIn("scheduleFetch();", body)
         self.assertIn("els.customT.addEventListener('change'", self.js)
 
