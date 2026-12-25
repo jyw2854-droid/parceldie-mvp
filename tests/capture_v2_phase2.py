@@ -113,9 +113,9 @@ def compose_before_after():
     d.text((W - 360, 18), "parceldie.com/dielines · 1440px", fill="#9fb1bd", font=small)
     out.paste(a, (0, 58))
     y2 = 58 + a.height
-    d.rectangle([0, y2, W, y2 + 38], fill="#1b2a33")
-    d.text((24, y2 + 2), "AFTER — ParcelDie v2 Phase 2: self-hosted Three.js PBR studio-lit WebP thumbnails", fill="#ffffff", font=font)
-    out.paste(b, (0, y2 + 38))
+    d.rectangle([0, y2, W, y2 + 58], fill="#1b2a33")
+    d.text((24, y2 + 6), "AFTER — ParcelDie v2 Phase 2: self-hosted Three.js PBR studio-lit WebP thumbnails", fill="#ffffff", font=font)
+    out.paste(b, (0, y2 + 58))
     path = os.path.join(OUT_DIR, "before-after-dielines-desktop.png")
     out.save(path)
     return path
