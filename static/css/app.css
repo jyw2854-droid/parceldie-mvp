@@ -1160,3 +1160,8 @@ dialog.struct-picker[open] { display: flex; }
 .clamp-note { font-size: 12.5px; color: #5a5548; margin: 4px 0; line-height: 1.45; }
 .clamp-note.is-active { color: #8a3b0c; background: #fff2d9; border-radius: 8px; padding: 4px 8px; }
 .clamp-note code { font-size: 12px; }
+
+/* Language switch (header right) — keeps ?lang=ko / ?lang=en one tap away on every page */
+.lang-switch { display: inline-flex; align-items: center; gap: 4px; font-size: .8rem; font-weight: 700; color: var(--ink-2); text-decoration: none; padding: 4px 8px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); white-space: nowrap; }
+.lang-switch:hover { border-color: var(--kraft); color: var(--ink); background: var(--kraft-soft); }
+@media (max-width: 760px) { .lang-switch { padding: 3px 6px; font-size: .74rem; } }

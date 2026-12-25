@@ -12,6 +12,7 @@ import re
 import threading
 import time
 from datetime import datetime, timezone
+from urllib.parse import urlencode
 
 from flask import (Flask, Response, abort, g, jsonify, make_response, redirect, render_template,
                    request, url_for)
@@ -28,6 +29,7 @@ from dieline import payments as pay
 from dieline import popularity as pop
 from dieline import printkit as pk
 from dieline import production_spec as spec
+from dieline import reviews as rv
 from dieline import store as st
 from dieline import thumbs as th
 
@@ -133,6 +135,10 @@ DB_PATH = os.environ.get("PARCELDIE_DB", os.path.join(BASE_DIR, "instance", "par
 COOKIE_SECURE = os.environ.get("PARCELDIE_COOKIE_SECURE", "0") == "1"
 BEHIND_PROXY = os.environ.get("PARCELDIE_BEHIND_PROXY", "0") == "1"
 COOKIE_NAME = "pd_pass"
+# Language preference: ?lang=ko|en wins, otherwise this cookie decides. Set when the visitor opens
+# /ko or any ?lang=ko link; cleared only by the EN switch / ?lang=en (30 days, SameSite=Lax).
+LANG_COOKIE = "pd_lang"
+LANG_COOKIE_AGE = 30 * 24 * 3600
 
 STORE = st.Store(DB_PATH)
 STORE.init()
@@ -172,6 +178,37 @@ def _pass_token() -> str | None:
     if not tok:
         tok = request.args.get("pass")
     return tok
+
+
+def _lang_arg() -> str:
+    """Explicit language switch from the URL: 'ko' | 'en' | '' (absent or invalid)."""
+    a = (request.args.get("lang") or "").strip().lower()
+    return a if a in ("ko", "en") else ""
+
+
+def _want_ko() -> bool:
+    """Resolve the display language for this request.
+
+    Priority: ?lang=ko|en → the Korean landing path /ko → pd_lang cookie → English.
+    """
+    a = _lang_arg()
+    if a:
+        return a == "ko"
+    if (request.path or "").rstrip("/") == "/ko":
+        return True
+    return (request.cookies.get(LANG_COOKIE) or "").strip().lower() == "ko"
+
+
+def _lang_query(ko: bool) -> str:
+    """`?lang=ko` appended to same-site links while in Korean mode."""
+    return "?lang=ko" if ko else ""
+
+
+def _lang_switch_url(ko_now: bool) -> str:
+    """Current URL with the language switch flipped (keeps dimensions / filters in the query)."""
+    args = request.args.to_dict(flat=True)
+    args["lang"] = "en" if ko_now else "ko"
+    return "%s?%s" % (request.path or "/", urlencode(args))
 
 
 def _client_ip() -> str:
@@ -331,7 +368,12 @@ def inject_globals():
         tok = request.cookies.get(COOKIE_NAME)
     except Exception:
         pass
+    ko_now = _want_ko()
     return {
+        "lang_ko": ko_now,
+        "lang": "ko" if ko_now else "en",
+        "lang_q": "?lang=ko" if ko_now else "",
+        "lang_switch_url": _lang_switch_url(ko_now),
         "brand": BRAND,
         "tagline": TAGLINE,
         "support_email": SUPPORT_EMAIL,
@@ -378,9 +420,28 @@ def _per_request_body_limit():
 
     Every other route keeps the global 256 KB cap; the artwork request is capped at 6 MB and is
     rate limited, and every logo is validated + re-encoded in memory (never stored).
+    The /reviews upload accepts one photo (max 5 MB) plus form fields, so it gets 8 MB.
     """
     if request.method == "POST" and request.path.startswith("/api/export/") and request.path.endswith("/pdf"):
         request.max_content_length = 6 * 1024 * 1024
+    elif request.method == "POST" and request.path.rstrip("/") == "/reviews":
+        request.max_content_length = 8 * 1024 * 1024
+
+
+@app.after_request
+def _persist_language_choice(resp):
+    """Remember the visitor's language: /ko or ?lang=ko sets pd_lang=ko; ?lang=en clears it.
+
+    This is what keeps a Korean visitor in Korean when they follow a link that lost the query
+    string (e.g. a redirect back from a payment provider).
+    """
+    want = _lang_arg()
+    if not want and request.method == "GET" and (request.path or "").rstrip("/") == "/ko":
+        want = "ko"
+    if want and (request.cookies.get(LANG_COOKIE) or "").strip().lower() != want:
+        resp.set_cookie(LANG_COOKIE, want, max_age=LANG_COOKIE_AGE, samesite="Lax",
+                        secure=COOKIE_SECURE, path="/")
+    return resp
 
 
 @app.after_request
@@ -407,6 +468,9 @@ def security_headers(resp):
 
 @app.route("/")
 def home():
+    if _lang_arg() == "ko":
+        # The Korean home is /ko; flipping the language switch on / lands there.
+        return redirect("/ko")
     _track_landing()
     best8 = [s for s in _structures_public() if s["rank"] <= len(pop.BEST8)]
     # Server-rendered default example for the hero DIM savings calculator, so the savings are
@@ -441,6 +505,8 @@ KO_FEATURED = [
 
 @app.route("/ko")
 def home_ko():
+    if _lang_arg() == "en":
+        return redirect("/")
     _track_landing()
     return render_template(
         "ko.html", page="ko",
@@ -453,9 +519,12 @@ def home_ko():
 
 @app.route("/dim-weight-calculator")
 def calculator_page():
-    return render_template("calculator.html", page="calculator",
-                           title="Dimensional Weight Calculator 2026 — UPS, FedEx, USPS, DHL & Amazon FBA | %s" % BRAND,
-                           meta_desc="Free 2026 DIM weight calculator with verified carrier divisors (UPS 139/166, FedEx 139, USPS 139, DHL 5000, Amazon FBA 139). Find the smallest box that cuts your billable weight and generate its dieline in one click.",
+    ko = _want_ko()
+    return render_template("calculator.html", page="calculator", lang_ko=ko,
+                           title=("부피무게(DIM) 계산기 2026 — UPS·FedEx·USPS·DHL·Amazon FBA 배수 | %s" % BRAND) if ko else
+                                 ("Dimensional Weight Calculator 2026 — UPS, FedEx, USPS, DHL & Amazon FBA | %s" % BRAND),
+                           meta_desc=("2026년 확인된 택배사 배수(UPS 139/166, FedEx 139, USPS 139, DHL 5000, Amazon FBA 139)로 과금 무게를 줄이는 가장 작은 박스 크기를 찾고, 한 번에 박스 도면을 만들어 보세요. 무료, 계정 없음.") if ko else
+                                     ("Free 2026 DIM weight calculator with verified carrier divisors (UPS 139/166, FedEx 139, USPS 139, DHL 5000, Amazon FBA 139). Find the smallest box that cuts your billable weight and generate its dieline in one click."),
                            divisors=dw.divisors_table(), standard_boxes=dw.STANDARD_BOXES)
 
 
@@ -471,10 +540,13 @@ def sheet_calculator_page():
         "makeready": _num_text(q.get("makeready"), "5"),
         "structure": q.get("structure") if q.get("structure") in geo.STRUCTURES else "",
     }
+    ko = _want_ko()
     return render_template("sheet_calculator.html", page="sheet", pre=pre, presets=nest.SHEET_PRESETS,
-                           structures=_structures_public(),
-                           title="Sheet Yield & Box Nesting Calculator — Ups, Waste & Sheets Needed | %s" % BRAND,
-                           meta_desc="Free press-sheet nesting calculator: enter a box blank, pick SRA3 / A2 / A1 / B2 / B1 / 700×1000 mm sheets, gripper, gap and order quantity. Get max boxes per sheet (ups), utilisation %, waste %, sheets needed with makeready and a live nesting diagram.")
+                           structures=_structures_public(), lang_ko=ko,
+                           title=("원지 수율 & 박스 네스팅 계산기 — 업수·폐지율·필요 원지 수 | %s" % BRAND) if ko else
+                                 ("Sheet Yield & Box Nesting Calculator — Ups, Waste & Sheets Needed | %s" % BRAND),
+                           meta_desc=("무료 인쇄 원지 수율 계산기: 전개 치수를 넣고 SRA3 / A2 / A1 / B2 / B1 / 700×1000 mm 원지, 물림 여유, 간격, 주문 수량을 고르세요. 원지 1장당 최대 박스 수(업수), 활용률, 폐지율, 준비 손실을 포함한 필요 원지 수와 실시간 배치도를 계산합니다.") if ko else
+                                     ("Free press-sheet nesting calculator: enter a box blank, pick SRA3 / A2 / A1 / B2 / B1 / 700×1000 mm sheets, gripper, gap and order quantity. Get max boxes per sheet (ups), utilisation %, waste %, sheets needed with makeready and a live nesting diagram."))
 
 
 @app.route("/dielines")
@@ -501,7 +573,7 @@ def catalog():
     if q and tab == "popular":
         tab = "all"
     all_public = _structures_public()
-    lang_ko = request.args.get("lang") == "ko"
+    lang_ko = _want_ko()
     if tab == "templates":
         return render_template("catalog.html", page="dielines", view="templates", catalog_tab="templates",
                                preselect_cat=cat, presets=cp.PRESETS,
@@ -756,7 +828,7 @@ def _render_preset(slug, canonical_path=None):
     return render_template("generator.html", page="generator", slug=structure, meta=m, pre=pre, preset=p,
                            meta_json=m, title=title, meta_desc=meta_desc,
                            canonical="%s%s" % (SITE_URL or "", canonical_path or ("/template/%s" % p["slug"])),
-                           initial_doc=doc, pre_error=pre_error, related=related, lang_ko=(request.args.get("lang") == "ko"))
+                           initial_doc=doc, pre_error=pre_error, related=related, lang_ko=_want_ko())
 
 
 @app.route("/template/<slug>")
@@ -779,7 +851,7 @@ def dieline_page(slug):
         if q.get(k) not in (None, ""):
             options[k] = q.get(k)
     canonical = "%s/dieline/%s" % (SITE_URL or "", slug)
-    lang_ko = request.args.get("lang") == "ko"
+    lang_ko = _want_ko()
     if m.get("beta"):
         # Phase 0 sales gate: unverified structures are preview-only — never claim print-ready.
         title = ("%s 박스 도면 — 무료 미리보기 (Beta / 미리보기 전용) | %s" % (m["name"], BRAND) if lang_ko
@@ -836,10 +908,10 @@ def _render_generator(slug, pre, canonical_path):
         ou = "mm"
     if m.get("beta"):
         title = ("%s %s×%s×%s %s 박스 도면 — 무료 미리보기 (Beta / 미리보기 전용) | %s" % (m["name"], orig["L"], orig["W"], orig["H"], ou, BRAND)
-                 if request.args.get("lang") == "ko" else
+                 if _want_ko() else
                  "%s %s×%s×%s %s — Free Dieline Preview (Beta / preview only) | %s" % (m["name"], orig["L"], orig["W"], orig["H"], ou, BRAND))
         meta_desc = ("Preview the %s dieline for a %s × %s × %s %s box free (2D + 3D). Beta / preview only — paid download is disabled until its formula and mockup are verified." % (
-            m["name"].lower(), orig["L"], orig["W"], orig["H"], ou) if request.args.get("lang") != "ko" else
+            m["name"].lower(), orig["L"], orig["W"], orig["H"], ou) if not _want_ko() else
             "%s × %s × %s %s %s 박스 미리보기(2D·3D) 무료 — Beta / 미리보기 전용이라 유료 다운로드는 아직 비활성화입니다." % (
                 orig["L"], orig["W"], orig["H"], ou, m["name"]))
     else:
@@ -861,27 +933,32 @@ def _render_generator(slug, pre, canonical_path):
                            canonical="%s%s" % (SITE_URL or "", canonical_path),
                            initial_doc=initial_doc, pre_error=pre_error,
                            related=[s for s in _structures_public() if s["slug"] != slug and s["category"] == m["category"]],
-                           lang_ko=(request.args.get("lang") == "ko"))
+                           lang_ko=_want_ko())
 
 
 @app.route("/pricing")
 def pricing_page():
-    return render_template("pricing.html", page="pricing",
-                           title="Pricing — $5 One-Time Dieline Pass (Launch Rate, Regular $7), No Subscription | %s" % BRAND,
-                           meta_desc="Free preview, a free layered sample file and a free watermarked A4 test-fold PDF. $5 one-time Launch rate (regular $7 after Jan 24, 2027) for clean 1:1 files (SVG + vector PDF + DXF + Illustrator-compatible .ai PDF, commercial use). 14-day file-defect guarantee. $19 five-pack, $29 30-day pass. No auto-renewal, ever.")
+    ko = _want_ko()
+    return render_template("pricing.html", page="pricing", lang_ko=ko,
+                           title=("요금 — 1회 결제 %s, 구독 없음 | %s" % ("$4 (약 5,500원)", BRAND)) if ko else
+                                 ("Pricing — $5 One-Time Dieline Pass (Launch Rate, Regular $7), No Subscription | %s" % BRAND),
+                           meta_desc=("무료 미리보기, 무료 레이어 샘플 파일, 무료 워터마크 A4 가접기 PDF. 깨끗한 1:1 파일(SVG + 벡터 PDF + DXF + 일러스트레이터 호환 .ai PDF, 상업 이용)은 1회 결제 $4 (약 5,500원, 한국 자동 할인 적용). 14일 파일 결함 보장. 5건 팩 $19, 30일권 $29. 자동 갱신 없음.") if ko else
+                                     ("Free preview, a free layered sample file and a free watermarked A4 test-fold PDF. $5 one-time Launch rate (regular $7 after Jan 24, 2027) for clean 1:1 files (SVG + vector PDF + DXF + Illustrator-compatible .ai PDF, commercial use). 14-day file-defect guarantee. $19 five-pack, $29 30-day pass. No auto-renewal, ever."))
 
 
 @app.route("/refund")
 def refund_page():
-    return render_template("refund.html", page="refund",
-                           title="File-Defect Guarantee & Refund Policy | %s" % BRAND,
+    ko = _want_ko()
+    return render_template("refund.html", page="refund", lang_ko=ko,
+                           title=("파일 결함 보장 & 환불 정책 | %s" % BRAND) if ko else ("File-Defect Guarantee & Refund Policy | %s" % BRAND),
                            meta_desc="ParcelDie 14-day file-defect guarantee: if a print shop rejects our file because of a defect (missing layer, 1:1 scale error, broken lines, unopenable file, panel size mismatch), we fix it once free within 24h or refund 100%. Covered / excluded scope, procedure and licence terms.")
 
 
 @app.route("/redownload")
 def redownload_page():
-    return render_template("redownload.html", page="redownload", expired=False,
-                           title="Re-download your files — 90-day link, no account | %s" % BRAND,
+    ko = _want_ko()
+    return render_template("redownload.html", page="redownload", expired=False, lang_ko=ko,
+                           title=("파일 다시 받기 — 90일 링크, 계정 불필요 | %s" % BRAND) if ko else ("Re-download your files — 90-day link, no account | %s" % BRAND),
                            meta_desc="ParcelDie order files can be re-downloaded for 90 days with the link shown after payment — no account required. Lost the link? Email ParcelDie Support with your order ID.")
 
 
@@ -902,24 +979,118 @@ def redownload_token_page(token):
 
 @app.route("/terms")
 def terms_page():
-    return render_template("terms.html", page="terms", title="Terms of Use | %s" % BRAND,
+    ko = _want_ko()
+    return render_template("terms.html", page="terms", lang_ko=ko,
+                           title=("이용약관 | %s" % BRAND) if ko else ("Terms of Use | %s" % BRAND),
                            meta_desc="ParcelDie terms: one-time payments with no auto-renewal, commercial-use licence for purchased exports, tolerance disclaimer and limitation of liability.")
 
 
 @app.route("/privacy")
 def privacy_page():
-    return render_template("privacy.html", page="privacy", title="Privacy Policy | %s" % BRAND,
-                           meta_desc="ParcelDie privacy: no tracking cookies, no third-party analytics. Only an essential pass cookie, a one-way design signature hash, a one-way daily visitor hash and anonymous aggregate counters are stored.")
+    ko = _want_ko()
+    return render_template("privacy.html", page="privacy", lang_ko=ko,
+                           title=("개인정보 처리방침 | %s" % BRAND) if ko else ("Privacy Policy | %s" % BRAND),
+                           meta_desc="ParcelDie privacy: no tracking or advertising cookies, no third-party analytics. Only an essential pass cookie (pd_pass), a language-preference cookie (pd_lang), a one-way design signature hash, a one-way daily visitor hash and anonymous aggregate counters are stored.")
 
 
 @app.route("/thanks")
 def thanks_page():
-    lang_ko = request.args.get("lang") == "ko"
+    lang_ko = _want_ko()
     return render_template("thanks.html", page="thanks",
                            title=("결제 완료 | %s" % BRAND) if lang_ko else ("Thank you | %s" % BRAND),
                            meta_desc="ParcelDie 이용권." if lang_ko else "Your ParcelDie pass.",
                            order=request.args.get("order", ""),
                            redownload=(request.args.get("redownload") == "1"), lang_ko=lang_ko)
+
+
+# --------------------------------------------------------------------------- reviews (customer upload)
+
+def _public_review_cards(limit: int = 60):
+    """Approved reviews only — real submissions, never seeded/fake. No email leaves the DB."""
+    cards = []
+    for r in STORE.public_reviews(limit):
+        photo_url = None
+        if r.get("has_photo") and r.get("photo_public"):
+            photo_url = "/reviews/photo/%d" % int(r["id"])
+        cards.append({
+            "id": r["id"], "body": r.get("body") or "", "rating": r.get("rating"),
+            "display_name": (r.get("display_name") or "").strip(),
+            "box_label": (r.get("box_label") or "").strip(),
+            "date": (r.get("reviewed_at") or r.get("created_at") or "")[:10],
+            "lang": r.get("lang") or "en", "photo_url": photo_url,
+            "photo_w": r.get("photo_w"), "photo_h": r.get("photo_h"),
+        })
+    return cards
+
+
+def _render_reviews(ko: bool, *, submitted: bool = False, errors: dict | None = None,
+                    values: dict | None = None, status: int = 200):
+    values = values or {}
+    errors = errors or {}
+    box_options = [{"slug": s["slug"], "name": s["name"], "code": s["code"]} for s in _structures_public()]
+    html = render_template(
+        "reviews.html", page="reviews", lang_ko=ko,
+        title=("실제 후기 · 사진 올리기 | %s" % BRAND) if ko else ("Customer reviews & real photos — post yours | %s" % BRAND),
+        meta_desc=("ParcelDie로 접어 본 박스의 실제 후기와 사진을 직접 올려 주세요. 사진을 올려 주신 분께 5건 팩($19 상당) 무료 제공 — 후기는 확인 후 게시됩니다." if ko else
+                   "Post your own ParcelDie review and a real photo of the box you folded right here on the site — no email needed. A real photo earns a free 5-Pack ($19 value). Reviews are published after a quick check."),
+        reviews=_public_review_cards(), box_options=box_options,
+        submitted=submitted, errors=errors, values=values,
+        form={k: values.get(k, "") for k in ("body", "rating", "box_slug", "box_other", "display_name", "email", "photo_public")},
+        max_photo_mb=rv.MAX_UPLOAD_BYTES // (1024 * 1024),
+    )
+    return html, status
+
+
+@app.route("/reviews", methods=["GET", "POST"])
+def reviews_page():
+    ko = _want_ko()
+    if request.method == "GET":
+        return _render_reviews(ko, submitted=request.args.get("submitted") == "1")
+    # POST — multipart form with optional photo
+    if not _rate_limit("review", 5, 600):
+        return _render_reviews(ko, errors={"_form": "rate_limited"}, status=429)
+    form = request.form
+    # Honeypot: a real visitor never fills this hidden field. Drop silently, store nothing.
+    if (form.get("website") or "").strip():
+        return _render_reviews(ko, errors={"_form": "spam_detected"}, status=400)
+    clean, errors, _slug = rv.validate_review(form, geo.STRUCTURES)
+    photo = None
+    up = request.files.get("photo")
+    if up is not None and (up.filename or "").strip():
+        ctype = (up.mimetype or "").split(";")[0].strip().lower()
+        if ctype and ctype not in rv.ALLOWED_MIMES and ctype != "application/octet-stream":
+            errors["photo"] = "photo_type"
+        else:
+            photo, perr = rv.process_photo(up)
+            if perr:
+                errors["photo"] = perr
+    if errors:
+        values = {k: (form.get(k) or "") for k in
+                  ("body", "rating", "box_slug", "box_other", "display_name", "email", "photo_public")}
+        return _render_reviews(ko, errors=errors, values=values, status=400)
+    try:
+        rid = STORE.create_review(
+            lang="ko" if ko else "en", box_slug=clean["box_slug"], box_label=clean["box_label"],
+            rating=clean["rating"], body=clean["body"], display_name=clean["display_name"],
+            email=clean["email"], photo_public=clean["photo_public"], photo=photo,
+        )
+    except Exception:
+        app.logger.exception("review: could not save submission")
+        return _render_reviews(ko, errors={"_form": "save_failed"}, status=500)
+    return _render_reviews(ko, submitted=True, values={}, status=200)
+
+
+@app.route("/reviews/photo/<int:rid>")
+def review_photo(rid):
+    """Public photo — only for approved reviews whose author consented to publish it."""
+    row = STORE.get_review_photo(rid)
+    if not row or not row.get("photo_bytes"):
+        abort(404)
+    if row.get("status") != "approved" or not row.get("photo_public"):
+        abort(404)
+    resp = Response(row["photo_bytes"], mimetype=row.get("photo_mime") or "image/webp")
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
 
 
 @app.route("/thumb/<slug>.svg")
@@ -994,7 +1165,7 @@ def robots():
 def sitemap():
     base = _base_url()
     urls = [("/", "1.0"), ("/ko", "0.9"), ("/dim-weight-calculator", "0.9"), ("/sheet-calculator", "0.8"),
-            ("/dielines", "0.9"), ("/pricing", "0.8"),
+            ("/dielines", "0.9"), ("/pricing", "0.8"), ("/reviews", "0.6"),
             ("/terms", "0.3"), ("/privacy", "0.3"), ("/refund", "0.4")]
     for slug in geo.STRUCTURE_ORDER:
         urls.append(("/dieline/%s" % slug, "0.9"))
@@ -1357,7 +1528,7 @@ def _public_payment():
     page locale (lang_ko) when the caller asks for it so a refresh cannot flip the UI back to EN."""
     payment = CFG.public_config()
     payment.pop("mode_label", None)
-    if request.args.get("lang") == "ko":
+    if _want_ko():
         payment["lang_ko"] = True
     return payment
 
@@ -1435,10 +1606,19 @@ def api_metrics_event():
 @app.route("/api/admin/metrics")
 def api_admin_metrics():
     """First-party traffic totals — protected by PARCELDIE_ADMIN_TOKEN (fail-closed)."""
+    denied = _admin_guard()
+    if denied is not None:
+        return denied
+    snapshot = STORE.metrics_snapshot(days=request.args.get("days", 14))
+    return jsonify({"ok": True, **snapshot})
+
+
+def _admin_guard():
+    """Shared PARCELDIE_ADMIN_TOKEN check for /api/admin/* (fails closed when unset)."""
     expected = (os.environ.get("PARCELDIE_ADMIN_TOKEN") or "").strip()
     if not expected:
         return jsonify({"ok": False, "error": "admin_not_configured",
-                        "message": "Admin metrics endpoint is not configured (set PARCELDIE_ADMIN_TOKEN)."}), 503
+                        "message": "Admin endpoint is not configured (set PARCELDIE_ADMIN_TOKEN)."}), 503
     token = (request.headers.get("X-Admin-Token") or "").strip()
     if not token:
         auth = (request.headers.get("Authorization") or "").strip()
@@ -1446,8 +1626,71 @@ def api_admin_metrics():
             token = auth[7:].strip()
     if not token or not hmac.compare_digest(token.encode("utf-8"), expected.encode("utf-8")):
         return jsonify({"ok": False, "error": "unauthorized", "message": "Invalid or missing admin token."}), 401
-    snapshot = STORE.metrics_snapshot(days=request.args.get("days", 14))
-    return jsonify({"ok": True, **snapshot})
+    return None
+
+
+def _admin_review_dict(r: dict) -> dict:
+    out = {k: r.get(k) for k in ("id", "created_at", "status", "lang", "box_slug", "box_label",
+                                 "rating", "body", "display_name", "email", "photo_public",
+                                 "photo_mime", "photo_w", "photo_h", "photo_sha256", "has_photo",
+                                 "reviewed_at")}
+    out["photo_url"] = ("/api/admin/reviews/%d/photo" % int(r["id"])) if r.get("has_photo") else None
+    return out
+
+
+@app.route("/api/admin/reviews")
+def api_admin_reviews():
+    """List submitted reviews for moderation (pending first) — admin token required."""
+    denied = _admin_guard()
+    if denied is not None:
+        return denied
+    status = (request.args.get("status") or "").strip().lower()
+    if status not in ("", "pending", "approved", "rejected"):
+        return jsonify({"ok": False, "error": "bad_status", "message": "status must be pending|approved|rejected."}), 400
+    rows = STORE.list_reviews(status or None, limit=request.args.get("limit", 100))
+    counts = {s: sum(1 for r in STORE.list_reviews(s, limit=500)) for s in ("pending", "approved", "rejected")}
+    return jsonify({"ok": True, "reviews": [_admin_review_dict(r) for r in rows], "counts": counts})
+
+
+@app.route("/api/admin/reviews/<int:rid>", methods=["GET", "DELETE"])
+def api_admin_review(rid):
+    denied = _admin_guard()
+    if denied is not None:
+        return denied
+    if request.method == "DELETE":
+        if not STORE.delete_review(rid):
+            return jsonify({"ok": False, "error": "not_found"}), 404
+        return jsonify({"ok": True, "deleted": rid})
+    r = STORE.get_review(rid)
+    if not r:
+        return jsonify({"ok": False, "error": "not_found"}), 404
+    return jsonify({"ok": True, "review": _admin_review_dict(r)})
+
+
+@app.route("/api/admin/reviews/<int:rid>/photo")
+def api_admin_review_photo(rid):
+    denied = _admin_guard()
+    if denied is not None:
+        return denied
+    row = STORE.get_review_photo(rid)
+    if not row or not row.get("photo_bytes"):
+        return jsonify({"ok": False, "error": "not_found"}), 404
+    resp = Response(row["photo_bytes"], mimetype=row.get("photo_mime") or "image/webp")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.route("/api/admin/reviews/<int:rid>/<any(approve, reject):action>", methods=["POST"])
+def api_admin_review_moderate(rid, action):
+    """Approve → shown in the public gallery; reject → kept out of the gallery."""
+    denied = _admin_guard()
+    if denied is not None:
+        return denied
+    new_status = "approved" if action == "approve" else "rejected"
+    if not STORE.set_review_status(rid, new_status):
+        return jsonify({"ok": False, "error": "not_found"}), 404
+    r = STORE.get_review(rid)
+    return jsonify({"ok": True, "review": _admin_review_dict(r)}), 200
 
 
 @app.route("/api/checkout/sandbox-complete", methods=["POST"])

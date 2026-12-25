@@ -1,57 +1,58 @@
 {% extends "base.html" %}
 {% block content %}
+{% set ko = lang_ko|default(false) %}
 {% set struct_n = structures|length %}
 {% set tab = catalog_tab or ('templates' if view == 'templates' else 'popular') %}
 {% if view == 'templates' %}
 <section class="page-head page-head-compact">
   <div class="wrap narrow-left">
-    <p class="eyebrow">Dieline library · {{ presets|length }} ready-size templates · {{ all_count or struct_n }} distinct parametric box structures</p>
-    <h1>Ready-to-customize box templates — 100 sizes, parametric &amp; 3D preview</h1>
-    <p class="lede">Best-selling structures first: every template is a real industry size built on one of our {{ all_count or struct_n }} distinct parametric box structures. Pick one, tweak it in 3D, export 1:1 SVG / PDF / DXF / AI for $5 once (normally $7, through Jan 24, 2027).</p>
+    <p class="eyebrow">{{ '도면 라이브러리 · 바로 쓰는 %d종 템플릿 · %d종 고유 구조'|format(presets|length, all_count or struct_n) if ko else 'Dieline library · %d ready-size templates · %d distinct parametric box structures'|format(presets|length, all_count or struct_n) }}</p>
+    <h1>{{ '바로 쓰는 박스 템플릿 — 100종 규격, 파라메트릭 & 3D 미리보기' if ko else 'Ready-to-customize box templates — 100 sizes, parametric & 3D preview' }}</h1>
+    <p class="lede">{{ '%d종 고유 구조를 기반으로 실제 업계 규격에 맞춘 템플릿입니다. 하나를 골라 3D로 고치고, 1:1 SVG / PDF / DXF / AI 파일을 %s 1회 결제로 받으세요.'|format(all_count or struct_n, ko_price_display) if ko else 'Best-selling structures first: every template is a real industry size built on one of our %d distinct parametric box structures. Pick one, tweak it in 3D, export 1:1 SVG / PDF / DXF / AI for $5 once (normally $7, through Jan 24, 2027).'|format(all_count or struct_n) }}</p>
   </div>
 </section>
 {% elif tab == 'popular' %}
 <section class="page-head page-head-compact">
   <div class="wrap narrow-left">
-    <p class="eyebrow">Dieline library · Best Sellers 24 · of {{ all_count }} structures</p>
-    <h1>24 best-selling box structures</h1>
-    <p class="lede">The boxes commercial packaging actually orders — mailer box, reverse tuck end, RSC shipping box, gable box, pizza box and more. Tap any card to open the parametric 3D generator.</p>
+    <p class="eyebrow">{{ '도면 라이브러리 · 인기 24 · 전체 %d종 구조'|format(all_count) if ko else 'Dieline library · Best Sellers 24 · of %d structures'|format(all_count) }}</p>
+    <h1>{{ '많이 찾는 박스 구조 24종' if ko else '24 best-selling box structures' }}</h1>
+    <p class="lede">{{ '실제 포장 업계가 주문하는 박스 — 메일러 박스, 리버스 텍 단상자, RSC 택배 박스, 게이블 박스, 피자 박스 등. 카드를 누르면 파라메트릭 3D 생성기가 열립니다.' if ko else 'The boxes commercial packaging actually orders — mailer box, reverse tuck end, RSC shipping box, gable box, pizza box and more. Tap any card to open the parametric 3D generator.' }}</p>
   </div>
 </section>
 {% elif tab == 'practical' %}
 <section class="page-head page-head-compact">
   <div class="wrap narrow-left">
-    <p class="eyebrow">Dieline library · All Practical {{ struct_n }}</p>
-    <h1>Practical box structures — {{ struct_n }} boxes</h1>
-    <p class="lede">The 24 best sellers plus the full commercial library: mailers, cartons, trays, tubes and carriers. Specialty shapes are kept on their own tab.</p>
+    <p class="eyebrow">{{ '도면 라이브러리 · 실용 전체 %d종'|format(struct_n) if ko else 'Dieline library · All Practical %d'|format(struct_n) }}</p>
+    <h1>{{ '실용 박스 구조 — %d종'|format(struct_n) if ko else 'Practical box structures — %d boxes'|format(struct_n) }}</h1>
+    <p class="lede">{{ '인기 24종과 전체 상용 라이브러리: 메일러, 단상자, 트레이, 튜브, 캐리어. 특별 모양은 별도 탭에 모아 두었습니다.' if ko else 'The 24 best sellers plus the full commercial library: mailers, cartons, trays, tubes and carriers. Specialty shapes are kept on their own tab.' }}</p>
   </div>
 </section>
 {% elif tab == 'specialty' %}
 <section class="page-head page-head-compact">
   <div class="wrap narrow-left">
-    <p class="eyebrow">Dieline library · Specialty &amp; Shapes {{ struct_n }}</p>
-    <h1>Specialty &amp; novelty box shapes — {{ struct_n }} structures</h1>
-    <p class="lede">Heart, star, polygon, petal and gift-shop silhouettes. Demoted from the default view — pick one here when you want a shape that stands out.</p>
+    <p class="eyebrow">{{ '도면 라이브러리 · 특별 모양 %d종'|format(struct_n) if ko else 'Dieline library · Specialty & Shapes %d'|format(struct_n) }}</p>
+    <h1>{{ '특별·노벨티 박스 모양 — %d종 구조'|format(struct_n) if ko else 'Specialty & novelty box shapes — %d structures'|format(struct_n) }}</h1>
+    <p class="lede">{{ '하트, 별, 다각형, 꽃잎, 선물샵 실루엣. 기본 보기에서는 빠져 있으니 눈에 띄는 모양이 필요할 때 여기서 고르세요.' if ko else 'Heart, star, polygon, petal and gift-shop silhouettes. Demoted from the default view — pick one here when you want a shape that stands out.' }}</p>
   </div>
 </section>
 {% else %}
 <section class="page-head page-head-compact">
   <div class="wrap narrow-left">
-    <p class="eyebrow">Dieline library · All {{ struct_n }} box structures</p>
-    <h1>All {{ struct_n }} box structures</h1>
-    <p class="lede">Best sellers first, then the commercial library, then Specialty &amp; Shapes at the bottom. Every structure is fully parametric with 2D dieline, live 3D fold preview and 1:1 export.</p>
+    <p class="eyebrow">{{ '도면 라이브러리 · 전체 %d종 박스 구조'|format(struct_n) if ko else 'Dieline library · All %d box structures'|format(struct_n) }}</p>
+    <h1>{{ '전체 %d종 박스 구조'|format(struct_n) if ko else 'All %d box structures'|format(struct_n) }}</h1>
+    <p class="lede">{{ '인기 먼저, 그다음 상용 라이브러리, 맨 아래 특별 모양 순입니다. 모든 구조가 2D 전개도, 실시간 3D 접기 미리보기, 1:1 내보내기를 갖춘 파라메트릭 도면입니다.' if ko else 'Best sellers first, then the commercial library, then Specialty & Shapes at the bottom. Every structure is fully parametric with 2D dieline, live 3D fold preview and 1:1 export.' }}</p>
   </div>
 </section>
 {% endif %}
 <div class="wrap">
-  <div class="maker-strip" aria-label="Cricut, Silhouette, Glowforge and laser cutting compatibility">
-    <span class="maker-strip-label">Maker-ready files</span>
+  <div class="maker-strip" aria-label="{{ '크리컷·실루엣·Glowforge·레이저 커터 호환' if ko else 'Cricut, Silhouette, Glowforge and laser cutting compatibility' }}">
+    <span class="maker-strip-label">{{ '커팅기 호환 파일' if ko else 'Maker-ready files' }}</span>
     <span class="maker-chip">Cricut Design Space</span>
     <span class="maker-chip">Silhouette Studio</span>
     <span class="maker-chip">Glowforge</span>
     <span class="maker-chip">Laser cutting</span>
     <span class="maker-chip">1:1 true-scale SVG &amp; DXF</span>
-    <span class="maker-strip-note">Every structure exports print-shop ready OR DIY cutting machine ready files — exact 1:1 true-scale cut lines (25.4 mm = 1 in) with separate CUT / CREASE / GLUE layers for Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator and CAD.</span>
+    <span class="maker-strip-note">{{ '모든 구조가 인쇄소 발주용 또는 DIY 커팅기용 1:1 실척(25.4 mm = 1 in) 파일로 내보내집니다 — CUT / CREASE / GLUE 레이어 분리, 크리컷 디자인 스페이스 · 실루엣 스튜디오 · Glowforge · 레이저 커터 · 일러스트레이터 · CAD 호환.' if ko else 'Every structure exports print-shop ready OR DIY cutting machine ready files — exact 1:1 true-scale cut lines (25.4 mm = 1 in) with separate CUT / CREASE / GLUE layers for Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator and CAD.' }}</span>
   </div>
 </div>
 <section class="section catalog-section">
@@ -62,7 +63,7 @@
 <section class="section alt catalog-about">
   <div class="wrap">
     <details class="catalog-about-details">
-      <summary>About our {{ all_count or struct_n }} box structures — full guide</summary>
+      <summary>{{ '%d종 박스 구조 전체 안내'|format(all_count or struct_n) if ko else 'About our %d box structures — full guide'|format(all_count or struct_n) }}</summary>
       <div class="grid-3 catalog-about-grid">
         <div>
           {% if view == 'templates' %}
@@ -109,8 +110,18 @@
 </section>
 <section class="section faq catalog-faq" id="maker-faq">
   <div class="wrap narrow">
-    <p class="eyebrow">Questions</p>
-    <h2 class="section-title">Cutting machines, laser cutters &amp; print shops</h2>
+    <p class="eyebrow">{{ '자주 묻는 질문' if ko else 'Questions' }}</p>
+    <h2 class="section-title">{{ '커팅기 · 레이저 커터 · 인쇄소' if ko else 'Cutting machines, laser cutters & print shops' }}</h2>
+    {% if ko %}
+    <details>
+      <summary>이 박스 도면을 크리컷·실루엣·Glowforge 레이저 커터로 잘라도 되나요?</summary>
+      <p>네. 모든 유료 내보내기에는 CUT(재단)·CREASE(접기)·GLUE(접착) 레이어가 분리된 1:1 실척 SVG와 DXF(25.4 mm = 1 in)가 포함되어 크리컷 디자인 스페이스, 실루엣 스튜디오, Glowforge, 레이저 커터, 일러스트레이터, CAD에 바로 불러올 수 있습니다. 인쇄소 발주용으로도 그대로 쓸 수 있습니다 — 벡터 PDF를 인쇄소에 바로 넘기세요.</p>
+    </details>
+    <details>
+      <summary>파일이 정말 1:1 실척인가요?</summary>
+      <p>네 — 모든 내보내기는 정확한 1:1 실척(25.4 mm = 1 in)이며, 인치로 입력해도 화면 표시만 바뀝니다. SVG·DXF·PDF 모두 실제 크기 재단선을 담고, 분할 A4 / US Letter PDF에는 50 mm 확인 눈금 자가 포함됩니다.</p>
+    </details>
+    {% else %}
     <details>
       <summary>Can I cut these box dielines on a Cricut, Silhouette or Glowforge laser cutter?</summary>
       <p>Yes. Every paid export includes a 1:1 true-scale SVG and DXF (25.4 mm = 1 in) with separate CUT, CREASE and GLUE layers — import it directly into Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator or CAD. It is also print-shop ready: send the vector PDF straight to your printer.</p>
@@ -119,6 +130,7 @@
       <summary>Are the files really 1:1 true scale?</summary>
       <p>Yes — every export is exact 1:1 true scale (25.4 mm = 1 in); entering inches only changes the on-screen display. SVG, DXF and PDF carry true-size cut lines, and the tiled A4 / US Letter PDF includes a 50 mm test ruler.</p>
     </details>
+    {% endif %}
     <script type="application/ld+json">
     {
       "@context": "https://schema.org",

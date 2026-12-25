@@ -4,7 +4,7 @@
 <section class="gen-head">
   <div class="wrap gen-head-inner">
     <div>
-      <p class="crumbs">{% if preset %}<a href="/dielines">{% if lang_ko %}템플릿{% else %}Templates{% endif %}</a> <span>/</span> <a href="/dielines?category={{ preset.category }}">{{ preset.category_label }}</a> <span>/</span> {{ preset.title }}{% else %}<a href="/dielines{% if lang_ko %}?lang=ko{% endif %}">{% if lang_ko %}박스 도면{% else %}Dielines{% endif %}</a> <span>/</span> {{ meta.name }}{% endif %}</p>
+      <p class="crumbs">{% if preset %}<a href="/dielines{% if lang_ko %}?lang=ko{% endif %}">{% if lang_ko %}템플릿{% else %}Templates{% endif %}</a> <span>/</span> <a href="/dielines?category={{ preset.category }}{% if lang_ko %}&amp;lang=ko{% endif %}">{{ preset.category_label }}</a> <span>/</span> {{ preset.title }}{% else %}<a href="/dielines{% if lang_ko %}?lang=ko{% endif %}">{% if lang_ko %}박스 도면{% else %}Dielines{% endif %}</a> <span>/</span> {{ meta.name }}{% endif %}</p>
       <h1>{% if preset %}{{ preset.title }}{% else %}{{ meta.name }}{% endif %} <span class="h1-code">{{ meta.code }}</span></h1>
       <p class="gen-sub">{% if preset %}{{ preset.use }} {% endif %}{{ meta.blurb }}</p>
     </div>
@@ -581,7 +581,7 @@
               <h3 class="yield-title">{% if lang_ko %}원지 수율 / 네스팅{% else %}Sheet Yield / Nesting{% endif %}</h3>
               <p class="fine">{% if lang_ko %}이 전개도(<span class="mono" id="yieldBlankSize">—</span>)를 원지 한 장에 최대 몇 개(업수) 넣는지, 활용률·폐지율·필요 원지 수를 계산합니다.{% else %}Max boxes per press sheet (ups), utilisation, waste and sheets needed for this exact blank (<span class="mono" id="yieldBlankSize">—</span>).{% endif %}</p>
             </div>
-            <a class="btn btn-ghost btn-sm" id="yieldOpenPage" href="/sheet-calculator">{% if lang_ko %}전체 계산기 열기 →{% else %}Open full calculator →{% endif %}</a>
+            <a class="btn btn-ghost btn-sm" id="yieldOpenPage" href="/sheet-calculator{% if lang_ko %}?lang=ko{% endif %}">{% if lang_ko %}전체 계산기 열기 →{% else %}Open full calculator →{% endif %}</a>
           </div>
           <div class="yield-grid">
             <div class="yield-controls">
@@ -627,8 +627,8 @@
           <span class="pill cost-pill">{% if lang_ko %}추정치 · 공장 견적 아님{% else %}Estimates · not a factory quote{% endif %}</span>
         </div>
         <div class="cost-links">
-          <a href="/dim-weight-calculator">{% if lang_ko %}부피무게 계산기 →{% else %}DIM weight calculator →{% endif %}</a>
-          <a href="/sheet-calculator" id="costSheetLink">{% if lang_ko %}원지 수율 →{% else %}Sheet yield →{% endif %}</a>
+          <a href="/dim-weight-calculator{% if lang_ko %}?lang=ko{% endif %}">{% if lang_ko %}부피무게 계산기 →{% else %}DIM weight calculator →{% endif %}</a>
+          <a href="/sheet-calculator{% if lang_ko %}?lang=ko{% endif %}" id="costSheetLink">{% if lang_ko %}원지 수율 →{% else %}Sheet yield →{% endif %}</a>
         </div>
       </div>
       <details class="cost-details">
@@ -657,10 +657,10 @@
       {% if meta.beta %}
       <p class="beta-export-note"><strong>{% if lang_ko %}Beta / 미리보기 전용{% else %}Beta / preview only{% endif %}</strong> — {% if lang_ko %}이 구조는 아직 공식 FEFCO/ECMA 코드·실물 목업 검증이 끝나지 않아 유료 파일(SVG·PDF·DXF·AI) 다운로드가 비활성화되어 있습니다. 무료 2D·3D 미리보기, 워터마크 PNG, A4 가접기 PDF는 계속 무료입니다.{% else %}this structure has no verified FEFCO/ECMA code or signed-off mockup record yet, so paid files (SVG, PDF, DXF, AI) are disabled. Free 2D/3D preview, the watermarked PNG and the A4 test-fold PDF stay free.{% endif %}</p>
       {% elif lang_ko %}
-      <p class="guarantee-line" id="genGuarantee"><strong>인쇄소가 이 파일의 결함으로 거절하면? 24시간 내 무료 수정본 1회 — 또는 100% 환불.</strong> <a href="/refund">환불 정책 전체 →</a></p>
+      <p class="guarantee-line" id="genGuarantee"><strong>인쇄소가 이 파일의 결함으로 거절하면? 24시간 내 무료 수정본 1회 — 또는 100% 환불.</strong> <a href="/refund?lang=ko">환불 정책 전체 →</a></p>
       <p class="refund-scope-line">환불 범위: 파일 자체의 결함(레이어 누락·1:1 축척 오류·선 끊김·열림 불가·입력 치수와 다른 패널)만 무료 수정 1회 또는 전액 환불 — 직접 입력한 치수·보드 선택 착오는 제외. <strong>생산용 템플릿 — 양산 전 실제 보드로 더미(가접기) 테스트 필수.</strong></p>
       <p><strong>무료 미리보기는 무제한입니다.</strong> 깨끗한 1:1 파일 — SVG + 벡터 PDF + DXF + <strong>일러스트레이터 호환 레이어드 PDF(.ai)</strong>(CUT / CREASE / GLUE 편집 가능, 레이어 분리) — 은 <strong>{{ ko_price_display }}</strong> 1회 결제입니다. 상업 이용 포함. 자동 갱신은 없습니다.</p>
-      <p class="export-trust"><strong>결제 즉시 다운로드</strong> + <strong>{{ redownload_days }}일 재다운로드 링크</strong>(계정 불필요) — 감사 페이지에 표시되며, 요청 시 메일로도 다시 보내 드립니다. <a href="/redownload">안내 →</a> · <span class="kr-note">{{ kr_price_note_ko }}</span></p>
+      <p class="export-trust"><strong>결제 즉시 다운로드</strong> + <strong>{{ redownload_days }}일 재다운로드 링크</strong>(계정 불필요) — 감사 페이지에 표시되며, 요청 시 메일로도 다시 보내 드립니다. <a href="/redownload?lang=ko">안내 →</a> · <span class="kr-note">{{ kr_price_note_ko }}</span></p>
       <p class="export-pass" id="exportPass">
         {% if pass_info.active %}
           이용권 사용 중{% if pass_info.unlimited %} · 무제한{% else %} · 크레딧 {{ pass_info.credits_remaining }}건 남음{% endif %}
@@ -718,7 +718,7 @@
         <span class="btn-txt"><span class="btn-name">DXF</span><small>{% if lang_ko %}$4 · 약 5,500원{% else %}$5 pass{% endif %}</small></span>
       </button>
     </div>
-    <p class="export-sample">{% if lang_ko %}먼저 무료 샘플로 확인: <a href="/api/sample/mailer-box-layered.svg" download>실제 레이어 샘플 (SVG)</a> · <a href="/api/sample/mailer-box-layered.pdf" download>PDF</a> · <a href="/api/sample/tuck-end-carton-layered.svg" download>GLUE 레이어 샘플</a> · <a href="/pricing#sample">무료 샘플 전체 →</a>{% else %}Sample first, free: <a href="/api/sample/mailer-box-layered.svg" download>real layered sample (SVG)</a> · <a href="/api/sample/mailer-box-layered.pdf" download>PDF</a> · <a href="/api/sample/tuck-end-carton-layered.svg" download>glued sample (GLUE layer)</a> · <a href="/pricing#sample">all free samples →</a>{% endif %}</p>
+    <p class="export-sample">{% if lang_ko %}먼저 무료 샘플로 확인: <a href="/api/sample/mailer-box-layered.svg" download>실제 레이어 샘플 (SVG)</a> · <a href="/api/sample/mailer-box-layered.pdf" download>PDF</a> · <a href="/api/sample/tuck-end-carton-layered.svg" download>GLUE 레이어 샘플</a> · <a href="/pricing?lang=ko#sample">무료 샘플 전체 →</a>{% else %}Sample first, free: <a href="/api/sample/mailer-box-layered.svg" download>real layered sample (SVG)</a> · <a href="/api/sample/mailer-box-layered.pdf" download>PDF</a> · <a href="/api/sample/tuck-end-carton-layered.svg" download>glued sample (GLUE layer)</a> · <a href="/pricing#sample">all free samples →</a>{% endif %}</p>
     <p class="export-scale-note" id="exportScaleNote">{% if lang_ko %}<strong>항상 1:1 실척(25.4 mm = 1 in):</strong> 위에서 인치로 입력해도 유료 SVG·DXF·PDF는 항상 1:1 실척으로 저장됩니다 — 크리컷 디자인 스페이스(Cricut Design Space), 실루엣 스튜디오(Silhouette Studio), Glowforge, 레이저 커터, 일러스트레이터, CAD에 그대로 불러오거나 인쇄소에 바로 발주하세요.{% else %}<strong>Always 1:1 true scale (25.4 mm = 1 in):</strong> even if you enter inches above, paid SVG, DXF and PDF files export at exact true scale — ready for Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator and CAD, or straight to a print shop.{% endif %}</p>
     <div class="print-options" id="printOptions">
       <div class="print-opt">

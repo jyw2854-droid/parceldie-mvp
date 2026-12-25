@@ -23,7 +23,7 @@
       <button type="button" class="btn btn-ghost btn-sm" id="thanksRedownloadCopy">{{ '링크 복사' if ko else 'Copy link' }}</button>
     </div>
     {% if ko %}
-    <p class="fine" id="thanksSupport">문의: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}) · <a href="/refund">파일 결함 보장 &amp; 환불 정책</a> · <a href="/redownload">재다운로드 안내</a></p>
+    <p class="fine" id="thanksSupport">문의: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}) · <a href="/refund?lang=ko">파일 결함 보장 &amp; 환불 정책</a> · <a href="/redownload?lang=ko">재다운로드 안내</a></p>
     {% else %}
     <p class="fine" id="thanksSupport">Questions: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}) · <a href="/refund">File-defect guarantee &amp; refund policy</a> · <a href="/redownload">Re-download help</a></p>
     {% endif %}
@@ -37,16 +37,16 @@
       <div>
         <p class="eyebrow">$0 이벤트 · 실제 사진 구함</p>
         <h3>박스를 테스트로 접어 보셨나요? 실제 사진 1장 보내면 → 5건 팩($19 상당) 무료!</h3>
-        <p>무료 A4 가접기 PDF로도 됩니다. 집에서 출력·조립한 박스 사진 1장을 <a href="mailto:{{ support_email }}">ParcelDie Support</a>로 주문번호 또는 도면 링크와 함께 보내 주세요. 참가비 $0 · 1인 1회 · 사진은 허락을 받은 경우에만 게시합니다.</p>
+        <p>무료 A4 가접기 PDF로도 됩니다. 집에서 출력·조립한 박스 사진 1장을 <a href="/reviews?lang=ko">후기·사진 올리기 페이지</a>에서 바로 올려 주세요 — 메일로 보내지 않아도 됩니다. 참가비 $0 · 1인 1회 · 사진은 허락을 받은 경우에만 게시합니다.</p>
       </div>
-      <a class="btn btn-kraft btn-lg" href="mailto:{{ support_email }}?subject=ParcelDie%20실제%20사진%20-%205건%20팩%20무료">사진 보내기</a>
+      <a class="btn btn-kraft btn-lg" href="/reviews?lang=ko">후기·사진 올리기</a>
       {% else %}
       <div>
         <p class="eyebrow">$0 event · real photos wanted</p>
         <h3>Test-printed your box? Send 1 real photo → get a FREE 5-Pack ($19 value)!</h3>
-        <p>Print &amp; fold any ParcelDie dieline at home (the free watermarked A4 test-fold PDF works), snap one real photo and email it to <a href="mailto:{{ support_email }}">ParcelDie Support</a> with your order ID or dieline link. $0 to enter · one 5-Pack per person · we publish your photo only with your permission.</p>
+        <p>Print &amp; fold any ParcelDie dieline at home (the free watermarked A4 test-fold PDF works), snap one real photo and <a href="/reviews">upload it right here on the reviews page</a> — no email needed. $0 to enter · one 5-Pack per person · we publish your photo only with your permission.</p>
       </div>
-      <a class="btn btn-kraft btn-lg" href="mailto:{{ support_email }}?subject=ParcelDie%20real%20photo%20-%20free%205-Pack">Send my photo</a>
+      <a class="btn btn-kraft btn-lg" href="/reviews">Post my review &amp; photo</a>
       {% endif %}
     </div>
   </div>

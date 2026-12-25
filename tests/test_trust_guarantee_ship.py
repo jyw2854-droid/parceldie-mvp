@@ -51,7 +51,9 @@ class GuaranteeAndRefundTests(unittest.TestCase):
         cls.pricing = cls.c.get("/pricing").data.decode()
         cls.home = cls.c.get("/").data.decode()
         cls.ko = cls.c.get("/ko").data.decode()
-        cls.gen = cls.c.get("/dieline/mailer-box").data.decode()
+        # Fresh cookie jar: visiting /ko now stores pd_lang=ko for 30 days, so the English page
+        # must be requested like a first-time visitor (no Korean preference cookie).
+        cls.gen = APP.test_client().get("/dieline/mailer-box").data.decode()
         cls.js = cls.c.get("/static/js/main.js").data.decode()
 
     def test_refund_page_scope(self):
@@ -219,8 +221,9 @@ class SampleDownloadTests(unittest.TestCase):
         self.assertIn("attachment", r.headers["Content-Disposition"])
 
     def test_samples_linked_on_pricing_home_and_ko(self):
-        pricing = self.c.get("/pricing").data.decode()
-        home = self.c.get("/").data.decode()
+        fresh = APP.test_client()
+        pricing = fresh.get("/pricing").data.decode()
+        home = fresh.get("/").data.decode()
         ko = self.c.get("/ko").data.decode()
         for html in (pricing, home, ko):
             self.assertIn("/api/sample/mailer-box-layered.svg", html)
@@ -291,7 +294,7 @@ class FreeTestFoldTests(unittest.TestCase):
         self.assertEqual(r.status_code, 402)
 
     def test_testfold_button_and_pricing_links(self):
-        gen = self.c.get("/dieline/mailer-box").data.decode()
+        gen = APP.test_client().get("/dieline/mailer-box").data.decode()
         self.assertIn('id="btnTestFold"', gen)
         self.assertIn("Free A4 test-fold PDF", gen)
         js = self.c.get("/static/js/generator.js").data.decode()
@@ -315,13 +318,13 @@ class KoreanHelperTests(unittest.TestCase):
                   "플라스틱 손잡이", "무료 A4 가접기 PDF", "무료 2D PNG", "3D 공유 링크",
                   "인쇄용 파일 구매", "24시간 내 무료 수정본 1회", KO_PRICE, KR_NOTE):
             self.assertIn(s, html, s)
-        self.assertIn('href="/refund"', html)
+        self.assertIn('href="/refund?lang=ko"', html)
         self.assertIn('"langKo": true', html)
         for bad in ("3D Fold Preview", "Free A4 test-fold PDF", "Watermarked PNG",
                     "화면은 영어로 표시되지만", "$5", "$7", "₩7,000", "₩5,500"):
             self.assertNotIn(bad, html, bad)
         # without ?lang=ko the page stays English and the helper bar is absent
-        plain = self.c.get("/dieline/mailer-box").data.decode()
+        plain = APP.test_client().get("/dieline/mailer-box").data.decode()
         self.assertNotIn('id="koHelper"', plain)
         self.assertIn('"langKo": false', plain)
         self.assertIn("3D Fold Preview", plain)
@@ -347,7 +350,7 @@ class StudioMockupAndRewardTests(unittest.TestCase):
         cls.c = APP.test_client()
         cls.home = cls.c.get("/").data.decode()
         cls.ko = cls.c.get("/ko").data.decode()
-        cls.thanks = cls.c.get("/thanks").data.decode()
+        cls.thanks = APP.test_client().get("/thanks").data.decode()
 
     def test_mockup_files_exist(self):
         for fn in ("mailer-box-kraft.webp", "gable-box-bakery.webp",

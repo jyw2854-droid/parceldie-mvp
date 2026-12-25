@@ -1,15 +1,16 @@
 {% extends "base.html" %}
+{% set ko = lang_ko|default(false) %}
 {% block content %}
 <section class="gen-head">
   <div class="wrap gen-head-inner">
     <div>
-      <p class="crumbs"><a href="/dielines">Dielines</a> <span>/</span> Sheet Yield</p>
-      <h1>Sheet Yield &amp; Nesting Calculator</h1>
-      <p class="gen-sub">How many boxes fit on one press sheet (ups), how much board you waste, and exactly how many sheets your order needs — with a live nesting diagram. Free, no account.</p>
+      <p class="crumbs"><a href="/dielines{{ '?lang=ko' if ko else '' }}">{{ '박스 도면' if ko else 'Dielines' }}</a> <span>/</span> {{ '원지 수율' if ko else 'Sheet Yield' }}</p>
+      <h1>{{ '원지 수율 & 네스팅 계산기' if ko else 'Sheet Yield & Nesting Calculator' }}</h1>
+      <p class="gen-sub">{{ '원지 한 장에 박스가 몇 개 들어가는지(업수), 원지를 얼마나 버리는지, 주문 수량에 원지가 정확히 몇 장 필요한지 실시간 배치도와 함께 계산합니다. 무료, 계정 없음.' if ko else 'How many boxes fit on one press sheet (ups), how much board you waste, and exactly how many sheets your order needs — with a live nesting diagram. Free, no account.' }}</p>
     </div>
     <div class="gen-head-badges">
-      <span class="pill">0° + 90° + mixed-row check</span>
-      <span class="pill pill-green">Free · no login</span>
+      <span class="pill">{{ '0° + 90° + 혼합 행 검사' if ko else '0° + 90° + mixed-row check' }}</span>
+      <span class="pill pill-green">{{ '무료 · 로그인 없음' if ko else 'Free · no login' }}</span>
     </div>
   </div>
 </section>
@@ -19,41 +20,41 @@
     <form id="scForm" novalidate>
       <div class="sc-form-grid">
         <div class="sc-field">
-          <label class="opt-label" for="scStructure">Start from a box structure (optional)</label>
+          <label class="opt-label" for="scStructure">{{ '박스 구조에서 시작 (선택)' if ko else 'Start from a box structure (optional)' }}</label>
           <select id="scStructure" class="ctrl-input">
-            <option value="">— Custom blank size —</option>
+            <option value="">{{ '— 전개 치수 직접 입력 —' if ko else '— Custom blank size —' }}</option>
             {% for s in structures %}
             <option value="{{ s.slug }}" data-l="{{ s.default.L }}" data-w="{{ s.default.W }}" data-h="{{ s.default.H }}"{% if s.board %} data-board="{{ s.board }}"{% endif %}>{{ s.name }} · {{ s.code }} ({{ s.default.L }}×{{ s.default.W }}×{{ s.default.H }} mm)</option>
             {% endfor %}
           </select>
         </div>
         <div class="sc-field">
-          <label class="opt-label" for="scSheet">Press sheet</label>
+          <label class="opt-label" for="scSheet">{{ '인쇄 원지' if ko else 'Press sheet' }}</label>
           <select id="scSheet" class="ctrl-input">
             {% for p in presets %}
             <option value="{{ p.key }}" data-w="{{ p.w or '' }}" data-h="{{ p.h or '' }}" {{ 'selected' if p.key == pre.sheet }}>{{ p.label }}</option>
             {% endfor %}
           </select>
         </div>
-        <div class="sc-field"><label class="opt-label" for="scBlankW">Blank width (mm)</label>
+        <div class="sc-field"><label class="opt-label" for="scBlankW">{{ '전개 가로 (mm)' if ko else 'Blank width (mm)' }}</label>
           <input id="scBlankW" class="ctrl-input" type="number" inputmode="decimal" min="1" step="0.1" value="{{ pre.blank_w }}"></div>
-        <div class="sc-field"><label class="opt-label" for="scBlankH">Blank height (mm)</label>
+        <div class="sc-field"><label class="opt-label" for="scBlankH">{{ '전개 세로 (mm)' if ko else 'Blank height (mm)' }}</label>
           <input id="scBlankH" class="ctrl-input" type="number" inputmode="decimal" min="1" step="0.1" value="{{ pre.blank_h }}"></div>
         <div class="sc-field sc-custom" id="scCustomRow" hidden>
-          <label class="opt-label" for="scSheetW">Custom sheet W (mm)</label>
+          <label class="opt-label" for="scSheetW">{{ '직접 입력 원지 가로 (mm)' if ko else 'Custom sheet W (mm)' }}</label>
           <input id="scSheetW" class="ctrl-input" type="number" inputmode="decimal" min="50" step="1" value="{{ pre.sheet_w }}">
-          <label class="opt-label" for="scSheetH">Custom sheet H (mm)</label>
+          <label class="opt-label" for="scSheetH">{{ '직접 입력 원지 세로 (mm)' if ko else 'Custom sheet H (mm)' }}</label>
           <input id="scSheetH" class="ctrl-input" type="number" inputmode="decimal" min="50" step="1" value="{{ pre.sheet_h }}">
         </div>
-        <div class="sc-field"><label class="opt-label" for="scMargin">Margin, each side (mm)</label>
+        <div class="sc-field"><label class="opt-label" for="scMargin">{{ '여백, 각 변 (mm)' if ko else 'Margin, each side (mm)' }}</label>
           <input id="scMargin" class="ctrl-input" type="number" inputmode="decimal" min="0" max="150" step="1" value="{{ pre.margin }}"></div>
-        <div class="sc-field"><label class="opt-label" for="scGripper">Gripper (mm)</label>
+        <div class="sc-field"><label class="opt-label" for="scGripper">{{ '물림 여유 (gripper, mm)' if ko else 'Gripper (mm)' }}</label>
           <input id="scGripper" class="ctrl-input" type="number" inputmode="decimal" min="0" max="120" step="1" value="{{ pre.gripper }}"></div>
-        <div class="sc-field"><label class="opt-label" for="scGap">Gap between boxes (mm)</label>
+        <div class="sc-field"><label class="opt-label" for="scGap">{{ '박스 사이 간격 (mm)' if ko else 'Gap between boxes (mm)' }}</label>
           <input id="scGap" class="ctrl-input" type="number" inputmode="decimal" min="0" max="80" step="1" value="{{ pre.gap }}"></div>
-        <div class="sc-field"><label class="opt-label" for="scQty">Order quantity (50–50,000)</label>
+        <div class="sc-field"><label class="opt-label" for="scQty">{{ '주문 수량 (50–50,000)' if ko else 'Order quantity (50–50,000)' }}</label>
           <input id="scQty" class="ctrl-input" type="number" inputmode="numeric" min="50" max="50000" step="50" value="{{ pre.qty }}"></div>
-        <div class="sc-field"><label class="opt-label" for="scMakeready">Makeready buffer (%)</label>
+        <div class="sc-field"><label class="opt-label" for="scMakeready">{{ '준비 손실 여유 (makeready, %)' if ko else 'Makeready buffer (%)' }}</label>
           <input id="scMakeready" class="ctrl-input" type="number" inputmode="decimal" min="0" max="30" step="1" value="{{ pre.makeready }}"></div>
       </div>
       <p class="gen-error sc-msg" id="scMessage" role="alert"></p>
@@ -61,33 +62,33 @@
     <div class="yield-stats sc-stats" id="scStats" aria-live="polite"></div>
   </div>
   <div class="calc-card sheet-diagram-card">
-    <div id="scSvg" class="yield-svg sc-svg" role="img" aria-label="Press sheet nesting diagram"></div>
-    <p class="fine" id="scNote">Nesting uses the blank bounding box (flat extent). 0° and 90° orientations plus a mixed-row check are evaluated automatically.</p>
-    <p class="fine"><a id="scUseInGenerator" href="/dieline/mailer-box">Open this blank in the dieline generator →</a> · <a href="/dim-weight-calculator">DIM weight calculator →</a></p>
+    <div id="scSvg" class="yield-svg sc-svg" role="img" aria-label="{{ '인쇄 원지 네스팅 배치도' if ko else 'Press sheet nesting diagram' }}"></div>
+    <p class="fine" id="scNote">{{ '네스팅은 전개도의 최대 외곽 치수(바운딩 박스) 기준입니다. 0°와 90° 방향, 혼합 행 배치까지 자동으로 비교합니다.' if ko else 'Nesting uses the blank bounding box (flat extent). 0° and 90° orientations plus a mixed-row check are evaluated automatically.' }}</p>
+    <p class="fine"><a id="scUseInGenerator" href="/dieline/mailer-box{{ '?lang=ko' if ko else '' }}">{{ '이 전개 치수로 박스 도면 열기 →' if ko else 'Open this blank in the dieline generator →' }}</a> · <a href="/dim-weight-calculator{{ '?lang=ko' if ko else '' }}">{{ '부피무게 계산기 →' if ko else 'DIM weight calculator →' }}</a></p>
   </div>
 </section>
 
 <section class="section alt">
   <div class="wrap narrow-left">
-    <h2 class="section-title">How the yield is calculated</h2>
+    <h2 class="section-title">{{ '수율 계산 방식' if ko else 'How the yield is calculated' }}</h2>
     <div class="table-scroll">
       <table class="div-table">
-        <thead><tr><th>Step</th><th>Rule</th></tr></thead>
+        <thead><tr><th>{{ '단계' if ko else 'Step' }}</th><th>{{ '규칙' if ko else 'Rule' }}</th></tr></thead>
         <tbody>
-          <tr><td><strong>Usable print area</strong></td><td class="mono">(sheet W − 2·margin) × (sheet H − 2·margin − gripper)</td></tr>
-          <tr><td><strong>Boxes per row</strong></td><td class="mono">floor((usable W + gap) ÷ (blank W + gap)) — evaluated at 0° and rotated 90°</td></tr>
-          <tr><td><strong>Mixed rows</strong></td><td class="mono">rows of 0° blanks stacked above rows of 90° blanks, best split — used only when it beats both single orientations</td></tr>
-          <tr><td><strong>Ups</strong></td><td class="mono">rows × columns (boxes per sheet)</td></tr>
-          <tr><td><strong>Utilisation / waste</strong></td><td class="mono">ups × blank area ÷ full sheet area × 100 · waste = 100 − utilisation</td></tr>
-          <tr><td><strong>Sheets needed</strong></td><td class="mono">ceil(qty × (1 + makeready%) ÷ ups)</td></tr>
+          <tr><td><strong>{{ '사용 가능한 인쇄 영역' if ko else 'Usable print area' }}</strong></td><td class="mono">(sheet W − 2·margin) × (sheet H − 2·margin − gripper)</td></tr>
+          <tr><td><strong>{{ '행당 박스 수' if ko else 'Boxes per row' }}</strong></td><td class="mono">floor((usable W + gap) ÷ (blank W + gap)) — evaluated at 0° and rotated 90°</td></tr>
+          <tr><td><strong>{{ '혼합 행' if ko else 'Mixed rows' }}</strong></td><td class="mono">rows of 0° blanks stacked above rows of 90° blanks, best split — used only when it beats both single orientations</td></tr>
+          <tr><td><strong>{{ '업수 (ups)' if ko else 'Ups' }}</strong></td><td class="mono">rows × columns (boxes per sheet)</td></tr>
+          <tr><td><strong>{{ '활용률 / 폐지율' if ko else 'Utilisation / waste' }}</strong></td><td class="mono">ups × blank area ÷ full sheet area × 100 · waste = 100 − utilisation</td></tr>
+          <tr><td><strong>{{ '필요 원지 수' if ko else 'Sheets needed' }}</strong></td><td class="mono">ceil(qty × (1 + makeready%) ÷ ups)</td></tr>
         </tbody>
       </table>
     </div>
-    <p class="fine">Nesting uses the blank <em>bounding box</em> (the flat sheet extent of your dieline) — a conservative, press-ready imposition estimate. Interlocking non-rectangular cavities or nested flaps can sometimes squeeze more boxes onto a sheet; confirm the final layout with your printer. The free preview never includes internal cut coordinates.</p>
+    <p class="fine">{{ '네스팅은 전개도의 외곽 바운딩 박스를 기준으로 한 보수적인 인쇄 배치 추정치입니다. 비직사각형 홈이나 겹칠 수 있는 날개를 끼워 넣으면 원지 한 장에 더 많이 들어갈 수 있으니 최종 배치는 인쇄소와 확인하세요. 무료 미리보기에는 내부 재단 좌표가 포함되지 않습니다.' if ko else 'Nesting uses the blank <em>bounding box</em> (the flat sheet extent of your dieline) — a conservative, press-ready imposition estimate. Interlocking non-rectangular cavities or nested flaps can sometimes squeeze more boxes onto a sheet; confirm the final layout with your printer. The free preview never includes internal cut coordinates.' }}</p>
   </div>
 </section>
 
-<script id="sheetPageData" type="application/json">{{ {"pre": pre, "presets": presets}|tojson }}</script>
+<script id="sheetPageData" type="application/json">{{ {"pre": pre, "presets": presets, "langKo": ko}|tojson }}</script>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/nesting.js') }}?v={{ asset_v }}"></script>

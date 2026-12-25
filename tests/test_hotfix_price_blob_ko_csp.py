@@ -104,9 +104,10 @@ class KoreanLocaleTests(unittest.TestCase):
         cls.js = cls.c.get("/static/js/main.js").data.decode()
         cls.gen_js = cls.c.get("/static/js/generator.js").data.decode()
         cls.gen_ko = cls.c.get("/dieline/mailer-box?lang=ko").data.decode()
-        cls.gen_en = cls.c.get("/dieline/mailer-box").data.decode()
+        # English views use a fresh cookie jar: ?lang=ko now sets the 30-day pd_lang=ko preference.
+        cls.gen_en = APP.test_client().get("/dieline/mailer-box").data.decode()
         cls.thanks_ko = cls.c.get("/thanks?order=ord_x&lang=ko").data.decode()
-        cls.thanks_en = cls.c.get("/thanks?order=ord_x").data.decode()
+        cls.thanks_en = APP.test_client().get("/thanks?order=ord_x").data.decode()
 
     def test_refresh_pass_merge_keeps_page_locale_fields(self):
         self.assertNotIn("if (d.payment) PD.payment = d.payment;", self.js)
@@ -115,14 +116,14 @@ class KoreanLocaleTests(unittest.TestCase):
         self.assertIn("next[k] === undefined && prev[k] !== undefined", self.js)
 
     def test_api_pass_omits_internal_mode_label_and_echoes_lang(self):
-        j = self.c.get("/api/pass").get_json()
+        j = APP.test_client().get("/api/pass").get_json()
         self.assertNotIn("mode_label", j["payment"])
         self.assertNotIn("Paddle Billing", json.dumps(j))
         self.assertNotIn("lang_ko", j["payment"])
         self.assertIs(j["payment"].get("lang_ko"), None)
         jko = self.c.get("/api/pass?lang=ko").get_json()
         self.assertIs(jko["payment"].get("lang_ko"), True)
-        jp = self.c.get("/api/pricing").get_json()
+        jp = APP.test_client().get("/api/pricing").get_json()
         self.assertNotIn("mode_label", jp["payment"])
 
     def test_live_paddle_api_pass_stays_clean_and_marks_ko(self):
@@ -171,7 +172,7 @@ class ThanksKoreanFlowTests(unittest.TestCase):
     def setUpClass(cls):
         cls.c = APP.test_client()
         cls.ko = cls.c.get("/thanks?order=ord_x&lang=ko").data.decode()
-        cls.en = cls.c.get("/thanks?order=ord_x").data.decode()
+        cls.en = APP.test_client().get("/thanks?order=ord_x").data.decode()
         cls.js = cls.c.get("/static/js/main.js").data.decode()
 
     def test_thanks_renders_in_korean_with_lang_ko(self):

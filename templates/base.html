@@ -35,12 +35,14 @@
       <span class="brand-name">Parcel<em>Die</em></span>
     </a>
     <nav class="site-nav" aria-label="{{ '주요 메뉴' if is_ko else 'Main navigation' }}">
-      <a href="/dim-weight-calculator" class="{{ 'is-active' if page == 'calculator' }}">{{ '부피무게 계산기' if is_ko else 'DIM Calculator' }}</a>
+      <a href="/dim-weight-calculator{{ '?lang=ko' if is_ko }}" class="{{ 'is-active' if page == 'calculator' }}">{{ '부피무게 계산기' if is_ko else 'DIM Calculator' }}</a>
       <a href="/dielines{{ '?lang=ko' if is_ko }}" class="{{ 'is-active' if page in ('dielines', 'generator') }}">{{ '박스 도면' if is_ko else 'Dielines' }}</a>
-      <a href="/sheet-calculator" class="{{ 'is-active' if page == 'sheet' }}">{{ '원지 수율' if is_ko else 'Sheet Yield' }}</a>
-      <a href="/pricing" class="{{ 'is-active' if page == 'pricing' }}">{{ '요금' if is_ko else 'Pricing' }}</a>
+      <a href="/sheet-calculator{{ '?lang=ko' if is_ko }}" class="{{ 'is-active' if page == 'sheet' }}">{{ '원지 수율' if is_ko else 'Sheet Yield' }}</a>
+      <a href="/pricing{{ '?lang=ko' if is_ko }}" class="{{ 'is-active' if page == 'pricing' }}">{{ '요금' if is_ko else 'Pricing' }}</a>
+      <a href="/reviews{{ '?lang=ko' if is_ko }}" class="{{ 'is-active' if page == 'reviews' }}">{{ '후기' if is_ko else 'Reviews' }}</a>
     </nav>
     <div class="header-right">
+      <a class="lang-switch" href="{{ lang_switch_url }}"{% if is_ko %} hreflang="en" lang="en"{% else %} hreflang="ko" lang="ko"{% endif %}>{{ 'EN' if is_ko else '한국어' }}</a>
       <span id="passBadge" class="pass-badge {{ 'is-active' if pass_info.active }}" data-tier="{{ pass_info.tier or '' }}">
         {% if pass_info.active %}
           {% if pass_info.unlimited %}{{ '무제한 이용권 사용 중' if is_ko else 'Unlimited pass active' }}{% else %}{% if is_ko %}크레딧 {{ pass_info.credits_remaining }}건 남음{% else %}{{ pass_info.credits_remaining }} credit{{ '' if pass_info.credits_remaining == 1 else 's' }} left{% endif %}{% endif %}
@@ -84,14 +86,15 @@
       </ul>
       <h4>{{ '도구 & 안내' if is_ko else 'Tools & Legal' }}</h4>
       <ul class="footer-links">
-        <li><a href="/dim-weight-calculator">{{ '부피무게 계산기' if is_ko else 'DIM weight calculator' }}</a></li>
-        <li><a href="/sheet-calculator">{{ '원지 수율 / 네스팅 계산기' if is_ko else 'Sheet yield / nesting calculator' }}</a></li>
-        <li><a href="/pricing">{{ '요금' if is_ko else 'Pricing' }}</a></li>
-        <li><a href="/refund">{{ '파일 결함 보장 & 환불' if is_ko else 'File-defect guarantee & refunds' }}</a></li>
-        <li><a href="/redownload">{{ '90일 재다운로드' if is_ko else '90-day re-download' }}</a></li>
-        {% if is_ko %}<li><a href="/" hreflang="en" lang="en">English version ↗</a></li>{% else %}<li><a href="/ko" hreflang="ko" lang="ko">한국어</a></li>{% endif %}
-        <li><a href="/terms">{{ '이용약관' if is_ko else 'Terms of use' }}</a></li>
-        <li><a href="/privacy">{{ '개인정보 처리방침' if is_ko else 'Privacy' }}</a></li>
+        <li><a href="/dim-weight-calculator{{ '?lang=ko' if is_ko }}">{{ '부피무게 계산기' if is_ko else 'DIM weight calculator' }}</a></li>
+        <li><a href="/sheet-calculator{{ '?lang=ko' if is_ko }}">{{ '원지 수율 / 네스팅 계산기' if is_ko else 'Sheet yield / nesting calculator' }}</a></li>
+        <li><a href="/pricing{{ '?lang=ko' if is_ko }}">{{ '요금' if is_ko else 'Pricing' }}</a></li>
+        <li><a href="/reviews{{ '?lang=ko' if is_ko }}">{{ '고객 후기 · 사진 올리기' if is_ko else 'Customer reviews · post a photo' }}</a></li>
+        <li><a href="/refund{{ '?lang=ko' if is_ko }}">{{ '파일 결함 보장 & 환불' if is_ko else 'File-defect guarantee & refunds' }}</a></li>
+        <li><a href="/redownload{{ '?lang=ko' if is_ko }}">{{ '90일 재다운로드' if is_ko else '90-day re-download' }}</a></li>
+        {% if is_ko %}<li><a href="{{ lang_switch_url }}" hreflang="en" lang="en">English version ↗</a></li>{% else %}<li><a href="/ko" hreflang="ko" lang="ko">한국어</a></li>{% endif %}
+        <li><a href="/terms{{ '?lang=ko' if is_ko }}">{{ '이용약관' if is_ko else 'Terms of use' }}</a></li>
+        <li><a href="/privacy{{ '?lang=ko' if is_ko }}">{{ '개인정보 처리방침' if is_ko else 'Privacy' }}</a></li>
       </ul>
     </div>
   </div>
@@ -117,7 +120,7 @@
     <p class="eyebrow">1회 결제 · 자동 갱신 없음</p>
     <h3 id="payTitle">깨끗한 1:1 파일 받기</h3>
     <p class="pay-sub">모든 유료 이용권에는 SVG + 벡터 PDF + DXF + <strong>일러스트레이터 호환 레이어드 PDF(.ai) — CUT / CREASE / GLUE 편집 가능</strong>(Cut / Fold / Bleed 레이어 분리), <strong>아트워크 + 도면 1:1 인쇄 PDF</strong>(및 가정용 프린터용 <strong>A4 / US Letter 분할 페이지</strong>), 치수·스펙 시트, <strong>상업 이용 허가</strong>가 포함됩니다. 자동 갱신은 없고, 디자인은 단방향 해시만 저장됩니다.</p>
-    <p class="pay-guarantee" id="payGuarantee"><strong>인쇄소가 이 파일의 결함으로 거절하면? 24시간 내 무료 수정본 1회 — 또는 100% 환불.</strong> <a href="/refund">환불 정책 전체 →</a> <span class="pay-guarantee-fine">결제 후 14일 이내 신청 · 단건 · 5건 팩 · 30일권 모두 적용.</span></p>
+    <p class="pay-guarantee" id="payGuarantee"><strong>인쇄소가 이 파일의 결함으로 거절하면? 24시간 내 무료 수정본 1회 — 또는 100% 환불.</strong> <a href="/refund?lang=ko">환불 정책 전체 →</a> <span class="pay-guarantee-fine">결제 후 14일 이내 신청 · 단건 · 5건 팩 · 30일권 모두 적용.</span></p>
     <p class="pay-scope">환불 범위: 파일 자체의 결함(레이어 누락 · 1:1 축척 오류 · 선 끊김 · 파일 열림 불가 · 입력 치수와 다른 패널 치수)만 해당 — 직접 입력한 치수·보드 선택 착오는 제외. 생산용 템플릿이므로 양산 전 실제 보드로 더미(가접기) 테스트가 필요합니다.</p>
     <p class="buy-reassure pay-reassure">결제 즉시 다운로드 · 인쇄소 호환 · 14일 파일 보장</p>
     <div class="pay-tiers" role="group" aria-label="이용권 선택">
@@ -130,7 +133,7 @@
       </button>
       {% endfor %}
     </div>
-    <p class="pay-trust"><strong>결제 즉시 다운로드</strong> + <strong>{{ redownload_days }}일 재다운로드 링크</strong>(계정 불필요) — 감사 페이지에 표시되며, 요청 시 메일로도 다시 보내 드립니다. <a href="/redownload">재다운로드 안내 →</a></p>
+    <p class="pay-trust"><strong>결제 즉시 다운로드</strong> + <strong>{{ redownload_days }}일 재다운로드 링크</strong>(계정 불필요) — 감사 페이지에 표시되며, 요청 시 메일로도 다시 보내 드립니다. <a href="/redownload?lang=ko">재다운로드 안내 →</a></p>
     <div id="sandboxPanel" class="sandbox-panel" hidden>
       <p class="sandbox-flag"><strong>데모 / 샌드박스 결제</strong> — 실제 결제가 처리되지 않으며 카드가 청구되지 않습니다.</p>
       <p id="sandboxDetail" class="sandbox-detail"></p>
@@ -175,7 +178,7 @@
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script>window.PD = window.PD || {}; window.PD.payment = {{ {"provider": payment_provider, "demo": demo_mode, "paddle_client_token": paddle_client_token, "paddle_environment": paddle_environment, "lang_ko": is_ko}|tojson }};</script>
+<script>window.PD = window.PD || {}; window.PD.lang = {{ ('ko' if is_ko else 'en')|tojson }}; window.PD.payment = {{ {"provider": payment_provider, "demo": demo_mode, "paddle_client_token": paddle_client_token, "paddle_environment": paddle_environment, "lang_ko": is_ko}|tojson }};</script>
 {% if payment_provider == 'paddle' and paddle_client_token %}
 <script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
 {% endif %}

@@ -98,7 +98,7 @@ def is_postgres(url: str | None = None) -> bool:
 # SQLite → PostgreSQL SQL translation
 # ---------------------------------------------------------------------------
 
-_ID_TABLES = {"passes"}
+_ID_TABLES = {"passes", "reviews"}
 _INSERT_RE = re.compile(
     r"^\s*INSERT\s+(OR\s+IGNORE\s+)?INTO\s+([A-Za-z_][A-Za-z0-9_]*)",
     re.IGNORECASE | re.DOTALL,
@@ -470,10 +470,33 @@ CREATE TABLE IF NOT EXISTS daily_visitors (
     first_seen_at TEXT NOT NULL,
     PRIMARY KEY (day, visitor_hash)
 );
+CREATE TABLE IF NOT EXISTS reviews (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    created_at TEXT NOT NULL,
+    status TEXT NOT NULL DEFAULT 'pending',
+    lang TEXT NOT NULL DEFAULT 'en',
+    box_slug TEXT,
+    box_label TEXT,
+    rating INTEGER,
+    body TEXT NOT NULL DEFAULT '',
+    display_name TEXT,
+    email TEXT,
+    photo_public INTEGER NOT NULL DEFAULT 0,
+    photo_mime TEXT,
+    photo_w INTEGER,
+    photo_h INTEGER,
+    photo_bytes BLOB,
+    photo_sha256 TEXT,
+    reviewed_at TEXT
+);
+CREATE INDEX IF NOT EXISTS idx_reviews_status ON reviews(status, created_at);
 """
 
 # PostgreSQL-compatible copy of SCHEMA: same tables, columns and indexes.
-PG_SCHEMA = SCHEMA.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
+# (photo_bytes is a real BYTEA column so customer photos survive Render restarts with the
+# Neon database — no ephemeral local disk is involved.)
+PG_SCHEMA = (SCHEMA.replace("INTEGER PRIMARY KEY AUTOINCREMENT", "SERIAL PRIMARY KEY")
+             .replace("photo_bytes BLOB", "photo_bytes BYTEA"))
 
 
 class Store:
@@ -908,3 +931,102 @@ class Store:
             c.execute("INSERT OR IGNORE INTO unlocks (pass_id, design_sig, created_at) VALUES (?,?,?)",
                       (p["id"], design_sig, _iso(now)))
         return True, "credit_spent", self.pass_info(token)
+
+    # ------------------------------------------------------------------ reviews
+    # Customer-submitted reviews + real photos (POST /reviews → status='pending'). Nothing is
+    # public until an admin approves it; the photo binary lives in the database (BLOB on SQLite,
+    # BYTEA on PostgreSQL) so it survives Render restarts/redeploys.
+
+    REVIEW_META_COLS = (
+        "id, created_at, status, lang, box_slug, box_label, rating, body, display_name, email, "
+        "photo_public, photo_mime, photo_w, photo_h, photo_sha256, reviewed_at, "
+        "(photo_bytes IS NOT NULL) AS has_photo"
+    )
+
+    def create_review(self, *, lang: str = "en", box_slug: str = "", box_label: str = "",
+                      rating=None, body: str = "", display_name: str = "", email: str = "",
+                      photo_public: int = 0, photo: dict | None = None) -> int:
+        """Insert a pending review. `photo` = {mime, bytes, w, h, sha256} or None."""
+        ph = photo or {}
+        with self.lock, self._conn() as c:
+            cur = c.execute(
+                "INSERT INTO reviews (created_at, status, lang, box_slug, box_label, rating, body, "
+                "display_name, email, photo_public, photo_mime, photo_w, photo_h, photo_bytes, photo_sha256) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                (_iso(_now()), "pending", lang, box_slug or None, box_label or None,
+                 rating, body, display_name or None, email or None, 1 if photo_public else 0,
+                 ph.get("mime"), ph.get("w"), ph.get("h"), ph.get("bytes"), ph.get("sha256")),
+            )
+            return int(cur.lastrowid)
+
+    def list_reviews(self, status: str | None = None, limit: int = 100) -> list[dict]:
+        """Admin list — metadata only (never the photo bytes), newest first."""
+        limit = max(1, min(int(limit or 100), 500))
+        sql = "SELECT " + self.REVIEW_META_COLS + " FROM reviews"
+        params: tuple = ()
+        if status:
+            sql += " WHERE status = ?"
+            params = (status,)
+        sql += " ORDER BY id DESC LIMIT ?"
+        with self.lock, self._conn() as c:
+            rows = [dict(r) for r in c.execute(sql, params + (limit,)).fetchall()]
+        for r in rows:
+            r["has_photo"] = bool(r.get("has_photo"))
+            r["photo_public"] = bool(r.get("photo_public"))
+        return rows
+
+    def get_review(self, rid: int, with_photo: bool = False) -> dict | None:
+        cols = self.REVIEW_META_COLS + (", photo_bytes" if with_photo else "")
+        with self.lock, self._conn() as c:
+            row = c.execute("SELECT " + cols + " FROM reviews WHERE id = ?", (int(rid),)).fetchone()
+        if row is None:
+            return None
+        r = dict(row)
+        r["has_photo"] = bool(r.get("has_photo"))
+        r["photo_public"] = bool(r.get("photo_public"))
+        if with_photo and r.get("photo_bytes") is not None and not isinstance(r["photo_bytes"], (bytes, bytearray)):
+            r["photo_bytes"] = bytes(r["photo_bytes"])
+        return r
+
+    def public_reviews(self, limit: int = 60) -> list[dict]:
+        """Approved reviews for the public gallery — no email, no private (unconsented) photos."""
+        limit = max(1, min(int(limit or 60), 200))
+        sql = ("SELECT id, created_at, reviewed_at, lang, box_slug, box_label, rating, body, "
+               "display_name, photo_public, photo_mime, photo_w, photo_h, "
+               "(photo_bytes IS NOT NULL) AS has_photo "
+               "FROM reviews WHERE status = 'approved' ORDER BY reviewed_at DESC, id DESC LIMIT ?")
+        with self.lock, self._conn() as c:
+            rows = [dict(r) for r in c.execute(sql, (limit,)).fetchall()]
+        for r in rows:
+            r["has_photo"] = bool(r.get("has_photo"))
+            r["photo_public"] = bool(r.get("photo_public"))
+        return rows
+
+    def get_review_photo(self, rid: int) -> dict | None:
+        """Photo bytes + visibility flags for one review (caller decides public vs admin)."""
+        with self.lock, self._conn() as c:
+            row = c.execute(
+                "SELECT id, status, photo_public, photo_mime, photo_bytes FROM reviews WHERE id = ?",
+                (int(rid),),
+            ).fetchone()
+        if row is None:
+            return None
+        r = dict(row)
+        if r.get("photo_bytes") is not None and not isinstance(r["photo_bytes"], (bytes, bytearray)):
+            r["photo_bytes"] = bytes(r["photo_bytes"])
+        r["photo_public"] = bool(r.get("photo_public"))
+        return r
+
+    def set_review_status(self, rid: int, status: str) -> bool:
+        """Approve or reject a pending review. Returns False when the id does not exist."""
+        if status not in ("approved", "rejected", "pending"):
+            raise ValueError("bad review status")
+        with self.lock, self._conn() as c:
+            cur = c.execute("UPDATE reviews SET status = ?, reviewed_at = ? WHERE id = ?",
+                            (status, _iso(_now()) if status != "pending" else None, int(rid)))
+            return (cur.rowcount or 0) > 0
+
+    def delete_review(self, rid: int) -> bool:
+        with self.lock, self._conn() as c:
+            cur = c.execute("DELETE FROM reviews WHERE id = ?", (int(rid),))
+            return (cur.rowcount or 0) > 0

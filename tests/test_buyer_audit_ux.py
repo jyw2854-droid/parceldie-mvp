@@ -64,7 +64,7 @@ class FullKoreanLocalizationTests(unittest.TestCase):
     def setUpClass(cls):
         cls.c = APP.test_client()
         cls.ko = cls.c.get("/dieline/mailer-box?lang=ko").data.decode()
-        cls.en = cls.c.get("/dieline/mailer-box").data.decode()
+        cls.en = APP.test_client().get("/dieline/mailer-box").data.decode()
         cls.js = cls.c.get("/static/js/generator.js").data.decode()
         cls.main = cls.c.get("/static/js/main.js").data.decode()
 
@@ -117,7 +117,7 @@ class FullKoreanLocalizationTests(unittest.TestCase):
         self.assertIn("PD.payment && PD.payment.lang_ko", self.main)
         self.assertIn("'$4 · 약 5,500원'", self.main)
         self.assertIn("'무료 미리보기'", self.main)
-        self.assertIn('"lang_ko": false', self.c.get("/dieline/mailer-box").data.decode())
+        self.assertIn('"lang_ko": false', APP.test_client().get("/dieline/mailer-box").data.decode())
         self.assertIn('"lang_ko": true', self.ko)
 
     def test_sync_url_keeps_lang_ko(self):

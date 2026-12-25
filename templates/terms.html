@@ -1,12 +1,31 @@
 {% extends "base.html" %}
+{% set ko = lang_ko|default(false) %}
 {% block content %}
 <section class="page-head">
   <div class="wrap narrow-left">
-    <p class="eyebrow">Legal</p>
-    <h1>Terms of use</h1>
-    <p class="lede">Plain-language terms for using {{ brand }}. Last updated: December 2026.</p>
+    <p class="eyebrow">{{ '법적 고지' if ko else 'Legal' }}</p>
+    <h1>{{ '이용약관' if ko else 'Terms of use' }}</h1>
+    <p class="lede">{{ ('%s 이용을 위한 쉬운 말 약관입니다. 최종 갱신: 2026년 12월.' % brand) if ko else ('Plain-language terms for using %s. Last updated: December 2026.' % brand) }}</p>
   </div>
 </section>
+{% if ko %}
+<section class="section" style="padding-top:0;">
+  <div class="wrap narrow">
+    <div class="ko-summary" lang="ko" id="koSummary">
+      <h2>한국어 핵심 요약</h2>
+      <ul>
+        <li><strong>요금:</strong> 모든 유료 이용권은 1회 결제이며 자동 갱신이 없습니다. 단건 {{ ko_price_display }} · 한국 자동 할인 적용, 5건 팩 $19, 30일 무제한 $29. 카드 정보는 저장하지 않습니다.</li>
+        <li><strong>포함 내용:</strong> 결제한 도면 1개의 1:1 SVG · 벡터 PDF · DXF · 일러스트레이터 호환 레이어드 PDF(.ai), 치수·스펙 시트, 상업 이용 허가, 90일 재다운로드 링크.</li>
+        <li><strong>상업 이용:</strong> 구매한 도면으로 실제 포장을 설계·제조·인쇄·판매할 수 있는 세계적·영구 라이선스가 포함됩니다. 단, 전개도 파일 자체를 템플릿으로 재판매할 수는 없습니다.</li>
+        <li><strong>생산용 템플릿:</strong> 도면은 입력한 치수와 원지 두께로 계산된 생산용 템플릿입니다. 양산·칼형 발주 전에 반드시 실제 보드로 더미(가접기)를 접어 확인하세요.</li>
+        <li><strong>파일 결함 보장:</strong> 인쇄소가 파일 자체의 결함으로 거절하면 24시간 내 무료 수정본 1회 또는 100% 환불 (결제 후 14일 이내 신청). 직접 입력한 치수·원지 선택 착오는 제외. <a href="/refund?lang=ko">환불 정책 전체 →</a></li>
+        <li><strong>부피무게 추정:</strong> 공개된 택배사 정가 계산식에 따른 추정치이며 계약 요율·실측에 따라 달라질 수 있습니다.</li>
+      </ul>
+      <p class="fine">아래 본문은 영어 원문입니다. 문의: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }})</p>
+    </div>
+  </div>
+</section>
+{% endif %}
 <section class="section legal">
   <div class="wrap narrow">
     <h2>1. The service</h2>

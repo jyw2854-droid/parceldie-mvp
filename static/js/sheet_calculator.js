@@ -4,6 +4,9 @@
   var dataEl = document.getElementById('sheetPageData');
   if (!dataEl || !window.PDNest) return;
   var PAGE = JSON.parse(dataEl.textContent);
+  var KO = !!(PAGE && PAGE.langKo) || (window.PD && window.PD.lang === 'ko') || (document.documentElement.lang || '').toLowerCase() === 'ko';
+  function T(en, ko) { return KO ? ko : en; }
+  function withLang(q) { if (!KO) return q; return q + (q.indexOf('lang=') >= 0 ? '' : '&lang=ko'); }
   var $ = function (id) { return document.getElementById(id); };
   var els = {
     structure: $('scStructure'), blankW: $('scBlankW'), blankH: $('scBlankH'),
@@ -34,6 +37,7 @@
       Object.keys(q).forEach(function (k) {
         if (q[k] !== '' && q[k] != null) p.set(k, q[k]);
       });
+      if (KO) p.set('lang', 'ko');
       window.history.replaceState(null, '', '/sheet-calculator?' + p.toString());
     } catch (e) { /* ignore */ }
   }
@@ -48,22 +52,26 @@
         last = null;
         els.stats.innerHTML = '';
         window.PDNest.render(els.svg, res);
-        if (els.msg) els.msg.textContent = (res && res.message) || 'Check the inputs.';
+        if (els.msg) els.msg.textContent = T((res && res.message) || 'Check the inputs.', '입력값을 확인해 주세요.');
         return;
       }
       last = res;
       els.stats.innerHTML = window.PDNest.statsHtml(res);
       window.PDNest.render(els.svg, res);
-      if (els.note) els.note.textContent = res.message + ' · blank bounding box ' + res.blank.w + ' × ' + res.blank.h + ' mm · ' +
-        '0°: ' + res.orientations['0'].ups + ' ups · 90°: ' + res.orientations['90'].ups + ' ups · mixed: ' + res.orientations.mixed.ups + ' ups';
+      if (els.note) els.note.textContent = KO
+        ? (res.feasible
+          ? ('원지 1장에 ' + res.ups + '개 · ' + res.qty + '개 주문에 원지 ' + res.sheets + '장 (준비 손실 ' + res.makeready_pct + '% 포함)')
+          : '이 전개도는 선택한 원지의 사용 가능 영역에 회전해도 들어가지 않습니다 — 더 큰 원지를 고르거나 여백을 줄여 보세요.')
+        : (res.message + ' · blank bounding box ' + res.blank.w + ' × ' + res.blank.h + ' mm · ' +
+        '0°: ' + res.orientations['0'].ups + ' ups · 90°: ' + res.orientations['90'].ups + ' ups · mixed: ' + res.orientations.mixed.ups + ' ups');
       if (els.useGen) {
-        var href = '/dieline/' + (PAGE.pre && PAGE.pre.structure ? PAGE.pre.structure : 'mailer-box') +
-          '?blank_w=' + encodeURIComponent(res.blank.w) + '&blank_h=' + encodeURIComponent(res.blank.h);
+        var href = withLang('/dieline/' + (PAGE.pre && PAGE.pre.structure ? PAGE.pre.structure : 'mailer-box') +
+          '?blank_w=' + encodeURIComponent(res.blank.w) + '&blank_h=' + encodeURIComponent(res.blank.h));
         els.useGen.href = href;
       }
     }).catch(function () {
       if (my !== seq) return;
-      if (els.msg) els.msg.textContent = 'Network error — could not calculate nesting.';
+      if (els.msg) els.msg.textContent = T('Network error — could not calculate nesting.', '네트워크 오류 — 수율을 계산하지 못했습니다.');
     });
   }
   function schedule() { clearTimeout(timer); timer = setTimeout(refresh, 160); }

@@ -2640,7 +2640,7 @@
     if (els.yieldBlankSize) els.yieldBlankSize.textContent = q.blank_w + ' × ' + q.blank_h + ' mm';
     if (els.yieldOpenPage) {
       els.yieldOpenPage.href = '/sheet-calculator?blank_w=' + encodeURIComponent(q.blank_w) + '&blank_h=' + encodeURIComponent(q.blank_h) +
-        '&sheet=' + encodeURIComponent(q.sheet) + '&qty=' + encodeURIComponent(q.qty);
+        '&sheet=' + encodeURIComponent(q.sheet) + '&qty=' + encodeURIComponent(q.qty) + (LANG_KO ? '&lang=ko' : '');
     }
     window.PDNest.calculate(q).then(function (res) {
       if (my !== yieldSeq) return;
@@ -2743,7 +2743,7 @@
       els.costShipReadout.innerHTML =
         '<div class="cost-ship-head"><span class="ctrl-label">' + T('Effective shipping weight (product ' + sh.product_g + ' g + empty box ' + w.empty_g + ' g)', '실효 배송 무게 (제품 ' + sh.product_g + ' g + 빈 박스 ' + w.empty_g + ' g)') + '</span><strong>' + sh.effective_g + ' g · ' + sh.effective_oz + ' oz</strong></div>' +
         (rows ? '<div class="table-scroll"><table class="div-table cost-dim-table"><thead><tr><th>' + T('Carrier', '택배사') + '</th><th>' + T('Actual', '실제') + '</th><th>DIM</th><th>' + T('Billable', '과금') + '</th></tr></thead><tbody>' + rows + '</tbody></table></div>' : '');
-      if (els.costSheetLink && doc) els.costSheetLink.href = '/sheet-calculator?blank_w=' + encodeURIComponent(doc.stats.flat_w) + '&blank_h=' + encodeURIComponent(doc.stats.flat_h) + '&qty=' + encodeURIComponent(cs.qty);
+      if (els.costSheetLink && doc) els.costSheetLink.href = '/sheet-calculator?blank_w=' + encodeURIComponent(doc.stats.flat_w) + '&blank_h=' + encodeURIComponent(doc.stats.flat_h) + '&qty=' + encodeURIComponent(cs.qty) + (LANG_KO ? '&lang=ko' : '');
     }).catch(function () { /* keep last estimate */ });
   }
   function scheduleCostRefresh() {
@@ -2876,6 +2876,7 @@
       if (ex.options) Object.keys(ex.options).forEach(function (k) { p.set(k, ex.options[k]); });
       p.set('example', id);
       if (state.unit === 'in') p.set('unit', 'in');
+      if (LANG_KO) p.set('lang', 'ko');
       window.location.href = '/dieline/' + ex.structure + '?' + p.toString();
       return;
     }
@@ -3088,7 +3089,7 @@
     var cfg = proj.config;
     if (cfg.slug !== state.slug) {
       try { sessionStorage.setItem('parceldie.pendingLoad', JSON.stringify(cfg)); } catch (e) { /* ignore */ }
-      window.location.href = '/dieline/' + cfg.slug;
+      window.location.href = '/dieline/' + cfg.slug + (LANG_KO ? '?lang=ko' : '');
       return;
     }
     loadProjectIntoState(cfg).then(function () {

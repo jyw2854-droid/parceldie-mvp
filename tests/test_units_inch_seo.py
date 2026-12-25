@@ -56,7 +56,7 @@ class InchUnitToggleTests(unittest.TestCase):
         cls.c = APP.test_client()
         cls.js = cls.c.get("/static/js/generator.js").data.decode()
         cls.en = cls.c.get("/dieline/mailer-box?unit=in").data.decode()
-        cls.ko = cls.c.get("/dieline/mailer-box?lang=ko&unit=in").data.decode()
+        cls.ko = APP.test_client().get("/dieline/mailer-box?lang=ko&unit=in").data.decode()
         cls.mm = cls.c.get("/dieline/mailer-box").data.decode()
 
     def test_unit_in_serves_inch_display_but_keeps_mm_internal(self):
@@ -189,12 +189,13 @@ class CricutLaserSeoTests(unittest.TestCase):
     def setUpClass(cls):
         cls.c = APP.test_client()
         cls.home = cls.c.get("/").data.decode()
-        cls.ko_home = cls.c.get("/ko").data.decode()
-        cls.catalog = cls.c.get("/dielines").data.decode()
-        cls.catalog_all = cls.c.get("/dielines?view=all").data.decode()
-        cls.catalog_tpl = cls.c.get("/dielines?view=templates").data.decode()
-        cls.gen = cls.c.get("/dieline/mailer-box").data.decode()
-        cls.gen_ko = cls.c.get("/dieline/mailer-box?lang=ko").data.decode()
+        cls.ko_home = APP.test_client().get("/ko").data.decode()
+        en = APP.test_client()  # no pd_lang cookie: English pages
+        cls.catalog = en.get("/dielines").data.decode()
+        cls.catalog_all = en.get("/dielines?view=all").data.decode()
+        cls.catalog_tpl = en.get("/dielines?view=templates").data.decode()
+        cls.gen = en.get("/dieline/mailer-box").data.decode()
+        cls.gen_ko = en.get("/dieline/mailer-box?lang=ko").data.decode()
 
     def test_home_meta_faq_and_maker_strip(self):
         desc = _meta_desc(self.home)
@@ -305,13 +306,15 @@ class TrustReassuranceAndCleanFooterTests(unittest.TestCase):
     def setUpClass(cls):
         cls.c = APP.test_client()
         cls.gen = cls.c.get("/dieline/mailer-box").data.decode()
-        cls.gen_ko = cls.c.get("/dieline/mailer-box?lang=ko").data.decode()
-        cls.pricing = cls.c.get("/pricing").data.decode()
-        cls.home = cls.c.get("/").data.decode()
-        cls.ko = cls.c.get("/ko").data.decode()
-        cls.catalog = cls.c.get("/dielines").data.decode()
-        cls.refund = cls.c.get("/refund").data.decode()
-        cls.thanks = cls.c.get("/thanks?order=ord_x").data.decode()
+        # Korean views set the pd_lang=ko cookie, so English pages use their own cookie jar.
+        cls.gen_ko = APP.test_client().get("/dieline/mailer-box?lang=ko").data.decode()
+        en = APP.test_client()
+        cls.pricing = en.get("/pricing").data.decode()
+        cls.home = en.get("/").data.decode()
+        cls.ko = en.get("/ko").data.decode()
+        cls.catalog = en.get("/dielines").data.decode()
+        cls.refund = en.get("/refund").data.decode()
+        cls.thanks = en.get("/thanks?order=ord_x").data.decode()
         cls.js_main = cls.c.get("/static/js/main.js").data.decode()
         cls.js_gen = cls.c.get("/static/js/generator.js").data.decode()
 

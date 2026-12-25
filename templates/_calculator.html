@@ -1,13 +1,14 @@
-<form id="dimForm" class="dim-app" novalidate aria-label="DIM weight and box size optimizer">
+{% set ko = lang_ko|default(false) %}
+<form id="dimForm" class="dim-app" novalidate aria-label="{{ '부피무게 및 박스 크기 최적화 계산기' if ko else 'DIM weight and box size optimizer' }}">
   <div class="dim-grid">
     <div class="dim-field dim-dims">
-      <span class="field-label">Product size <small>(inside fit)</small></span>
+      <span class="field-label">{{ '제품 크기' if ko else 'Product size' }} <small>{% if ko %}(안에 들어갈 치수){% else %}(inside fit){% endif %}</small></span>
       <div class="dim-dims-row">
-        <label class="mini-field"><span>L</span><input id="dimL" name="L" type="number" inputmode="decimal" min="0.1" step="any" value="330" aria-label="Product length"></label>
-        <label class="mini-field"><span>W</span><input id="dimW" name="W" type="number" inputmode="decimal" min="0.1" step="any" value="220" aria-label="Product width"></label>
-        <label class="mini-field"><span>H</span><input id="dimH" name="H" type="number" inputmode="decimal" min="0.1" step="any" value="120" aria-label="Product height"></label>
-        <label class="mini-field mini-select"><span>Unit</span>
-          <select id="dimUnit" name="unit" aria-label="Dimension unit">
+        <label class="mini-field"><span>L</span><input id="dimL" name="L" type="number" inputmode="decimal" min="0.1" step="any" value="330" aria-label="{{ '제품 길이' if ko else 'Product length' }}"></label>
+        <label class="mini-field"><span>W</span><input id="dimW" name="W" type="number" inputmode="decimal" min="0.1" step="any" value="220" aria-label="{{ '제품 폭' if ko else 'Product width' }}"></label>
+        <label class="mini-field"><span>H</span><input id="dimH" name="H" type="number" inputmode="decimal" min="0.1" step="any" value="120" aria-label="{{ '제품 높이' if ko else 'Product height' }}"></label>
+        <label class="mini-field mini-select"><span>{{ '단위' if ko else 'Unit' }}</span>
+          <select id="dimUnit" name="unit" aria-label="{{ '치수 단위' if ko else 'Dimension unit' }}">
             <option value="mm" selected>mm</option>
             <option value="cm">cm</option>
             <option value="in">in</option>
@@ -17,11 +18,11 @@
     </div>
 
     <div class="dim-field">
-      <span class="field-label">Product weight</span>
+      <span class="field-label">{{ '제품 무게' if ko else 'Product weight' }}</span>
       <div class="dim-pair">
-        <label class="mini-field"><span class="sr-only">Weight value</span><input id="weightValue" name="weight" type="number" inputmode="decimal" min="0.01" step="any" value="900" aria-label="Product weight"></label>
-        <label class="mini-field mini-select"><span class="sr-only">Weight unit</span>
-          <select id="weightUnit" name="weight_unit" aria-label="Weight unit">
+        <label class="mini-field"><span class="sr-only">{{ '무게 값' if ko else 'Weight value' }}</span><input id="weightValue" name="weight" type="number" inputmode="decimal" min="0.01" step="any" value="900" aria-label="{{ '제품 무게' if ko else 'Product weight' }}"></label>
+        <label class="mini-field mini-select"><span class="sr-only">{{ '무게 단위' if ko else 'Weight unit' }}</span>
+          <select id="weightUnit" name="weight_unit" aria-label="{{ '무게 단위' if ko else 'Weight unit' }}">
             <option value="g" selected>g</option>
             <option value="kg">kg</option>
             <option value="oz">oz</option>
@@ -32,14 +33,14 @@
     </div>
 
     <div class="dim-field">
-      <span class="field-label field-label-range"><span class="label-main">Protective padding <small>per side</small></span> <output id="paddingOut" for="padding">5 mm</output></span>
-      <input id="padding" name="padding" type="range" min="0" max="50" step="1" value="5" aria-label="Protective padding per side in millimetres">
+      <span class="field-label field-label-range"><span class="label-main">{{ '보호 완충재' if ko else 'Protective padding' }} <small>{{ '면당' if ko else 'per side' }}</small></span> <output id="paddingOut" for="padding">5 mm</output></span>
+      <input id="padding" name="padding" type="range" min="0" max="50" step="1" value="5" aria-label="{{ '면당 보호 완충재 두께 (mm)' if ko else 'Protective padding per side in millimetres' }}">
       <div class="range-scale"><span>0</span><span>25</span><span>50 mm</span></div>
     </div>
 
     <div class="dim-field">
-      <span class="field-label">Carrier formula</span>
-      <select id="carrier" name="carrier" aria-label="Carrier">
+      <span class="field-label">{{ '택배사 계산식' if ko else 'Carrier formula' }}</span>
+      <select id="carrier" name="carrier" aria-label="{{ '택배사' if ko else 'Carrier' }}">
         <option value="ups_daily" selected>UPS · Daily Rates (139)</option>
         <option value="ups_retail">UPS · Retail Rates (166)</option>
         <option value="fedex">FedEx · Express &amp; Ground (139)</option>
@@ -50,44 +51,44 @@
     </div>
 
     <div class="dim-field">
-      <span class="field-label">Box board</span>
-      <select id="boardT" name="board" aria-label="Box board">
-        <option value="0.5">Folding carton 350 gsm (0.5 mm)</option>
-        <option value="1.5" selected>E-Flute corrugated (1.5 mm)</option>
-        <option value="3">B-Flute corrugated (3.0 mm)</option>
-        <option value="4">C-Flute corrugated (4.0 mm)</option>
+      <span class="field-label">{{ '박스 원지' if ko else 'Box board' }}</span>
+      <select id="boardT" name="board" aria-label="{{ '박스 원지' if ko else 'Box board' }}">
+        <option value="0.5">{{ '접지 카톤 350g (0.5 mm)' if ko else 'Folding carton 350 gsm (0.5 mm)' }}</option>
+        <option value="1.5" selected>{{ 'E-플루트 골판지 (1.5 mm)' if ko else 'E-Flute corrugated (1.5 mm)' }}</option>
+        <option value="3">{{ 'B-플루트 골판지 (3.0 mm)' if ko else 'B-Flute corrugated (3.0 mm)' }}</option>
+        <option value="4">{{ 'C-플루트 골판지 (4.0 mm)' if ko else 'C-Flute corrugated (4.0 mm)' }}</option>
       </select>
     </div>
 
     <div class="dim-field">
-      <span class="field-label">Box tare override (g) <small>blank = blank area × gsm</small></span>
+      <span class="field-label">{{ '빈 박스 무게 직접 입력 (g)' if ko else 'Box tare override (g)' }} <small>{{ '비우면 빈 면적 × 평량으로 자동 계산' if ko else 'blank = blank area × gsm' }}</small></span>
       <div class="dim-pair">
-        <label class="mini-field"><span class="sr-only">Box tare weight override (g)</span><input id="boxTare" name="box_tare" type="number" inputmode="decimal" min="0" step="1" placeholder="auto" aria-label="Box tare weight override in grams"></label>
-        <label class="mini-field mini-select"><span class="sr-only">Box style</span>
-          <select id="boxStyle" aria-label="Box style for the tare estimate">
-            <option value="mailer-box" selected>Mailer Box</option>
-            <option value="rsc-shipping-box">RSC Shipping Box</option>
-            <option value="tuck-end-carton">Tuck-End Carton</option>
+        <label class="mini-field"><span class="sr-only">{{ '빈 박스 무게 직접 입력 (g)' if ko else 'Box tare weight override (g)' }}</span><input id="boxTare" name="box_tare" type="number" inputmode="decimal" min="0" step="1" placeholder="{{ '자동' if ko else 'auto' }}" aria-label="{{ '빈 박스 무게 직접 입력 (g)' if ko else 'Box tare weight override in grams' }}"></label>
+        <label class="mini-field mini-select"><span class="sr-only">{{ '무게 추정용 박스 형태' if ko else 'Box style' }}</span>
+          <select id="boxStyle" aria-label="{{ '무게 추정용 박스 형태' if ko else 'Box style for the tare estimate' }}">
+            <option value="mailer-box" selected>{{ '메일러 박스' if ko else 'Mailer Box' }}</option>
+            <option value="rsc-shipping-box">{{ 'RSC 택배 박스' if ko else 'RSC Shipping Box' }}</option>
+            <option value="tuck-end-carton">{{ '텍 단상자' if ko else 'Tuck-End Carton' }}</option>
           </select>
         </label>
       </div>
     </div>
 
     <div class="dim-field">
-      <span class="field-label">Padding / tape weight (g)</span>
+      <span class="field-label">{{ '완충재 / 테이프 무게 (g)' if ko else 'Padding / tape weight (g)' }}</span>
       <div class="dim-pair">
-        <label class="mini-field"><span class="sr-only">Padding weight (g)</span><input id="padWeight" name="padding_weight" type="number" inputmode="decimal" min="0" step="1" placeholder="padding 0" aria-label="Padding weight in grams"></label>
-        <label class="mini-field"><span class="sr-only">Tape and label allowance (g)</span><input id="tapeAllow" name="tape_allowance" type="number" inputmode="decimal" min="0" step="1" placeholder="tape 0" aria-label="Tape and label allowance in grams"></label>
+        <label class="mini-field"><span class="sr-only">{{ '완충재 무게 (g)' if ko else 'Padding weight (g)' }}</span><input id="padWeight" name="padding_weight" type="number" inputmode="decimal" min="0" step="1" placeholder="{{ '완충 0' if ko else 'padding 0' }}" aria-label="{{ '완충재 무게 (g)' if ko else 'Padding weight in grams' }}"></label>
+        <label class="mini-field"><span class="sr-only">{{ '테이프·라벨 여유 (g)' if ko else 'Tape and label allowance (g)' }}</span><input id="tapeAllow" name="tape_allowance" type="number" inputmode="decimal" min="0" step="1" placeholder="{{ '테이프 0' if ko else 'tape 0' }}" aria-label="{{ '테이프·라벨 여유 (g)' if ko else 'Tape and label allowance in grams' }}"></label>
       </div>
     </div>
   </div>
 
   <div class="dim-actions">
-    <button type="submit" class="btn btn-ink">Calculate my box</button>
-    <span class="dim-hint">Free · no account · runs instantly</span>
+    <button type="submit" class="btn btn-ink">{{ '내 박스 계산하기' if ko else 'Calculate my box' }}</button>
+    <span class="dim-hint">{{ '무료 · 계정 없음 · 즉시 계산' if ko else 'Free · no account · runs instantly' }}</span>
   </div>
 </form>
 
 <div id="dimResults" class="dim-results" aria-live="polite">
-  <div class="dim-placeholder">Enter your product and press <strong>Calculate my box</strong>.</div>
+  <div class="dim-placeholder">{% if ko %}제품 정보를 입력하고 <strong>내 박스 계산하기</strong>를 눌러 주세요.{% else %}Enter your product and press <strong>Calculate my box</strong>.{% endif %}</div>
 </div>

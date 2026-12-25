@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% set ko = lang_ko|default(false) %}
+{% block head_extra %}
+<style>
+  .rev-layout { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 28px; align-items: start; }
+  .rev-card { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 22px 22px 24px; box-shadow: var(--shadow); }
+  .rev-field { display: flex; flex-direction: column; gap: 6px; margin-bottom: 16px; }
+  .rev-field > label, .rev-label { font-size: .86rem; font-weight: 750; color: var(--ink); }
+  .rev-field small, .rev-hint { font-size: .8rem; color: var(--muted); font-weight: 500; }
+  .rev-field input[type="text"], .rev-field input[type="email"], .rev-field select, .rev-field textarea {
+    width: 100%; padding: 10px 12px; border: 1px solid var(--line-2); border-radius: 10px; background: #fffdf8; color: var(--ink); font: inherit; }
+  .rev-field textarea { min-height: 110px; resize: vertical; }
+  .rev-stars { display: flex; gap: 6px; flex-wrap: wrap; }
+  .rev-stars label { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid var(--line-2); border-radius: 99px; background: #fffdf8; cursor: pointer; font-size: .92rem; }
+  .rev-stars label:has(input:checked) { border-color: var(--kraft); background: var(--kraft-soft); font-weight: 750; }
+  .rev-check { display: flex; gap: 9px; align-items: flex-start; font-size: .86rem; color: var(--ink-2); margin: 4px 0 16px; }
+  .rev-check input { margin-top: 3px; }
+  .rev-hp { position: absolute; left: -9999px; top: auto; width: 1px; height: 1px; overflow: hidden; }
+  .rev-alert { border-radius: 12px; padding: 12px 14px; margin-bottom: 16px; font-size: .9rem; }
+  .rev-alert.is-error { background: #fdecef; border: 1px solid #f3b6c2; color: #86122b; }
+  .rev-alert.is-ok { background: #e8f5ef; border: 1px solid #9fd3bd; color: #16553f; margin-bottom: 22px; }
+  .rev-alert ul { margin: 6px 0 0; padding-left: 18px; }
+  .rev-gallery { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+  .rev-item { background: var(--card); border: 1px solid var(--line); border-radius: 14px; overflow: hidden; display: flex; flex-direction: column; }
+  .rev-item-photo { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; background: #f3ecdf; border-bottom: 1px solid var(--line); }
+  .rev-item-body { padding: 14px 15px 16px; }
+  .rev-item-stars { color: #c98a1c; letter-spacing: 1px; font-size: .95rem; }
+  .rev-item-text { margin: 6px 0 10px; white-space: pre-line; color: var(--ink); font-size: .93rem; }
+  .rev-item-meta { font-size: .78rem; color: var(--muted); display: flex; flex-wrap: wrap; gap: 4px 10px; }
+  .rev-empty { background: var(--card); border: 1px dashed var(--line-2); border-radius: 14px; padding: 26px 22px; color: var(--ink-2); }
+  .rev-empty strong { display: block; font-size: 1.05rem; color: var(--ink); margin-bottom: 6px; }
+  .rev-reward { background: var(--kraft-soft); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; font-size: .88rem; color: var(--ink-2); margin-bottom: 18px; }
+  @media (max-width: 900px) { .rev-layout { grid-template-columns: 1fr; } .rev-gallery { grid-template-columns: 1fr; } }
+</style>
+{% endblock %}
+{% block content %}
+{% set ERR = {
+  'body_required': ('Please write a short one-line review.', '짧은 한 줄 후기를 적어 주세요.'),
+  'body_too_short': ('Please write a little more (at least 4 characters).', '후기는 4자 이상 적어 주세요.'),
+  'body_too_long': ('Please keep the review under 1,500 characters.', '후기는 1,500자 이내로 적어 주세요.'),
+  'rating_invalid': ('Rating must be between 1 and 5 stars.', '별점은 1~5점 사이로 골라 주세요.'),
+  'name_too_long': ('Display name is too long (max 60 characters).', '표시 이름은 60자 이내로 적어 주세요.'),
+  'email_invalid': ('That email address does not look valid.', '이메일 주소 형식을 확인해 주세요.'),
+  'photo_too_large': ('The photo is larger than 5 MB. Please pick a smaller one.', '사진이 5MB를 넘습니다. 더 작은 사진을 골라 주세요.'),
+  'photo_type': ('Only JPG, PNG or WebP photos are accepted.', 'JPG · PNG · WebP 사진만 올릴 수 있습니다.'),
+  'photo_invalid': ('We could not read that photo. Please try another JPG, PNG or WebP file.', '사진을 읽을 수 없습니다. 다른 JPG · PNG · WebP 파일로 다시 시도해 주세요.'),
+  'photo_too_small': ('That photo is too small (minimum 64 × 64 px).', '사진이 너무 작습니다 (최소 64 × 64 px).'),
+  'rate_limited': ('Too many submissions in a short time. Please try again in a few minutes.', '짧은 시간에 너무 많이 제출했습니다. 몇 분 뒤에 다시 시도해 주세요.'),
+  'spam_detected': ('Submission could not be accepted.', '제출을 받을 수 없습니다.'),
+  'save_failed': ('Something went wrong while saving. Please try again.', '저장 중 문제가 생겼습니다. 다시 시도해 주세요.')
+} %}
+<section class="page-head page-head-compact">
+  <div class="wrap narrow-left">
+    <p class="eyebrow">{{ '고객 후기 · 실제 사진' if ko else 'Customer reviews · real photos' }}</p>
+    <h1>{% if ko %}박스를 접어 봤다면, 후기와 실물 사진을 <span class="hl">여기서 바로</span> 올려 주세요.{% else %}Folded a ParcelDie box? <span class="hl">Post your review and real photo</span> right here.{% endif %}</h1>
+    <p class="lede">{% if ko %}메일로 보내지 않아도 됩니다 — 이 페이지에서 후기와 실물 사진을 직접 올려 주세요. 실제 사진을 올려 주시면 <strong>5건 팩($19 상당) 무료</strong> 대상입니다. 제출한 후기는 확인 후에만 게시됩니다.{% else %}No email needed — upload your review and a real photo directly on this page. A real photo of your box earns you a <strong>FREE 5-Pack ($19 value)</strong>. Every submission is checked by a person before it is published.{% endif %}</p>
+  </div>
+</section>
+
+<section class="wrap rev-layout">
+  <div>
+    {% if submitted %}
+    <div class="rev-alert is-ok" id="reviewSubmitted" role="status">
+      <strong>{{ '후기가 접수되었습니다 — 감사합니다!' if ko else 'Thanks — your review was received!' }}</strong><br>
+      {% if ko %}확인 후 게시됩니다. 사진을 함께 올려 주셨다면 실제 사진 확인 뒤 무료 5건 팩 안내를 보내 드립니다.{% else %}It will appear in the gallery after a quick check. If you attached a real photo, we will contact you about your free 5-Pack after verifying it.{% endif %}
+    </div>
+    {% endif %}
+    {% if errors %}
+    <div class="rev-alert is-error" id="reviewErrors" role="alert">
+      <strong>{{ '제출하지 못했습니다:' if ko else 'Your review was not submitted:' }}</strong>
+      <ul>
+        {% for field, code in errors.items() %}
+        <li>{% set pair = ERR.get(code) %}{{ (pair[1] if ko else pair[0]) if pair else (code if not ko else '입력 내용을 확인해 주세요.') }}</li>
+        {% endfor %}
+      </ul>
+    </div>
+    {% endif %}
+
+    <form class="rev-card" id="reviewForm" method="post" action="/reviews{{ '?lang=ko' if ko else '' }}" enctype="multipart/form-data" novalidate>
+      <div class="rev-reward">
+        <strong>{{ '사진 1장 = 5건 팩($19 상당) 무료' if ko else '1 real photo = a FREE 5-Pack ($19 value)' }}</strong> —
+        {% if ko %}무료 A4 가접기 PDF로 접은 박스도 좋습니다. 참가비 $0 · 1인 1회 · 사진은 공개 동의한 경우에만 게시됩니다.{% else %}the free watermarked A4 test-fold PDF is fine too. $0 to enter · one 5-Pack per person · photos are published only with your consent.{% endif %}
+      </div>
+
+      <div class="rev-field">
+        <label for="reviewBox">{{ '박스 종류 (선택)' if ko else 'Which box did you fold? (optional)' }}</label>
+        <select id="reviewBox" name="box_slug">
+          <option value="">{{ '— 선택 안 함 / 직접 입력 —' if ko else '— Skip / type it below —' }}</option>
+          {% for b in box_options %}
+          <option value="{{ b.slug }}"{% if form.box_slug == b.slug %} selected{% endif %}>{{ b.name }} · {{ b.code }}</option>
+          {% endfor %}
+          <option value="other"{% if form.box_slug == 'other' %} selected{% endif %}>{{ '기타 (아래에 직접 입력)' if ko else 'Other (type it below)' }}</option>
+        </select>
+        <input type="text" id="reviewBoxOther" name="box_other" maxlength="120" value="{{ form.box_other or '' }}"
+               placeholder="{{ '목록에 없는 박스라면 직접 입력 (예: 20×15×8 케이크 박스)' if ko else 'Not in the list? Type it here (e.g. 20×15×8 cm cake box)' }}"
+               aria-label="{{ '박스 종류 직접 입력' if ko else 'Box type (free text)' }}">
+      </div>
+
+      <div class="rev-field">
+        <span class="rev-label">{{ '별점 (선택)' if ko else 'Star rating (optional)' }}</span>
+        <div class="rev-stars" role="radiogroup" aria-label="{{ '별점' if ko else 'Star rating' }}">
+          {% for n in [5, 4, 3, 2, 1] %}
+          <label><input type="radio" name="rating" value="{{ n }}"{% if form.rating|string == n|string %} checked{% endif %}> {{ '★' * n }}</label>
+          {% endfor %}
+        </div>
+      </div>
+
+      <div class="rev-field">
+        <label for="reviewBody">{{ '짧은 한 줄 후기' if ko else 'Short one-line review' }} <small>({{ '필수' if ko else 'required' }})</small></label>
+        <textarea id="reviewBody" name="body" required minlength="4" maxlength="1500"
+                  placeholder="{{ '인쇄가 깔끔했는지, 접었을 때 fit은 어땠는지 알려 주세요.' if ko else 'How did the print and fold turn out? How did your product fit?' }}">{{ form.body or '' }}</textarea>
+      </div>
+
+      <div class="rev-field">
+        <label for="reviewName">{{ '표시 이름 / 닉네임 (선택)' if ko else 'Display name / nickname (optional)' }}</label>
+        <input type="text" id="reviewName" name="display_name" maxlength="60" value="{{ form.display_name or '' }}" autocomplete="nickname"
+               placeholder="{{ '예: 민수 · @kraftbox' if ko else 'e.g. Minsu · @kraftbox' }}">
+      </div>
+
+      <div class="rev-field">
+        <label for="reviewEmail">{{ '이메일 (선택 · 비공개)' if ko else 'Email (optional · kept private)' }}</label>
+        <input type="email" id="reviewEmail" name="email" maxlength="200" value="{{ form.email or '' }}" autocomplete="email"
+               placeholder="{{ '무료 5건 팩 안내를 받을 이메일 — 절대 공개되지 않습니다' if ko else 'Only to send your free 5-Pack — never shown publicly' }}">
+        <small>{{ '갤러리와 공개 페이지에는 이메일을 표시하지 않습니다.' if ko else 'Your email is never shown in the gallery or anywhere public.' }}</small>
+      </div>
+
+      <div class="rev-field">
+        <label for="reviewPhoto">{{ '실물 사진 업로드' if ko else 'Upload a real photo' }} <small>({{ 'JPG · PNG · WebP · 최대 5MB' if ko else 'JPG · PNG · WebP · max 5 MB' }})</small></label>
+        <input type="file" id="reviewPhoto" name="photo" accept="image/jpeg,image/png,image/webp">
+        <small>{{ '위치 정보(EXIF)는 서버에서 자동으로 제거하고 WebP로 다시 저장합니다.' if ko else 'Location data (EXIF) is stripped automatically and the photo is re-saved as WebP.' }}</small>
+      </div>
+
+      <label class="rev-check">
+        <input type="checkbox" id="reviewPhotoPublic" name="photo_public" value="1"{% if form.photo_public in ('1', 'on', 'yes', 'true') %} checked{% endif %}>
+        <span>{% if ko %}<strong>사진 공개에 동의합니다.</strong> 체크하지 않으면 사진은 공개 갤러리에 올라가지 않고 내부 검수용으로만 보관됩니다.{% else %}<strong>I agree to publish my photo.</strong> If unchecked, the photo stays private for internal review only and is never shown in the public gallery.{% endif %}</span>
+      </label>
+
+      <div class="rev-hp" aria-hidden="true">
+        <label>Website <input type="text" name="website" tabindex="-1" autocomplete="off" value=""></label>
+      </div>
+
+      <button type="submit" class="btn btn-kraft btn-lg" id="reviewSubmit">{{ '후기 올리기' if ko else 'Post my review' }}</button>
+      <p class="rev-hint" style="margin-top:10px;">{{ '확인 후 게시됩니다 — 스팸 방지를 위해 자동 즉시 공개하지 않습니다.' if ko else 'Published after a quick check — submissions are reviewed before they appear.' }}</p>
+    </form>
+  </div>
+
+  <div>
+    <div class="section-head" style="margin-bottom:14px;">
+      <div>
+        <p class="eyebrow">{{ '공개 갤러리' if ko else 'Public gallery' }}</p>
+        <h2 class="section-title" id="reviewGalleryTitle">{{ '실제 고객 후기' if ko else 'Real customer reviews' }}</h2>
+        <p class="section-sub">{{ ('승인된 실제 후기 %d건 — 가짜 후기는 없습니다.' % reviews|length) if ko else (('%d approved real review%s — no fake reviews.' % (reviews|length, '' if reviews|length == 1 else 's')) if reviews else '') }}</p>
+      </div>
+    </div>
+    {% if reviews %}
+    <div class="rev-gallery" id="reviewGallery">
+      {% for r in reviews %}
+      <article class="rev-item" lang="{{ r.lang }}">
+        {% if r.photo_url %}<img class="rev-item-photo" src="{{ r.photo_url }}" alt="{{ (r.box_label or 'ParcelDie') }} — {{ '실제 고객 사진' if ko else 'real customer photo' }}" loading="lazy" decoding="async"{% if r.photo_w and r.photo_h %} width="{{ r.photo_w }}" height="{{ r.photo_h }}"{% endif %}>{% endif %}
+        <div class="rev-item-body">
+          {% if r.rating %}<div class="rev-item-stars" aria-label="{{ r.rating }} / 5">{% for i in range(1, 6) %}{{ '★' if i <= r.rating else '☆' }}{% endfor %}</div>{% endif %}
+          <p class="rev-item-text">{{ r.body }}</p>
+          <div class="rev-item-meta">
+            <strong>{{ r.display_name or ('익명' if ko else 'Anonymous') }}</strong>
+            {% if r.box_label %}<span>{{ r.box_label }}</span>{% endif %}
+            {% if r.date %}<span>{{ r.date }}</span>{% endif %}
+          </div>
+        </div>
+      </article>
+      {% endfor %}
+    </div>
+    {% else %}
+    <div class="rev-empty" id="reviewEmpty">
+      <strong>{{ '아직 공개된 실물 후기가 없습니다.' if ko else 'No published customer reviews yet.' }}</strong>
+      {% if ko %}첫 실물 후기를 올려 주시면 무료 5-Pack을 드려요. 사진과 후기를 확인한 뒤 이 갤러리에 게시합니다 — 가짜 후기로 채우지 않습니다.{% else %}Be the first: post a real photo and your review, and we will send you a free 5-Pack. We only publish real, approved submissions — never placeholder reviews.{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

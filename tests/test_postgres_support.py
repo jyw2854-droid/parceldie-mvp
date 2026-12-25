@@ -328,8 +328,8 @@ class PgSchemaTests(unittest.TestCase):
         self.assertNotIn("?", st.PG_SCHEMA)
 
     def test_pg_schema_uses_pg_types(self):
-        self.assertEqual(st.PG_SCHEMA.count("SERIAL PRIMARY KEY"), 1)
-        for table in ("orders", "passes", "unlocks", "daily_metrics", "daily_visitors"):
+        self.assertEqual(st.PG_SCHEMA.count("SERIAL PRIMARY KEY"), 2)  # passes + reviews
+        for table in ("orders", "passes", "unlocks", "daily_metrics", "daily_visitors", "reviews"):
             self.assertIn(f"CREATE TABLE IF NOT EXISTS {table}", st.PG_SCHEMA)
         self.assertIn("CREATE INDEX IF NOT EXISTS idx_unlocks_sig ON unlocks(design_sig)", st.PG_SCHEMA)
         self.assertIn("PRIMARY KEY (day, event, source)", st.PG_SCHEMA)
@@ -339,14 +339,14 @@ class PgSchemaTests(unittest.TestCase):
 
     def test_split_sql_statements(self):
         stmts = st.split_sql_statements(st.PG_SCHEMA)
-        self.assertEqual(len(stmts), 6)  # 5 tables + 1 index
+        self.assertEqual(len(stmts), 8)  # 6 tables + 2 indexes
         self.assertTrue(stmts[0].startswith("CREATE TABLE IF NOT EXISTS orders"))
         self.assertTrue(all(s.count("(") == s.count(")") for s in stmts))
         self.assertEqual(
             st.split_sql_statements("SELECT ';' AS semi; SELECT 2"),
             ["SELECT ';' AS semi", "SELECT 2"],
         )
-        self.assertEqual(len(st.split_sql_statements(st.SCHEMA)), 6)
+        self.assertEqual(len(st.split_sql_statements(st.SCHEMA)), 8)
 
     def test_schema_and_statements_parse_as_postgresql(self):
         if not HAVE_PGLAST:
@@ -591,7 +591,7 @@ class FakeDriverTests(EnvMixin, unittest.TestCase):
         try:
             conn.executescript(st.PG_SCHEMA)
             executed = [s for s, _ in conn._raw.executed]
-            self.assertEqual(len(executed), 6)
+            self.assertEqual(len(executed), 8)
             self.assertTrue(executed[0].startswith("CREATE TABLE IF NOT EXISTS orders"))
             self.assertEqual(conn._raw.commits, 1)
         finally:
@@ -669,7 +669,7 @@ class FakeDriverTests(EnvMixin, unittest.TestCase):
         s.init()
         executed = [sql for sql, _ in fake.connections[0].executed]
         schema_stmts = [x for x in executed if x.startswith("CREATE ")]
-        self.assertEqual(len(schema_stmts), 6)
+        self.assertEqual(len(schema_stmts), 8)
         self.assertTrue(any("ALTER TABLE orders ADD COLUMN IF NOT EXISTS claim_hash TEXT" in x
                             for x in executed))
         self.assertEqual(fake.connections[0].commits, 2)  # executescript commit + ALTER block commit

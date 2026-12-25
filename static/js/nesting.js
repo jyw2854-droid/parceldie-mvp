@@ -2,6 +2,9 @@
 (function () {
   'use strict';
   var NS = 'http://www.w3.org/2000/svg';
+  function isKo() { return (window.PD && window.PD.lang === 'ko') || (document.documentElement.lang || '').toLowerCase() === 'ko'; }
+  function T(en, ko) { return isKo() ? ko : en; }
+  var ORIENT_KO = { '0': '0° (원래 방향)', '90': '90° (회전)', 'mixed': '혼합 행 (0° + 90°)' };
   function el(name, attrs) {
     var e = document.createElementNS(NS, name);
     if (attrs) for (var k in attrs) e.setAttribute(k, attrs[k]);
@@ -25,7 +28,7 @@
     if (!res || !res.ok) {
       var msg = document.createElement('div');
       msg.className = 'yield-empty';
-      msg.textContent = (res && res.message) || 'Enter a blank size to calculate sheet yield.';
+      msg.textContent = T((res && res.message) || 'Enter a blank size to calculate sheet yield.', '전개 치수를 입력하면 원지 수율을 계산합니다.');
       host.appendChild(msg);
       return;
     }
@@ -35,7 +38,7 @@
     var svg = el('svg', {
       viewBox: '0 0 ' + fmt(vbW, 1) + ' ' + fmt(vbH, 1),
       preserveAspectRatio: 'xMidYMid meet', role: 'img',
-      'aria-label': 'Sheet nesting diagram — ' + res.ups + ' up on a ' + sh.label + ' sheet'
+      'aria-label': T('Sheet nesting diagram — ' + res.ups + ' up on a ' + sh.label + ' sheet', '원지 배치도 — ' + sh.label + ' 원지에 ' + res.ups + '업')
     });
     // paper sheet
     svg.appendChild(el('rect', { x: fmt(pad, 1), y: fmt(pad, 1), width: fmt(sh.w, 1), height: fmt(sh.h, 1),
@@ -49,7 +52,7 @@
       var gt = el('text', { x: fmt(gb.x + gb.w / 2, 2), y: fmt(gb.y + gb.h * 0.66, 2),
         'font-size': fmt(Math.min(gb.h * 0.5, sh.w * 0.018), 2), 'text-anchor': 'middle', fill: '#8f5f33',
         'font-family': 'Helvetica, Arial, sans-serif', 'font-weight': '600' });
-      gt.textContent = 'GRIPPER ' + fmt(res.gripper, 1) + ' mm — no print';
+      gt.textContent = T('GRIPPER ' + fmt(res.gripper, 1) + ' mm — no print', '물림 여유 ' + fmt(res.gripper, 1) + ' mm — 인쇄 불가');
       g.appendChild(gt);
     }
     // usable area
@@ -86,7 +89,7 @@
     if (!res.feasible) {
       var warn = el('text', { x: fmt(pad + sh.w / 2, 1), y: fmt(pad + sh.h / 2, 2), 'font-size': fmt(pad * 0.36, 2),
         'text-anchor': 'middle', fill: '#86122b', 'font-family': 'Helvetica, Arial, sans-serif', 'font-weight': '700' });
-      warn.textContent = 'Blank does not fit this sheet';
+      warn.textContent = T('Blank does not fit this sheet', '이 원지에 전개도가 들어가지 않습니다');
       svg.appendChild(warn);
     }
     svg.appendChild(g);
@@ -96,15 +99,16 @@
   function statsHtml(res) {
     if (!res || !res.ok) return '';
     function cell(k, v, cls) { return '<div class="ystat' + (cls ? ' ' + cls : '') + '"><span>' + k + '</span><strong>' + v + '</strong></div>'; }
+    var ko = isKo();
     return [
-      cell('Boxes / sheet (ups)', String(res.ups)),
-      cell('Utilisation', fmt(res.utilization_pct, 1) + '%'),
-      cell('Waste', fmt(res.waste_pct, 1) + '%'),
-      cell('Sheets needed', res.feasible ? String(res.sheets) : '—'),
-      cell('Sheets (no buffer)', res.feasible ? String(res.sheets_no_buffer) : '—'),
-      cell('Layout', res.orientation_label),
-      cell('Blank', fmt(res.blank.w, 1) + ' × ' + fmt(res.blank.h, 1) + ' mm'),
-      cell('Overage', res.feasible ? ('+' + res.overage + ' pcs') : '—'),
+      cell(T('Boxes / sheet (ups)', '원지 1장당 (업수)'), String(res.ups)),
+      cell(T('Utilisation', '활용률'), fmt(res.utilization_pct, 1) + '%'),
+      cell(T('Waste', '폐지율'), fmt(res.waste_pct, 1) + '%'),
+      cell(T('Sheets needed', '필요 원지 수'), res.feasible ? String(res.sheets) : '—'),
+      cell(T('Sheets (no buffer)', '원지 수 (여유 없음)'), res.feasible ? String(res.sheets_no_buffer) : '—'),
+      cell(T('Layout', '배치'), ko ? (ORIENT_KO[res.orientation] || res.orientation_label) : res.orientation_label),
+      cell(T('Blank', '전개도'), fmt(res.blank.w, 1) + ' × ' + fmt(res.blank.h, 1) + ' mm'),
+      cell(T('Overage', '초과 생산'), res.feasible ? ('+' + res.overage + T(' pcs', '개')) : '—'),
     ].join('');
   }
 
@@ -113,5 +117,5 @@
       .then(function (r) { return r.json(); });
   }
 
-  window.PDNest = { calculate: calculate, render: render, statsHtml: statsHtml, fmt: fmt };
+  window.PDNest = { calculate: calculate, render: render, statsHtml: statsHtml, fmt: fmt, isKo: isKo, T: T };
 })();

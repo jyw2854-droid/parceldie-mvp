@@ -176,10 +176,11 @@
     </a>
     <nav class="site-nav" aria-label="주요 메뉴">
       <a href="/dielines?layout=3d&lang=ko">박스 도면</a>
-      <a href="/dim-weight-calculator">부피무게 계산기</a>
-      <a href="/sheet-calculator">원지 수율</a>
-      <a href="/pricing">요금</a>
-      <a href="/" lang="en" hreflang="en">EN</a>
+      <a href="/dim-weight-calculator?lang=ko">부피무게 계산기</a>
+      <a href="/sheet-calculator?lang=ko">원지 수율</a>
+      <a href="/pricing?lang=ko">요금</a>
+      <a href="/reviews?lang=ko">후기</a>
+      <a href="{{ lang_switch_url }}" lang="en" hreflang="en">EN</a>
     </nav>
     <div class="header-right">
       <span class="pass-badge {{ 'is-active' if pass_info.active }}" data-tier="{{ pass_info.tier or '' }}">
@@ -210,8 +211,8 @@
         </div>
         <div class="ko-tool-links">
           <a class="ko-tool-link" href="/dieline/long-carry-mailer?lang=ko"><b>손잡이 박스</b> 캐리 메일러 도면</a>
-          <a class="ko-tool-link" href="/dim-weight-calculator"><b>부피무게 계산기</b> DIM 무게 절감</a>
-          <a class="ko-tool-link" href="/sheet-calculator"><b>원지 수율 계산기</b> 업수·폐지율</a>
+          <a class="ko-tool-link" href="/dim-weight-calculator?lang=ko"><b>부피무게 계산기</b> DIM 무게 절감</a>
+          <a class="ko-tool-link" href="/sheet-calculator?lang=ko"><b>원지 수율 계산기</b> 업수·폐지율</a>
         </div>
       </div>
       <div class="ko-hero-visual">
@@ -262,7 +263,7 @@
           <h2 class="section-title">실제 파일부터 먼저 받아 보세요 — 가입 없음</h2>
           <p class="section-sub">결제한 파일과 같은 엔진으로 만든 실제 레이어 샘플(CUT / CREASE / GLUE)과 무료 A4 가접기 PDF입니다. A4 가접기는 <strong>접어보기 전용 — 워터마크 · 미리보기 해상도 · 벡터 레이어 없음</strong>이고, 인쇄소 납품용이 아닙니다.</p>
         </div>
-        <a class="btn btn-ghost" href="/pricing#sample">무료 샘플 전체 보기 →</a>
+        <a class="btn btn-ghost" href="/pricing?lang=ko#sample">무료 샘플 전체 보기 →</a>
       </div>
       <div class="sample-grid">
         <div class="sample-card">
@@ -384,9 +385,9 @@
         <div>
           <p class="eyebrow">$0 이벤트 · 실제 사진 구함</p>
           <h3>박스를 테스트로 접어 보셨나요? 실제 사진 1장 보내면 → 5건 팩($19 상당) 무료!</h3>
-          <p>무료 A4 가접기 PDF로도 됩니다. 집에서 출력·조립한 박스 사진 1장을 <a href="mailto:{{ support_email }}">ParcelDie Support</a>로 주문번호 또는 도면 링크와 함께 보내 주세요. 참가비 $0 · 1인 1회 · 사진은 허락을 받은 경우에만 게시합니다.</p>
+          <p>무료 A4 가접기 PDF로도 됩니다. 집에서 출력·조립한 박스 사진 1장을 <a href="/reviews?lang=ko">후기·사진 올리기 페이지</a>에서 바로 올려 주세요 — 메일로 보내지 않아도 됩니다. 참가비 $0 · 1인 1회 · 사진은 허락을 받은 경우에만 게시합니다.</p>
         </div>
-        <a class="btn btn-kraft btn-lg" href="mailto:{{ support_email }}?subject=ParcelDie%20실제%20사진%20-%205건%20팩%20무료">사진 보내기</a>
+        <a class="btn btn-kraft btn-lg" href="/reviews?lang=ko">후기·사진 올리기</a>
       </div>
     </div>
   </section>
@@ -422,7 +423,7 @@
       <p class="eyebrow">투명한 요금</p>
       <h2 class="section-title">한 번 결제, 구독은 없습니다.</h2>
       <p class="section-sub">미리보기와 3D 접기는 계정 없이 무료. 파일이 필요할 때만 1회 결제하세요. 가격은 미국 달러(USD) 기준입니다.</p>
-      <p class="guarantee-line ko-guarantee"><strong>인쇄소가 이 파일의 결함으로 거절하면? 24시간 내 무료 수정본 1회 — 또는 100% 환불.</strong> <a href="/refund">환불·보장 조건 보기 →</a></p>
+      <p class="guarantee-line ko-guarantee"><strong>인쇄소가 이 파일의 결함으로 거절하면? 24시간 내 무료 수정본 1회 — 또는 100% 환불.</strong> <a href="/refund?lang=ko">환불·보장 조건 보기 →</a></p>
       <div class="tier-grid">
         <div class="tier-card">
           <h3>무료 미리보기</h3>
@@ -450,9 +451,9 @@
             <li>치수·스펙 시트 · 상업 이용 포함</li>
             <li><strong>결제 즉시 다운로드 + 90일 재다운로드 링크</strong> (계정 불필요)</li>
           </ul>
-          <p class="tier-guarantee"><strong>인쇄소가 이 파일의 결함으로 거절하면? 24시간 내 무료 수정본 1회 — 또는 100% 환불.</strong> <a href="/refund">조건 →</a></p>
+          <p class="tier-guarantee"><strong>인쇄소가 이 파일의 결함으로 거절하면? 24시간 내 무료 수정본 1회 — 또는 100% 환불.</strong> <a href="/refund?lang=ko">조건 →</a></p>
           <p class="buy-reassure">결제 즉시 다운로드 · 인쇄소 호환 · 14일 파일 보장</p>
-          <a class="btn btn-kraft" href="/pricing#single">단건 1회권 자세히 보기</a>
+          <a class="btn btn-kraft" href="/pricing?lang=ko#single">단건 1회권 자세히 보기</a>
           <p class="tier-fine kr-note">한국 자동 할인 적용 · 해외결제 수수료 별도 가능</p>
         </div>
         <div class="tier-card">
@@ -465,7 +466,7 @@
             <li>결제 즉시 다운로드 + 90일 재다운로드 링크</li>
             <li>상업 이용 포함</li>
           </ul>
-          <a class="btn btn-ghost" href="/pricing#pack5">5건 팩 보기</a>
+          <a class="btn btn-ghost" href="/pricing?lang=ko#pack5">5건 팩 보기</a>
         </div>
         <div class="tier-card">
           <h3>30일 무제한 이용권</h3>
@@ -476,10 +477,10 @@
             <li>1회 결제 — 자동 갱신 없음</li>
             <li>상업 이용 포함</li>
           </ul>
-          <a class="btn btn-ghost" href="/pricing#day30">30일권 보기</a>
+          <a class="btn btn-ghost" href="/pricing?lang=ko#day30">30일권 보기</a>
         </div>
       </div>
-      <p class="ko-price-note">모든 결제는 1회 결제이며 구독·자동 갱신이 없습니다. 단건은 <strong>{{ ko_price_display }}</strong> — 한국 자동 할인 적용 · 해외결제 수수료 별도 가능. 자세한 비교는 <a href="/pricing">요금 안내 페이지</a>에서 확인하세요.</p>
+      <p class="ko-price-note">모든 결제는 1회 결제이며 구독·자동 갱신이 없습니다. 단건은 <strong>{{ ko_price_display }}</strong> — 한국 자동 할인 적용 · 해외결제 수수료 별도 가능. 자세한 비교는 <a href="/pricing?lang=ko">요금 안내 페이지</a>에서 확인하세요.</p>
     </div>
   </section>
 
@@ -494,7 +495,7 @@
       </details>
       <details>
         <summary>인쇄소가 파일을 거절하면 어떻게 되나요?</summary>
-        <p>인쇄소가 <strong>파일 자체의 결함</strong>(레이어 누락, 1:1 축척 오류, 선 끊김, 파일 열림 불가, 입력한 치수와 다른 패널 치수)으로 거절하면 결제 후 <strong>14일 이내</strong> 거절 사유(캡처/메일)를 <a href="mailto:{{ support_email }}">ParcelDie Support</a>에 보내 주세요. <strong>24시간 내 수정본 1회 무료</strong>, 그래도 같은 사유로 해결되지 않으면 <strong>100% 환불</strong>합니다. 직접 입력한 치수 착오·보드 두께 선택 오류·인쇄소 장비 한계·아트워크 문제는 제외됩니다. <a href="/refund">전체 조건 보기 →</a></p>
+        <p>인쇄소가 <strong>파일 자체의 결함</strong>(레이어 누락, 1:1 축척 오류, 선 끊김, 파일 열림 불가, 입력한 치수와 다른 패널 치수)으로 거절하면 결제 후 <strong>14일 이내</strong> 거절 사유(캡처/메일)를 <a href="mailto:{{ support_email }}">ParcelDie Support</a>에 보내 주세요. <strong>24시간 내 수정본 1회 무료</strong>, 그래도 같은 사유로 해결되지 않으면 <strong>100% 환불</strong>합니다. 직접 입력한 치수 착오·보드 두께 선택 오류·인쇄소 장비 한계·아트워크 문제는 제외됩니다. <a href="/refund?lang=ko">전체 조건 보기 →</a></p>
       </details>
       <details>
         <summary>무료 A4 가접기 PDF를 인쇄소에 넘겨도 되나요?</summary>
@@ -502,7 +503,7 @@
       </details>
       <details>
         <summary>다른 기기에서 파일을 다시 받으려면?</summary>
-        <p>결제 직후 감사 페이지에 <strong>90일 재다운로드 링크</strong>가 표시됩니다(계정 불필요). 그 링크를 저장해 두고 다른 기기에서 열으면 같은 이용권(같은 크레딧)으로 파일을 다시 받을 수 있습니다. 링크를 잃어버렸다면 90일 이내 주문번호와 함께 <a href="mailto:{{ support_email }}">ParcelDie Support</a>에 메일을 보내 주세요. <a href="/redownload">안내 보기 →</a></p>
+        <p>결제 직후 감사 페이지에 <strong>90일 재다운로드 링크</strong>가 표시됩니다(계정 불필요). 그 링크를 저장해 두고 다른 기기에서 열으면 같은 이용권(같은 크레딧)으로 파일을 다시 받을 수 있습니다. 링크를 잃어버렸다면 90일 이내 주문번호와 함께 <a href="mailto:{{ support_email }}">ParcelDie Support</a>에 메일을 보내 주세요. <a href="/redownload?lang=ko">안내 보기 →</a></p>
       </details>
       <details>
         <summary>일러스트레이터(.ai)나 PDF로 바로 열 수 있나요?</summary>
@@ -562,9 +563,10 @@
         <li><a href="/dielines?layout=3d&lang=ko">박스 도면 생성기</a></li>
         <li><a href="/dielines?layout=3d&lang=ko">102종 박스 구조</a></li>
         <li><a href="/dielines?view=templates&lang=ko">100종 규격 템플릿</a></li>
-        <li><a href="/dim-weight-calculator">부피무게 계산기</a></li>
-        <li><a href="/sheet-calculator">원지 수율 계산기</a></li>
-        <li><a href="/pricing">요금 안내</a></li>
+        <li><a href="/dim-weight-calculator?lang=ko">부피무게 계산기</a></li>
+        <li><a href="/sheet-calculator?lang=ko">원지 수율 계산기</a></li>
+        <li><a href="/pricing?lang=ko">요금 안내</a></li>
+        <li><a href="/reviews?lang=ko">고객 후기 · 사진 올리기</a></li>
         <li><a href="/api/testfold/mailer-box.pdf">무료 A4 가접기 PDF</a></li>
       </ul>
     </div>
@@ -579,11 +581,11 @@
     <div>
       <h4>안내</h4>
       <ul class="footer-links">
-        <li><a href="/refund">환불·파일 결함 보장</a></li>
-        <li><a href="/redownload">90일 재다운로드</a></li>
-        <li><a href="/terms">이용약관</a></li>
-        <li><a href="/privacy">개인정보 처리방침</a></li>
-        <li><a class="ko-lang" href="/" hreflang="en" lang="en">English version ↗</a></li>
+        <li><a href="/refund?lang=ko">환불·파일 결함 보장</a></li>
+        <li><a href="/redownload?lang=ko">90일 재다운로드</a></li>
+        <li><a href="/terms?lang=ko">이용약관</a></li>
+        <li><a href="/privacy?lang=ko">개인정보 처리방침</a></li>
+        <li><a class="ko-lang" href="{{ lang_switch_url }}" hreflang="en" lang="en">English version ↗</a></li>
       </ul>
     </div>
   </div>

@@ -1,12 +1,30 @@
 {% extends "base.html" %}
+{% set ko = lang_ko|default(false) %}
 {% block content %}
 <section class="page-head">
   <div class="wrap narrow-left">
-    <p class="eyebrow">Legal</p>
-    <h1>Privacy policy</h1>
-    <p class="lede">Short version: no tracking cookies, no third-party analytics, no account, and we don't keep your box design. Last updated: December 2026.</p>
+    <p class="eyebrow">{{ '법적 고지' if ko else 'Legal' }}</p>
+    <h1>{{ '개인정보 처리방침' if ko else 'Privacy policy' }}</h1>
+    <p class="lede">{{ '짧은 요약: 추적 쿠키 없음, 제3자 분석 없음, 계정 없음, 박스 디자인은 저장하지 않습니다. 최종 갱신: 2026년 12월.' if ko else "Short version: no tracking cookies, no third-party analytics, no account, and we don't keep your box design. Last updated: December 2026." }}</p>
   </div>
 </section>
+{% if ko %}
+<section class="section" style="padding-top:0;">
+  <div class="wrap narrow">
+    <div class="ko-summary" lang="ko" id="koSummary">
+      <h2>한국어 핵심 요약</h2>
+      <ul>
+        <li><strong>수집하지 않는 것:</strong> 추적·광고 쿠키, 제3자 분석, 계정·비밀번호, 박스 디자인·업로드 아트워크(브라우저 안에서만 사용).</li>
+        <li><strong>필수 쿠키:</strong> 이용권 확인용 HttpOnly 쿠키 <code>pd_pass</code>와 언어 설정 기억용 쿠키 <code>pd_lang</code>(ko/en, 30일, SameSite=Lax)만 사용합니다.</li>
+        <li><strong>익명 통계:</strong> 일별 합계 카운터만 저장하고, 고유 방문자는 (UTC 날짜·IP·브라우저 종류)의 단방향 솔트 해시만 저장합니다 — 원본 IP는 저장·기록하지 않습니다.</li>
+        <li><strong>후기·사진 제출:</strong> 직접 올린 후기는 표시 이름(선택)·박스 종류·별점·본문·사진과 함께 데이터베이스에 저장됩니다. 이메일은 무료 5건 팩 안내에만 쓰이며 공개 페이지에 절대 표시하지 않습니다. 사진은 위치 정보(EXIF)를 제거하고 WebP로 다시 저장하며, 공개 동의를 체크한 경우에만 관리자 승인 후 공개 갤러리에 게시됩니다.</li>
+        <li><strong>삭제 요청:</strong> 본인이 올린 후기·사진의 삭제를 원하시면 <a href="mailto:{{ support_email }}">ParcelDie Support</a>로 요청해 주세요 — 30일 이내에 처리합니다.</li>
+      </ul>
+      <p class="fine">아래 본문은 영어 원문입니다.</p>
+    </div>
+  </div>
+</section>
+{% endif %}
 <section class="section legal">
   <div class="wrap narrow">
     <h2>What you send us</h2>
@@ -14,10 +32,11 @@
 
     <h2>What we store</h2>
     <ul>
-      <li><strong>Pass cookie:</strong> one essential, HttpOnly cookie (<code>pd_pass</code>) that holds your pass token so paid downloads work. No advertising or analytics cookies are set.</li>
+      <li><strong>Cookies:</strong> one essential, HttpOnly cookie (<code>pd_pass</code>) that holds your pass token so paid downloads work, and one preference cookie (<code>pd_lang</code> = ko / en, SameSite=Lax, 30 days) that remembers the language you chose (set when you open /ko or a ?lang=ko link, cleared when you switch to English with ?lang=en). No advertising or analytics cookies are set.</li>
       <li><strong>Orders and passes:</strong> plan, amount, currency, timestamps, payment provider reference and status — kept so we can honour passes and handle refunds.</li>
       <li><strong>Unlock hashes:</strong> pass ID + design signature hash + timestamp.</li>
       <li><strong>Anonymous traffic counters:</strong> daily totals only — home-page views, dieline page views, paywall opens, checkout starts and paid downloads, with a short referrer/UTM source label (e.g. “reddit”, “direct”). For a daily unique-visitor count we store a one-way salted SHA-256 hash of (UTC day, salt, IP address, coarse browser family such as “chrome”); the raw IP is never written to the database or logs, the hash changes every UTC day and cannot be turned back into an IP, and no cookie is set for it.</li>
+      <li><strong>Customer reviews and photos:</strong> when you submit a review on /reviews we store your display name (optional), box type, rating, review text, optional email and optional photo in our database. The email is used only to send your free 5-Pack and is never shown publicly. Photos are re-encoded to WebP with EXIF location data removed, and are published in the public gallery only when you tick the consent box and a moderator approves the review. Ask us to delete your review or photo at any time.</li>
       <li><strong>Server logs:</strong> standard request logs (IP, path, user agent) kept briefly for security and rate limiting.</li>
     </ul>
 

@@ -7,7 +7,8 @@
   var search = document.getElementById('catalogSearch');
   var countEl = document.getElementById('catalogCount');
   var catalogEl = document.getElementById('catalog');
-  var noun = (catalogEl && catalogEl.dataset.view === 'templates') ? 'templates' : (catalogEl ? 'structures' : 'structures');
+  var KO = !!(catalogEl && catalogEl.dataset.lang === 'ko') || (document.documentElement.lang || '').toLowerCase() === 'ko';
+  var noun = (catalogEl && catalogEl.dataset.view === 'templates') ? (KO ? '템플릿' : 'templates') : (KO ? '구조' : 'structures');
   var total = cards.length;
   var curCat = 'all';
   var curQ = search ? (search.value || '').trim().toLowerCase() : '';
@@ -34,7 +35,9 @@
       if (!base) { base = countEl.innerHTML; countEl.dataset.base = base; }
       countEl.innerHTML = (curCat === 'all' && !curQ)
         ? base
-        : '<strong>' + shown + '</strong> of ' + total + ' ' + noun + ' shown' + (curQ ? ' for “' + escapeHtml(curQ) + '”' : '');
+        : KO
+          ? '<strong>' + shown + '</strong> / ' + total + ' ' + noun + ' 표시 중' + (curQ ? ' — “' + escapeHtml(curQ) + '”' : '')
+          : '<strong>' + shown + '</strong> of ' + total + ' ' + noun + ' shown' + (curQ ? ' for “' + escapeHtml(curQ) + '”' : '');
     }
     if (push) {
       try {
