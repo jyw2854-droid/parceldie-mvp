@@ -113,7 +113,7 @@ GLUE_AUDIT = {
     'tier-step-display': {"name": '2-Tier Step Display', "type": 'glued', "glue_faces": 4, "reason": 'added 4 corner glue tabs on the stepped side walls (GLUE TAB, is_glue=True)'},
     'hang-tab-sleeve': {"name": 'Hang-Tab Sleeve', "type": 'glued', "glue_faces": 1, "reason": 'existing GLUE/SEAM face(s) flagged is_glue=True + 45° GLUE hatch & marker'},
     'long-carry-mailer': {"name": 'Long Carry Mailer', "type": 'interlock', "glue_faces": 0, "reason": '5-panel carry box: top tuck tab + hidden lock tab fold closed; no glue seam.'},
-    'cake-popup-handle-box': {"name": 'Pop-Up Handle Cake Box', "type": 'glued', "glue_faces": 4, "reason": '1-piece pop-up handle cake box (2026-12-26): 4 corner glue tabs bond the folded side walls to the front / back walls (GLUE TAB, is_glue=True)'},
+    'cake-popup-handle-box': {"name": 'Pop-Up Handle Cake Box', "type": 'glued', "glue_faces": 1, "reason": '1-piece pop-up handle cake box (2026-12-26 rebuild): ONE seam glue tab folds under the side wall and bonds to the base (GLUE, is_glue=True); the front and back walls are unglued drop-down flaps locked by the lid end lock flaps + slits'},
 }
 
 
