@@ -337,6 +337,14 @@
     });
   }
 
+  // Phase 2 T13: an invalid input also disables the Buy buttons (pay dialog tiers / .js-buy).
+  function setBuyEnabled(on) {
+    document.querySelectorAll('#payDialog .pay-tier, .js-buy').forEach(function (b) {
+      b.disabled = !on;
+      if (on) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true');
+    });
+  }
+
   // Phase 2 T13 / T14: an error state invalidates the previous summary, formula table and 2D
   // preview so no stale specification can be read, copied or exported.
   function invalidateSummary(msg) {
@@ -344,6 +352,7 @@
     doc = null;
     setExportsEnabled(false);
     setFreeExportsEnabled(false);
+    setBuyEnabled(false);
     hideWarnings();
     if (els.stats) {
       els.stats.innerHTML = '<div class="stat is-invalid"><span>' +
@@ -523,6 +532,7 @@
         doc = res.body;
         setExportsEnabled(!BETA);
         setFreeExportsEnabled(true);
+        setBuyEnabled(true);
         renderAll();
         if (typeof after === 'function') after();
         else if (after && typeof after.after === 'function') after.after();
@@ -3659,6 +3669,7 @@
       doc = PAGE.doc;
       INVALID = false;
       setFreeExportsEnabled(true);
+      setBuyEnabled(true);
       renderAll();
       afterFirstPaint();
     } else {

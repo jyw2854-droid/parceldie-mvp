@@ -107,7 +107,8 @@ class Phase2ValidationTests(unittest.TestCase):
             self.assertIn("disabled", b.group(0), fmt)
         # JS invalidates the old summary & disables exports on any error path
         for needle in ("function invalidateSummary", "invalidateSummary(bad)", "invalidateSummary(emsg)",
-                       "setExportsEnabled(false)", "Summary invalidated", "DIM_MIN_MM = 20", "DIM_MAX_MM = 2500"):
+                       "setExportsEnabled(false)", "Summary invalidated", "DIM_MIN_MM = 20", "DIM_MAX_MM = 2500",
+                       "function setBuyEnabled", "setBuyEnabled(false)"):
             self.assertIn(needle, self.js, needle)
 
     # ---- T14: L=0 / L=-10 → immediate error, no stale specs
