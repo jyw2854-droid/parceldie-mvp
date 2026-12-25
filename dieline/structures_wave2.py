@@ -299,10 +299,42 @@ def _build_donut_flat_box(L, W, H, t):
     pts.append((0.0, -hb))
     lid = _p(pts)
     faces.append(_f("lid", "LID", lid, parent="back", hinge=((0, -hb), (Lm, -hb)), angle=90.0, print=True))
-    # split front tuck flaps either side of the scoop
-    td = min(hf * 0.60, 0.5 * Wm)
-    faces.append(_tuck_face("lid", 0.0, cx - r, yf, td, t, fid="tuck_l", label="TUCK FLAP", inset_x=min(3.0, (cx - r) * 0.1)))
-    faces.append(_tuck_face("lid", cx + r, Lm, yf, td, t, fid="tuck_r", label="TUCK FLAP", inset_x=min(3.0, (Lm - cx - r) * 0.1)))
+    # split front tuck flaps either side of the scoop: they fold down OUTSIDE the front wall
+    # (the thumb scoop at the lid front edge exposes the front wall's top edge for lifting) and
+    # each carries a real LOCK TAB (protruding tongue at its bottom edge) that lands 1:1 on its
+    # receiving slit in the front wall — the old smooth in-side tucks stopped 5 mm above the
+    # slits and left two orphan holes (user screenshot 2026-12-25)
+    th = max(1.8, min(3.0, 0.018 * Lm))
+    sb = max(2.6, th * 1.5)
+    slit_z = hf - sb
+    z_b = slit_z + th / 2.0 + 2.0            # tuck main bottom edge, just above the slit
+    td = hb - z_b
+    tab_h = min(14.0, max(6.0, 0.5 * td))
+    for fid, xa, xb in (("tuck_l", 0.0, cx - r), ("tuck_r", cx + r, Lm)):
+        ins = min(3.0, (xb - xa) * 0.1)
+        x0, x1 = xa + ins, xb - ins
+        w_tuck = x1 - x0
+        wl_slit = max(8.0, 0.62 * w_tuck)
+        rc = min(6.0, td * 0.3, w_tuck * 0.08)
+        yb = yf - td
+        xc = (x0 + x1) / 2.0
+        tw_tab = max(6.0, min(wl_slit * 0.92, w_tuck - 2.0 * rc - 6.0))
+        tx0, tx1 = xc - tw_tab / 2.0, xc + tw_tab / 2.0
+        chf = min(2.5, tw_tab * 0.15, tab_h * 0.4)
+        pts = [(x0, yf), (x0, yb + rc)]
+        for k in range(1, 5):
+            a = math.pi + (math.pi / 2.0) * k / 4.0
+            pts.append((x0 + rc + rc * math.cos(a), yb + rc + rc * math.sin(a)))
+        pts += [(tx0, yb), (tx0, yb - tab_h + chf), (tx0 + chf, yb - tab_h),
+                (tx1 - chf, yb - tab_h), (tx1, yb - tab_h + chf), (tx1, yb)]
+        pts.append((x1 - rc, yb))
+        for k in range(1, 5):
+            a = 1.5 * math.pi + (math.pi / 2.0) * k / 4.0
+            pts.append((x1 - rc + rc * math.cos(a), yb + rc + rc * math.sin(a)))
+        pts.append((x1, yf))
+        faces.append(_f(fid, "TUCK FLAP", _p(pts), parent="lid",
+                        hinge=((x0, yf), (x1, yf)), angle=90.0, small=True,
+                        nudge=(0.0, -gap * 1.5, 0.0)))
     # side vent slots
     holes = []
     for side, xw in (("left", -hb / 2.0), ("right", Lm + hb / 2.0)):
@@ -398,11 +430,13 @@ def _build_hotdog_tray(L, W, H, t):
                     hinge=((0, 0), (Lm, 0)), angle=fl))
     faces.append(_f("front", "LONG WALL", _rect(0, Wm, Lm, Wm + hw), parent="base",
                     hinge=((0, Wm), (Lm, Wm)), angle=fl, print=True))
-    hf = 0.34 * hw
+    # end lips stand straight up (90°): a leaning lip would sweep into the 108° long walls
+    # at all four corners. Keep them shorter than the long wall's vertical height.
+    hf = min(0.30 * Hm, 0.85 * (Hm / 1.0))
     faces.append(_f("left", "END LIP", _rect(-hf, 0, 0, Wm), parent="base",
-                    hinge=((0, 0), (0, Wm)), angle=fl))
+                    hinge=((0, 0), (0, Wm)), angle=90.0))
     faces.append(_f("right", "END LIP", _rect(Lm, 0, Lm + hf, Wm), parent="base",
-                    hinge=((Lm, 0), (Lm, Wm)), angle=fl))
+                    hinge=((Lm, 0), (Lm, Wm)), angle=90.0))
     return {"faces": faces, "holes": [], "extra_folds": []}
 
 
@@ -502,18 +536,22 @@ def _build_wine_neck_carrier(L, W, H, t):
                     hinge=((0, 0), (0, Wm)), angle=90.0))
     faces.append(_f("right", "SIDE WALL", _p([(Lm, 0), (Lm + Hm, 0), (Lm + hf, Wm), (Lm, Wm)]), parent="base",
                     hinge=((Lm, 0), (Lm, Wm)), angle=90.0))
-    # corner glue tabs bond the side walls to the back / sloped front walls
-    faces += w1._corner_glue_tabs("", 0.0, 0.0, Lm, Wm, Hm, hf, 90.0, t)
+    # corner glue tabs bond the side walls to the back / sloped front walls. The back tabs stop
+    # 2 mm below the back wall top so the sloping roof (which starts at that top edge) never
+    # cuts through them.
+    faces += w1._corner_glue_tabs("", 0.0, 0.0, Lm, Wm, Hm - 2.0, hf, 90.0, t)
     # sloped roof from back top down to front top
     ang = 90.0 + phi
     y_roof = -Hm - slant
     faces.append(_f("roof", "SLOPED ROOF", _rect(0, y_roof, Lm, -Hm), parent="back",
                     hinge=((0, -Hm), (Lm, -Hm)), angle=ang))
-    # glue tab at the roof's far edge — folds down inside the front wall to close the seam
+    # glue tab at the roof's far edge — folds down inside the front wall to close the seam.
+    # The roof sits at 90+phi from the back wall, so the tab folds 90-phi to hang vertically
+    # (a plain 90° sliced 89 mm through the front wall); nudge it 1.5 gap inside the front wall.
     gts = min(14.0, max(5.0, 0.3 * hf))
     faces.append(_f("roof_glue", "GLUE TAB", _rect(0, y_roof - gts, Lm, y_roof), parent="roof",
-                    hinge=((0, y_roof), (Lm, y_roof)), angle=90.0, small=True, is_glue=True,
-                    lift=_gap(t) * 1.5))
+                    hinge=((0, y_roof), (Lm, y_roof)), angle=90.0 - phi, small=True, is_glue=True,
+                    nudge=(0.0, _gap(t) * 1.5, 0.0)))
     # die-cut finger grip in the roof
     cy = -Hm - slant * 0.46
     gw = min(Lm * 0.52, 70.0)
@@ -583,10 +621,22 @@ def _tube_shell(loop_top, loop_bot, Hpart, t, part, prefix, cap, skip_first_labe
                        "parent": prefix + "wall0", "shared": (loop_top[0], loop_top[1]),
                        "small": False, "part": part, "print": True})
     faces, folded, by_id, tilt, flat_pts = _ring_finish(ring, extras, t, tilt=True)
+    n = len(loop_top)
+    e1 = (loop_top[0][0] - loop_top[-1][0], loop_top[0][1] - loop_top[-1][1])
+    e2 = (loop_top[1][0] - loop_top[0][0], loop_top[1][1] - loop_top[0][1])
+    turn0 = math.degrees(math.atan2(e1[0] * e2[1] - e1[1] * e2[0], e1[0] * e2[0] + e1[1] * e2[1]))
     for f in faces:
         if f["id"] == "glue":
             f["id"] = prefix + "glue"
             f["part"] = part
+            # the ring seam tab must fold around the last corner by the missing turning angle so
+            # it lies on wall 0; with angle 0 it stuck out flat past the corner and pierced the
+            # slip lid (round / oval tubes)
+            f["angle"] = turn0
+            # keep the seam tab's layer lift below the slip-lid clearance (thick boards: bflute
+            # gap 1.5 mm > 1.2 mm lid clearance put it coplanar with the lid wall 0)
+            if f.get("lift"):
+                f["lift"] = min(f["lift"], 0.5)
     return faces, tilt
 
 
@@ -713,8 +763,11 @@ def _build_angled_tuck_box(L, W, H, t):
     inset = min(0.12 * Wm, 12.0)
     td = min(0.34 * Hr, 0.45 * Wm)
     xr = -Hl - slant
+    # the diagonal lid sits at 90+phi, so the tuck folds 90-phi to hang vertical just inside the
+    # low right side wall (a plain 90° poked 0.3 mm through the wall along 48 mm)
     faces.append(_f("tuck", "TUCK FLAP", _rect(xr - td, inset, xr, Wm - inset), parent="roof",
-                    hinge=((xr, inset), (xr, Wm - inset)), angle=90.0, lift=gap * 1.5))
+                    hinge=((xr, inset), (xr, Wm - inset)), angle=90.0 - phi,
+                    nudge=(-gap * 1.5, 0.0, 0.0)))
     return {"faces": faces, "holes": [], "extra_folds": []}
 
 
@@ -990,7 +1043,11 @@ def _petal_v(y0, y1, xbase, direction, length, n=12):
 def _build_petal_top_box(L, W, H, t):
     Lm, Wm, Hm = L + t, W + t, H + t
     gap = _gap(t)
-    dp = max(0.30, 1.25 * gap)
+    # petal shingles: earlier they overlapped 30% at 0.3 mm steps and read as one flat lid.
+    # Shorter petals (0.46·span -> tips just meet at the centre) and 0.6 mm step layering give
+    # the sculpted four-petal closure (2026-12-25)
+    dp = max(0.60, 1.25 * gap)
+    plen = 0.46
     faces = []
     faces.append(_f("base", "BASE", _rect(0, 0, Lm, Wm)))
     faces.append(_f("back", "BACK WALL", _rect(0, -Hm, Lm, 0), parent="base",
@@ -1006,10 +1063,10 @@ def _build_petal_top_box(L, W, H, t):
     yb = -Hm
     xl = -Hm
     xr = Lm + Hm
-    pet_front = _petal_h(0, Lm, yf, +1.0, 0.62 * Wm)
-    pet_back = _petal_h(0, Lm, yb, -1.0, 0.62 * Wm)
-    pet_left = _petal_v(0, Wm, xl, -1.0, 0.62 * Lm)
-    pet_right = _petal_v(0, Wm, xr, +1.0, 0.62 * Lm)
+    pet_front = _petal_h(0, Lm, yf, +1.0, plen * Wm)
+    pet_back = _petal_h(0, Lm, yb, -1.0, plen * Wm)
+    pet_left = _petal_v(0, Wm, xl, -1.0, plen * Lm)
+    pet_right = _petal_v(0, Wm, xr, +1.0, plen * Lm)
     def _base_edge(poly, axis, val):
         pts = [p for p in poly if abs(p[axis] - val) < 1e-6]
         pts.sort()
@@ -1106,7 +1163,7 @@ def _turning_angles(outline):
     return out
 
 
-def _prism_walls(outline, height, prefix, part, t):
+def _prism_walls(outline, height, prefix, part, t, glue_outside=True):
     """Prism walls as a flat strip of rectangles folded by the polygon's signed turning angles."""
     n = len(outline)
     xs = [0.0]
@@ -1124,20 +1181,25 @@ def _prism_walls(outline, height, prefix, part, t):
                             parent=prefix + "w%d" % (i - 1), hinge=((xs[i], 0), (xs[i], height)),
                             angle=turns[i], part=part))
     gwidth = min(14.0, max(8.0, 0.22 * (xs[1] - xs[0])))
+    # Wrap-around seam tab. On the outside of wall 0 it clears the sharp star tip (inside, the
+    # adjacent wall cuts across it over the full box height); shapes with a reflex seam corner
+    # (heart cleft) can glue inside instead.
+    gn = max(0.15, 0.5 * t)
     faces.append(_f(prefix + "glue", "GLUE", _rect(xs[n], 0, xs[n] + gwidth, height),
                     parent=prefix + "w%d" % (n - 1), hinge=((xs[n], 0), (xs[n], height)),
                     angle=turns[0], part=part, small=True,
-                    nudge=(0.0, 0.0, max(0.15, 0.5 * t))))
+                    nudge=(0.0, 0.0, (-1.0 if glue_outside else 1.0) * gn)))
     faces[0]["print"] = True
     return faces, xs
 
 
-def _star_cap_part(outline, prefix, part, fw, label):
-    """Separate star end cap: small root strip + cross-section star panel folded 90°.
+def _star_cap_part(outline, prefix, part, fw, label, flip=False):
+    """Separate polygon end cap: small root strip + cross-section panel folded 90°.
 
     The cap polygon is built in the unfolded prism cross-section frame so it matches the wall
     strip exactly once folded; keeping it a separate part avoids the flat-blank overlap that a
-    non-convex star cap attached directly to a wall edge would cause.
+    non-convex cap attached directly to a wall edge would cause. `flip` mirrors the cap for
+    clockwise outlines (heart) whose strip folds the other way.
     """
     n = len(outline)
     P = [(0.0, 0.0)]
@@ -1154,9 +1216,52 @@ def _star_cap_part(outline, prefix, part, fw, label):
     P = P[:-1]
     e0 = math.hypot(outline[1][0] - outline[0][0], outline[1][1] - outline[0][1])
     hr = min(2.4, max(1.0, 0.06 * e0))
-    cap_flat = _p([(p[0], -p[1]) for p in P])
+    cap_flat = _p([(p[0], p[1] if flip else -p[1]) for p in P])
+    foot = _rect(0, -fw, hr, 0) if flip else _rect(0, 0, hr, fw)
     faces = [
-        _f(prefix + "foot", "BASE TAB", _rect(0, 0, hr, fw), part=part),
+        _f(prefix + "foot", "BASE TAB", foot, part=part),
+        _f(prefix + "cap", label, cap_flat, parent=prefix + "foot",
+           hinge=((0.0, 0.0), (hr, 0.0)), angle=90.0, part=part),
+    ]
+    return faces
+
+
+def _prism_cap_from_walls(walls, n, prefix, part, fw, label):
+    """End cap for a fold-strip prism, built from the walls' own folded plan ring.
+
+    The cap panel must fold onto the exact plan polygon the wall ring closes into. The strip
+    ring has a small flat bottom edge (the heart tip) that serves as the cap hinge: the plan is
+    shifted so that edge lies along the hinge and the whole polygon sits on the fold-up side.
+    """
+    raw = w1._fold_raw(walls)
+    pts = []
+    for i in range(n):
+        p = raw[walls[i]["id"]]
+        if i == 0:
+            pts.append((p[0][0], p[0][2]))
+        pts.append((p[1][0], p[1][2]))
+    pts = pts[:-1]
+    zmin = min(z for _, z in pts)
+    k = None
+    for i in range(n):
+        a = pts[i]
+        b = pts[(i + 1) % n]
+        if abs(a[1] - zmin) < 1e-5 and abs(b[1] - zmin) < 1e-5 and abs(a[0] - b[0]) > 0.2:
+            k = i
+            break
+    if k is None:  # fallback: split the lowest vertex into a 2 mm flat edge
+        k = min(range(n), key=lambda i: pts[i][1])
+        a = pts[k]
+        pts = pts[:k] + [(a[0] + 1.0, a[1]), (a[0] - 1.0, a[1])] + pts[k + 1:]
+    a = pts[k]
+    b = pts[(k + 1) % len(pts)]
+    xa = min(a[0], b[0])
+    e0 = abs(a[0] - b[0])
+    flat = [(x - xa, z - zmin) for x, z in pts]
+    hr = min(2.4, max(0.6, 0.35 * e0), e0)
+    cap_flat = _p(flat)
+    faces = [
+        _f(prefix + "foot", "BASE TAB", _rect(0, -fw, hr, 0), part=part),
         _f(prefix + "cap", label, cap_flat, parent=prefix + "foot",
            hinge=((0.0, 0.0), (hr, 0.0)), angle=90.0, part=part),
     ]
@@ -1263,9 +1368,11 @@ def _build_lantern_gable_box(L, W, H, t):
     hx1 = xc0 + hw / 2.0
     rc = min(10.0, hw * 0.28, hh * 0.24)
     handle = _p([(hx0, far_y), (hx0, far_y - hh + rc)] +
+                # left rounded corner: left side -> top edge
                 [(hx0 + rc - rc * math.cos(math.pi / 2 * k / 4), far_y - hh + rc - rc * math.sin(math.pi / 2 * k / 4)) for k in range(1, 5)] +
-                [(hx1 - rc + rc * math.cos(math.pi / 2 * k / 4), far_y - hh + rc - rc * math.sin(math.pi / 2 * k / 4)) for k in range(1, 5)] +
-                [(hx1, far_y - hh + rc), (hx1, far_y)])
+                # right rounded corner: top edge -> right side (centre at hx1 - rc, not hx0 + rc)
+                [(hx1 - rc + rc * math.sin(math.pi / 2 * k / 4), far_y - hh + rc - rc * math.cos(math.pi / 2 * k / 4)) for k in range(1, 5)] +
+                [(hx1, far_y)])
     faces.append(_f("handle", "HANDLE", handle, parent="apex",
                     hinge=((xc0 - su / 2.0, far_y), (xc0 + su / 2.0, far_y)), angle=-90.0))
     holes = [{"points": _stadium(xc0, far_y - hh * 0.55, hw * 0.58, min(14.0, hh * 0.24), n=8),
@@ -1299,18 +1406,18 @@ def _build_corner_crush_mailer(L, W, H, t):
                     hinge=((0, -hb), (Lm, -hb)), angle=90.0))
     td = min(0.40 * hb, 0.7 * Wm)
     faces.append(_tuck_face("lid", 0.0, Lm, y0, td, t, fid="tuck", label="TUCK", inset_x=min(3.5, 0.06 * Lm)))
-    # thick folded corner bumper fins at all 4 corners (double-cushion strips)
+    # corner cushion bumpers: fold 90° INWARD around the corner so each pad wraps flat against
+    # the inside face of the back / front wall (the old ±56° flare stuck out as 38 mm spikes)
     bw = min(0.30 * min(Lm, Wm), 46.0)
-    ang = 56.0
     # left wall corners (hinges along flat x at y=0 and y=Wm)
     faces.append(_f("bump_lb", "CORNER BUMPER", _rect(-hb, -bw, 0, 0), parent="left",
-                    hinge=((-hb, 0), (0, 0)), angle=-ang))
+                    hinge=((-hb, 0), (0, 0)), angle=90.0, nudge=(0.0, -gap, 0.0)))
     faces.append(_f("bump_lf", "CORNER BUMPER", _rect(-hb, Wm, 0, Wm + bw), parent="left",
-                    hinge=((-hb, Wm), (0, Wm)), angle=ang))
+                    hinge=((-hb, Wm), (0, Wm)), angle=90.0, nudge=(0.0, gap, 0.0)))
     faces.append(_f("bump_rb", "CORNER BUMPER", _rect(Lm, -bw, Lm + hb, 0), parent="right",
-                    hinge=((Lm, 0), (Lm + hb, 0)), angle=ang))
+                    hinge=((Lm, 0), (Lm + hb, 0)), angle=90.0, nudge=(0.0, -gap, 0.0)))
     faces.append(_f("bump_rf", "CORNER BUMPER", _rect(Lm, Wm, Lm + hb, Wm + bw), parent="right",
-                    hinge=((Lm, Wm), (Lm + hb, Wm)), angle=-ang))
+                    hinge=((Lm, Wm), (Lm + hb, Wm)), angle=90.0, nudge=(0.0, gap, 0.0)))
     return {"faces": faces, "holes": [], "extra_folds": []}
 
 

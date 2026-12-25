@@ -402,7 +402,10 @@ class Wave2GeometryTests(unittest.TestCase):
         # Regression: wave 2 tucks were lifted along their outward normal and drew on the outside
         # of the front wall as a ghost outline. They belong tucked just inside the front wall.
         from test_3d_orientation import _world_faces
-        for slug in ("bowtie-mailer", "corner-crush-mailer", "donut-flat-box", "egg-carton-6",
+        # donut-flat-box (2026-12-25) is the exception: its split tucks are the lid's outer skirt —
+        # they fold down OUTSIDE the low front wall (the thumb scoop exposes the wall top) and
+        # carry the lock tabs that land on the front-wall lock slits.
+        for slug in ("bowtie-mailer", "corner-crush-mailer", "egg-carton-6",
                      "tear-away-display-box"):
             m = g.STRUCTURES[slug]
             d = m["default"]

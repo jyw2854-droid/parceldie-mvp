@@ -55,7 +55,7 @@ WAVE1_28 = [
 FLAT = {"rigid-envelope", "cd-sleeve", "hang-card-blister"}
 TUBE = {"cup-sleeve", "noodle-takeout", "paper-bag", "tote-box", "stand-up-pouch",
         "triangular-mailer", "five-panel-folder", "full-overlap-rsc", "dispenser-box",
-        "hex-tube-tall", "cone-box"}
+        "hex-tube-tall", "cone-box", "heart-box"}
 
 
 class Wave1CatalogTests(unittest.TestCase):

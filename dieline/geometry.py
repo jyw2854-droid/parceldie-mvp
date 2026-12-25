@@ -1739,10 +1739,13 @@ def _build_rsc(L, W, H, t, bottom=True):
     for i in range(4):
         faces.append(_f(ids[i], labels[i], rect(x[i], 0, x[i + 1], Hm), parent=ids[i - 1] if i else None,
                         hinge=((x[i], 0), (x[i], Hm)) if i else None, angle=90.0))
-    faces.append(_f("glue", "GLUE", [(x[4], 0), (x5, ch), (x5, Hm - ch), (x[4], Hm)],
-                    parent="p4", hinge=((x[4], 0), (x[4], Hm)), angle=90.0, small=True,
-                    nudge=(0.0, 0.0, _layer_gap(t))))
     gap = _layer_gap(t)
+    # the glue seam stops 1.5 g short of the wall top/bottom so it never cuts into the folded
+    # top/bottom flaps at the corner (they sit 1-2 g inside the wall line)
+    tr = max(1.2, gap * 2.0)
+    faces.append(_f("glue", "GLUE", [(x[4], tr), (x5, tr + ch), (x5, Hm - ch - tr), (x[4], Hm - tr)],
+                    parent="p4", hinge=((x[4], tr), (x[4], Hm - tr)), angle=90.0, small=True,
+                    nudge=(0.0, 0.0, gap)))
     for i in range(4):
         fl = tl if i % 2 == 0 else tw
         # major flaps (front/back) fold over the minor side flaps: layer them 2 x gap apart
@@ -2376,10 +2379,12 @@ def _build_mailer(L, W, H, t):
     ch = min(8.0, lew * 0.3, lel * 0.2)
     ya = y_lid_top + (lid_d - lel) / 2.0
     yb = ya + lel
+    # the lid dust ears hang down OUTSIDE the rolled side wall (nudged outward): nudged inward
+    # they landed in the roll channel and the roll strip cut 101 mm across them
     faces.append(_f("lid_ear_l", "LID EAR", [(bx0, ya), (bx0 - lew, ya + ch), (bx0 - lew, yb - ch), (bx0, yb)],
-                    parent="lid", hinge=((bx0, ya), (bx0, yb)), angle=90.0, small=True, nudge=(gap, 0.0, 0.0)))
+                    parent="lid", hinge=((bx0, ya), (bx0, yb)), angle=90.0, small=True, nudge=(-gap, 0.0, 0.0)))
     faces.append(_f("lid_ear_r", "LID EAR", [(bx1, ya), (bx1 + lew, ya + ch), (bx1 + lew, yb - ch), (bx1, yb)],
-                    parent="lid", hinge=((bx1, ya), (bx1, yb)), angle=90.0, small=True, nudge=(-gap, 0.0, 0.0)))
+                    parent="lid", hinge=((bx1, ya), (bx1, yb)), angle=90.0, small=True, nudge=(gap, 0.0, 0.0)))
     # front wall
     faces.append(_f("front", "FRONT WALL", rect(bx0, y_base_bot, bx1, y_base_bot + Hf), parent="base",
                     hinge=((bx0, y_base_bot), (bx1, y_base_bot)), angle=90.0))

@@ -97,17 +97,20 @@ def _slits_donut_flat_box(L, W, H, t):
     hf = 0.62 * hb                        # short front wall
     r = min(0.13 * Lm, 0.42 * Wm)         # thumb scoop radius on the lid front edge
     cx = Lm / 2.0
-    inset = min(3.0, (cx - r) * 0.1)
-    wl = (cx - r) - inset                 # left split tuck width
-    wr = (Lm - inset) - (cx + r)          # right split tuck width
+    # the split tucks are inset on BOTH sides in the builder (x0+inset .. x1-inset) -> the slit
+    # centre and length follow those true tuck bounds so tab and slit line up 1:1
+    ins_l = min(3.0, (cx - r) * 0.1)
+    ins_r = min(3.0, (Lm - cx - r) * 0.1)
+    wl = (cx - r) - 2.0 * ins_l           # left split tuck width
+    wr = (Lm - cx - r) - 2.0 * ins_r      # right split tuck width
     th = _clamp(0.018 * Lm, 1.8, 3.0)
     # the tuck flaps hang from the full-height lid; the front wall tops out at hf -> cut the catch
     # slits just under the front wall's top edge, centred under each split tuck
     cy = Wm + hf - max(2.6, th * 1.5)
-    return [_S("front", (inset + (cx - r)) / 2.0, cy, max(8.0, 0.62 * wl), th, "h",
-               "Front-wall receiving slit under the left split TUCK FLAP"),
-            _S("front", ((cx + r) + (Lm - inset)) / 2.0, cy, max(8.0, 0.62 * wr), th, "h",
-               "Front-wall receiving slit under the right split TUCK FLAP")]
+    return [_S("front", (cx - r) / 2.0, cy, max(8.0, 0.62 * wl), th, "h",
+               "Front-wall receiving slit under the left split TUCK FLAP (lock tab lands on it)"),
+            _S("front", (cx + r + Lm) / 2.0, cy, max(8.0, 0.62 * wr), th, "h",
+               "Front-wall receiving slit under the right split TUCK FLAP (lock tab lands on it)")]
 
 
 def _slits_shoe_box_hinged(L, W, H, t):
@@ -167,10 +170,11 @@ def _slits_eyeglasses_case_box(L, W, H, t):
     ln = max(8.0, 0.65 * (tw - 2.0 * inset))
     th = _clamp(0.018 * Lm, 1.8, 3.0)
     dip = min(0.30 * hf, 0.34 * Wm)       # centre scoop depth
-    # tuck tip line, but kept below the pinch scoop so the slit stays inside the wall polygon
-    cy = min(Wm + Hm - td, Wm + hf - dip - th * 1.4)
+    # 5 mm ABOVE the tuck tip line (the tuck now passes the slit) but kept below the pinch scoop
+    # so the slit stays inside the wall polygon
+    cy = min(Wm + Hm - td + 5.0, Wm + hf - dip - th * 1.4)
     return [_S("front", Lm / 2.0, cy, ln, th, "h",
-               "Front-wall receiving slit under the pinch scoop, opposite the TUCK FLAP tip")]
+               "Front-wall receiving slit under the pinch scoop, 5 mm above the TUCK FLAP tip")]
 
 
 def _slits_business_card_box(L, W, H, t):
@@ -182,9 +186,9 @@ def _slits_business_card_box(L, W, H, t):
     inset = min(4.0, tw * 0.07)
     ln = max(8.0, 0.64 * (tw - 2.0 * inset))
     th = _clamp(0.018 * Lm, 1.8, 2.8)
-    cy = min(Wm + Hm - td, Wm + hf - dip - th * 1.4)
+    cy = min(Wm + Hm - td + 5.0, Wm + hf - dip - th * 1.4)
     return [_S("front", Lm / 2.0, cy, ln, th, "h",
-               "Front-wall receiving slit under the thumb scoop, opposite the TUCK FLAP tip")]
+               "Front-wall receiving slit under the thumb scoop, 5 mm above the TUCK FLAP tip")]
 
 
 def _slits_envelope_clasp_mailer(L, W, H, t):
@@ -416,7 +420,7 @@ LOCK_SLIT_AUDIT = {
         "Side lock ears fold down outside the side walls; each wall gets a die-cut receiving slit at the ear tip line. Front LOCK TUCK stays friction-fit inside the front wall.",
         "LOCK EAR x2 present, side walls plain", "1 CUT slit on each side wall opposite the LOCK EAR tip"),
     "donut-flat-box": _row(
-        "Donut Flat Box", "slit_added", "TUCK FLAP x2 (split tucks either side of the thumb scoop)", ["front"], 2,
+        "Donut Flat Box", "slit_added", "TUCK FLAP x2 with LOCK TAB (split outer tucks either side of the thumb scoop)", ["front"], 2,
         "Two split front tuck flaps; the short front wall gets two catch slits just under its top edge, centred under each tuck.",
         "TUCK FLAP x2 present, front wall plain", "2 CUT slits on the short front wall under each split tuck"),
     "shoe-box-hinged": _row(

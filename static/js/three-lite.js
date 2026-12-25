@@ -70,6 +70,30 @@
     ];
   }
 
+  // Linear part of rotHinge: rotate a free vector about the hinge axis a->b by th.
+  function rotVec(v, a, b, th) {
+    var ux = b[0] - a[0], uy = b[1] - a[1];
+    var L = Math.sqrt(ux * ux + uy * uy) || 1;
+    var Ux = ux / L, Uy = uy / L;
+    var c = Math.cos(th), s = Math.sin(th);
+    var cx = Uy * v[2], cy = -Ux * v[2], cz = Ux * v[1] - Uy * v[0];
+    var dot = Ux * v[0] + Uy * v[1];
+    return [
+      v[0] * c + cx * s + Ux * dot * (1 - c),
+      v[1] * c + cy * s + Uy * dot * (1 - c),
+      v[2] * c + cz * s
+    ];
+  }
+
+  // Separate blanks (lid, tray, dividers) slide home over the last part of the slider so a
+  // part never pushes sideways through a half-folded wall at 50%.
+  function partProgress(s) {
+    var a = 0.45;
+    if (s <= a) return 0;
+    var u = Math.min(1, (s - a) / (1 - a));
+    return u * u * (3 - 2 * u);
+  }
+
   function newellNormal(pts) {
     var nx = 0, ny = 0, nz = 0, n = pts.length;
     for (var i = 0; i < n; i++) {
@@ -1016,8 +1040,28 @@
       var local = (hg.fe <= hg.fs) ? s : Math.max(0, Math.min(1, (s - hg.fs) / (hg.fe - hg.fs)));
       p = rotHinge(p, hg.a, hg.b, hg.angle * local);
     }
-    p[0] += off[0] * s; p[1] += off[1] * s; p[2] += off[2] * s;
+    var pu = partProgress(s);
+    p[0] += off[0] * pu; p[1] += off[1] * pu; p[2] += off[2] * pu;
     return p;
+  };
+
+  // The stored `nudge` is authored for the fully folded face. Carry it rigidly with the face's
+  // hinge chain at every fold state so it stays on the panel's thickness axis instead of
+  // sliding sideways into its neighbour while the face is still rotating.
+  FoldView.prototype._nudgeVec = function (fi) {
+    var f = this.model.faces[fi];
+    if (!f.nudge) return [0, 0, 0];
+    var chain = this.chains[fi] || [];
+    var v = [f.nudge[0], f.nudge[1], f.nudge[2]];
+    var i;
+    for (i = chain.length - 1; i >= 0; i--) v = rotVec(v, chain[i].a, chain[i].b, -chain[i].angle);
+    var s = this.fold;
+    for (i = 0; i < chain.length; i++) {
+      var hg = chain[i];
+      var local = (hg.fe <= hg.fs) ? s : Math.max(0, Math.min(1, (s - hg.fs) / (hg.fe - hg.fs)));
+      v = rotVec(v, hg.a, hg.b, hg.angle * local);
+    }
+    return [v[0] * s, v[1] * s, v[2] * s];
   };
 
   // Presentation transform: base on the floor (z = 0), lid/top facing up (+z) and the printed
@@ -1056,7 +1100,8 @@
       out[0] += n[0] * f.lift * s; out[1] += n[1] * f.lift * s; out[2] += n[2] * f.lift * s;
     }
     if (f.nudge) {
-      out[0] += f.nudge[0] * s; out[1] += f.nudge[1] * s; out[2] += f.nudge[2] * s;
+      var nv = this._nudgeVec(fi);
+      out[0] += nv[0]; out[1] += nv[1]; out[2] += nv[2];
     }
     return out;
   };
@@ -1090,9 +1135,9 @@
         }
       }
       if (f.nudge) {
-        var nx = f.nudge[0] * s, ny = f.nudge[1] * s, nz = f.nudge[2] * s;
+        var nv = self._nudgeVec(fi);
         for (var kn = 0; kn < pts.length; kn++) {
-          pts[kn] = [pts[kn][0] + nx, pts[kn][1] + ny, pts[kn][2] + nz];
+          pts[kn] = [pts[kn][0] + nv[0], pts[kn][1] + nv[1], pts[kn][2] + nv[2]];
         }
       }
       var wpts = pts.map(function (p) { return self._toWorld(p); });

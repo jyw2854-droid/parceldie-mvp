@@ -587,14 +587,36 @@ def _build_cake_slice(L, W, H, t):
             nx, ny = -nx, -ny
         poly = [a, b, (b[0] + nx * Hm, b[1] + ny * Hm), (a[0] + nx * Hm, a[1] + ny * Hm)]
         faces.append(_f("wall_" + side, "SIDE WALL", poly, parent="base", hinge=(a, b), angle=90.0))
-        # glue tab along this slanted wall's top (outer) edge — folds under the lid to bond it
+        # glue tab along this slanted wall's top (outer) edge — folds INWARD under the lid to
+        # bond it (a +90 fold flared the tab outside the lid as a floating wing). The tab is
+        # trimmed at both triangle corners so it never pokes past the adjacent slanted wall.
         gtw = max(4.0, min(14.0, 0.22 * min(Hm, Lm)))
-        p1 = (a[0] + nx * Hm, a[1] + ny * Hm)
-        p2 = (b[0] + nx * Hm, b[1] + ny * Hm)
-        p3 = (b[0] + nx * (Hm + gtw), b[1] + ny * (Hm + gtw))
-        p4 = (a[0] + nx * (Hm + gtw), a[1] + ny * (Hm + gtw))
-        faces.append(_f("glue_" + side, "GLUE TAB", [p1, p2, p3, p4], parent="wall_" + side,
-                        hinge=(p1, p2), angle=90.0, small=True, is_glue=True, lift=_gap(t) * 1.5))
+        ux, uy = dx / ln, dy / ln
+        c3 = (Wm, 0.0) if i == 0 else (0.0, 0.0)
+
+        def _corner_ang(v1x, v1y, v2x, v2y):
+            l1 = math.hypot(v1x, v1y) or 1.0
+            l2 = math.hypot(v2x, v2y) or 1.0
+            cosv = max(-1.0, min(1.0, (v1x * v2x + v1y * v2y) / (l1 * l2)))
+            return max(0.2, min(1.5, math.acos(cosv)))
+        ang1 = _corner_ang(dx, dy, c3[0] - a[0], c3[1] - a[1])
+        ang2 = _corner_ang(-dx, -dy, c3[0] - b[0], c3[1] - b[1])
+        # keep the whole tab inside the wedge at the corner, and stop the two tabs from
+        # overlapping each other where the triangle narrows toward the apex
+        m1 = gtw / max(0.25, math.tan(ang1)) + 1.5
+        m2 = max(gtw / max(0.25, math.tan(ang2)), 2.1 * gtw / max(0.3, math.sin(ang2))) + 1.5
+        m1 = min(m1, ln * 0.4)
+        m2 = min(m2, ln * 0.55)
+        t0, t1 = m1 / ln, 1.0 - m2 / ln
+        if t1 - t0 < 0.08:
+            t0, t1 = 0.2, 0.7
+        q1 = (a[0] + dx * t0 + nx * Hm, a[1] + dy * t0 + ny * Hm)
+        q2 = (a[0] + dx * t1 + nx * Hm, a[1] + dy * t1 + ny * Hm)
+        q3 = (a[0] + dx * t1 + nx * (Hm + gtw), a[1] + dy * t1 + ny * (Hm + gtw))
+        q4 = (a[0] + dx * t0 + nx * (Hm + gtw), a[1] + dy * t0 + ny * (Hm + gtw))
+        faces.append(_f("glue_" + side, "GLUE TAB", [q1, q2, q3, q4], parent="wall_" + side,
+                        hinge=(q1, q2), angle=90.0, small=True, is_glue=True,
+                        nudge=(0.0, 0.0, -_gap(t) * (1.5 if i == 0 else 2.5))))
     return {"faces": faces, "holes": [], "extra_folds": []}
 
 
@@ -1101,6 +1123,15 @@ def _build_book_fold_mailer(L, W, H, t):
     faces.append(_f("top_front", "TOP FLAP", _rect(0, Wm + Hm, Lm, Wm + Hm + df), parent="front",
                     hinge=((0, Wm + Hm), (Lm, Wm + Hm)), angle=90.0, nudge=(0.0, 0.0, 3 * gap),
                     print=True))
+    # sequential top-flap closes (2026-12-25): all four used to share one window and sliced
+    # 102-106 mm through each other at fold = 0.5 -> walls first, then side flaps, back, front
+    wins = {"back": (0.08, 0.42), "front": (0.08, 0.42), "left": (0.08, 0.42), "right": (0.08, 0.42),
+            "top_l": (0.42, 0.54), "top_r": (0.45, 0.57), "top_back": (0.60, 0.80),
+            "top_front": (0.70, 0.90)}
+    for fc in faces:
+        w = wins.get(fc["id"])
+        if w:
+            fc["fold_s"], fc["fold_e"] = w
     return {"faces": faces, "holes": [], "extra_folds": []}
 
 
@@ -1119,8 +1150,10 @@ def _build_triangular_mailer(L, W, H, t):
         faces.append(_f(ids[i], labels[i], _rect(x[i], 0, x[i + 1], Hm), parent=ids[i - 1] if i else None,
                         hinge=((x[i], 0), (x[i], Hm)) if i else None, angle=120.0))
     gp = min(14.0, max(8.0, 0.25 * s))
+    # wrap the seam tab on the OUTSIDE of p1: on the inside, the 60° corner wall p3 cuts across
+    # the tab over the full tube height
     faces.append(_f("glue", "GLUE", _rect(x[3], 0, x[3] + gp, Hm), parent="p3",
-                    hinge=((x[3], 0), (x[3], Hm)), angle=120.0, small=True, nudge=(0.0, 0.0, gap)))
+                    hinge=((x[3], 0), (x[3], Hm)), angle=120.0, small=True, nudge=(0.0, 0.0, -gap)))
     alt = s * math.sqrt(3) / 2.0
     # triangular end closures on the first panel (top & bottom)
     faces.append(_f("end_top", "END CAP", [(0.0, 0.0), (s, 0.0), (s / 2.0, -alt)], parent="p1",
@@ -1403,35 +1436,116 @@ def _hull_walls(prefix, outline, wall_h, sign, part, parent_id, glue=False, t=0.
             tab_poly = [b, (b[0] + n2[0] * tw, b[1] + n2[1] * tw),
                         (b[0] + n2[0] * tw + n1[0] * h_t, b[1] + n2[1] * tw + n1[1] * h_t),
                         (b[0] + n1[0] * h_t, b[1] + n1[1] * h_t)]
-            ang = -turn * (1.0 if sign > 0 else -1.0)
+            # fold the tab by the corner turn onto the NEXT wall (the old -turn sent it back across
+            # this wall, cutting 26-36 mm through the neighbouring facet)
+            ang = turn * (1.0 if sign > 0 else -1.0)
             faces.append(_f(prefix + "gtab%d" % i, "GLUE TAB", tab_poly, parent=cur["id"], part=part,
                             hinge=(b, (b[0] + n1[0] * h_t, b[1] + n1[1] * h_t)), angle=ang,
                             small=True, is_glue=True, nudge=(-n2[0] * gap, n2[1] * gap, 0.0)))
     return faces
 
 
+def _heart_prism_outline(Lw, Hw, cleft_frac=0.055, nr=12, tip_frac=0.045):
+    """Upright heart polygon for the fold-strip prism (2026-12-25 rebuild).
+
+    A flat horizontal cleft segment (top centre, pointing left) is edge 0; the polygon is listed
+    clockwise in the flat frame so the folded prism plan comes out upright: two lobes up, cleft
+    at the top, point at the bottom, and the plan bbox is exactly Lw × Hw. Both the cleft and the
+    bottom point carry a small flat segment (the bottom one is the end-cap hinge edge).
+    """
+
+    def ph(t):
+        return (16.0 * math.sin(t) ** 3,
+                13.0 * math.cos(t) - 5.0 * math.cos(2 * t) - 2.0 * math.cos(3 * t) - math.cos(4 * t))
+
+    # right half of the parametric heart t in [0, pi] (x >= 0), sampled finely from cleft to tip
+    half = [ph(math.pi * i / 2880.0) for i in range(2881)]
+    minx = -16.0
+    maxx = 16.0
+    miny = min(p[1] for p in half)
+    maxy = max(p[1] for p in half)
+    sx = Lw / (maxx - minx)
+    sy = Hw / (maxy - miny)
+
+    def sc(p):
+        return ((p[0] - (minx + maxx) / 2.0) * sx, (p[1] - (miny + maxy) / 2.0) * sy)
+
+    hs = [sc(p) for p in half]
+    c = cleft_frac * Lw
+    i0 = next(i for i, p in enumerate(hs) if p[0] >= c)
+    w = tip_frac * Lw
+    j1 = max(i for i, p in enumerate(hs) if p[0] >= w)
+    a = hs[j1]
+    b = hs[j1 + 1]
+    tt = (w - a[0]) / (b[0] - a[0]) if abs(b[0] - a[0]) > 1e-9 else 0.0
+    yw = a[1] + (b[1] - a[1]) * tt
+    body = hs[i0:j1 + 1]
+    R = [body[round(k * (len(body) - 1) / (nr - 1))] for k in range(nr)]
+    R[0] = (c, hs[i0][1])
+    R[-1] = (w, yw)
+    Lh = [(-x, y) for x, y in R]
+    up = R + list(reversed(Lh))      # cR .. tipR, tipL .. cL  (closing edge cL->cR = cleft flat)
+    xs = [p[0] for p in up]
+    ys = [p[1] for p in up]
+    bxc = (min(xs) + max(xs)) / 2.0
+    byc = (min(ys) + max(ys)) / 2.0
+    kx = Lw / (max(xs) - min(xs))
+    ky = Hw / (max(ys) - min(ys))
+    up = [((x - bxc) * kx, (y - byc) * ky) for x, y in up]
+    flipped = [(x, -y) for x, y in up]
+    rev = flipped[::-1]
+    # start at the cleft-right vertex so edge 0 is the cleft flat pointing left (clockwise)
+    return [rev[-1]] + rev[:-1]
+
+
 def _build_heart_box(L, W, H, t):
+    from . import structures_wave2 as w2
     Hm = H + t
     Lm, Wm = L + t, W + t
-    lip = 0.8 + 1.2 * t + 0.8
-    base_outline = _heart_outline(0.0, 0.0, Lm, Wm, n=20)
-    x0, y0, x1, y1 = g.poly_bbox(base_outline)
-    base_outline = [(x - x0, y - y0) for x, y in base_outline]
-    lid_outline = _heart_outline(0.0, 0.0, Lm + 2 * lip, Wm + 2 * lip, n=20)
-    lx0, ly0, lx1, ly1 = g.poly_bbox(lid_outline)
-    lid_outline = [(x - lx0, y - ly0) for x, y in lid_outline]
-    bfaces = [_f("b_base", "HEART BASE", list(base_outline), part="base")]
-    bfaces += _hull_walls("b_", base_outline, Hm, 90.0, "base", "b_base", glue=True, t=t)
-    lfaces = [_f("l_base", "HEART LID", list(lid_outline), part="lid", print=True)]
-    lfaces += _hull_walls("l_", lid_outline, 0.48 * Hm, -90.0, "lid", "l_base", glue=True, t=t)
-    bminx, bminy, bmaxx, bmaxy = g._faces_bbox(bfaces)
-    lminx, lminy, lmaxx, lmaxy = g._faces_bbox(lfaces)
-    _shift_faces(lfaces, bmaxx + max(26.0, 0.08 * (bmaxx - bminx)) - lminx, bminy - lminy)
+    gap = _gap(t)
+    clr = 1.6
+    hl = 0.42 * Hm
+    fw = 1.2
+    base_out = _heart_prism_outline(Lm, Wm)
+    lid_out = _heart_prism_outline(Lm + 2 * clr, Wm + 2 * clr)
+    bwalls, _ = w2._prism_walls(base_out, Hm, "b", "base", t, glue_outside=False)
+    lwalls, _ = w2._prism_walls(lid_out, hl, "l", "lid", t, glue_outside=False)
+    bcap = w2._prism_cap_from_walls(bwalls, len(base_out), "bc", "bcap", fw, "HEART BASE")
+    lcap = w2._prism_cap_from_walls(lwalls, len(lid_out), "lc", "lcap", fw, "HEART TOP")
+    big = max(30.0, 0.10 * max(L, W))
+    w2._tile_after(bcap, bwalls, gap=big)
+    w2._tile_after(lwalls, bwalls, gap=big)
+    b_x0, b_y0, b_x1, b_y1 = w2._bbox(bwalls + bcap)
+    l_x0, l_y0, l_x1, l_y1 = w2._bbox(lwalls)
+    w2._shift_faces(lwalls, 0.0, b_y1 + big - l_y0)
+    w2._tile_after(lcap, lwalls, gap=big)
+    faces = bwalls + bcap + lwalls + lcap
+
+    (bx0, by0, bz0), (bx1, by1, bz1) = w2._raw_bbox(bwalls)
+    (lbx0, lby0, lbz0), (lbx1, lby1, lbz1) = w2._raw_bbox(lwalls)
+    (bcx0, bcy0, bcz0), (bcx1, bcy1, bcz1) = w2._raw_bbox(bcap)
+    (lcx0, lcy0, lcz0), (lcx1, lcy1, lcz1) = w2._raw_bbox(lcap)
+    lwall_off = [(bx0 + bx1) / 2.0 - (lbx0 + lbx1) / 2.0,
+                 by1 - lby1,
+                 (bz0 + bz1) / 2.0 - (lbz0 + lbz1) / 2.0]
+    # caps: centre them on the wall ring plan (base cap fw above the floor; lid cap flush with the
+    # rim top so it rests over the base walls instead of cutting through them)
+    bcap_y = _fold_raw(bcap)["bccap"][0][1]
+    lcap_y = _fold_raw(lcap)["lccap"][0][1]
+    bcap_off = [(bx0 + bx1) / 2.0 - (bcx0 + bcx1) / 2.0,
+                by0 + fw - bcap_y,
+                (bz0 + bz1) / 2.0 - (bcz0 + bcz1) / 2.0]
+    lcap_local = [(lbx0 + lbx1) / 2.0 - (lcx0 + lcx1) / 2.0,
+                  lby1 - lcap_y,
+                  (lbz0 + lbz1) / 2.0 - (lcz0 + lcz1) / 2.0]
+    lcap_off = [lwall_off[0] + lcap_local[0], lwall_off[1] + lcap_local[1], lwall_off[2] + lcap_local[2]]
     parts = [
-        {"id": "base", "root": "b_base", "assembled": [0.0, 0.0, 0.0]},
-        {"id": "lid", "root": "l_base", "assembled": None, "z_lift": Hm + 0.6},
+        {"id": "base", "root": "bw0", "assembled": [0.0, 0.0, 0.0]},
+        {"id": "bcap", "root": "bcfoot", "assembled": bcap_off},
+        {"id": "lid", "root": "lw0", "assembled": lwall_off},
+        {"id": "lcap", "root": "lcfoot", "assembled": lcap_off},
     ]
-    return {"faces": bfaces + lfaces, "holes": [], "extra_folds": [], "model_parts": parts}
+    return {"faces": faces, "holes": [], "extra_folds": [], "model_parts": parts}
 
 
 # ---------------------------------------------------------------- 20. pentagon box
@@ -1572,8 +1686,9 @@ def _build_full_overlap_rsc(L, W, H, t):
     for i in range(4):
         faces.append(_f(ids[i], labels[i], _rect(x[i], 0, x[i + 1], Hm), parent=ids[i - 1] if i else None,
                         hinge=((x[i], 0), (x[i], Hm)) if i else None, angle=90.0))
-    faces.append(_f("glue", "GLUE", [(x[4], 0), (x5, ch), (x5, Hm - ch), (x[4], Hm)],
-                    parent="p4", hinge=((x[4], 0), (x[4], Hm)), angle=90.0, small=True,
+    tr = max(1.2, gap * 2.0)
+    faces.append(_f("glue", "GLUE", [(x[4], tr), (x5, tr + ch), (x5, Hm - ch - tr), (x[4], Hm - tr)],
+                    parent="p4", hinge=((x[4], tr), (x[4], Hm - tr)), angle=90.0, small=True,
                     nudge=(0.0, 0.0, gap)))
     tl = max(3.0, Wm - 1.0)     # outer flaps: full depth, both overlap each other
     tw = max(3.0, L / 2.0 - 1.5)  # inner side flaps: standard half
@@ -1666,6 +1781,15 @@ def _build_dispenser_box(L, W, H, t):
     # base closes from the back panel's bottom edge
     faces.append(_f("base", "BASE", _rect(x[2], Hm, x[2] + Lm, Hm + Wm), parent="back",
                     hinge=((x[2], Hm), (x[3], Hm)), angle=90.0))
+    # handcrafted windows (2026-12-25): the auto choreography left top_back flat at fold = 0.5,
+    # coplanar with its already-folded parent back wall (60.6 mm² coincide). Start it early.
+    wins = {"side_l": (0.06, 0.28), "back": (0.13, 0.35), "side_r": (0.20, 0.42),
+            "glue": (0.27, 0.49), "top_back": (0.26, 0.44), "top_front": (0.32, 0.50),
+            "base": (0.44, 0.66)}
+    for fc in faces:
+        w = wins.get(fc["id"])
+        if w:
+            fc["fold_s"], fc["fold_e"] = w
     faces[0]["print"] = True
     return {"faces": faces, "holes": [], "extra_folds": []}
 
@@ -2030,7 +2154,7 @@ BUILDERS = {
 TUBE = {
     "cup-sleeve", "noodle-takeout", "paper-bag", "tote-box", "stand-up-pouch",
     "triangular-mailer", "five-panel-folder", "full-overlap-rsc", "dispenser-box", "hex-tube-tall",
-    "cone-box",
+    "cone-box", "heart-box",
 }
 
 # Derived second dimension (across-corners -> across-flats) and its label

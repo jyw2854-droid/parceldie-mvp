@@ -46,14 +46,14 @@ html, body { margin: 0; padding: 0; background: transparent; }
 (function () {
   var fv = window.PDFold.create(document.getElementById('fold3d'));
   window.__fv = fv;
-  window.__applyDoc = function (DOC) {
+  window.__applyDoc = function (DOC, fold) {
     fv.setModel(DOC.model);
     fv.setBoard({ t: DOC.board && DOC.board.t, family: DOC.board && DOC.board.family });
     fv.setCarryHandle(DOC.model && DOC.model.carryHandle ? DOC.model.carryHandle.style : 'none');
     fv.setFinish({ outer: '#ba8c62', inner: '#ba8c62', gloss: 0 });
     fv.setStudio({ backdrop: 'warm', lighting: 'softbox', sheen: 'matte', foil: null, texture: 'kraft',
                    corrugated: !!(DOC.board && DOC.board.family === 'corrugated'), fluteEdge: true });
-    fv.setFold(1);
+    fv.setFold(fold);
     try { fv.resize(); fv.draw(); } catch (e) {}
   };
   window.PDFoldPBR.ready.then(function (st) {
@@ -108,7 +108,8 @@ def start_server():
 
 
 SNAP_JS = """async (u) => {
-  const r = await fetch(u); const doc = await r.json(); window.__applyDoc(doc);
+  const r = await fetch(u); const doc = await r.json();
+  const q = new URL(u).searchParams.get('fold'); window.__applyDoc(doc, q ? parseFloat(q) : 1);
   const b = window.__fv.__backend; const w = 720, h = 540;
   b._w = w; b._h = h; b.renderer.setPixelRatio(1); b.renderer.setSize(w, h, false);
   b.camera.aspect = w / h; b.camera.updateProjectionMatrix(); b.draw();
@@ -122,6 +123,15 @@ SNAP_JS = """async (u) => {
 
 
 MIN_BYTES = 2600   # a real 720x540 studio box WebP is 4-10 KB; backdrop-only blank is ~1.6 KB
+
+# per-structure thumbnail fold override: folder-pocket-a4 is a flat folder whose front cover at
+# fold=1 hides the inside document pocket -> bake it with the cover open ~110 deg (s=0.64)
+THUMB_FOLD = {"folder-pocket-a4": 0.64}
+
+
+def _fold_q(slug, structure=None):
+    f = THUMB_FOLD.get(structure or slug)
+    return ("?fold=%s" % f) if f is not None else ""
 
 
 def shoot(page, url, out_path):
@@ -199,7 +209,7 @@ def main():
             for i, slug in enumerate(slugs, start=1):
                 out = os.path.join(OUT_STRUCT, slug + ".webp")
                 try:
-                    sz, page = render_retry(ctx, base, page, base + "/__pbr_thumb/doc/s/" + slug, out)
+                    sz, page = render_retry(ctx, base, page, base + "/__pbr_thumb/doc/s/" + slug + _fold_q(slug), out)
                     total_bytes += sz; done += 1
                     if i % 10 == 0 or i == len(slugs):
                         print("[struct %d/%d] %s %.1f KB  (%.1fs)" % (i, len(slugs), slug, sz / 1024.0, time.time() - t0), flush=True)
@@ -218,7 +228,8 @@ def main():
                 for i, pr in enumerate(presets, start=1):
                     out = os.path.join(OUT_PRESET, pr["slug"] + ".webp")
                     try:
-                        sz, page = render_retry(ctx, base, page, base + "/__pbr_thumb/doc/p/" + pr["slug"], out)
+                        sz, page = render_retry(ctx, base, page, base + "/__pbr_thumb/doc/p/" + pr["slug"]
+                                                + _fold_q(pr["slug"], pr.get("structure")), out)
                         total_bytes += sz; done += 1
                         if i % 10 == 0 or i == len(presets):
                             print("[preset %d/%d] %s %.1f KB  (%.1fs)" % (i, len(presets), pr["slug"], sz / 1024.0, time.time() - t0), flush=True)

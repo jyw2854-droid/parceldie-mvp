@@ -26,7 +26,7 @@ _TUBE = ["rsc-shipping-box", "tuck-end-carton", "straight-tuck-end",
          "popcorn-box", "sushi-boat-tray", "coffee-bag-gusset", "round-cylinder-tube", "oval-tube-box",
          "euro-hang-box", "trapezoid-cosmetic-box", "star-box", "lantern-gable-box",
          "cookie-window-carton", "juice-tetra-gable", "dropper-serum-box", "lipstick-slim-carton",
-         "soap-band-belly", "blister-pharma-carton", "hang-tab-sleeve"]
+         "soap-band-belly", "blister-pharma-carton", "hang-tab-sleeve", "heart-box"]
 # flat folded structures (their thickness is the board stack, not the H dimension)
 _FLAT = {"rigid-envelope", "cd-sleeve", "hang-card-blister", "header-bag-card", "folder-pocket-a4",
          "envelope-clasp-mailer"}
@@ -238,10 +238,18 @@ class OverlapTests(unittest.TestCase):
         inner = [p[0] for p in faces["wl_inner"]]
         x_out, x_in = max(outer), min(inner)
         self.assertGreater(x_in, x_out)
-        for ear in ("lid_ear_l", "front_ear_l", "back_ear_l"):
+        # the corner ears (front / back walls) tuck into the rolled double-wall channel
+        for ear in ("front_ear_l", "back_ear_l"):
             xs = [p[0] for p in faces[ear]]
             self.assertGreater(min(xs), x_out + 0.05, ear)
             self.assertLess(max(xs), x_in, ear)
+        # 2026-12-25: the lid ears fold down OUTSIDE the outer wall (lid skirt) — inside the
+        # channel they pierced the roll cap along 101 mm
+        xs = [p[0] for p in faces["lid_ear_l"]]
+        self.assertLess(max(xs), x_out - 0.05, "lid_ear_l")
+        x_out_r = min(p[0] for p in faces["wr_outer"])
+        xs = [p[0] for p in faces["lid_ear_r"]]
+        self.assertGreater(min(xs), x_out_r + 0.05, "lid_ear_r")
 
     def test_mailer_lock_tabs_end_on_floor(self):
         doc = g.build_dieline("mailer-box", 200, 150, 50)
