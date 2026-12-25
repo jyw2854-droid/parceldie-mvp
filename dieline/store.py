@@ -394,10 +394,16 @@ METRIC_EVENT_FIELDS = {
     "paywall_open": "paywall_opens",
     "checkout_start": "checkout_starts",
     "paid_export": "paid_exports",
+    # DIM wedge funnel (7-day validation): user-triggered calculator completions and CTA clicks.
+    "dim_calc_completed": "dim_calc_completed",
+    "dim_open_optimal_dieline": "dim_open_optimal_dieline",
 }
 
 # Client-facing engagement event names accepted by POST /api/metrics/event.
-CLIENT_EVENT_NAMES = ("paywall_open",)
+# dim_calc_completed fires only on a real user change (never on the initial demo render);
+# dim_open_optimal_dieline fires when the DIM result CTA opens the generator — so
+# calc_completed → buy_click stays honest.
+CLIENT_EVENT_NAMES = ("paywall_open", "dim_calc_completed", "dim_open_optimal_dieline")
 
 # Counter fields in response order.
 METRIC_FIELDS = tuple(dict.fromkeys(METRIC_EVENT_FIELDS.values()))
@@ -410,7 +416,11 @@ UNIQUE_VISITORS_NOTE = (
     "that brought them that day. landing_views counts every counted non-bot home-page load "
     "(reloads included); dieline_views counts generator/template page loads; paywall_opens counts "
     "pay-dialog opens reported by the page; checkout_starts counts orders created at /api/checkout "
-    "(including sandbox); paid_exports counts clean gated file downloads by an active pass holder."
+    "(including sandbox); paid_exports counts clean gated file downloads by an active pass holder. "
+    "dim_calc_completed counts user-triggered DIM savings calculator changes (never the initial demo "
+    "render or a passive page load); dim_open_optimal_dieline counts clicks on the DIM result CTA "
+    "that opens the optimal dieline; dim_funnel compares both with paid orders in the same window "
+    "for the 7-day stop/go rule (100 calc completions → 0 payments = pivot the wedge; 3+ payments = scale)."
 )
 
 
@@ -802,16 +812,19 @@ class Store:
 
         daily = {
             d: {"day": d, "landing_views": 0, "unique_visitors": 0, "dieline_views": 0,
-                "paywall_opens": 0, "checkout_starts": 0, "paid_exports": 0}
+                "paywall_opens": 0, "checkout_starts": 0, "paid_exports": 0,
+                "dim_calc_completed": 0, "dim_open_optimal_dieline": 0}
             for d in day_keys
         }
         today_counts = {field: 0 for field in METRIC_FIELDS}
+        window_totals = {field: 0 for field in METRIC_FIELDS}
         for row in window_rows:
             field = METRIC_EVENT_FIELDS.get(row["event"])
             if not field:
                 continue
             count = int(row["c"] or 0)
             day = row["day"]
+            window_totals[field] += count
             if day in daily:
                 daily[day][field] += count
             if day == today:
@@ -832,12 +845,31 @@ class Store:
             if field:
                 totals[field] += int(row["c"] or 0)
 
+        def _rate_pct(num: int, den: int):
+            return round(num / den * 100.0, 1) if den else None
+
+        dim_calc = window_totals["dim_calc_completed"]
+        dim_open = window_totals["dim_open_optimal_dieline"]
+        dim_funnel = {
+            "window_days": days,
+            "dim_calc_completed": dim_calc,
+            "dim_open_optimal_dieline": dim_open,
+            "paid_orders_in_window": paid_window,
+            "calc_to_open_pct": _rate_pct(dim_open, dim_calc),
+            "open_to_paid_pct": _rate_pct(paid_window, dim_open),
+            "calc_to_paid_pct": _rate_pct(paid_window, dim_calc),
+            "stop_go_rule": ("7-day validation: at 100 user-triggered DIM calculations, 0 paid orders = "
+                             "the wedge is wrong (rework price/target); 3+ paid orders = scale DIM SEO."),
+        }
+
         return {
             "today": today,
             "generated_at": now_dt.isoformat(timespec="seconds"),
             "days": days,
             "totals": totals,
+            "window_totals": window_totals,
             "today_counts": today_counts,
+            "dim_funnel": dim_funnel,
             "unique_visitors": {
                 "today": today_visitors,
                 "total": visitor_total,

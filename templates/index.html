@@ -5,35 +5,25 @@
   <link rel="alternate" hreflang="x-default" href="{{ canonical_base }}/">
 {% endblock %}
 {% block content %}
-<section class="hero">
+<section class="hero hero-wedge">
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <p class="eyebrow">Packaging toolkit · no subscription, ever</p>
-      <h1>Your product shouldn't pay for <span class="hl">empty air</span>.</h1>
-      <p class="lede">Free DIM weight calculator finds the smallest box that protects your product and cuts your billable weight. Then see the dieline flat and fold it in 3D — and own the print-ready files for <strong>$5 once</strong> <span class="launch-inline">· launch rate, regular $7 through Jan 24, 2027</span>.</p>
+      <p class="eyebrow">DIM weight savings for Amazon FBA &amp; Shopify sellers · no login</p>
+      <h1>Your box is 1 inch too big. That's costing you on every shipment.</h1>
+      <p class="lede">For Amazon FBA &amp; Shopify sellers: enter your product dimensions, weight, and current box size — see your estimated DIM-weight savings free, then open the optimal print-ready dieline ($5 one-time) in one click.</p>
       <ul class="hero-points">
-        <li>Free calculator, 2D dieline &amp; 3D fold preview — <strong>no account</strong></li>
-        <li><strong>24 best-selling box structures</strong> ready to customize · 101 in total · 100 ready-to-customize size templates</li>
-        <li>1:1 SVG + vector PDF + DXF + Illustrator-compatible layered PDF (.ai) · editable CUT / CREASE / GLUE · <strong>Cricut · Silhouette · Glowforge · laser cutting</strong> ready · commercial use</li>
-        <li><strong>No auto-renewal. No login wall.</strong> Free layered sample + free A4 test-fold PDF before you pay.</li>
+        <li><strong>Free, no account:</strong> current box vs optimal box — DIM weight, billable weight and the estimated cost per order.</li>
+        <li><strong>Honest estimate:</strong> every result shows its DIM divisor (139 in³/lb or 5,000 cm³/kg), the 0.25–0.5 in clearance assumption and the exact formula.</li>
+        <li><strong>One click to the exact dieline:</strong> the optimal inside size opens pre-filled in the 3D fold preview.</li>
       </ul>
       <div class="hero-cta">
-        <a class="btn btn-ink btn-lg" href="#dim-calculator">Calculate my box — free</a>
-        <a class="btn btn-ghost btn-lg" href="/dielines">Browse 101 box structures</a>
+        <a class="btn btn-ink btn-lg" href="#dim-calculator">See my estimated savings — free</a>
+        <a class="btn btn-ghost btn-lg" href="/dim-weight-calculator">Full DIM calculator</a>
       </div>
       <p class="hero-proof"><span class="dot dot-cut"></span>Cut <span class="dot dot-fold"></span>Fold <span class="dot dot-bleed"></span>Bleed — the same engineering layers your die maker expects.</p>
     </div>
 
-    <div class="hero-card" id="dim-calculator">
-      <div class="hero-card-head">
-        <div>
-          <h2>DIM weight &amp; box size optimizer</h2>
-          <p>2026 carrier divisors built in · free forever</p>
-        </div>
-        <span class="pill pill-green">No login</span>
-      </div>
-      {% include "_calculator.html" %}
-    </div>
+    {% include "_dim_wedge.html" %}
   </div>
 </section>
 
@@ -47,6 +37,30 @@
       <span class="maker-chip">Laser cutting</span>
       <span class="maker-chip">1:1 true-scale SVG &amp; DXF</span>
       <span class="maker-strip-note">Print-shop ready OR DIY cutting machine ready — every paid export carries exact 1:1 true-scale cut lines (25.4 mm = 1 in): 1:1 true-scale SVG &amp; DXF for Cricut Design Space, Silhouette Studio, Glowforge and laser cutters, plus vector PDF for the print shop. Enter sizes in mm or inches with the mm | in toggle (or ?unit=in).</span>
+    </div>
+  </div>
+</section>
+
+<section class="section how how-wedge">
+  <div class="wrap">
+    <p class="eyebrow">How it works</p>
+    <h2 class="section-title">Enter product → compare DIM savings free → open the exact dieline &amp; print</h2>
+    <div class="steps-grid">
+      <div class="step">
+        <span class="step-num">01</span>
+        <h3>Enter your product</h3>
+        <p>Type product L×W×H, actual weight and the outside size of the box you ship in today. Pick your DIM divisor — US domestic 139 in³/lb, metric / international 5,000 cm³/kg, or a custom contract divisor.</p>
+      </div>
+      <div class="step">
+        <span class="step-num">02</span>
+        <h3>Compare DIM savings free</h3>
+        <p>We fit the smallest box that protects your product (plus 0.25–0.5 in clearance per side), then compare DIM weight, billable weight and the <strong>estimated</strong> cost per order and per month. No account, no email gate.</p>
+      </div>
+      <div class="step">
+        <span class="step-num">03</span>
+        <h3>Open the exact dieline &amp; print</h3>
+        <p>One click opens that optimal inside size in the 3D fold preview. When the fit is right, a $5 one-time pass unlocks 1:1 SVG, vector PDF, DXF and an Illustrator-compatible layered PDF (.ai) — with the 14-day file-defect guarantee.</p>
+      </div>
     </div>
   </div>
 </section>
@@ -67,7 +81,7 @@
 
 <section class="trust-strip">
   <div class="wrap trust-grid">
-    <div><strong>139 in³/lb</strong><span>UPS Daily · FedEx · DHL · USPS (2026)</span></div>
+    <div><strong>139 in³/lb</strong><span>UPS Daily · FedEx · USPS retail (2026)</span></div>
     <div><strong>166 in³/lb</strong><span>UPS Retail (US domestic)</span></div>
     <div><strong>5,000 cm³/kg</strong><span>Metric divisor · DHL · FBA</span></div>
     <div><strong>$0</strong><span>Preview, sample file &amp; A4 test-fold</span></div>
@@ -138,30 +152,6 @@
   </div>
 </section>
 
-<section class="section how">
-  <div class="wrap">
-    <p class="eyebrow">How it works</p>
-    <h2 class="section-title">From product size to print-ready dieline in three steps</h2>
-    <div class="steps-grid">
-      <div class="step">
-        <span class="step-num">01</span>
-        <h3>Right-size the box</h3>
-        <p>Type product L×W×H, weight and padding. We compare your snug box with the next stock size up — actual vs DIM vs billable weight, Amazon size tier and USPS cubic tier included.</p>
-      </div>
-      <div class="step">
-        <span class="step-num">02</span>
-        <h3>Preview the dieline &amp; fold it in 3D</h3>
-        <p>Pick one of the 24 best-selling structures (101 in total) or one of 100 ready-size templates. Every cut, crease, flap, window, handle, hang tab, glue tab and board allowance is recalculated from your numbers. Drag the fold slider from flat to closed box — no signup.</p>
-      </div>
-      <div class="step">
-        <span class="step-num">03</span>
-        <h3>Own the files for $5 once</h3>
-        <p>When the fit is right, a one-time pass unlocks true-scale SVG, vector PDF, DXF and an Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE — with separate layers, a spec sheet and commercial use. Clean <strong>$5 one-time</strong> (launch rate, regular $7 through Jan 24, 2027). It never renews.</p>
-      </div>
-    </div>
-  </div>
-</section>
-
 <section class="section pricing-teaser">
   <div class="wrap">
     <p class="eyebrow">Transparent pricing</p>
@@ -172,7 +162,7 @@
         <h3>Free preview</h3>
         <p class="tier-price">$0 <small>no account</small></p>
         <ul>
-          <li>Full DIM weight calculator</li>
+          <li>Full DIM weight calculator &amp; optimal box size</li>
           <li>2D dieline preview with all layers</li>
           <li>Interactive 3D fold preview</li>
           <li>Watermarked low-res PNG preview</li>
@@ -220,6 +210,14 @@
     <p class="eyebrow">Questions</p>
     <h2 class="section-title">Straight answers</h2>
     <details>
+      <summary>How is the DIM savings estimate calculated — and is it guaranteed?</summary>
+      <p>No — it is an <strong>estimate</strong>, not a guarantee and not a carrier quote. DIM weight uses the published 2026 formula: each outside side is rounded up to the next inch, then volume ÷ 139 in³/lb (US domestic) or ÷ 5,000 cm³/kg (metric / international); billable weight is the greater of actual and DIM weight. The dollar figure multiplies the saved billable weight by the <em>rate you enter yourself</em> (editable; the default $2.00/lb is only an assumption). <strong>Estimated — verify with your carrier rate card</strong>; negotiated divisors, zone and service rates differ.</p>
+    </details>
+    <details>
+      <summary>What does the optimal box assume?</summary>
+      <p>Optimal inside size = product size + clearance per side (0.25–0.5 in, default 0.25 in), snapped up to the next 0.25 in (imperial) or 1 mm (metric). Outside size adds 2 × board (1.5 mm E-flute mailer, 3 mm B-flute RSC, or 0.5 mm folding carton), because carriers measure the outside. If the saved billable weight is zero — for example a heavy, dense product where actual weight dominates — we say so instead of showing fake savings.</p>
+    </details>
+    <details>
       <summary>Is the free preview really free?</summary>
       <p>Yes. The DIM calculator, the full 2D dieline view (cut, fold, bleed, dimensions), the 3D fold preview and a watermarked PNG preview need no account and no payment.</p>
     </details>
@@ -251,6 +249,8 @@
   "@context": "https://schema.org",
   "@type": "FAQPage",
   "mainEntity": [
+    {"@type": "Question", "name": "How is the DIM savings estimate calculated — and is it guaranteed?", "acceptedAnswer": {"@type": "Answer", "text": "It is an estimate, not a guarantee or carrier quote. DIM weight uses the published 2026 formula: each outside side rounded up to the next inch, volume ÷ 139 in³/lb (US domestic) or ÷ 5,000 cm³/kg (metric / international); billable weight is the greater of actual and DIM weight. The dollar figure multiplies the saved billable weight by the rate you enter yourself (editable assumption). Verify with your carrier rate card."}},
+    {"@type": "Question", "name": "What does the optimal box assume?", "acceptedAnswer": {"@type": "Answer", "text": "Optimal inside size = product size + clearance per side (0.25–0.5 in, default 0.25 in), snapped up to the next 0.25 in (imperial) or 1 mm (metric). Outside size adds 2 × board, because carriers measure the outside. If saved billable weight is zero, the calculator says so."}},
     {"@type": "Question", "name": "Is the free preview really free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. The DIM calculator, full 2D dieline view, 3D fold preview and a watermarked PNG preview need no account and no payment."}},
     {"@type": "Question", "name": "What do I get for $5?", "acceptedAnswer": {"@type": "Answer", "text": "A one-time Single Dieline Pass unlocks clean 1:1 SVG, vector PDF, DXF and an Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE — in millimetres, plus a spec sheet, instant download, a 90-day re-download link and commercial use. It does not renew. The $5 price is the launch rate through Jan 24, 2027 (regular $7)."}},
     {"@type": "Question", "name": "What are the 2026 dimensional weight divisors?", "acceptedAnswer": {"@type": "Answer", "text": "UPS Daily Rates, FedEx and DHL Express use 139 in³/lb (5,000 cm³/kg). UPS Retail uses 166 in³/lb. USPS uses 139 in³/lb since 12 July 2026 only above 1,728 in³. Amazon FBA uses 139 with size-tier rules."}},
@@ -260,6 +260,6 @@
 </script>
 {% endblock %}
 {% block scripts %}
-<script src="{{ url_for('static', filename='js/calculator.js') }}?v={{ asset_v }}"></script>
 <script src="{{ url_for('static', filename='js/catalog.js') }}?v={{ asset_v }}"></script>
+<script src="{{ url_for('static', filename='js/wedge.js') }}?v={{ asset_v }}"></script>
 {% endblock %}

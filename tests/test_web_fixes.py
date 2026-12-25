@@ -137,7 +137,11 @@ class StaticAssetTests(unittest.TestCase):
         self.assertRegex(html, r'/static/js/generator\.js\?v=[0-9a-f]{8}')
         self.assertRegex(html, r'/static/js/three-lite\.js\?v=[0-9a-f]{8}')
         home = self.c.get("/").data.decode()
-        self.assertRegex(home, r'/static/js/calculator\.js\?v=[0-9a-f]{8}')
+        # 2026-12-25 DIM savings wedge pivot: the home hero calculator is wedge.js (versioned),
+        # while the full /dim-weight-calculator page still loads the versioned classic calculator.
+        self.assertRegex(home, r'/static/js/wedge\.js\?v=[0-9a-f]{8}')
+        calc = self.c.get("/dim-weight-calculator").data.decode()
+        self.assertRegex(calc, r'/static/js/calculator\.js\?v=[0-9a-f]{8}')
 
     def test_static_responses_are_cacheable(self):
         r = self.c.get("/static/js/generator.js?v=%s" % A.ASSET_V)

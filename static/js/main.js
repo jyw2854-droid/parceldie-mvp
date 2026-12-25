@@ -100,13 +100,14 @@
   PD.track = function (event) {
     try {
       var payload = JSON.stringify({ event: event });
-      if (navigator.sendBeacon) {
-        navigator.sendBeacon('/api/metrics/event', new Blob([payload], { type: 'application/json' }));
-        return;
-      }
+      // fetch keepalive survives navigation (same role as sendBeacon) and keeps a plain JSON body.
       if (window.fetch) {
         fetch('/api/metrics/event', { method: 'POST', credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' }, body: payload, keepalive: true }).catch(function () {});
+        return;
+      }
+      if (navigator.sendBeacon) {
+        navigator.sendBeacon('/api/metrics/event', new Blob([payload], { type: 'application/json' }));
       }
     } catch (e) { /* analytics must never break the UI */ }
   };

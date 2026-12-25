@@ -396,10 +396,17 @@ def security_headers(resp):
 def home():
     _track_landing()
     best8 = [s for s in _structures_public() if s["rank"] <= len(pop.BEST8)]
-    return render_template("index.html", page="home", title="%s — Free DIM Weight Calculator + Parametric Box Dieline Generator" % BRAND,
-                           meta_desc="Right-size your box for free: DIM weight calculator + 24 best-selling parametric box structures (101 in total) and 100 ready-to-customize templates with 3D fold preview. Print-shop ready OR DIY cutting-machine ready — 1:1 true-scale SVG & DXF cut lines for Cricut Design Space, Silhouette, Glowforge and laser cutting, plus vector PDF and Illustrator-compatible AI (PDF) for a $5 one-time pass (Launch Event through Jan 24, 2027 — normally $7) — no subscription, no auto-renewal.",
+    # Server-rendered default example for the hero DIM savings calculator, so the savings are
+    # visible before the visitor types a single character (wedge.js recalculates live).
+    try:
+        dim_demo = dw.calculate_savings(dw.WEDGE_DEFAULT_PAYLOAD)
+    except Exception:
+        dim_demo = None
+    return render_template("index.html", page="home",
+                           title="%s — DIM Weight Savings Calculator & Optimal Box Dieline (Free)" % BRAND,
+                           meta_desc="Your box is 1 inch too big. Free DIM weight calculator for Amazon FBA & Shopify sellers: enter your product dimensions, weight and current box — see the estimated DIM-weight savings free, then open the optimal print-ready dieline in one click ($5 one-time). No account. Paid exports include 1:1 true-scale SVG & DXF cut lines for Cricut Design Space, Silhouette, Glowforge and laser cutting, plus vector PDF and Illustrator-compatible layered PDF (.ai).",
                            preselect_cat=request.args.get("category", "all"),
-                           featured_structures=best8)
+                           featured_structures=best8, dim_demo=dim_demo)
 
 
 # Korean SEO landing (/ko): curated examples — Top-6 practical best sellers (v2 Phase 1).
@@ -612,6 +619,15 @@ def _clean_pre(slug, q):
     L = _num_text(q.get("L"), d0["L"])
     W = _num_text(q.get("W"), d0["W"])
     H = _num_text(q.get("H"), d0["H"])
+    # DIM-wedge deep links use lowercase l/w/h with `unit=in|mm` naming the value unit too:
+    # /dieline/mailer-box?l=7.5&w=5.5&h=3&unit=in&mode=inner&board=eflute → values in inches,
+    # converted to the internal millimetres and displayed in inches.
+    if all(q.get(k) in (None, "") for k in ("L", "W", "H")) and any(q.get(k) not in (None, "") for k in ("l", "w", "h")):
+        if units == "mm" and unit_param in ("mm", "in"):
+            units = unit_param
+        L = _num_text(q.get("l"), d0["L"])
+        W = _num_text(q.get("w"), d0["W"])
+        H = _num_text(q.get("h"), d0["H"])
     if units != "mm":
         factor = 10.0 if units == "cm" else 25.4
         L, W, H = _to_mm_text(L, factor), _to_mm_text(W, factor), _to_mm_text(H, factor)
@@ -1181,6 +1197,23 @@ def api_dim_calc():
     payload = request.get_json(silent=True) or {}
     try:
         res = dw.calculate(payload)
+    except dw.DimError as e:
+        return jsonify({"ok": False, "error": e.code, "message": e.message}), 400
+    return jsonify(res)
+
+
+@app.route("/api/dim/savings", methods=["POST"])
+def api_dim_savings():
+    """Home-hero DIM wedge: current box vs optimal box, DIM weight + ESTIMATED cost savings.
+
+    Every dollar field returned here is an estimate built from the visitor's editable rate
+    assumption, with the divisor, rounding rule and clearance assumption included in `basis`.
+    """
+    if not _rate_limit("dim_savings", 300, 600):
+        return jsonify({"ok": False, "error": "rate_limited", "message": "Too many requests — try again in a minute."}), 429
+    payload = request.get_json(silent=True) or {}
+    try:
+        res = dw.calculate_savings(payload)
     except dw.DimError as e:
         return jsonify({"ok": False, "error": e.code, "message": e.message}), 400
     return jsonify(res)

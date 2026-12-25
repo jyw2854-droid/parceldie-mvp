@@ -150,7 +150,9 @@ class KoLandingTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         html = r.data.decode("utf-8")
         self.assertIn('<html lang="en">', html)
-        self.assertIn("Your product shouldn't pay for", html)
+        # 2026-12-25 DIM savings wedge pivot: the English hero leads with the DIM cost headline.
+        self.assertIn("Your box is 1 inch too big.", html)
+        self.assertIn("For Amazon FBA &amp; Shopify sellers", html)
         # Only the subtle footer language link added to English pages.
         self.assertIn('<a href="/ko" hreflang="ko" lang="ko">한국어</a>', html)
         for kw in ("박스 도면", "패키지 전개도"):
