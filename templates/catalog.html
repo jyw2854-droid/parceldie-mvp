@@ -43,6 +43,17 @@
   </div>
 </section>
 {% endif %}
+<div class="wrap">
+  <div class="maker-strip" aria-label="Cricut, Silhouette, Glowforge and laser cutting compatibility">
+    <span class="maker-strip-label">Maker-ready files</span>
+    <span class="maker-chip">Cricut Design Space</span>
+    <span class="maker-chip">Silhouette Studio</span>
+    <span class="maker-chip">Glowforge</span>
+    <span class="maker-chip">Laser cutting</span>
+    <span class="maker-chip">1:1 true-scale SVG &amp; DXF</span>
+    <span class="maker-strip-note">Every structure exports print-shop ready OR DIY cutting machine ready files — exact 1:1 true-scale cut lines (25.4 mm = 1 in) with separate CUT / CREASE / GLUE layers for Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator and CAD.</span>
+  </div>
+</div>
 <section class="section catalog-section">
   <div class="wrap">
     {% include "_catalog.html" %}
@@ -75,8 +86,9 @@
           <ul class="tick-list">
             <li>Real parametric geometry, not a scaled image</li>
             <li>Board-thickness allowance (0.4 – 4.0 mm presets or custom)</li>
-            <li>Inner or outer dimension mode · mm / cm / inch</li>
+            <li>Inner or outer dimension mode · mm / inch toggle (?unit=in)</li>
             <li>Separate Cut, Fold, Bleed, Perforation and annotation layers</li>
+            <li>1:1 true-scale SVG &amp; DXF for Cricut Design Space, Silhouette Studio, Glowforge and laser cutting</li>
             <li>Live 3D fold preview (0 % flat → 100 % closed)</li>
             <li>Windows, handles, hang tabs, thumb notches and tear strips that really cut the dieline</li>
           </ul>
@@ -93,6 +105,30 @@
         </div>
       </div>
     </details>
+  </div>
+</section>
+<section class="section faq catalog-faq" id="maker-faq">
+  <div class="wrap narrow">
+    <p class="eyebrow">Questions</p>
+    <h2 class="section-title">Cutting machines, laser cutters &amp; print shops</h2>
+    <details>
+      <summary>Can I cut these box dielines on a Cricut, Silhouette or Glowforge laser cutter?</summary>
+      <p>Yes. Every paid export includes a 1:1 true-scale SVG and DXF (25.4 mm = 1 in) with separate CUT, CREASE and GLUE layers — import it directly into Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator or CAD. It is also print-shop ready: send the vector PDF straight to your printer.</p>
+    </details>
+    <details>
+      <summary>Are the files really 1:1 true scale?</summary>
+      <p>Yes — every export is exact 1:1 true scale (25.4 mm = 1 in); entering inches only changes the on-screen display. SVG, DXF and PDF carry true-size cut lines, and the tiled A4 / US Letter PDF includes a 50 mm test ruler.</p>
+    </details>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {"@type": "Question", "name": "Can I cut these box dielines on a Cricut, Silhouette or Glowforge laser cutter?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Every paid export includes a 1:1 true-scale SVG and DXF (25.4 mm = 1 in) with separate CUT, CREASE and GLUE layers — import it directly into Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator or CAD. It is also print-shop ready: send the vector PDF straight to your printer."}},
+        {"@type": "Question", "name": "Are the files really 1:1 true scale?", "acceptedAnswer": {"@type": "Answer", "text": "Yes — every export is exact 1:1 true scale (25.4 mm = 1 in); entering inches only changes the on-screen display."}}
+      ]
+    }
+    </script>
   </div>
 </section>
 {% endblock %}

@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% set uin = (pre.unit_disp == 'in') %}
 {% block content %}
 <section class="gen-head">
   <div class="wrap gen-head-inner">
@@ -58,29 +59,29 @@
       <div class="ctrl-group">
         <div class="ctrl-row">
           <span class="ctrl-label">{% if lang_ko %}치수{% else %}Dimensions{% endif %}</span>
-          <div class="seg" role="group" aria-label="{% if lang_ko %}입력 단위{% else %}Input units{% endif %}">
-            <button type="button" class="seg-btn" data-unit="mm">mm</button>
-            <button type="button" class="seg-btn" data-unit="cm">cm</button>
-            <button type="button" class="seg-btn" data-unit="in">in</button>
+          <div class="seg seg-unit" role="group" aria-label="{% if lang_ko %}치수 단위{% else %}Dimension units{% endif %}">
+            <button type="button" class="seg-btn{{ ' is-active' if (pre.unit_disp or 'mm') == 'mm' }}" data-unit="mm" aria-pressed="{{ 'true' if (pre.unit_disp or 'mm') == 'mm' else 'false' }}">mm</button>
+            <button type="button" class="seg-btn{{ ' is-active' if pre.unit_disp == 'in' }}" data-unit="in" aria-pressed="{{ 'true' if pre.unit_disp == 'in' else 'false' }}">{% if lang_ko %}인치{% else %}in{% endif %}</button>
           </div>
         </div>
         <div class="dims-inputs" id="dimsInputs">
           {% if lang_ko %}
           <label class="dim-input"><span>내경 길이 L</span>
-            <input id="inputL" type="number" inputmode="decimal" step="any" min="0.1" value="{{ pre.L }}" required aria-label="내경 길이 L (mm)"></label>
+            <input id="inputL" type="number" inputmode="decimal" step="{{ '0.01' if uin else '1' }}" min="{{ '0.01' if uin else '0.1' }}" value="{{ pre.L_disp or pre.L }}" required aria-label="내경 길이 L"></label>
           <label class="dim-input" id="wrapW"><span>폭 W</span>
-            <input id="inputW" type="number" inputmode="decimal" step="any" min="0.1" value="{{ pre.W }}" aria-label="폭 W (mm)"></label>
+            <input id="inputW" type="number" inputmode="decimal" step="{{ '0.01' if uin else '1' }}" min="{{ '0.01' if uin else '0.1' }}" value="{{ pre.W_disp or pre.W }}" aria-label="폭 W"></label>
           <label class="dim-input"><span>높이 H</span>
-            <input id="inputH" type="number" inputmode="decimal" step="any" min="0.1" value="{{ pre.H }}" required aria-label="높이 H (mm)"></label>
+            <input id="inputH" type="number" inputmode="decimal" step="{{ '0.01' if uin else '1' }}" min="{{ '0.01' if uin else '0.1' }}" value="{{ pre.H_disp or pre.H }}" required aria-label="높이 H"></label>
           {% else %}
           <label class="dim-input"><span>L <small id="lblL">{{ meta.labels.L }}</small></span>
-            <input id="inputL" type="number" inputmode="decimal" step="any" min="0.1" value="{{ pre.L }}" required aria-label="Length L"></label>
+            <input id="inputL" type="number" inputmode="decimal" step="{{ '0.01' if uin else '1' }}" min="{{ '0.01' if uin else '0.1' }}" value="{{ pre.L_disp or pre.L }}" required aria-label="Length L"></label>
           <label class="dim-input" id="wrapW"><span>W <small id="lblW">{{ meta.labels.W }}</small></span>
-            <input id="inputW" type="number" inputmode="decimal" step="any" min="0.1" value="{{ pre.W }}" aria-label="Width W"></label>
+            <input id="inputW" type="number" inputmode="decimal" step="{{ '0.01' if uin else '1' }}" min="{{ '0.01' if uin else '0.1' }}" value="{{ pre.W_disp or pre.W }}" aria-label="Width W"></label>
           <label class="dim-input"><span>H <small id="lblH">{{ meta.labels.H }}</small></span>
-            <input id="inputH" type="number" inputmode="decimal" step="any" min="0.1" value="{{ pre.H }}" required aria-label="Height H"></label>
+            <input id="inputH" type="number" inputmode="decimal" step="{{ '0.01' if uin else '1' }}" min="{{ '0.01' if uin else '0.1' }}" value="{{ pre.H_disp or pre.H }}" required aria-label="Height H"></label>
           {% endif %}
         </div>
+        <p class="ctrl-note unit-note" id="unitNote">{% if lang_ko %}단위는 mm ↔ 인치로 언제든 바꿀 수 있습니다 — 화면 표시만 바뀌고 내보내는 파일은 항상 1:1 실척(25.4 mm = 1 in)입니다.{% else %}Switch mm ↔ inches any time — only the display changes; every export stays exact 1:1 true scale (25.4 mm = 1 in).{% endif %}</p>
         <p class="ctrl-note" id="hexNote" hidden>{% if lang_ko %}육각형: 폭 W는 자동 계산 — 마주보는 변 = √3/2 × 마주보는 꼭짓점.{% else %}Hexagon: W is derived — across flats = √3/2 × across corners.{% endif %}</p>
         <div class="seg seg-full" role="group" aria-label="{% if lang_ko %}치수 기준{% else %}Dimension mode{% endif %}">
           <button type="button" class="seg-btn" data-mode="inner">{% if lang_ko %}내경{% else %}Inner size{% endif %}</button>
@@ -100,8 +101,8 @@
           <option value="custom">{% if lang_ko %}직접 두께 입력…{% else %}Custom thickness…{% endif %}</option>
         </select>
         <div class="custom-t" id="customTWrap" hidden>
-          <input id="customT" type="number" step="0.1" min="0.1" max="12" value="{{ pre.t or 1.5 }}" aria-label="{% if lang_ko %}직접 입력 원지 두께 (mm){% else %}Custom board thickness in millimetres{% endif %}">
-          <span>mm</span>
+          <input id="customT" type="number" step="{{ '0.01' if uin else '0.1' }}" min="{{ '0.004' if uin else '0.1' }}" max="{{ '0.47' if uin else '12' }}" value="{{ pre.t_disp or pre.t or 1.5 }}" aria-label="{% if lang_ko %}직접 입력 원지 두께{% else %}Custom board thickness{% endif %}">
+          <span class="unit-suffix">{{ 'in' if uin else 'mm' }}</span>
         </div>
       </div>
 
@@ -133,10 +134,10 @@
           </select>
           <div class="cutout-controls" id="handleCutoutControls" hidden>
             <div class="opt-grid cutout-grid">
-              <div><label class="opt-label" for="optHandleW">{% if lang_ko %}가로 (mm){% else %}Width (mm){% endif %}</label><input id="optHandleW" class="ctrl-input" type="number" inputmode="decimal" min="2" max="1000" step="1" placeholder="{% if lang_ko %}자동{% else %}Auto{% endif %}" autocomplete="off"></div>
-              <div><label class="opt-label" for="optHandleH">{% if lang_ko %}세로 (mm){% else %}Height (mm){% endif %}</label><input id="optHandleH" class="ctrl-input" type="number" inputmode="decimal" min="2" max="1000" step="1" placeholder="{% if lang_ko %}자동{% else %}Auto{% endif %}" autocomplete="off"></div>
-              <div><label class="opt-label" for="optHandleX">{% if lang_ko %}위치 X (mm){% else %}Offset X (mm){% endif %}</label><input id="optHandleX" class="ctrl-input" type="number" inputmode="decimal" step="1" placeholder="0" autocomplete="off"></div>
-              <div><label class="opt-label" for="optHandleY">{% if lang_ko %}위치 Y (mm){% else %}Offset Y (mm){% endif %}</label><input id="optHandleY" class="ctrl-input" type="number" inputmode="decimal" step="1" placeholder="0" autocomplete="off"></div>
+              <div><label class="opt-label" for="optHandleW">{% if lang_ko %}가로{% else %}Width{% endif %} <span class="unit-lbl">{{ '(인치)' if (lang_ko and uin) else ('(in)' if uin else '(mm)') }}</span></label><input id="optHandleW" class="ctrl-input" type="number" inputmode="decimal" min="{{ '0.08' if uin else '2' }}" max="{{ '39.37' if uin else '1000' }}" step="{{ '0.01' if uin else '1' }}" data-mm-min="2" data-mm-max="1000" data-mm-step="1" placeholder="{% if lang_ko %}자동{% else %}Auto{% endif %}" autocomplete="off"></div>
+              <div><label class="opt-label" for="optHandleH">{% if lang_ko %}세로{% else %}Height{% endif %} <span class="unit-lbl">{{ '(인치)' if (lang_ko and uin) else ('(in)' if uin else '(mm)') }}</span></label><input id="optHandleH" class="ctrl-input" type="number" inputmode="decimal" min="{{ '0.08' if uin else '2' }}" max="{{ '39.37' if uin else '1000' }}" step="{{ '0.01' if uin else '1' }}" data-mm-min="2" data-mm-max="1000" data-mm-step="1" placeholder="{% if lang_ko %}자동{% else %}Auto{% endif %}" autocomplete="off"></div>
+              <div><label class="opt-label" for="optHandleX">{% if lang_ko %}위치 X{% else %}Offset X{% endif %} <span class="unit-lbl">{{ '(인치)' if (lang_ko and uin) else ('(in)' if uin else '(mm)') }}</span></label><input id="optHandleX" class="ctrl-input" type="number" inputmode="decimal" step="{{ '0.01' if uin else '1' }}" data-mm-step="1" placeholder="0" autocomplete="off"></div>
+              <div><label class="opt-label" for="optHandleY">{% if lang_ko %}위치 Y{% else %}Offset Y{% endif %} <span class="unit-lbl">{{ '(인치)' if (lang_ko and uin) else ('(in)' if uin else '(mm)') }}</span></label><input id="optHandleY" class="ctrl-input" type="number" inputmode="decimal" step="{{ '0.01' if uin else '1' }}" data-mm-step="1" placeholder="0" autocomplete="off"></div>
             </div>
             <div class="cutout-foot">
               <span class="cutout-hint">{% if lang_ko %}+X → 오른쪽 · +Y ↑ 위쪽 · 비우면 자동{% else %}+X → right · +Y ↑ up · empty = auto{% endif %}</span>
@@ -185,10 +186,10 @@
           </div>
           <div class="cutout-controls" id="windowCutoutControls" hidden>
             <div class="opt-grid cutout-grid">
-              <div><label class="opt-label" for="optWindowW">{% if lang_ko %}가로 (mm){% else %}Width (mm){% endif %}</label><input id="optWindowW" class="ctrl-input" type="number" inputmode="decimal" min="2" max="1000" step="1" placeholder="{% if lang_ko %}자동{% else %}Auto{% endif %}" autocomplete="off"></div>
-              <div><label class="opt-label" for="optWindowH">{% if lang_ko %}세로 (mm){% else %}Height (mm){% endif %}</label><input id="optWindowH" class="ctrl-input" type="number" inputmode="decimal" min="2" max="1000" step="1" placeholder="{% if lang_ko %}자동{% else %}Auto{% endif %}" autocomplete="off"></div>
-              <div><label class="opt-label" for="optWindowX">{% if lang_ko %}위치 X (mm){% else %}Offset X (mm){% endif %}</label><input id="optWindowX" class="ctrl-input" type="number" inputmode="decimal" step="1" placeholder="0" autocomplete="off"></div>
-              <div><label class="opt-label" for="optWindowY">{% if lang_ko %}위치 Y (mm){% else %}Offset Y (mm){% endif %}</label><input id="optWindowY" class="ctrl-input" type="number" inputmode="decimal" step="1" placeholder="0" autocomplete="off"></div>
+              <div><label class="opt-label" for="optWindowW">{% if lang_ko %}가로{% else %}Width{% endif %} <span class="unit-lbl">{{ '(인치)' if (lang_ko and uin) else ('(in)' if uin else '(mm)') }}</span></label><input id="optWindowW" class="ctrl-input" type="number" inputmode="decimal" min="{{ '0.08' if uin else '2' }}" max="{{ '39.37' if uin else '1000' }}" step="{{ '0.01' if uin else '1' }}" data-mm-min="2" data-mm-max="1000" data-mm-step="1" placeholder="{% if lang_ko %}자동{% else %}Auto{% endif %}" autocomplete="off"></div>
+              <div><label class="opt-label" for="optWindowH">{% if lang_ko %}세로{% else %}Height{% endif %} <span class="unit-lbl">{{ '(인치)' if (lang_ko and uin) else ('(in)' if uin else '(mm)') }}</span></label><input id="optWindowH" class="ctrl-input" type="number" inputmode="decimal" min="{{ '0.08' if uin else '2' }}" max="{{ '39.37' if uin else '1000' }}" step="{{ '0.01' if uin else '1' }}" data-mm-min="2" data-mm-max="1000" data-mm-step="1" placeholder="{% if lang_ko %}자동{% else %}Auto{% endif %}" autocomplete="off"></div>
+              <div><label class="opt-label" for="optWindowX">{% if lang_ko %}위치 X{% else %}Offset X{% endif %} <span class="unit-lbl">{{ '(인치)' if (lang_ko and uin) else ('(in)' if uin else '(mm)') }}</span></label><input id="optWindowX" class="ctrl-input" type="number" inputmode="decimal" step="{{ '0.01' if uin else '1' }}" data-mm-step="1" placeholder="0" autocomplete="off"></div>
+              <div><label class="opt-label" for="optWindowY">{% if lang_ko %}위치 Y{% else %}Offset Y{% endif %} <span class="unit-lbl">{{ '(인치)' if (lang_ko and uin) else ('(in)' if uin else '(mm)') }}</span></label><input id="optWindowY" class="ctrl-input" type="number" inputmode="decimal" step="{{ '0.01' if uin else '1' }}" data-mm-step="1" placeholder="0" autocomplete="off"></div>
             </div>
             <div class="cutout-foot">
               <span class="cutout-hint">{% if lang_ko %}크기 프리셋이 가로/세로를 정합니다 · +X → 오른쪽 · +Y ↑ 위쪽{% else %}Size preset sets W/H · +X → right · +Y ↑ up{% endif %}</span>
@@ -206,8 +207,8 @@
           </select>
           <div class="cutout-controls" id="hangCutoutControls" hidden>
             <div class="opt-grid cutout-grid">
-              <div><label class="opt-label" for="optHangW">{% if lang_ko %}구멍 너비 (mm){% else %}Hole width (mm){% endif %}</label><input id="optHangW" class="ctrl-input" type="number" inputmode="decimal" min="1" max="500" step="0.5" placeholder="{% if lang_ko %}자동{% else %}Auto{% endif %}" autocomplete="off"></div>
-              <div><label class="opt-label" for="optHangX">{% if lang_ko %}위치 X (mm){% else %}Offset X (mm){% endif %}</label><input id="optHangX" class="ctrl-input" type="number" inputmode="decimal" step="0.5" placeholder="0" autocomplete="off"></div>
+              <div><label class="opt-label" for="optHangW">{% if lang_ko %}구멍 너비{% else %}Hole width{% endif %} <span class="unit-lbl">{{ '(인치)' if (lang_ko and uin) else ('(in)' if uin else '(mm)') }}</span></label><input id="optHangW" class="ctrl-input" type="number" inputmode="decimal" min="{{ '0.04' if uin else '1' }}" max="{{ '19.69' if uin else '500' }}" step="{{ '0.01' if uin else '0.5' }}" data-mm-min="1" data-mm-max="500" data-mm-step="0.5" placeholder="{% if lang_ko %}자동{% else %}Auto{% endif %}" autocomplete="off"></div>
+              <div><label class="opt-label" for="optHangX">{% if lang_ko %}위치 X{% else %}Offset X{% endif %} <span class="unit-lbl">{{ '(인치)' if (lang_ko and uin) else ('(in)' if uin else '(mm)') }}</span></label><input id="optHangX" class="ctrl-input" type="number" inputmode="decimal" step="{{ '0.01' if uin else '0.5' }}" data-mm-step="0.5" placeholder="0" autocomplete="off"></div>
             </div>
             <div class="cutout-foot">
               <span class="cutout-hint">{% if lang_ko %}+X → 오른쪽 · 비우면 자동{% else %}+X → right · empty = auto{% endif %}</span>
@@ -667,6 +668,7 @@
     </div>
     <div class="export-actions">
       {% if lang_ko %}<div class="export-buy-head"><span>인쇄용 파일 구매</span><span class="export-buy-price">{{ ko_price_display }} 1회 결제</span></div>{% endif %}
+      <p class="buy-reassure" id="buyReassure">{% if lang_ko %}결제 즉시 다운로드 · 인쇄소 호환 · 14일 파일 보장{% else %}Instant download · Print-shop ready · 14-day file guarantee{% endif %}</p>
       <button type="button" class="btn btn-ghost btn-export" id="btnPreviewPng" title="{% if lang_ko %}무료 워터마크 2D PNG 미리보기 — 구조 이름과 박스 L × W × H만 표시 (전개 원지·재단·도련 치수 없음){% else %}Free watermarked PNG preview — shows the structure name and box L × W × H only (no flat, cut or bleed dimensions){% endif %}">
         <span class="fmt-badge fmt-png" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.4" fill="currentColor" stroke="none"/><path d="M4 17l5-4.5 3.5 3 2.5-2.2L20 17"/></svg></span>
           <span class="btn-txt"><span class="btn-name">{% if lang_ko %}무료 2D PNG{% else %}Watermarked PNG{% endif %}</span><small>{% if lang_ko %}무료{% else %}free{% endif %}</small></span>
@@ -697,6 +699,7 @@
       </button>
     </div>
     <p class="export-sample">{% if lang_ko %}먼저 무료 샘플로 확인: <a href="/api/sample/mailer-box-layered.svg" download>실제 레이어 샘플 (SVG)</a> · <a href="/api/sample/mailer-box-layered.pdf" download>PDF</a> · <a href="/api/sample/tuck-end-carton-layered.svg" download>GLUE 레이어 샘플</a> · <a href="/pricing#sample">무료 샘플 전체 →</a>{% else %}Sample first, free: <a href="/api/sample/mailer-box-layered.svg" download>real layered sample (SVG)</a> · <a href="/api/sample/mailer-box-layered.pdf" download>PDF</a> · <a href="/api/sample/tuck-end-carton-layered.svg" download>glued sample (GLUE layer)</a> · <a href="/pricing#sample">all free samples →</a>{% endif %}</p>
+    <p class="export-scale-note" id="exportScaleNote">{% if lang_ko %}<strong>항상 1:1 실척(25.4 mm = 1 in):</strong> 위에서 인치로 입력해도 유료 SVG·DXF·PDF는 항상 1:1 실척으로 저장됩니다 — 크리컷 디자인 스페이스(Cricut Design Space), 실루엣 스튜디오(Silhouette Studio), Glowforge, 레이저 커터, 일러스트레이터, CAD에 그대로 불러오거나 인쇄소에 바로 발주하세요.{% else %}<strong>Always 1:1 true scale (25.4 mm = 1 in):</strong> even if you enter inches above, paid SVG, DXF and PDF files export at exact true scale — ready for Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator and CAD, or straight to a print shop.{% endif %}</p>
     <div class="print-options" id="printOptions">
       <div class="print-opt">
         <span class="ctrl-label">{% if lang_ko %}인쇄 PDF 모드{% else %}Print PDF mode{% endif %}</span>
@@ -841,6 +844,74 @@
 </section>
 {% endif %}
 
+<section class="section gen-maker-section" id="maker-faq" aria-label="{% if lang_ko %}커팅기·레이저 호환 및 자주 묻는 질문{% else %}Cutting machine compatibility and FAQ{% endif %}">
+  <div class="wrap">
+    {% if lang_ko %}
+    <div class="maker-strip" aria-label="커팅기·레이저 커터 호환">
+      <span class="maker-strip-label">커팅기 호환 파일</span>
+      <span class="maker-chip">크리컷 (Cricut Design Space)</span>
+      <span class="maker-chip">실루엣 (Silhouette Studio)</span>
+      <span class="maker-chip">Glowforge</span>
+      <span class="maker-chip">레이저 커터</span>
+      <span class="maker-chip">1:1 실척 SVG · DXF</span>
+      <span class="maker-strip-note">인쇄소 발주용이거나 DIY 커팅기·레이저 커터용 — 유료 SVG·DXF는 CUT·CREASE·GLUE 레이어가 분리된 1:1 실척(25.4 mm = 1 in)이라 크리컷·실루엣·글로우포지·레이저 커터에 그대로 불러옵니다. 벡터 PDF는 인쇄소에 바로 넘기세요.</span>
+    </div>
+    <div class="faq gen-faq">
+      <h2 class="section-title">커팅기·레이저 커터, 인치 입력 FAQ</h2>
+      <details>
+        <summary>크리컷·실루엣 커팅기나 레이저 커터(Glowforge)로 잘라도 되나요?</summary>
+        <p>네. 유료 내보내기에는 CUT(재단)·CREASE(접기)·GLUE(접착) 레이어가 분리된 <strong>1:1 실척 SVG와 DXF</strong>(25.4 mm = 1 in)가 포함되어 크리컷 디자인 스페이스(Cricut Design Space), 실루엣 스튜디오(Silhouette Studio), Glowforge·레이저 커터, 일러스트레이터, CAD에 바로 불러올 수 있습니다. 인쇄소에 벡터 PDF를 그대로 넘겨도 됩니다. 발주 전에는 실제 보드로 가접기(더미)를 먼저 접어 확인하세요.</p>
+      </details>
+      <details>
+        <summary>치수를 인치(in)로 넣을 수 있나요?</summary>
+        <p>네. 치수 칸 위의 <strong>mm | 인치</strong> 토글(또는 주소 끝 <span class="mono">?unit=in</span>)을 누르면 L·W·H, 원지 두께, 손잡이·창·행잉 홀의 크기와 위치, 통계 표시가 모두 인치로 바뀌고 입력하는 값도 인치로 계산됩니다. 내부 계산과 내보내는 파일은 항상 mm 기준 1:1 실척(25.4 mm = 1 in)이라 반올림 오차가 없습니다.</p>
+      </details>
+    </div>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {"@type": "Question", "name": "크리컷·실루엣 커팅기나 레이저 커터(Glowforge)로 잘라도 되나요?", "acceptedAnswer": {"@type": "Answer", "text": "네. 유료 내보내기에는 CUT·CREASE·GLUE 레이어가 분리된 1:1 실척 SVG와 DXF(25.4 mm = 1 in)가 포함되어 크리컷 디자인 스페이스, 실루엣 스튜디오, Glowforge·레이저 커터, 일러스트레이터, CAD에 바로 불러올 수 있습니다. 인쇄소에 벡터 PDF를 그대로 넘겨도 됩니다."}},
+        {"@type": "Question", "name": "치수를 인치(in)로 넣을 수 있나요?", "acceptedAnswer": {"@type": "Answer", "text": "네. mm | 인치 토글이나 주소 끝 ?unit=in 으로 L·W·H, 원지 두께, 손잡이·창·행잉 홀 크기와 위치, 통계 표시를 인치로 바꿔 입력할 수 있습니다. 내부 계산과 내보내는 파일은 항상 mm 기준 1:1 실척(25.4 mm = 1 in)입니다."}}
+      ]
+    }
+    </script>
+    {% else %}
+    <div class="maker-strip" aria-label="Cutting machine and laser compatibility">
+      <span class="maker-strip-label">Maker-ready files</span>
+      <span class="maker-chip">Cricut Design Space</span>
+      <span class="maker-chip">Silhouette Studio</span>
+      <span class="maker-chip">Glowforge</span>
+      <span class="maker-chip">Laser cutting</span>
+      <span class="maker-chip">1:1 true-scale SVG &amp; DXF</span>
+      <span class="maker-strip-note">Print-shop ready OR DIY cutting machine ready — paid SVG &amp; DXF cut lines are exact 1:1 true scale (25.4 mm = 1 in) with separate CUT / CREASE / GLUE layers for Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator and CAD. Send the vector PDF straight to a print shop.</span>
+    </div>
+    <div class="faq gen-faq">
+      <h2 class="section-title">Cricut, laser cutting &amp; inches FAQ</h2>
+      <details>
+        <summary>Can I cut this dieline on a Cricut, Silhouette or Glowforge laser cutter?</summary>
+        <p>Yes. The paid export includes a 1:1 true-scale SVG and DXF (25.4 mm = 1 in) with separate CUT, CREASE and GLUE layers — import it directly into Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator or CAD. Or send the vector PDF straight to a print shop. Always cut a physical test fold on your real board first.</p>
+      </details>
+      <details>
+        <summary>Can I enter the box dimensions in inches?</summary>
+        <p>Yes. Use the mm | in toggle above the dimension fields (or add ?unit=in to the URL): L, W, H, custom board thickness, cutout widths/heights/offsets and the stats bar all switch to inches. The engine keeps millimetres internally and every export stays exact 1:1 true scale (25.4 mm = 1 in), so there is no rounding drift.</p>
+      </details>
+    </div>
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      "mainEntity": [
+        {"@type": "Question", "name": "Can I cut this dieline on a Cricut, Silhouette or Glowforge laser cutter?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. The paid export includes a 1:1 true-scale SVG and DXF (25.4 mm = 1 in) with separate CUT, CREASE and GLUE layers — import it directly into Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator or CAD. Or send the vector PDF straight to a print shop."}},
+        {"@type": "Question", "name": "Can I enter the box dimensions in inches?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Use the mm | in toggle above the dimension fields (or add ?unit=in to the URL): L, W, H, custom board thickness, cutout widths/heights/offsets and the stats bar all switch to inches. The engine keeps millimetres internally and every export stays exact 1:1 true scale (25.4 mm = 1 in)."}}
+      ]
+    }
+    </script>
+    {% endif %}
+  </div>
+</section>
+
 {% if related %}
 <section class="section alt related-section" aria-label="{% if lang_ko %}더 많은 박스 구조{% else %}More box structures{% endif %}">
   <div class="wrap">
@@ -925,7 +996,7 @@
   </div>
 </dialog>
 
-<script id="pageData" type="application/json">{{ {"slug": slug, "meta": meta_json, "pre": pre, "boards": boards, "demoMode": demo_mode, "paymentLabel": payment_label, "passActive": pass_info.active, "doc": initial_doc, "preset": (preset.slug if preset else none), "langKo": lang_ko}|tojson }}</script>
+<script id="pageData" type="application/json">{{ {"slug": slug, "meta": meta_json, "pre": pre, "boards": boards, "demoMode": demo_mode, "passActive": pass_info.active, "doc": initial_doc, "preset": (preset.slug if preset else none), "langKo": lang_ko}|tojson }}</script>
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/three-lite.js') }}?v={{ asset_v }}"></script>

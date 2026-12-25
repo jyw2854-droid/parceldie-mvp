@@ -10,8 +10,11 @@
   var LANG_KO = !!PAGE.langKo;
   function T(en, ko) { return LANG_KO ? ko : en; }
   var DEBOUNCE_MS = 250;
-
-  var UNIT_MM = { mm: 1, cm: 10, 'in': 25.4 };
+  // Display / input unit ('mm' | 'in'). The backend is ALWAYS millimetres (single source of truth,
+  // zero rounding drift): state.L/W/H, state.t and cutout mm values stay in mm and every API
+  // request sends units=mm. Only on-screen inputs and the stats bar are converted (1 in = 25.4 mm).
+  var MM_PER_IN = 25.4;
+  var UNIT_KEY = 'parceldie.unit';
   var OPT_KEYS = ['handle_style', 'window_style', 'window_size', 'thumb_notch', 'hang_tab', 'tear_strip', 'carry_handle', 'handle_mount'];
   // Numeric cutout controls (mm): size + centre offset of handle / window / hang-tab holes
   var NUM_KEYS = ['handle_w', 'handle_h', 'handle_x', 'handle_y',
@@ -38,7 +41,9 @@
   var state = {
     slug: PAGE.slug, meta: PAGE.meta,
     L: parseFloat(PAGE.pre.L), W: parseFloat(PAGE.pre.W), H: parseFloat(PAGE.pre.H),
-    units: PAGE.pre.units || 'mm', mode: PAGE.pre.mode || 'inner',
+    units: 'mm', // backend unit — always mm (see state.unit for the mm | in display toggle)
+    unit: 'mm',  // display/input unit: 'mm' | 'in'
+    mode: PAGE.pre.mode || 'inner',
     board: PAGE.pre.board || PAGE.meta.board, t: null, bleed: parseFloat(PAGE.pre.bleed || 3),
     material: 'kraft', accent: null, labelImg: null, fold: 1, view: '3d',
     options: defaultOptions(),
@@ -82,6 +87,17 @@
       if (typeof v === 'string' && OPT_SPEC[k] && (OPT_SPEC[k].values || []).indexOf(v) >= 0) state.options[k] = v;
     });
   }
+  // Display unit: explicit ?unit= → localStorage → mm.
+  try {
+    var urlUnit = PAGE.pre && PAGE.pre.unit;
+    if (urlUnit === 'mm' || urlUnit === 'in') {
+      state.unit = urlUnit;
+    } else if (localStorage.getItem(UNIT_KEY) === 'in') {
+      state.unit = 'in';
+    }
+  } catch (e) { /* ignore storage errors */ }
+  state.units = 'mm';
+
   var els = {
     form: $('genForm'), structure: $('structureSelect'),
     L: $('inputL'), W: $('inputW'), H: $('inputH'), wrapW: $('wrapW'), dimsInputs: $('dimsInputs'),
@@ -187,9 +203,54 @@
 
   // ------------------------------------------------------------------ state <-> inputs
 
-  function unitFactor() { return UNIT_MM[state.units]; }
-  function toUnit(mm) { return mm / unitFactor(); }
+  function isInch() { return state.unit === 'in'; }
+  function mmToDisplay(mm) { return isInch() ? mm / MM_PER_IN : mm; }
+  function displayToMm(v) { return isInch() ? v * MM_PER_IN : v; }
   function round2(v) { return Math.round(v * 100) / 100; }
+  function round4(v) { return Math.round(v * 10000) / 10000; }
+  // Format an internal mm value for an input box in the current display unit (2 dp in inches).
+  function dispVal(mm) {
+    if (mm === null || mm === undefined || mm === '') return '';
+    var n = Number(mm);
+    if (!isFinite(n)) return '';
+    return String(round2(mmToDisplay(n)));
+  }
+  function fmtDisplay(mm, dp) {
+    var n = mmToDisplay(Number(mm));
+    var s = n.toFixed(dp == null ? (isInch() ? 2 : 1) : dp);
+    if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+    return s;
+  }
+  function saveUnitPref() {
+    try { localStorage.setItem(UNIT_KEY, state.unit); } catch (e) { /* ignore */ }
+  }
+
+  // Reflect the mm | in mode in the controls: active button, step/min/max attributes, unit labels.
+  function applyUnitMode() {
+    var inch = isInch();
+    document.querySelectorAll('.seg-btn[data-unit]').forEach(function (x) {
+      var on = x.dataset.unit === state.unit;
+      x.classList.toggle('is-active', on);
+      x.setAttribute('aria-pressed', on ? 'true' : 'false');
+    });
+    ['L', 'W', 'H'].forEach(function (k) {
+      if (!els[k]) return;
+      els[k].step = inch ? '0.01' : '1';
+      els[k].min = inch ? '0.01' : '0.1';
+    });
+    document.querySelectorAll('[data-mm-step]').forEach(function (el) {
+      el.step = inch ? '0.01' : (el.dataset.mmStep || '1');
+      if (el.dataset.mmMin) el.min = inch ? String(round2(Number(el.dataset.mmMin) / MM_PER_IN)) : el.dataset.mmMin;
+      if (el.dataset.mmMax) el.max = inch ? String(round2(Number(el.dataset.mmMax) / MM_PER_IN)) : el.dataset.mmMax;
+    });
+    if (els.customT) {
+      els.customT.step = inch ? '0.01' : '0.1';
+      els.customT.min = inch ? '0.004' : '0.1';
+      els.customT.max = inch ? '0.47' : '12';
+    }
+    document.querySelectorAll('.unit-lbl').forEach(function (x) { x.textContent = inch ? (LANG_KO ? '(인치)' : '(in)') : '(mm)'; });
+    document.querySelectorAll('.unit-suffix').forEach(function (x) { x.textContent = inch ? 'in' : 'mm'; });
+  }
 
   function detectBoardKey() {
     // if t matches a preset within 1e-6 keep that board key, otherwise custom
@@ -198,15 +259,15 @@
   function boardParam() {
     if (state.board === 'custom') {
       var t = parseFloat(state.t);
-      if (!isFinite(t) || t < 0.1 || t > 12) t = parseFloat(els.customT.value) || 1.5;
-      return 't=' + encodeURIComponent(t);
+      if (!isFinite(t) || t < 0.1 || t > 12) t = displayToMm(parseFloat(els.customT.value)) || 1.5;
+      return 't=' + encodeURIComponent(round4(t));
     }
     return 'board=' + encodeURIComponent(state.board);
   }
 
   function qs() {
-    var s = 'L=' + encodeURIComponent(state.L) + '&W=' + encodeURIComponent(state.W) + '&H=' + encodeURIComponent(state.H) +
-      '&units=' + encodeURIComponent(state.units) + '&mode=' + encodeURIComponent(state.mode) +
+    var s = 'L=' + encodeURIComponent(round4(state.L)) + '&W=' + encodeURIComponent(round4(state.W)) + '&H=' + encodeURIComponent(round4(state.H)) +
+      '&units=mm&mode=' + encodeURIComponent(state.mode) +
       '&' + boardParam() + '&bleed=' + encodeURIComponent(state.bleed);
     OPT_KEYS.forEach(function (k) {
       var v = state.options[k];
@@ -236,7 +297,7 @@
 
   function syncUrl() {
     try {
-      var u = '/dieline/' + state.slug + '?' + qs() + (PAGE.langKo ? '&lang=ko' : '');
+      var u = '/dieline/' + state.slug + '?' + qs() + '&unit=' + state.unit + (PAGE.langKo ? '&lang=ko' : '');
       window.history.replaceState(null, '', u);
     } catch (e) { /* ignore */ }
   }
@@ -278,14 +339,22 @@
   }
 
   function currentThickness() {
-    if (state.board === 'custom') return parseFloat(els.customT.value) || 1.5;
+    if (state.board === 'custom') {
+      if (state.t != null && isFinite(state.t)) return state.t;
+      var tv = parseFloat(els.customT.value);
+      return isFinite(tv) ? displayToMm(tv) : 1.5;
+    }
     var opt = els.board.querySelector('option[value="' + state.board + '"]');
     return opt ? parseFloat(opt.dataset.t) : 1.5;
   }
 
   function updateThickLabel() {
     var t = currentThickness();
-    if (els.thickValue) els.thickValue.textContent = 't = ' + (Math.round(t * 100) / 100) + ' mm';
+    if (els.thickValue) {
+      els.thickValue.textContent = 't = ' + (isInch()
+        ? fmtDisplay(t, 2) + ' in'
+        : (Math.round(t * 100) / 100) + ' mm');
+    }
     if (els.bleedValue) els.bleedValue.textContent = state.bleed + ' mm';
   }
 
@@ -1423,16 +1492,25 @@
       if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
       return s;
     }
+    var inch = state.unit === 'in';
+    function fmtLen(mm, dp) {
+      return inch ? fmtNum(mm / MM_PER_IN, 2) + ' in' : fmtNum(mm, dp == null ? 1 : dp) + ' mm';
+    }
+    function boxTxt(b) { return fmtLen(b.L, 1) + ' × ' + fmtLen(b.W, 1) + ' × ' + fmtLen(b.H, 1); }
+    var flatTxt = inch
+      ? fmtNum(st.flat_w / MM_PER_IN, 2) + ' × ' + fmtNum(st.flat_h / MM_PER_IN, 2) + ' in'
+      : fmtNum(st.flat_w, 1) + ' × ' + fmtNum(st.flat_h, 1) + ' mm';
     var cells = [
-      [T('Flat sheet', '전개 원지'), fmtNum(st.flat_w, 1) + ' × ' + fmtNum(st.flat_h, 1) + ' mm'],
+      [T('Inside box', '내경'), boxTxt(dims.inner)],
+      [T('Outside box', '외경'), boxTxt(dims.outer)],
+      [T('Flat sheet', '전개 원지'), flatTxt],
       [T('Net board area', '순 원지 면적'), fmtNum(st.net_area_m2, 2) + ' m² · ' + fmtNum(st.net_area_sqin, 1) + ' sq in'],
-      [T('Cut line', '재단선'), Math.round(st.cut_length) + ' mm'],
-      [T('Crease line', '접는선'), Math.round(st.fold_length) + ' mm'],
-      [T('Outside box', '외경'), fmtNum(dims.outer.L, 1) + ' × ' + fmtNum(dims.outer.W, 1) + ' × ' + fmtNum(dims.outer.H, 1) + ' mm'],
-      [T('Board', '원지'), (d.board.short || 'custom') + ' · ' + fmtNum(d.params.t, 2) + ' mm']
+      [T('Cut line', '재단선'), inch ? fmtNum(st.cut_length / MM_PER_IN, 1) + ' in' : Math.round(st.cut_length) + ' mm'],
+      [T('Crease line', '접는선'), inch ? fmtNum(st.fold_length / MM_PER_IN, 1) + ' in' : Math.round(st.fold_length) + ' mm'],
+      [T('Board', '원지'), (d.board.short || 'custom') + ' · ' + (inch ? fmtNum(d.params.t / MM_PER_IN, 2) + ' in' : fmtNum(d.params.t, 2) + ' mm')]
     ];
     if (isNgonSlug(d.structure)) {
-      cells[4] = [T('Across flats', '마주보는 변'), fmtNum(dims.across_flats, 1) + ' mm'];
+      cells[1] = [T('Across flats', '마주보는 변'), fmtLen(dims.across_flats, 1)];
     }
     els.stats.innerHTML = cells.map(function (c) {
       return '<div class="stat"><span>' + c[0] + '</span><strong>' + c[1] + '</strong></div>';
@@ -1731,7 +1809,7 @@
   }
 
   function shareUrl() {
-    return window.location.origin + '/dieline/' + state.slug + '?' + qs() + '#cfg=' + utf8ToB64url(JSON.stringify(buildSharePayload()));
+    return window.location.origin + '/dieline/' + state.slug + '?' + qs() + '&unit=' + state.unit + '#cfg=' + utf8ToB64url(JSON.stringify(buildSharePayload()));
   }
 
   function sanitizeSharedPanel(o) {
@@ -1753,10 +1831,12 @@
     var boards = {};
     (PAGE.boards || []).forEach(function (b) { boards[b.key] = b; });
     var changed = false;
+    // Older share links stored L/W/H in cfg.u (mm | cm | in); today everything is internal mm.
+    var legF = cfg.u === 'in' ? MM_PER_IN : (cfg.u === 'cm' ? 10 : 1);
     if (numOk(cfg.L) && numOk(cfg.W) && numOk(cfg.H) && cfg.L > 0 && cfg.W > 0 && cfg.H > 0 && cfg.L <= 100000 && cfg.W <= 100000 && cfg.H <= 100000) {
-      state.L = cfg.L; state.W = cfg.W; state.H = cfg.H; changed = true;
+      state.L = round4(cfg.L * legF); state.W = round4(cfg.W * legF); state.H = round4(cfg.H * legF); changed = true;
     }
-    if (cfg.u === 'mm' || cfg.u === 'cm' || cfg.u === 'in') { state.units = cfg.u; changed = true; }
+    state.units = 'mm';
     if (cfg.m === 'inner' || cfg.m === 'outer') { state.mode = cfg.m; changed = true; }
     if (numOk(cfg.bl) && cfg.bl >= 0 && cfg.bl <= 20) { state.bleed = cfg.bl; changed = true; }
     if (cfg.b === 'custom') {
@@ -1935,7 +2015,7 @@
       var el = els[pair[0]];
       if (!el) return;
       var v = numOpt(state.options[pair[1]]);
-      el.value = v === null ? '' : String(v);
+      el.value = v === null ? '' : dispVal(v);
     });
     if (els.handleCutoutControls) els.handleCutoutControls.hidden = state.options.handle_style === 'none';
     if (els.windowCutoutControls) els.windowCutoutControls.hidden = state.options.window_style === 'none';
@@ -1946,7 +2026,7 @@
   // Show the effective cutout size as the input placeholder + any server clamp note.
   function syncCutoutNotes() {
     var c = (doc && doc.cutouts) || {};
-    function fmt(v) { return (Math.round(v * 10) / 10) + ' mm'; }
+    function fmt(v) { return isInch() ? fmtDisplay(v, 2) + ' in' : (Math.round(v * 10) / 10) + ' mm'; }
     function ph(el, txt) { if (el) el.placeholder = txt; }
     var h = c.handle, w = c.window, g = c.hang;
     ph(els.optHandleW, h ? ('Auto ' + fmt(h.w)) : 'Auto');
@@ -2099,6 +2179,7 @@
         }
         var n = parseFloat(raw);
         if (!isFinite(n)) { if (final) syncOptionInputs(); return; }   // partial / invalid
+        if (isInch()) n = n * MM_PER_IN;   // typed in inches → internal mm
         if (n <= 0 && !isOffset) { if (final) syncOptionInputs(); return; }  // size must be > 0
         state.options[key] = n;
         if (final) syncOptionInputs();
@@ -2189,13 +2270,13 @@
 
   // Push the current state back into the controls (after a #cfg= share link was applied).
   function syncControlsFromState() {
-    document.querySelectorAll('.seg-btn[data-unit]').forEach(function (x) { x.classList.toggle('is-active', x.dataset.unit === state.units); });
+    document.querySelectorAll('.seg-btn[data-unit]').forEach(function (x) { x.classList.toggle('is-active', x.dataset.unit === state.unit); });
     document.querySelectorAll('.seg-btn[data-mode]').forEach(function (x) { x.classList.toggle('is-active', x.dataset.mode === state.mode); });
-    ['L', 'W', 'H'].forEach(function (k) { if (els[k]) els[k].value = state[k]; });
+    ['L', 'W', 'H'].forEach(function (k) { if (els[k]) els[k].value = dispVal(state[k]); });
     if (state.board === 'custom') {
       els.board.value = 'custom';
       els.customTWrap.hidden = false;
-      if (state.t != null) els.customT.value = state.t;
+      if (state.t != null) els.customT.value = dispVal(state.t);
     } else if (PAGE.boards.some(function (b) { return b.key === state.board; })) {
       els.board.value = state.board;
       els.customTWrap.hidden = true;
@@ -2203,8 +2284,8 @@
       els.board.value = 'custom';
       state.board = 'custom';
       els.customTWrap.hidden = false;
-      if (state.t == null) state.t = parseFloat(els.customT.value) || 1.5;
-      els.customT.value = state.t;
+      if (state.t == null) state.t = 1.5;
+      els.customT.value = dispVal(state.t);
     }
     if (els.bleed) els.bleed.value = String(state.bleed);
     ['outer', 'inner'].forEach(function (side) {
@@ -2562,7 +2643,7 @@
 
   function applyExampleInPlace(ex, fromLoad) {
     state.L = ex.dims.L; state.W = ex.dims.W; state.H = ex.dims.H;
-    state.units = ex.units || 'mm'; state.mode = ex.mode || 'inner';
+    state.units = 'mm'; state.mode = ex.mode || 'inner';
     state.board = ex.board || state.board; state.t = null;
     state.bleed = ex.bleed != null ? ex.bleed : 3;
     state.options = defaultOptions();
@@ -2617,6 +2698,7 @@
       p.set('board', ex.board || 'eflute'); p.set('bleed', ex.bleed != null ? ex.bleed : 3);
       if (ex.options) Object.keys(ex.options).forEach(function (k) { p.set(k, ex.options[k]); });
       p.set('example', id);
+      if (state.unit === 'in') p.set('unit', 'in');
       window.location.href = '/dieline/' + ex.structure + '?' + p.toString();
       return;
     }
@@ -2764,9 +2846,10 @@
         });
       });
       if (numOk(cfg.L) && numOk(cfg.W) && numOk(cfg.H) && cfg.L > 0 && cfg.W > 0 && cfg.H > 0) {
-        state.L = cfg.L; state.W = cfg.W; state.H = cfg.H;
+        var legF = cfg.units === 'in' ? MM_PER_IN : (cfg.units === 'cm' ? 10 : 1);   // older projects may store cm/in
+        state.L = round4(cfg.L * legF); state.W = round4(cfg.W * legF); state.H = round4(cfg.H * legF);
       }
-      if (cfg.units === 'mm' || cfg.units === 'cm' || cfg.units === 'in') state.units = cfg.units;
+      state.units = 'mm';
       if (cfg.mode === 'inner' || cfg.mode === 'outer') state.mode = cfg.mode;
       if (numOk(cfg.bleed)) state.bleed = Math.max(0, Math.min(20, cfg.bleed));
       var boards = {};
@@ -3051,6 +3134,15 @@
     if (!grid || !cards.length) return;
     var total = cards.length;
     var curCat = 'all', curQ = '';
+    // Keep the chosen mm | in unit when jumping to another structure from the picker.
+    cards.forEach(function (c) {
+      c.addEventListener('click', function (e) {
+        if (state.unit !== 'in') return;
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.button === 1) return;
+        e.preventDefault();
+        window.location.href = structUrl(c.dataset.slug);
+      });
+    });
 
     function applyFilter() {
       var tokens = curQ ? curQ.split(/\s+/).filter(Boolean) : [];
@@ -3183,24 +3275,31 @@
     if (v === 'yield') yieldRefresh();
   }
 
+  // URL of another structure, keeping the Korean mode and the chosen mm | in unit.
+  function structUrl(slug) {
+    var base = '/dieline/' + slug + (LANG_KO ? '?lang=ko' : '');
+    if (state.unit !== 'in') return base;
+    return base + (base.indexOf('?') >= 0 ? '&' : '?') + 'unit=in';
+  }
+
   function bind() {
     els.structure.addEventListener('change', function () {
-      window.location.href = '/dieline/' + els.structure.value + (LANG_KO ? '?lang=ko' : '');
+      window.location.href = structUrl(els.structure.value);
     });
 
     document.querySelectorAll('.seg-btn[data-unit]').forEach(function (b) {
       b.addEventListener('click', function () {
-        var nu = b.dataset.unit;
-        if (nu === state.units) return;
-        var oldF = unitFactor(), newF = UNIT_MM[nu];
-        ['L', 'W', 'H'].forEach(function (k) {
-          var mm = state[k] * oldF;
-          state[k] = round2(mm / newF);
-          els[k].value = state[k];
-        });
-        state.units = nu;
-        document.querySelectorAll('.seg-btn[data-unit]').forEach(function (x) { x.classList.toggle('is-active', x.dataset.unit === nu); });
-        fetchDoc();
+        var nu = b.dataset.unit === 'in' ? 'in' : 'mm';
+        if (nu === state.unit) return;
+        // Internal values stay in mm — only the display (inputs, stats, labels) switches.
+        state.unit = nu;
+        saveUnitPref();
+        applyUnitMode();
+        syncControlsFromState();
+        updateThickLabel();
+        syncCutoutNotes();
+        if (doc) renderStats(doc);
+        syncUrl();
       });
     });
     document.querySelectorAll('.seg-btn[data-mode]').forEach(function (b) {
@@ -3214,7 +3313,7 @@
       els[k].addEventListener('input', function () {
         var v = parseFloat(els[k].value);
         if (!(v > 0)) return;
-        state[k] = v;
+        state[k] = displayToMm(v);
         scheduleFetch();
       });
     });
@@ -3222,7 +3321,8 @@
       if (els.board.value === 'custom') {
         state.board = 'custom';
         els.customTWrap.hidden = false;
-        state.t = parseFloat(els.customT.value) || 1.5;
+        if (state.t == null) state.t = 1.5;
+        els.customT.value = dispVal(state.t);
       } else {
         state.board = els.board.value;
         els.customTWrap.hidden = true;
@@ -3232,6 +3332,7 @@
     });
     els.customT.addEventListener('input', function () {
       var v = parseFloat(els.customT.value);
+      if (isInch()) v = v * MM_PER_IN;
       if (!isFinite(v) || v < 0.1 || v > 12) return;   // ignore empty / partial / out-of-range while typing
       state.t = v;
       updateThickLabel();
@@ -3239,8 +3340,10 @@
     });
     els.customT.addEventListener('change', function () {
       var v = parseFloat(els.customT.value);
-      if (!isFinite(v) || v < 0.1 || v > 12) { v = state.t != null ? state.t : 1.5; els.customT.value = v; }
+      if (isInch()) v = v * MM_PER_IN;
+      if (!isFinite(v) || v < 0.1 || v > 12) { v = state.t != null ? state.t : 1.5; }
       state.t = v;
+      els.customT.value = dispVal(v);
       updateThickLabel();
       fetchDoc();
     });
@@ -3252,10 +3355,9 @@
     document.querySelectorAll('#presetChips .chip-btn').forEach(function (b) {
       b.addEventListener('click', function () {
         var p = b.dataset.preset.split(',').map(Number);
-        state.L = round2(p[0] / unitFactor());
-        state.W = round2(p[1] / unitFactor());
-        state.H = round2(p[2] / unitFactor());
-        els.L.value = state.L; els.W.value = state.W; els.H.value = state.H;
+        // Presets are exact millimetre sizes — keep them exact internally, display in the current unit.
+        state.L = p[0]; state.W = p[1]; state.H = p[2];
+        els.L.value = dispVal(state.L); els.W.value = dispVal(state.W); els.H.value = dispVal(state.H);
         fetchDoc();
       });
     });
@@ -3308,6 +3410,7 @@
     var exampleId = null;
     try { exampleId = new URLSearchParams(window.location.search).get('example'); } catch (e) { exampleId = null; }
     // reflect state in the controls
+    applyUnitMode();
     syncControlsFromState();
     setupOptionsUI();
     bindOptions();

@@ -397,7 +397,7 @@ def home():
     _track_landing()
     best8 = [s for s in _structures_public() if s["rank"] <= len(pop.BEST8)]
     return render_template("index.html", page="home", title="%s — Free DIM Weight Calculator + Parametric Box Dieline Generator" % BRAND,
-                           meta_desc="Right-size your box for free: DIM weight calculator + 24 best-selling parametric box structures (101 in total) and 100 ready-to-customize templates with 3D fold preview. Print-ready SVG, vector PDF, DXF & Illustrator-compatible AI (PDF) for a $5 one-time pass (Launch Event through Jan 24, 2027 — normally $7) — no subscription, no auto-renewal.",
+                           meta_desc="Right-size your box for free: DIM weight calculator + 24 best-selling parametric box structures (101 in total) and 100 ready-to-customize templates with 3D fold preview. Print-shop ready OR DIY cutting-machine ready — 1:1 true-scale SVG & DXF cut lines for Cricut Design Space, Silhouette, Glowforge and laser cutting, plus vector PDF and Illustrator-compatible AI (PDF) for a $5 one-time pass (Launch Event through Jan 24, 2027 — normally $7) — no subscription, no auto-renewal.",
                            preselect_cat=request.args.get("category", "all"),
                            featured_structures=best8)
 
@@ -425,8 +425,8 @@ def home_ko():
     return render_template(
         "ko.html", page="ko",
         title="ParcelDie — 무료 3D 박스 도면·패키지 전개도 생성기 (101종 칼선)",
-        meta_desc="박스 패키징·칼선 제작을 위한 무료 박스 도면·패키지 전개도 생성기. 택배 박스 도면부터 화장품 단상자까지 101종 고유 구조와 100종 템플릿, 3D 박스 목업 접기 미리보기, E/B/C/BC 골판지 전개도 두께 반영, 부피무게 계산기까지. 인쇄소용 1:1 SVG·PDF·DXF·AI 파일은 $4 (약 5,500원) 1회 결제 · 한국 자동 할인 적용.",
-        meta_keywords="박스 도면, 패키지 전개도, 박스 패키징, 칼선 제작, 택배 박스 도면, 택배 박스 도면 생성기, 3D 박스 목업, 부피무게 계산기, 골판지 전개도, 박스 칼선, 패키징 박스, 인쇄소 1:1 PDF, SVG, DXF, AI",
+        meta_desc="박스 패키징·칼선 제작을 위한 무료 박스 도면·패키지 전개도 생성기. 택배 박스 도면부터 화장품 단상자까지 101종 고유 구조와 100종 템플릿, 3D 박스 목업 접기 미리보기, E/B/C/BC 골판지 전개도 두께 반영, 부피무게 계산기까지. 커팅기(크리컷·실루엣)·레이저 커터 호환 1:1 SVG/DXF로 집에서 직접 재단하거나 인쇄소에 발주 — 1:1 SVG·PDF·DXF·AI 파일은 $4 (약 5,500원) 1회 결제 · 한국 자동 할인 적용.",
+        meta_keywords="박스 도면, 패키지 전개도, 박스 패키징, 칼선 제작, 택배 박스 도면, 택배 박스 도면 생성기, 3D 박스 목업, 부피무게 계산기, 골판지 전개도, 박스 칼선, 패키징 박스, 인쇄소 1:1 PDF, SVG, DXF, AI, 커팅기 도면, 크리컷 도면, 실루엣 도면, 레이저 커터 도면, Glowforge",
         ko_featured=KO_FEATURED,
     )
 
@@ -487,28 +487,32 @@ def catalog():
                                cat_counts=cp.category_counts(), q=q, layout=layout,
                                all_count=len(all_public),
                                title="Box Dieline Templates — 100 Ready-to-Customize Boxes with 3D Preview | %s" % BRAND,
-                               meta_desc="Browse 100 ready-to-customize box templates across 7 categories, each built on one of 101 distinct parametric structures — mailer boxes, pizza and cake boxes, tuck cartons, drawer boxes, polygon gift boxes, shipping cartons and counter displays.")
+                               meta_desc="Browse 100 ready-to-customize box templates across 7 categories, each built on one of 101 distinct parametric structures — mailer boxes, pizza and cake boxes, tuck cartons, drawer boxes, polygon gift boxes, shipping cartons and counter displays. Every template exports 1:1 true-scale SVG & DXF for Cricut Design Space, Silhouette, Glowforge and laser cutting — or print-shop ready PDF.")
     if tab == "popular":
         shown = [s for s in all_public if s["tier"] == "top"]
         title = "24 Best-Selling Box Structures — Parametric Dielines with 3D Fold Preview | %s" % BRAND
         meta_desc = ("The 24 most-used commercial box structures first — mailer box, reverse tuck end, RSC shipping box, "
                      "gable box, pizza box, magnetic gift box, paper bag and more — each a parametric dieline with live "
-                     "3D fold preview and 1:1 SVG, vector PDF, DXF and AI export.")
+                     "3D fold preview and print-shop ready OR DIY cutting-machine ready 1:1 SVG, vector PDF, DXF and AI export "
+                     "(Cricut Design Space, Silhouette, Glowforge, laser cutting).")
     elif tab == "practical":
         shown = [s for s in all_public if s["tier"] in ("top", "standard")]
         title = "%d Practical Box Structures — Best Sellers First | %s" % (len(shown), BRAND)
         meta_desc = ("All %d practical box structures — the 24 best sellers plus the full commercial library of mailers, "
-                     "cartons, trays, tubes and carriers — each with 2D dieline and 3D fold preview." % len(shown))
+                     "cartons, trays, tubes and carriers — each with 2D dieline, 3D fold preview and 1:1 true-scale SVG & DXF "
+                     "for Cricut Design Space, Silhouette, Glowforge, laser cutting or the print shop." % len(shown))
     elif tab == "specialty":
         shown = [s for s in all_public if s["tier"] == "specialty"]
         title = "%d Specialty &amp; Novelty Box Structures — Heart, Star, Polygon &amp; More | %s" % (len(shown), BRAND)
         meta_desc = ("%d specialty and novelty box structures — hexagon, octagon, heart, star, pyramid, petal-top, "
-                     "treasure chest and more — parametric dielines with 3D preview." % len(shown))
+                     "treasure chest and more — parametric dielines with 3D preview and 1:1 true-scale SVG & DXF cut lines "
+                     "for Cricut Design Space, Silhouette, Glowforge and laser cutting." % len(shown))
     else:
         shown = all_public
         title = "%d Unique Box Structures — Parametric Dielines with 3D Fold Preview | %s" % (len(shown), BRAND)
         meta_desc = ("Browse all %d box structures — best sellers first, then the commercial library, then specialty shapes — "
-                     "every card is a different silhouette with 2D dieline, live 3D fold preview and 1:1 export." % len(shown))
+                     "every card is a different silhouette with 2D dieline, live 3D fold preview and print-shop or DIY "
+                     "cutting-machine ready 1:1 true-scale SVG & DXF (Cricut Design Space, Silhouette, Glowforge, laser cutting)." % len(shown))
     struct_counts = {"all": len(shown)}
     for c in geo.CATEGORIES:
         if c["id"] != "all":
@@ -537,13 +541,64 @@ def _num_text(v, default):
     return v
 
 
+def _to_mm_text(v, factor):
+    """Convert a positive dimension string from cm/in to an internal millimetre string."""
+    try:
+        f = float(v) * factor
+    except (TypeError, ValueError):
+        return v
+    if not math.isfinite(f) or f <= 0:
+        return v
+    s = ("%.4f" % f).rstrip("0").rstrip(".")
+    return s or "0"
+
+
+def _trim2(v):
+    s = ("%.2f" % float(v)).rstrip("0").rstrip(".")
+    return s or "0"
+
+
+def _display_pre(pre):
+    """Mirror the internal mm values in the chosen display unit (mm | in) for the template.
+
+    The backend always works in mm (single source of truth, zero rounding drift). `pre['unit']`
+    is the URL's explicit unit choice ('' when absent, so the client can fall back to
+    localStorage); `pre['unit_disp']` is the normalised unit used for the first HTML paint.
+    """
+    out = dict(pre)
+    unit = out.get("unit") if out.get("unit") in ("mm", "in") else ""
+    out["unit"] = unit
+    du = unit or "mm"
+    out["unit_disp"] = du
+    if du == "in":
+        for k in ("L", "W", "H"):
+            if out.get(k) not in (None, ""):
+                try:
+                    out[k + "_disp"] = _trim2(float(out[k]) / 25.4)
+                except (TypeError, ValueError):
+                    pass
+        if out.get("t") not in (None, ""):
+            try:
+                out["t_disp"] = _trim2(float(out["t"]) / 25.4)
+            except (TypeError, ValueError):
+                pass
+    return out
+
+
 def _clean_pre(slug, q):
-    """Sanitise generator URL/prefs so a bad or partial link never breaks the page."""
+    """Sanitise generator URL/prefs so a bad or partial link never breaks the page.
+
+    Dimensions are normalised to millimetres. A modern `?unit=in` link only changes what the
+    page displays (the internal values stay mm); legacy `?units=cm|in` links are converted once.
+    """
     m = geo.STRUCTURES[slug]
     d0 = m["default"]
     units = (q.get("units") or "mm").lower()
     if units not in ("mm", "cm", "in"):
         units = "mm"
+    unit_param = (q.get("unit") or "").strip().lower()
+    if unit_param not in ("mm", "in"):
+        unit_param = ""
     mode = (q.get("mode") or "inner").lower()
     if mode not in ("inner", "outer"):
         mode = "inner"
@@ -554,9 +609,17 @@ def _clean_pre(slug, q):
             bleed_raw = "3"
     except (TypeError, ValueError):
         bleed_raw = "3"
+    L = _num_text(q.get("L"), d0["L"])
+    W = _num_text(q.get("W"), d0["W"])
+    H = _num_text(q.get("H"), d0["H"])
+    if units != "mm":
+        factor = 10.0 if units == "cm" else 25.4
+        L, W, H = _to_mm_text(L, factor), _to_mm_text(W, factor), _to_mm_text(H, factor)
+        if not unit_param and units == "in":
+            unit_param = "in"
     pre = {
-        "L": _num_text(q.get("L"), d0["L"]), "W": _num_text(q.get("W"), d0["W"]), "H": _num_text(q.get("H"), d0["H"]),
-        "units": units, "mode": mode, "board": q.get("board") or m["board"], "bleed": bleed_raw,
+        "L": L, "W": W, "H": H,
+        "units": "mm", "unit": unit_param, "mode": mode, "board": q.get("board") or m["board"], "bleed": bleed_raw,
     }
     # custom board thickness link: ?t=2.5 (with or without board=)
     t_raw = q.get("t")
@@ -604,7 +667,7 @@ def _preset_public(p):
 
 
 def _preset_pre(p):
-    return {"L": p["L"], "W": p["W"], "H": p["H"], "units": "mm", "mode": "inner",
+    return {"L": p["L"], "W": p["W"], "H": p["H"], "units": "mm", "unit": "", "mode": "inner",
             "board": p["board"], "bleed": "3", "opt": p["options"]}
 
 
@@ -615,10 +678,16 @@ def _render_preset(slug, canonical_path=None):
     structure = p["structure"]
     m = _structure_meta(structure)
     pre = _preset_pre(p)
+    unit_q = (request.args.get("unit") or "").strip().lower()
+    if unit_q in ("mm", "in"):
+        pre["unit"] = unit_q
     doc = _initial_doc(structure, pre, options=p["options"])
+    pre = _display_pre(pre)
     title = "%s — Free Dieline Generator & 3D Fold Preview | %s" % (p["title"], BRAND)
     meta_desc = ("%s Free parametric %s dieline preset at %d × %d × %d mm in %s, with %s. "
-                 "Tweak the size, preview 2D and 3D for free, export 1:1 SVG, PDF, DXF and AI (PDF) for $5 once (Launch Event, normally $7).") % (
+                 "Tweak the size (mm or inches), preview 2D and 3D for free, then export print-shop ready OR DIY "
+                 "cutting-machine ready 1:1 true-scale SVG, PDF, DXF and AI (PDF) for $5 once (Launch Event, normally $7) "
+                 "— Cricut Design Space, Silhouette, Glowforge and laser-cutting compatible.") % (
         p["use"], m["name"].lower(), p["L"], p["W"], p["H"], p["board_label"],
         (" / ".join(p["features"]) if p["features"] else "all panels recalculated live"))
     related = []
@@ -656,12 +725,12 @@ def dieline_page(slug):
             options[k] = q.get(k)
     canonical = "%s/dieline/%s" % (SITE_URL or "", slug)
     lang_ko = request.args.get("lang") == "ko"
-    title = "%s Dieline Generator (%s) — Free 3D Fold Preview & 1:1 Export | %s" % (m["name"], m["code"], BRAND)
-    meta_desc = "%s Free parametric %s dieline at your exact L×W×H with board-thickness allowance, Cut/Fold/Bleed layers, live 3D fold preview and 1:1 SVG/PDF/DXF/AI export." % (
+    title = "%s Dieline Template — Free Preview, Print-Ready SVG & PDF | %s" % (m["name"], BRAND)
+    meta_desc = "%s Free parametric %s dieline template at your exact L×W×H (mm or inches) with board-thickness allowance, Cut/Fold/Bleed layers and live 3D fold preview. Print-shop ready OR DIY cutting-machine ready: 1:1 true-scale SVG & DXF cut lines for Cricut Design Space, Silhouette, Glowforge and laser cutting, plus vector PDF/AI." % (
         m["blurb"], m["name"].lower())
     if lang_ko:
         title = "%s 박스 도면 생성기 (%s) — 무료 3D 접힘 미리보기 & 1:1 내보내기 | %s" % (m["name"], m["code"], BRAND)
-        meta_desc = "%s 박스 내경 L×W×H와 원지 두께를 반영한 파라메트릭 칼선, 재단/접기/도련 레이어, 무료 2D 전개도와 3D 접힘 미리보기. 인쇄소용 1:1 SVG·PDF·DXF·AI 파일은 $4 (약 5,500원) 1회 결제 — 한국 자동 할인 적용." % m["blurb"]
+        meta_desc = "%s 박스 내경 L×W×H(mm·인치)와 원지 두께를 반영한 파라메트릭 칼선, 재단/접기/도련 레이어, 무료 2D 전개도와 3D 접힘 미리보기. 인쇄소 발주용이거나 커팅기(크리컷·실루엣)·레이저 커터 호환 1:1 SVG/DXF로 직접 재단 — 1:1 SVG·PDF·DXF·AI 파일은 $4 (약 5,500원) 1회 결제 · 한국 자동 할인 적용." % m["blurb"]
     related = [{"href": "/dieline/%s" % s["slug"], "thumb": "/thumb/%s.svg" % s["slug"], "code": s["code"],
                 "title": s["name"], "sub": s["sub"], "slug": s["slug"]}
                for s in _structures_public() if s["slug"] != slug and s["category"] == m["category"]]
@@ -672,6 +741,7 @@ def dieline_page(slug):
             related.append({"href": "/dieline/%s" % s["slug"], "thumb": "/thumb/%s.svg" % s["slug"],
                             "code": s["code"], "title": s["name"], "sub": s["sub"], "slug": s["slug"]})
     _track_event("dieline_view")
+    pre = _display_pre(pre)
     return render_template("generator.html", page="generator", slug=slug, meta=m, pre=pre, preset=None,
                            meta_json=_structure_meta(slug), title=title, meta_desc=meta_desc, canonical=canonical,
                            initial_doc=_initial_doc(slug, pre, options or None), related=related,
@@ -697,14 +767,26 @@ def dieline_size_page(slug, size):
 def _render_generator(slug, pre, canonical_path):
     m = _structure_meta(slug)
     _track_event("dieline_view")
-    title = "%s %s×%s×%s %s Dieline — Free 3D Preview (%s) | %s" % (
-        m["name"], pre["L"], pre["W"], pre["H"], pre["units"], m["code"], BRAND)
-    meta_desc = "Generate the %s dieline for a %s × %s × %s %s box: parametric panels, board allowance, Cut/Fold/Bleed layers and 3D fold preview. Clean 1:1 SVG, PDF, DXF and Illustrator-compatible AI (PDF) with a $5 one-time pass (Launch Event — normally $7)." % (
-        m["name"].lower(), pre["L"], pre["W"], pre["H"], pre["units"])
-    return render_template("generator.html", page="generator", slug=slug, meta=m, pre=pre,
+    orig = dict(pre)
+    ou = (orig.get("units") or "mm").lower()
+    if ou not in ("mm", "cm", "in"):
+        ou = "mm"
+    title = "%s %s×%s×%s %s Dieline Template — Free Preview, Print-Ready SVG & PDF | %s" % (
+        m["name"], orig["L"], orig["W"], orig["H"], ou, BRAND)
+    meta_desc = "Generate the %s dieline template for a %s × %s × %s %s box: parametric panels, board allowance, Cut/Fold/Bleed layers and 3D fold preview. Clean 1:1 true-scale SVG, PDF, DXF and Illustrator-compatible AI (PDF) — print-shop ready or Cricut Design Space, Silhouette, Glowforge and laser-cutting ready — with a $5 one-time pass (Launch Event — normally $7)." % (
+        m["name"].lower(), orig["L"], orig["W"], orig["H"], ou)
+    work = dict(orig)
+    if ou != "mm":
+        factor = 10.0 if ou == "cm" else 25.4
+        for k in ("L", "W", "H"):
+            work[k] = _to_mm_text(work.get(k), factor)
+    work["units"] = "mm"
+    work["unit"] = (work.get("unit") if work.get("unit") in ("mm", "in") else ("in" if ou == "in" else ""))
+    work = _display_pre(work)
+    return render_template("generator.html", page="generator", slug=slug, meta=m, pre=work,
                            meta_json=m, title=title, meta_desc=meta_desc,
                            canonical="%s%s" % (SITE_URL or "", canonical_path),
-                           initial_doc=_initial_doc(slug, pre),
+                           initial_doc=_initial_doc(slug, work),
                            related=[s for s in _structures_public() if s["slug"] != slug and s["category"] == m["category"]],
                            lang_ko=(request.args.get("lang") == "ko"))
 

@@ -118,6 +118,7 @@
     <h3 id="payTitle">깨끗한 1:1 파일 받기</h3>
     <p class="pay-sub">모든 유료 이용권에는 SVG + 벡터 PDF + DXF + <strong>일러스트레이터 호환 레이어드 PDF(.ai) — CUT / CREASE / GLUE 편집 가능</strong>(Cut / Fold / Bleed 레이어 분리), <strong>아트워크 + 도면 1:1 인쇄 PDF</strong>(및 가정용 프린터용 <strong>A4 / US Letter 분할 페이지</strong>), 치수·스펙 시트, <strong>상업 이용 허가</strong>가 포함됩니다. 자동 갱신은 없고, 디자인은 단방향 해시만 저장됩니다.</p>
     <p class="pay-guarantee" id="payGuarantee"><strong>인쇄소가 이 파일의 결함으로 거절하면? 24시간 내 무료 수정본 1회 — 또는 100% 환불.</strong> <a href="/refund">환불 정책 전체 →</a> <span class="pay-guarantee-fine">결제 후 14일 이내 신청 · 단건 · 5건 팩 · 30일권 모두 적용.</span></p>
+    <p class="buy-reassure pay-reassure">결제 즉시 다운로드 · 인쇄소 호환 · 14일 파일 보장</p>
     <div class="pay-tiers" role="group" aria-label="이용권 선택">
       {% for t in tiers %}
       <button type="button" class="pay-tier {{ 'is-featured' if t.id == 'single' }}" data-tier="{{ t.id }}">
@@ -138,12 +139,13 @@
       </div>
     </div>
     <p id="payMessage" class="pay-message" role="alert"></p>
-    <p class="pay-fine">결제 처리: {{ payment_label }} · $4 (약 5,500원) · 한국 자동 할인 적용 · 해외결제 수수료 별도 가능 · 무료 미리보기(워터마크)는 계속 무료 · 문의: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }})</p>
+    <p class="pay-fine">결제 처리: 안전한 카드 결제 · $4 (약 5,500원) · 한국 자동 할인 적용 · 해외결제 수수료 별도 가능 · 무료 미리보기(워터마크)는 계속 무료 · 문의: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }})</p>
     {% else %}
     <p class="eyebrow">One-time payment · no auto-renewal</p>
     <h3 id="payTitle">Unlock clean 1:1 files</h3>
     <p class="pay-sub">Every paid pass includes SVG + vector PDF + DXF + <strong>Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE vector</strong> with separate Cut / Fold / Bleed layers, the <strong>artwork + dieline 1:1 print PDF</strong> (and <strong>tiled A4 / US Letter pages</strong> for a home printer test), the dimensions sheet and a <strong>commercial-use licence</strong>. Nothing renews. Nothing is stored about your design except a one-way hash.</p>
     <p class="pay-guarantee" id="payGuarantee"><strong>Print-shop rejects this file due to a file defect? 1 free fix within 24h — or 100% refund.</strong> <a href="/refund">Full refund policy →</a> <span class="pay-guarantee-fine">14-day claim window · Single, 5-Pack and 30-Day passes.</span></p>
+    <p class="buy-reassure pay-reassure">Instant download · Print-shop ready · 14-day file guarantee</p>
     <div class="pay-tiers" role="group" aria-label="Pass options">
       {% for t in tiers %}
       <button type="button" class="pay-tier {{ 'is-featured' if t.id == 'single' }}" data-tier="{{ t.id }}">
@@ -164,14 +166,14 @@
       </div>
     </div>
     <p id="payMessage" class="pay-message" role="alert"></p>
-    <p class="pay-fine">Card processor: {{ payment_label }} · {{ kr_price_note_en }} · Free preview (watermarked) stays free · Questions: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }})</p>
+    <p class="pay-fine">Payment processed securely · {{ kr_price_note_en }} · Free preview (watermarked) stays free · Questions: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }})</p>
     {% endif %}
   </div>
 </dialog>
 
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
-<script>window.PD = window.PD || {}; window.PD.payment = {{ {"provider": payment_provider, "demo": demo_mode, "mode_label": payment_label, "paddle_client_token": paddle_client_token, "paddle_environment": paddle_environment, "lang_ko": is_ko}|tojson }};</script>
+<script>window.PD = window.PD || {}; window.PD.payment = {{ {"provider": payment_provider, "demo": demo_mode, "paddle_client_token": paddle_client_token, "paddle_environment": paddle_environment, "lang_ko": is_ko}|tojson }};</script>
 {% if payment_provider == 'paddle' and paddle_client_token %}
 <script src="https://cdn.paddle.com/paddle/v2/paddle.js"></script>
 {% endif %}
