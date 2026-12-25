@@ -166,6 +166,68 @@ class KoreanLocaleTests(unittest.TestCase):
         self.assertIn('"langKo": true', self.gen_ko)
 
 
+class ThanksKoreanFlowTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.c = APP.test_client()
+        cls.ko = cls.c.get("/thanks?order=ord_x&lang=ko").data.decode()
+        cls.en = cls.c.get("/thanks?order=ord_x").data.decode()
+        cls.js = cls.c.get("/static/js/main.js").data.decode()
+
+    def test_thanks_renders_in_korean_with_lang_ko(self):
+        for needle in ("<html lang=\"ko\">", "var KO = true;", "결제 창 다시 열기", "박스 도면으로 돌아가기",
+                       "요금", "주문:", "재다운로드 링크", "실제 사진 1장 보내면", "5건 팩($19 상당) 무료",
+                       'href="/dielines?lang=ko"', 'href="/ko#pricing"'):
+            self.assertIn(needle, self.ko, needle)
+        for english in ("Back to dielines", "Reopen checkout", "Order:", "Test-printed your box?"):
+            self.assertNotIn(english, self.ko, english)
+        self.assertIn('"lang_ko": true', self.ko)
+        # the English page is unchanged
+        for needle in ("var KO = false;", "Reopen checkout", "Back to dielines", "Order:", "Test-printed your box?"):
+            self.assertIn(needle, self.en, needle)
+
+    def test_back_and_closed_checkout_preserve_korean_flow(self):
+        self.assertIn('id="thanksBack"', self.ko)
+        # generator / starting page is remembered, and a ?return= path is accepted too
+        self.assertIn("sessionStorage.setItem('pd_return_url'", self.js)
+        self.assertIn("sessionStorage.setItem('pd_lang'", self.js)
+        self.assertIn("sessionStorage.getItem('pd_return_url')", self.ko)
+        self.assertIn("get('return')", self.ko)
+        self.assertIn("backLink.href = backUrl", self.ko)
+        # reopening with no live transaction goes back to the Korean flow, not /pricing (EN)
+        self.assertIn("retUrl || '/ko#pricing'", self.ko)
+        # a Paddle redirect without ?lang=ko re-enters Korean from the stored preference
+        self.assertIn("sessionStorage.getItem('pd_lang')", self.ko)
+        self.assertIn("u.searchParams.set('lang', 'ko')", self.ko)
+        self.assertIn("window.location.replace(u.toString())", self.ko)
+
+
+class FooterEscapingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.c = APP.test_client()
+        cls.home = cls.c.get("/").data.decode()
+        cls.pricing = cls.c.get("/pricing").data.decode()
+        cls.gen_ko = cls.c.get("/dieline/mailer-box?lang=ko").data.decode()
+        cls.thanks_ko = cls.c.get("/thanks?lang=ko").data.decode()
+
+    def test_footer_ampersand_not_double_escaped(self):
+        for html in (self.home, self.pricing):
+            for text in ("Retail &amp; Cosmetics", "Gift &amp; Bakery", "Tools &amp; Legal",
+                         "File-defect guarantee &amp; refunds"):
+                self.assertIn(text, html, text)
+            self.assertNotIn("&amp;amp;", html)
+        for html in (self.gen_ko, self.thanks_ko):
+            for text in ("리테일 &amp; 화장품", "선물 &amp; 베이커리", "도구 &amp; 안내", "파일 결함 보장 &amp; 환불"):
+                self.assertIn(text, html, text)
+            self.assertNotIn("&amp;amp;", html)
+        with open(os.path.join(ROOT, "templates", "base.html"), encoding="utf-8") as f:
+            base = f.read()
+        for ledger in ("'Retail &amp; Cosmetics'", "'Gift &amp; Bakery'", "'Tools &amp; Legal'",
+                       "'File-defect guarantee &amp; refunds'", "'파일 결함 보장 &amp; 환불'"):
+            self.assertNotIn(ledger, base)
+
+
 class CspHeaderTests(unittest.TestCase):
     def test_paddle_and_profitwell_hosts_allowed_without_console_errors(self):
         c = APP.test_client()

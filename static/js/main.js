@@ -342,6 +342,12 @@
 
   PD.buy = function (tier) {
     if (PD._checkout && PD._checkout.active) return;   // one checkout at a time
+    // Remember the locale + page this checkout started from: Paddle redirects back to
+    // /thanks?order=… without the query, so /thanks reads these to stay in the Korean flow.
+    try {
+      sessionStorage.setItem('pd_lang', isKo() ? 'ko' : 'en');
+      sessionStorage.setItem('pd_return_url', window.location.pathname + window.location.search);
+    } catch (e) { /* ignore */ }
     setMsg('');
     var panel = document.getElementById('sandboxPanel');
     if (panel) panel.hidden = true;
@@ -446,6 +452,11 @@
     // Live Paddle: initialise Paddle.js on every page so checkout payment links
     // (…?_ptxn=txn_…) — including the /thanks redirect right after /api/checkout —
     // auto-open the Paddle overlay for that transaction.
+    try {
+      if (window.location.pathname.indexOf('/thanks') !== 0) {
+        sessionStorage.setItem('pd_lang', isKo() ? 'ko' : 'en');
+      }
+    } catch (e) { /* ignore */ }
     try { ensurePaddle(); } catch (e) { /* ignore */ }
     if (window.fetch) PD.refreshPass();
   });

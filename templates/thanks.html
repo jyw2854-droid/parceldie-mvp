@@ -1,35 +1,53 @@
 {% extends "base.html" %}
+{% set ko = lang_ko|default(false) %}
 {% block content %}
 <section class="page-head">
   <div class="wrap narrow-left">
-    <p class="eyebrow">Checkout</p>
-    <h1 id="thanksTitle">{% if redownload %}Restoring your pass…{% else %}Checking your pass…{% endif %}</h1>
-    <p class="lede" id="thanksBody">If your payment just completed, your pass activates here automatically. You can close this tab or go back to your dieline.</p>
+    <p class="eyebrow">{{ '결제' if ko else 'Checkout' }}</p>
+    <h1 id="thanksTitle">{% if redownload %}{{ '이용권을 복원하는 중…' if ko else 'Restoring your pass…' }}{% else %}{{ '이용권을 확인하는 중…' if ko else 'Checking your pass…' }}{% endif %}</h1>
+    <p class="lede" id="thanksBody">{{ '결제가 막 끝났다면 이용권이 여기에서 자동으로 활성화됩니다. 이 탭을 닫거나 도면으로 돌아가셔도 됩니다.' if ko else 'If your payment just completed, your pass activates here automatically. You can close this tab or go back to your dieline.' }}</p>
     <p class="hero-cta">
-      <button type="button" class="btn btn-kraft" id="thanksRetry" hidden>{{ '결제 창 다시 열기' if lang_ko|default(false) else 'Reopen checkout' }}</button>
-      <a class="btn btn-ink" href="/dielines">Back to dielines</a>
-      <a class="btn btn-ghost" href="/pricing">Pricing</a>
+      <button type="button" class="btn btn-kraft" id="thanksRetry" hidden>{{ '결제 창 다시 열기' if ko else 'Reopen checkout' }}</button>
+      <a class="btn btn-ink" id="thanksBack" href="{{ '/dielines?lang=ko' if ko else '/dielines' }}">{{ '박스 도면으로 돌아가기' if ko else 'Back to dielines' }}</a>
+      <a class="btn btn-ghost" href="{{ '/ko#pricing' if ko else '/pricing' }}">{{ '요금' if ko else 'Pricing' }}</a>
     </p>
-    <p class="fine" id="thanksOrder" data-order="{{ order }}">Order: {{ order or '—' }}</p>
+    <p class="fine" id="thanksOrder" data-order="{{ order }}">{{ '주문' if ko else 'Order' }}: {{ order or '—' }}</p>
     <div class="redownload-box" id="thanksRedownload" hidden>
-      <strong>Your {{ redownload_days }}-day re-download link</strong>
+      <strong>{{ ('재다운로드 링크 · ' ~ redownload_days ~ '일') if ko else ('Your ' ~ redownload_days ~ '-day re-download link') }}</strong>
+      {% if ko %}
+      <p>이 링크를 저장해 두세요 — 어떤 기기에서든 열면 이용권이 복원됩니다(같은 파일, 같은 크레딧, 계정 불필요). 잃어버렸다면 {{ redownload_days }}일 내에 <a href="mailto:{{ support_email }}">ParcelDie Support</a>로 메일 주세요.</p>
+      {% else %}
       <p>Save this link — open it on any device to restore your pass (same files, same credits, no account required). Lost it? Email <a href="mailto:{{ support_email }}">ParcelDie Support</a> within {{ redownload_days }} days.</p>
+      {% endif %}
       <p class="redownload-url"><a id="thanksRedownloadLink" href="#" rel="nofollow"></a></p>
-      <button type="button" class="btn btn-ghost btn-sm" id="thanksRedownloadCopy">Copy link</button>
+      <button type="button" class="btn btn-ghost btn-sm" id="thanksRedownloadCopy">{{ '링크 복사' if ko else 'Copy link' }}</button>
     </div>
+    {% if ko %}
+    <p class="fine" id="thanksSupport">문의: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}) · <a href="/refund">파일 결함 보장 &amp; 환불 정책</a> · <a href="/redownload">재다운로드 안내</a></p>
+    {% else %}
     <p class="fine" id="thanksSupport">Questions: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}) · <a href="/refund">File-defect guarantee &amp; refund policy</a> · <a href="/redownload">Re-download help</a></p>
+    {% endif %}
   </div>
 </section>
 
 <section class="section alt">
   <div class="wrap narrow">
     <div class="reward-banner" id="photoReward">
+      {% if ko %}
+      <div>
+        <p class="eyebrow">$0 이벤트 · 실제 사진 구함</p>
+        <h3>박스를 테스트로 접어 보셨나요? 실제 사진 1장 보내면 → 5건 팩($19 상당) 무료!</h3>
+        <p>무료 A4 가접기 PDF로도 됩니다. 집에서 출력·조립한 박스 사진 1장을 <a href="mailto:{{ support_email }}">ParcelDie Support</a>로 주문번호 또는 도면 링크와 함께 보내 주세요. 참가비 $0 · 1인 1회 · 사진은 허락을 받은 경우에만 게시합니다.</p>
+      </div>
+      <a class="btn btn-kraft btn-lg" href="mailto:{{ support_email }}?subject=ParcelDie%20실제%20사진%20-%205건%20팩%20무료">사진 보내기</a>
+      {% else %}
       <div>
         <p class="eyebrow">$0 event · real photos wanted</p>
         <h3>Test-printed your box? Send 1 real photo → get a FREE 5-Pack ($19 value)!</h3>
         <p>Print &amp; fold any ParcelDie dieline at home (the free watermarked A4 test-fold PDF works), snap one real photo and email it to <a href="mailto:{{ support_email }}">ParcelDie Support</a> with your order ID or dieline link. $0 to enter · one 5-Pack per person · we publish your photo only with your permission.</p>
       </div>
       <a class="btn btn-kraft btn-lg" href="mailto:{{ support_email }}?subject=ParcelDie%20real%20photo%20-%20free%205-Pack">Send my photo</a>
+      {% endif %}
     </div>
   </div>
 </section>
@@ -37,8 +55,22 @@
 {% block scripts %}
 <script>
 (function(){
-  var KO = {{ 'true' if lang_ko|default(false) else 'false' }};
+  var KO = {{ 'true' if ko else 'false' }};
   function T(en, ko) { return KO ? ko : en; }
+  // A Korean buyer redirected back from Paddle lands on /thanks?order=… with no lang param.
+  // Re-enter ?lang=ko once (remembered from the Korean page in this tab) so the whole page is Korean.
+  if (!KO && !/[?&]lang=en(&|$)/.test(window.location.search)) {
+    var pref = '';
+    try { pref = sessionStorage.getItem('pd_lang') || ''; } catch (e) { pref = ''; }
+    if (pref === 'ko') {
+      try {
+        var u = new URL(window.location.href);
+        u.searchParams.set('lang', 'ko');
+        window.location.replace(u.toString());
+        return;
+      } catch (e) { /* ignore */ }
+    }
+  }
   var el = document.getElementById('thanksTitle');
   var body = document.getElementById('thanksBody');
   var orderEl = document.getElementById('thanksOrder');
@@ -46,11 +78,32 @@
   var stop = false;
   var closedNoPay = false;
   var retryBtn = document.getElementById('thanksRetry');
+  var backLink = document.getElementById('thanksBack');
   var rdlBox = document.getElementById('thanksRedownload');
   var rdlLink = document.getElementById('thanksRedownloadLink');
   var rdlCopy = document.getElementById('thanksRedownloadCopy');
   var txn = '';
   try { txn = new URLSearchParams(window.location.search).get('_ptxn') || ''; } catch (e) { txn = ''; }
+
+  // Keep the Korean flow on every way back: ?lang=ko in the URL, or the generator URL this
+  // tab came from (stored in sessionStorage when checkout started / passed as ?return=).
+  function withLang(path) {
+    if (!KO || /[?&]lang=/.test(path)) return path;
+    return path + (path.indexOf('?') >= 0 ? '&' : '?') + 'lang=ko';
+  }
+  function safePath(p) {
+    return (p && p.charAt(0) === '/' && p.charAt(1) !== '/' && p.indexOf('://') < 0) ? p : '';
+  }
+  var ret = '', retQ = '';
+  try { ret = sessionStorage.getItem('pd_return_url') || ''; } catch (e) { ret = ''; }
+  try { retQ = new URLSearchParams(window.location.search).get('return') || ''; } catch (e) { retQ = ''; }
+  var retUrl = withLang(safePath(retQ) || safePath(ret));
+  var backUrl = retUrl || (KO ? '/dielines?lang=ko' : '/dielines');
+  if (backLink) backLink.href = backUrl;
+  function koTierName(p) {
+    var map = { single: '단건 칼선 1회권', pack5: '5건 팩', day30: '30일 무제한 이용권' };
+    return map[p.tier] || p.tier_name || '이용권';
+  }
 
   function showRedownload(url){
     if (!url || !rdlBox || !rdlLink) return;
@@ -63,25 +116,27 @@
     rdlCopy.addEventListener('click', function(){
       try {
         navigator.clipboard.writeText(rdlLink.textContent || '');
-        if (window.PD && PD.toast) PD.toast('Re-download link copied.');
+        if (window.PD && PD.toast) PD.toast(T('Re-download link copied.', '재다운로드 링크를 복사했습니다.'));
       } catch (e) { /* ignore */ }
     });
   }
   function showPass(d){
     if (d && d.pass && d.pass.active){
-      el.textContent = 'Your pass is active.';
-      body.textContent = (d.pass.tier_name || 'Pass') + ' · ' + (d.pass.unlimited ? 'unlimited' : (d.pass.credits_remaining + ' credit(s) left')) + '. Open any dieline and press SVG, PDF, AI or DXF to download.';
+      el.textContent = T('Your pass is active.', '이용권이 활성화되었습니다.');
+      body.textContent = KO
+        ? (koTierName(d.pass) + ' · ' + (d.pass.unlimited ? '무제한' : ('크레딧 ' + d.pass.credits_remaining + '건 남음')) + '. 아무 도면에서 SVG, PDF, AI, DXF 버튼을 눌러 다운로드하세요.')
+        : ((d.pass.tier_name || 'Pass') + ' · ' + (d.pass.unlimited ? 'unlimited' : (d.pass.credits_remaining + ' credit(s) left')) + '. Open any dieline and press SVG, PDF, AI or DXF to download.');
       return true;
     }
     return false;
   }
   function refresh(){
-    return fetch('/api/pass', {credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){
+    return fetch('/api/pass' + (KO ? '?lang=ko' : ''), {credentials:'same-origin'}).then(function(r){return r.json();}).then(function(d){
       if (showPass(d)) { stop = true; return; }
       if (stop) return;
-      el.textContent = 'Waiting for payment confirmation…';
-      body.textContent = 'If you just paid, your pass activates here automatically as soon as the payment provider confirms the order. This page checks again every few seconds. If you closed the payment window without paying, nothing was charged.';
-    }).catch(function(){ el.textContent = 'Could not check your pass.'; });
+      el.textContent = T('Waiting for payment confirmation…', '결제 확인을 기다리는 중…');
+      body.textContent = T('If you just paid, your pass activates here automatically as soon as the payment provider confirms the order. This page checks again every few seconds. If you closed the payment window without paying, nothing was charged.', '결제를 마치셨다면 결제처가 주문을 확인하는 즉시 이용권이 여기에서 자동으로 활성화됩니다. 이 페이지는 몇 초마다 다시 확인합니다. 결제 창을 결제 없이 닫았다면 청구된 금액은 없습니다.');
+    }).catch(function(){ el.textContent = T('Could not check your pass.', '이용권 상태를 확인하지 못했습니다.'); });
   }
   function claim(code){
     return fetch('/api/checkout/claim', {
@@ -115,11 +170,11 @@
     try { code = sessionStorage.getItem('pd_claim_' + order) || ''; } catch (e) { code = ''; }
     if (!order || !code) { refresh(); return; }
     if (closedNoPay) {
-      el.textContent = 'Checking whether the payment went through…';
+      el.textContent = T('Checking whether the payment went through…', '결제가 처리되었는지 확인하는 중…');
       tryClaimOnce(code).then(function(ok){ if (!ok) showClosedNoPay(); });
       return;
     }
-    el.textContent = 'Confirming your payment…';
+    el.textContent = T('Confirming your payment…', '결제를 확인하는 중…');
     claim(code).then(function(res){
       var j = res.body || {};
       if (res.status === 200 && j.ready && j.pass_token) {
@@ -130,8 +185,8 @@
         return;
       }
       if (res.status >= 400 && res.status !== 404) {
-        el.textContent = 'Could not activate your pass.';
-        body.textContent = j.message || 'Please contact ParcelDie Support with your order ID.';
+        el.textContent = T('Could not activate your pass.', '이용권을 활성화하지 못했습니다.');
+        body.textContent = j.message || T('Please contact ParcelDie Support with your order ID.', '주문번호와 함께 ParcelDie Support로 문의해 주세요.');
         return;
       }
       if (n > 0) setTimeout(function(){ poll(n - 1); }, 2500);
@@ -160,8 +215,8 @@
     } else if (name === 'checkout.completed') {
       poll(6);
     } else if (name === 'checkout.payment.failed' || name === 'checkout.payment.error' || name === 'checkout.error') {
-      el.textContent = 'Payment did not go through — no charge was taken.';
-      body.textContent = 'You can try again with the button below. Nothing was charged.';
+      el.textContent = T('Payment did not go through — no charge was taken.', '결제가 완료되지 않았습니다 — 청구되지 않았습니다.');
+      body.textContent = T('You can try again with the button below. Nothing was charged.', '아래 버튼으로 다시 시도하실 수 있습니다. 청구된 금액은 없습니다.');
       if (retryBtn) retryBtn.hidden = false;
     }
   });
@@ -172,13 +227,15 @@
         stop = false; closedNoPay = false; retryBtn.hidden = true;
         try { P.Checkout.open({ transactionId: txn }); } catch (e) { /* ignore */ }
       } else {
-        window.location.href = '/pricing';
+        // No live transaction to reopen: go back to where the Korean buyer came from (or the
+        // Korean pricing section), never dropping them into the English flow.
+        window.location.href = KO ? (retUrl || '/ko#pricing') : '/pricing';
       }
     });
   }
   // Restored via a 90-day re-download link: the server already set the pass cookie.
   {% if redownload %}
-  el.textContent = 'Checking your pass…';
+  el.textContent = T('Checking your pass…', '이용권을 확인하는 중…');
   poll(0);
   {% else %}
   poll(20);

@@ -841,10 +841,12 @@ def privacy_page():
 
 @app.route("/thanks")
 def thanks_page():
-    return render_template("thanks.html", page="thanks", title="Thank you | %s" % BRAND,
-                           meta_desc="Your ParcelDie pass.", order=request.args.get("order", ""),
-                           redownload=(request.args.get("redownload") == "1"),
-                           lang_ko=(request.args.get("lang") == "ko"))
+    lang_ko = request.args.get("lang") == "ko"
+    return render_template("thanks.html", page="thanks",
+                           title=("결제 완료 | %s" % BRAND) if lang_ko else ("Thank you | %s" % BRAND),
+                           meta_desc="ParcelDie 이용권." if lang_ko else "Your ParcelDie pass.",
+                           order=request.args.get("order", ""),
+                           redownload=(request.args.get("redownload") == "1"), lang_ko=lang_ko)
 
 
 @app.route("/thumb/<slug>.svg")

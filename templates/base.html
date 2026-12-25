@@ -72,22 +72,22 @@
       <ul class="footer-links">
         {% for s in structures if s.category == 'ecommerce' %}<li><a href="/dieline/{{ s.slug }}{{ '?lang=ko' if is_ko }}">{{ s.name }}</a></li>{% endfor %}
       </ul>
-      <h4>{{ '리테일 &amp; 화장품' if is_ko else 'Retail &amp; Cosmetics' }}</h4>
+      <h4>{{ '리테일 & 화장품' if is_ko else 'Retail & Cosmetics' }}</h4>
       <ul class="footer-links">
         {% for s in structures if s.category == 'retail' %}<li><a href="/dieline/{{ s.slug }}{{ '?lang=ko' if is_ko }}">{{ s.name }}</a></li>{% endfor %}
       </ul>
     </div>
     <div>
-      <h4>{{ '선물 &amp; 베이커리' if is_ko else 'Gift &amp; Bakery' }}</h4>
+      <h4>{{ '선물 & 베이커리' if is_ko else 'Gift & Bakery' }}</h4>
       <ul class="footer-links">
         {% for s in structures if s.category == 'gift' %}<li><a href="/dieline/{{ s.slug }}{{ '?lang=ko' if is_ko }}">{{ s.name }}</a></li>{% endfor %}
       </ul>
-      <h4>{{ '도구 &amp; 안내' if is_ko else 'Tools &amp; Legal' }}</h4>
+      <h4>{{ '도구 & 안내' if is_ko else 'Tools & Legal' }}</h4>
       <ul class="footer-links">
         <li><a href="/dim-weight-calculator">{{ '부피무게 계산기' if is_ko else 'DIM weight calculator' }}</a></li>
         <li><a href="/sheet-calculator">{{ '원지 수율 / 네스팅 계산기' if is_ko else 'Sheet yield / nesting calculator' }}</a></li>
         <li><a href="/pricing">{{ '요금' if is_ko else 'Pricing' }}</a></li>
-        <li><a href="/refund">{{ '파일 결함 보장 &amp; 환불' if is_ko else 'File-defect guarantee &amp; refunds' }}</a></li>
+        <li><a href="/refund">{{ '파일 결함 보장 & 환불' if is_ko else 'File-defect guarantee & refunds' }}</a></li>
         <li><a href="/redownload">{{ '90일 재다운로드' if is_ko else '90-day re-download' }}</a></li>
         {% if is_ko %}<li><a href="/" hreflang="en" lang="en">English version ↗</a></li>{% else %}<li><a href="/ko" hreflang="ko" lang="ko">한국어</a></li>{% endif %}
         <li><a href="/terms">{{ '이용약관' if is_ko else 'Terms of use' }}</a></li>
