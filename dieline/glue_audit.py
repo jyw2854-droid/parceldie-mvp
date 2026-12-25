@@ -93,7 +93,7 @@ GLUE_AUDIT = {
     'double-lid-mailer': {"name": 'Double-Lid Mailer', "type": 'glued', "glue_faces": 4, "reason": 'added 4 corner glue tabs on the box walls (GLUE TAB, is_glue=True)'},
     'cube-gift-box': {"name": 'Cube Gift Box', "type": 'glued', "glue_faces": 8, "reason": 'added 8 corner glue tabs across base & lid trays (GLUE TAB, is_glue=True)'},
     'frame-window-box': {"name": 'Frame Window Box', "type": 'glued', "glue_faces": 4, "reason": 'added 4 corner glue tabs on the box walls (GLUE TAB, is_glue=True)'},
-    'cake-carrier-tall': {"name": 'Tall Cake Carrier', "type": 'glued', "glue_faces": 6, "reason": 'front drop-down carrier rebuild (2026-12-25): 2 side-wall bottom glue tabs + 4 inner tray corner glue tabs (GLUE TAB, is_glue=True)'},
+    'cake-carrier-tall': {"name": 'Tall Cake Carrier', "type": 'glued', "glue_faces": 8, "reason": '2-piece lift-off hood rebuild (2026-12-25): 4 hood corner glue tabs + 4 tray corner glue tabs (GLUE TAB, is_glue=True)'},
     'bento-lunch-box': {"name": 'Bento Lunch Box', "type": 'glued', "glue_faces": 4, "reason": 'added 4 corner glue tabs on the box walls (GLUE TAB, is_glue=True)'},
     'pizza-slice-tray': {"name": 'Pizza Slice Tray', "type": 'fold_only', "glue_faces": 0, "reason": 'Open wedge tray with tapered side rims; rims butt at the tip, no glue tab.'},
     'cookie-window-carton': {"name": 'Cookie Window Carton', "type": 'glued', "glue_faces": 1, "reason": 'existing GLUE/SEAM face(s) flagged is_glue=True + 45° GLUE hatch & marker'},

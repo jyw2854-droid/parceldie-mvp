@@ -1225,6 +1225,9 @@ def _shift_faces(faces, dx, dy):
         if f.get("hinge"):
             (ax, ay), (bx, by) = f["hinge"]
             f["hinge"] = ((ax + dx, ay + dy), (bx + dx, by + dy))
+        if f.get("label_pos"):
+            lx, ly = f["label_pos"]
+            f["label_pos"] = (lx + dx, ly + dy)
 
 
 def _build_shoulder_neck(L, W, H, t):

@@ -405,75 +405,102 @@ def _build_frame_window_box(L, W, H, t):
 
 # =========================================================================== 7. cake carrier tall
 
-def _build_cake_carrier_tall(L, W, H, t):
-    """Tall cake carrier: front drop-down access panel + pull-out inner cake tray + upright carry handle.
 
-    2026-12-25 real-world redesign (the old build was a plain cube with a painted-on hand slot):
-      * main blank  base -> back wall -> side walls (fold around the back corners) -> roof
-        (hinged on the back wall top) -> FRONT DROP PANEL hung from the roof front edge with
-        two lock tabs at its bottom corners and a centred finger notch;
-      * ROOF carries a 120 × 26 dog-bone handle opening;
-      * HANDLE is a separate arch-band blank folded 90° upright above the roof, its two legs
-        passing down through the roof opening;
-      * TRAY is a separate pull-out blank: base + 25 mm rim + corner glue tabs + two finger
-        cut-outs on the front rim; it slides inside the box on the floor;
-      * side walls carry 13 × 24 handle-leg slots and 28 × 2.5 lock slits receiving the front
-        panel lock tabs.
+def _rim_with_thumb(x0, y0, x1, y1, outer_side, dip, span, n=12):
+    """Tray rim rectangle with a shallow smooth thumb scoop on its outer vertical edge.
+
+    outer_side = -1: outer (top) edge is x = x0 — scoop dips toward +x (left rim)
+    outer_side = +1: outer (top) edge is x = x1 — scoop dips toward -x (right rim)
+    Folded 90° up, the scoop becomes a finger notch in the top edge so a baker can lift the cake board.
+    """
+    xe = x0 if outer_side < 0 else x1
+    ymid = (y0 + y1) / 2.0
+    span = min(span, (y1 - y0) * 0.8)
+    ya, yb = ymid - span / 2.0, ymid + span / 2.0
+    sgn = 1.0 if outer_side < 0 else -1.0
+    if outer_side < 0:
+        pts = [(x1, y0), (x1, y1), (xe, y1), (xe, yb)]
+        for k in range(1, n):
+            u = k / float(n)
+            pts.append((xe + sgn * dip * math.sin(math.pi * u), yb + (ya - yb) * u))
+        pts += [(xe, ya), (xe, y0)]
+    else:
+        pts = [(x0, y0), (x0, y1), (xe, y1), (xe, yb)]
+        for k in range(1, n):
+            u = k / float(n)
+            pts.append((xe + sgn * dip * math.sin(math.pi * u), yb + (ya - yb) * u))
+        pts += [(xe, ya), (xe, y0)]
+    return _p(pts)
+
+
+def _build_cake_carrier_tall(L, W, H, t):
+    """Tall bakery cake box — 2-piece: lift-off hood (top carry handle) + separate cake tray.
+
+    2026-12-25 2-piece rebuild (Twosome Place / Paris Baguette style):
+      * TRAY (part "tray"): flat base (L + t) × (W + t) + low upturned rim (16..28 mm) on all four
+        sides, two shallow thumb scoops on the left / right rim, 4 corner glue tabs;
+      * HOOD (part "hood"): roof panel (L + t + 2·clr) × (W + t + 2·clr) with 4 full-height walls
+        (H + t) folding DOWN from the roof edges + 4 corner glue tabs — a one-piece glued hood —
+        and a centred dog-bone carry-handle opening cut in the roof;
+      * HANDLE (part "handle"): separate arch band blank (foot strip + arch) standing upright on
+        the roof, centred over the dog-bone opening.
+    Clearance clr = 1.5·t (clamped 2..3 mm) per side between the hood inner wall and the tray
+    outer wall, so the hood drops straight down over the tray without touching it.
+    3D choreography: rims / walls / handle fold in place -> the hood (with the handle riding on
+    its roof) rises straight up from its own blank, glides across at hover height directly above
+    the tray, then settles straight down over the tray.
     """
     Lm, Wm, Hm = L + t, W + t, H + t
     gap = _gap(t)
-    faces = []
-    holes = []
-    y_h = -Hm - Wm                          # roof front edge (front drop panel hinge)
-    faces.append(_f("base", "BASE", _rect(0, 0, Lm, Wm)))
-    faces.append(_f("back", "BACK WALL", _rect(0, -Hm, Lm, 0), parent="base",
-                    hinge=((0, 0), (Lm, 0)), angle=90.0))
-    faces.append(_f("left", "SIDE WALL", _rect(-Wm, -Hm, 0, 0), parent="back",
-                    hinge=((0, -Hm), (0, 0)), angle=90.0))
-    faces.append(_f("right", "SIDE WALL", _rect(Lm, -Hm, Lm + Wm, 0), parent="back",
-                    hinge=((Lm, -Hm), (Lm, 0)), angle=90.0))
-    faces.append(_f("roof", "ROOF / TOP", _rect(0, y_h, Lm, -Hm), parent="back",
-                    hinge=((0, -Hm), (Lm, -Hm)), angle=90.0, print=True))
-    # ---- front drop panel: hinged on the roof front edge, hangs down to the floor
-    tab_w = min(28.0, 0.25 * Lm)
-    tab_h = min(14.0, 0.12 * Hm)
-    fp_h = Hm - tab_h
-    y_b = y_h - fp_h
-    r_n = min(14.0, 0.07 * Lm, 0.5 * fp_h)
-    cx = Lm / 2.0
-    fp = [(0.0, y_h), (0.0, y_b - tab_h), (tab_w, y_b - tab_h), (tab_w, y_b)]
-    fp += g.arc_points((cx - r_n, y_b), (cx + r_n, y_b), r_n, side=1.0, n=10)
-    fp += [(Lm - tab_w, y_b), (Lm - tab_w, y_b - tab_h), (Lm, y_b - tab_h), (Lm, y_h)]
-    faces.append(_f("front", "FRONT DROP PANEL", fp, parent="roof",
-                    hinge=((0, y_h), (Lm, y_h)), angle=90.0, print=True))
-    # ---- side wall bottom glue tabs bond the side walls to the base
-    tw = min(18.0, 0.45 * Hm, 0.4 * Wm)
-    faces.append(_f("glue_l", "GLUE TAB", _rect(-Wm + 6.0, 0.0, -6.0, tw), parent="left",
-                    hinge=((-Wm + 6.0, 0.0), (-6.0, 0.0)), angle=90.0, small=True, is_glue=True,
-                    nudge=(0.0, 0.0, gap)))
-    faces.append(_f("glue_r", "GLUE TAB", _rect(Lm + 6.0, 0.0, Lm + Wm - 6.0, tw), parent="right",
-                    hinge=((Lm + 6.0, 0.0), (Lm + Wm - 6.0, 0.0)), angle=90.0, small=True, is_glue=True,
-                    nudge=(0.0, 0.0, gap)))
-    # ---- roof handle opening (120 x 26 dog-bone)
-    hw_open = min(120.0, 0.62 * Lm)
-    h_open = min(26.0, 0.5 * Wm)
-    cy_roof = -Hm - Wm / 2.0
-    holes.append({"points": g.bone_loop(Lm / 2.0, cy_roof, hw_open, h_open, n=8, arc=10, bar=0.62),
-                  "face": "roof", "kind": "handle"})
-    # ---- side wall slots: handle leg slots (13 x 24) at the top centre + lock slits (28 x 2.5) low front
-    holes.append({"points": g.pill_loop_v(-Wm / 2.0, -Hm + 14.0, 13.0, 24.0, n=6),
-                  "face": "left", "kind": "handle_mount"})
-    holes.append({"points": g.pill_loop_v(Lm + Wm / 2.0, -Hm + 14.0, 13.0, 24.0, n=6),
-                  "face": "right", "kind": "handle_mount"})
-    holes.append({"points": _stadium(-Wm + 20.0, -8.0, 28.0, 2.5, n=6),
-                  "face": "left", "kind": "lock_slit"})
-    holes.append({"points": _stadium(Lm + Wm - 20.0, -8.0, 28.0, 2.5, n=6),
-                  "face": "right", "kind": "lock_slit"})
+    clr = max(2.0, min(3.0, 1.5 * t))            # hood-to-tray clearance per side (2.25 mm e-flute)
+    Lh, Wh = Lm + 2.0 * clr, Wm + 2.0 * clr      # hood roof panel = hood inner footprint
+    Hh = Hm                                       # hood wall height: table (z=0) up to the roof
+    rh = min(28.0, max(16.0, 0.16 * H))          # tray rim height
+    hover = 72.0                                  # hood hover height above its seated position
+    lift_handle = 25.0                            # handle floats this much higher than the hood roof
 
-    # ---- upright carry handle (separate blank): 110 wide arch band, strap 16, 70 above the roof
-    h_out_w = min(110.0, 0.5 * Lm)
+    # ---------------------------------------------------------------- Part 1: bottom cake tray
+    # the tray tile IS the assembly frame (its assembled offset is zero)
+    tfaces = []
+    tfaces.append(_f("t_base", "TRAY BASE", _rect(0, 0, Lm, Wm), part="tray", print=True))
+    tfaces.append(_f("t_back", "BACK RIM", _rect(0, -rh, Lm, 0), parent="t_base",
+                     hinge=((0, 0), (Lm, 0)), angle=90.0, part="tray"))
+    tfaces.append(_f("t_front", "FRONT RIM", _rect(0, Wm, Lm, Wm + rh), parent="t_base",
+                     hinge=((0, Wm), (Lm, Wm)), angle=90.0, part="tray"))
+    thumb_dip = min(0.55 * rh, 10.0)
+    thumb_span = min(90.0, 0.40 * Wm)
+    tfaces.append(_f("t_left", "SIDE RIM", _rim_with_thumb(-rh, 0, 0, Wm, -1, thumb_dip, thumb_span),
+                     parent="t_base", hinge=((0, 0), (0, Wm)), angle=90.0, part="tray",
+                     label_pos=(-rh / 2.0, Wm * 0.25)))
+    tfaces.append(_f("t_right", "SIDE RIM", _rim_with_thumb(Lm, 0, Lm + rh, Wm, +1, thumb_dip, thumb_span),
+                     parent="t_base", hinge=((Lm, 0), (Lm, Wm)), angle=90.0, part="tray",
+                     label_pos=(Lm + rh / 2.0, Wm * 0.25)))
+    tfaces += w1._corner_glue_tabs("t_", 0.0, 0.0, Lm, Wm, rh, rh, 90.0, t, part="tray")
+
+    # ---------------------------------------------------------------- Part 2: lift-off hood
+    # roof in the middle, 4 walls folding DOWN (-90°) around its edges -> inverted tray
+    hfaces = []
+    hfaces.append(_f("roof", "ROOF / TOP", _rect(0, 0, Lh, Wh), part="hood", print=True,
+                     label_pos=(Lh / 2.0, Wh * 0.22)))
+    hfaces.append(_f("h_back", "BACK WALL", _rect(0, -Hh, Lh, 0), parent="roof",
+                     hinge=((0, 0), (Lh, 0)), angle=-90.0, part="hood"))
+    hfaces.append(_f("h_front", "FRONT WALL", _rect(0, Wh, Lh, Wh + Hh), parent="roof",
+                     hinge=((0, Wh), (Lh, Wh)), angle=-90.0, part="hood", print=True))
+    hfaces.append(_f("h_left", "SIDE WALL", _rect(-Hh, 0, 0, Wh), parent="roof",
+                     hinge=((0, 0), (0, Wh)), angle=-90.0, part="hood"))
+    hfaces.append(_f("h_right", "SIDE WALL", _rect(Lh, 0, Lh + Hh, Wh), parent="roof",
+                     hinge=((Lh, 0), (Lh, Wh)), angle=-90.0, part="hood"))
+    hfaces += w1._corner_glue_tabs("h_", 0.0, 0.0, Lh, Wh, Hh, Hh, -90.0, t, part="hood")
+    # centred dog-bone carry-handle opening in the roof
+    slot_w = min(122.0, 0.50 * Lh)
+    slot_h = min(26.0, 0.14 * Wh)
+    holes = [{"points": g.bone_loop(Lh / 2.0, Wh / 2.0, slot_w, slot_h, n=8, arc=10, bar=0.62),
+              "face": "roof", "kind": "handle"}]
+
+    # ---------------------------------------------------------------- Part 3: upright carry handle
+    h_out_w = min(110.0, 0.5 * Lh)
     h_strap = max(10.0, min(16.0, 0.15 * h_out_w))
-    h_h = min(70.0, 0.5 * Hm)
+    h_h = min(70.0, 0.5 * Hh)
     rd = min(14.0, h_strap * 0.85)
     ri = min(6.0, rd * 0.5)
     hp = [(0.0, 0.0), (0.0, -h_h + rd)]
@@ -494,76 +521,64 @@ def _build_cake_carrier_tall(L, W, H, t):
         th = -math.pi / 2.0 - (math.pi / 2.0) * k / 4.0
         hp.append((h_strap + ri + ri * math.cos(th), -h_h + h_strap + ri + ri * math.sin(th)))
     hp.append((h_strap, 0.0))
-    h_foot = _f("h_foot", "HANDLE FOOT", _rect(0.0, 0.0, h_strap, 6.0), part="handle",
+    foot_d = 7.0
+    h_foot = _f("h_foot", "HANDLE FOOT", _rect(0.0, 0.0, h_strap, foot_d), part="handle", small=True,
                 nudge=(0.0, 0.0, gap * 1.5))
-    h_face = _f("handle", "CARRY HANDLE", _p(hp), parent="h_foot",
-                hinge=((0.0, 0.0), (h_strap, 0.0)), angle=90.0, part="handle")
+    h_handle = _f("handle", "CARRY HANDLE", _p(hp), parent="h_foot",
+                  hinge=((0.0, 0.0), (h_strap, 0.0)), angle=90.0, part="handle",
+                  label_pos=(h_out_w / 2.0, -h_h * 0.64))
+    kfaces = [h_foot, h_handle]
 
-    # ---- pull-out inner cake tray (separate blank): base + 25 mm rim + corner glue tabs
-    Lt = max(20.0, L - 2.0 * t - 2.0)
-    Wt = max(20.0, W - 2.0 * t - 2.0)
-    tr_h = max(12.0, min(25.0, 0.35 * Hm))
-    tfaces = []
-    tfaces.append(_f("t_base", "TRAY BASE", _rect(0, 0, Lt, Wt), part="tray"))
-    tfaces.append(_f("t_back", "TRAY RIM", _rect(0, -tr_h, Lt, 0), parent="t_base",
-                    hinge=((0, 0), (Lt, 0)), angle=90.0, part="tray"))
-    tfaces.append(_f("t_left", "TRAY RIM", _rect(-tr_h, 0, 0, Wt), parent="t_base",
-                    hinge=((0, 0), (0, Wt)), angle=90.0, part="tray"))
-    tfaces.append(_f("t_right", "TRAY RIM", _rect(Lt, 0, Lt + tr_h, Wt), parent="t_base",
-                    hinge=((Lt, 0), (Lt, Wt)), angle=90.0, part="tray"))
-    ytop = Wt + tr_h
-    wcut = min(80.0, 0.36 * Lt)
-    dip = min(0.5 * tr_h, 12.0)
-    tpoly = [(0.0, Wt), (0.0, ytop)]
-    for cxx in (Lt * 0.3, Lt * 0.7):
-        a1 = (cxx - wcut / 2.0, ytop)
-        a2 = (cxx + wcut / 2.0, ytop)
-        tpoly.append(a1)
-        tpoly += g.arc_points(a1, a2, dip, side=-1.0, n=10)[1:]
-    tpoly += [(Lt, ytop), (Lt, Wt)]
-    tfaces.append(_f("t_front", "TRAY RIM", tpoly, parent="t_base",
-                    hinge=((0, Wt), (Lt, Wt)), angle=90.0, part="tray"))
-    tfaces += w1._corner_glue_tabs("t_", 0.0, 0.0, Lt, Wt, tr_h, tr_h, 90.0, t, part="tray")
+    # ---------------------------------------------------------------- flat sheet: HOOD | TRAY | HANDLE
+    hb = _bbox(hfaces)
+    tb = _bbox(tfaces)
+    kb = _bbox(kfaces)
+    gap_tile = max(30.0, min(50.0, 0.055 * Lm))
+    hy_mid = (hb[1] + hb[3]) / 2.0
+    tx = hb[2] + gap_tile - tb[0]
+    ty = hy_mid - (tb[1] + tb[3]) / 2.0
+    _shift_faces(tfaces, tx, ty)
+    tb = _bbox(tfaces)
+    kx = tb[2] + gap_tile - kb[0]
+    ky = hy_mid - (kb[1] + kb[3]) / 2.0
+    _shift_faces(kfaces, kx, ky)
 
-    # ---- flat tiling: tray blank below the main blank (26 mm), handle blank to the right
-    main_faces = list(faces)
-    mx0, my0, mx1, my1 = _bbox(main_faces)
-    hx0, hy0, hx1, hy1 = _bbox([h_foot, h_face])
-    _shift_faces([h_foot, h_face], mx1 + 30.0 - hx0, my0 - hy0)
-    tx0, ty0, tx1, ty1 = _bbox(tfaces)
-    _shift_faces(tfaces, mx0 - tx0, my1 + 26.0 - ty0)
+    # ---------------------------------------------------------------- assembled offsets (model y-up)
+    Cx = tx + Lm / 2.0                       # tray (assembly) centre
+    Cy = -(ty + Wm / 2.0)
+    h_off = [Cx - Lh / 2.0, Cy + Wh / 2.0, Hh]       # hood roof lands centred over the tray, z = Hh
+    kraw = w1._fold_raw(kfaces)
+    ap = kraw["handle"]
+    ax0, ax1 = min(p[0] for p in ap), max(p[0] for p in ap)
+    ay0, ay1 = min(p[1] for p in ap), max(p[1] for p in ap)
+    az0 = min(p[2] for p in ap)
+    k_off = [Cx - (ax0 + ax1) / 2.0, Cy - (ay0 + ay1) / 2.0, Hh - az0]
 
-    # ---- part offsets (raw model coords x right, y depth, z up)
-    box_cx, box_cy = Lm / 2.0, -Wm / 2.0
-    faces.append(h_foot)
-    faces.append(h_face)
-    faces += tfaces
-    hraw = w1._fold_raw([h_foot, h_face])["handle"]
-    hcx = sum(p[0] for p in hraw) / len(hraw)
-    hcy = sum(p[1] for p in hraw) / len(hraw)
-    hzmin = min(p[2] for p in hraw)
-    h_off = [box_cx - hcx, box_cy - hcy, Hm - hzmin]
-    traw = w1._fold_raw(tfaces)["t_base"]
-    tc = [sum(p[i] for p in traw) / len(traw) for i in range(3)]
-    t_off = [box_cx - tc[0], box_cy - tc[1], 2.0 * gap]
+    faces = tfaces + hfaces + kfaces
     parts = [
-        {"id": "main", "root": "base", "assembled": [0.0, 0.0, 0.0]},
-        {"id": "handle", "root": "h_foot", "assembled": h_off},
-        {"id": "tray", "root": "t_base", "assembled": t_off},
+        {"id": "tray", "root": "t_base", "assembled": [0.0, 0.0, 0.0]},
+        # hood: stand up on the table in its own blank -> rise to hover height -> glide across above
+        # the tray -> settle straight down over the tray (4 eased stages inside [0.30, 0.98])
+        {"id": "hood", "root": "roof", "assembled": h_off, "fs": 0.30, "fe": 0.98,
+         "waypoints": [[0.0, 0.0, Hh], [0.0, 0.0, Hh + hover], [h_off[0], h_off[1], Hh + hover]]},
+        # handle: folds in place on the table -> rises with the hood, floating `lift_handle` higher
+        # so it passes above the roof -> glides over the roof centre -> lands on the roof
+        {"id": "handle", "root": "h_foot", "assembled": k_off, "fs": 0.30, "fe": 0.98,
+         "waypoints": [[0.0, 0.0, 0.0], [0.0, 0.0, k_off[2] + hover + lift_handle],
+                       [k_off[0], k_off[1], k_off[2] + hover + lift_handle]]},
     ]
-    # ---- handcrafted fold choreography (sequential: tabs -> walls -> roof -> front -> handle)
-    wins = {"glue_l": (0.02, 0.14), "glue_r": (0.02, 0.14), "back": (0.06, 0.40),
-            "left": (0.16, 0.46), "right": (0.16, 0.46), "roof": (0.40, 0.66),
-            "front": (0.60, 0.82), "handle": (0.70, 0.90)}
+
+    # ---------------------------------------------------------------- handcrafted fold choreography
+    wins = {"h_back": (0.08, 0.30), "h_front": (0.08, 0.30), "h_left": (0.08, 0.30),
+            "h_right": (0.08, 0.30), "handle": (0.04, 0.24)}
     for fc in faces:
-        w = wins.get(fc["id"])
-        if w:
-            fc["fold_s"], fc["fold_e"] = w
-        elif fc["id"].startswith("t_"):
-            if fc["id"].startswith("t_tab"):
-                fc["fold_s"], fc["fold_e"] = (0.02, 0.14)
-            elif fc.get("parent") == "t_base":
-                fc["fold_s"], fc["fold_e"] = (0.05, 0.28)
+        fid = fc["id"]
+        if fid in wins:
+            fc["fold_s"], fc["fold_e"] = wins[fid]
+        elif fid.startswith("t_tab") or fid.startswith("h_tab"):
+            fc["fold_s"], fc["fold_e"] = (0.02, 0.14)
+        elif fid.startswith("t_") and fc.get("parent") == "t_base":
+            fc["fold_s"], fc["fold_e"] = (0.06, 0.26)
     return {"faces": faces, "holes": holes, "extra_folds": [], "model_parts": parts}
 
 
@@ -1242,17 +1257,17 @@ SPECS = {
          ("Inner bezel", "0.90·L × 0.90·W ring, window 0.75 of the ring"), ("Layers", "bezel sits 2 gap above the lid frame")],
         "Collectibles, framed art, watches, cosmetics hero gifts, electronics kits, retail display packs."),
     "cake-carrier-tall": _mk(
-        "Tall Cake Carrier", "Lock-slot carrier", "food",
-        "Front drop-down cake carrier · pull-out tray · upright carry handle",
-        "Bakery takeaway cake carrier: the front drop-down panel hangs from the roof front edge and opens down so a whole cake slides in and out horizontally without touching the frosting; a separate inner cake tray with finger cut-outs pulls out of the box; an arch carry handle stands upright above the 120 × 26 dog-bone roof opening and its legs lock into the side wall slots.",
+        "Tall Cake Carrier", "2-piece lift-off hood", "food",
+        "Lift-off hood + top carry handle · separate cake tray",
+        "Twosome / Paris Baguette style two-piece bakery cake box: a bottom cake tray with a low upturned rim (thumb scoops on the side rims, 4 corner glue tabs) and a separate lift-off outer hood — a glued one-piece shell whose four full-height walls fold down from the roof and whose centred roof carries a dog-bone opening with an upright arch carry handle standing on it. The hood is a few millimetres larger than the tray, so it lifts straight off and drops straight back down over the cake without touching it.",
         L3(260, 260, 170), "eflute",
         {"L": "Length", "W": "Width", "H": "Height"},
         [(260, 260, 170), (300, 300, 200), (220, 220, 140), (340, 340, 230)],
-        [("Front drop panel", "(L + t) × (H − skirt), hinged at roof front edge, 2 lock tabs (28 × 14) + finger notch r14"),
-         ("Inner tray", "(L − 2t − 2) × (W − 2t − 2) × 25 rim + 2 finger cut-outs, separate pull-out blank"),
-         ("Handle", "110 × 70 arch, strap 16, 2 legs through the roof opening → side wall slots 13 × 24"),
-         ("Roof handle opening", "120 × 26 dog-bone"),
-         ("Side walls", "(W + t) × (H + t), lock slits 28 × 2.5 low front")],
+        [("Bottom tray", "(L + t) × (W + t) base + rim min(28, max(16, 0.16·H)) + 4 corner glue tabs"),
+         ("Lift-off hood", "(L + t + 2·clr) × (W + t + 2·clr) roof + 4 walls H + t + 4 corner glue tabs"),
+         ("Hood clearance", "clr = 1.5·t per side (clamped 2–3 mm) — hood slides straight down over the tray"),
+         ("Roof handle opening", "dog-bone min(122, 0.50·Lh) × min(26, 0.14·Wh), centred"),
+         ("Carry handle", "arch min(110, 0.5·Lh) × min(70, 0.5·Hh), strap 16, separate blank standing on the roof")],
         "Whole cakes, tiered tortes, cupcake towers, pies, catering and bakery takeaway."),
     "bento-lunch-box": _mk(
         "Bento Lunch Box", "Hinged bento box", "food",

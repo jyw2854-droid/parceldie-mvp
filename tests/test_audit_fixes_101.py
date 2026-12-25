@@ -4,9 +4,9 @@ Covers:
   * 2D: zero self-intersecting faces and zero hole-outside-face across all 101 structures
   * 3D: zero face penetration / coplanar overlap at fold = 50 % (and 100 %) for the cleaned
     structures — the slab inset tests the real "wall cuts through wall" cases only
-  * the 7 CRITICAL rebuilds: cake-carrier-tall (drop-down front + pull-out tray + upright
-    handle + roof dog-bone opening), cake-slice-box, heart-box, star-box, hotdog-tray,
-    corner-crush-mailer, lantern-gable-box
+  * the 7 CRITICAL rebuilds: cake-carrier-tall (2-piece Twosome-style lift-off hood + separate
+    cake tray + upright roof handle, with a waypoint lift -> hover -> settle 3D path), cake-slice-box,
+    heart-box, star-box, hotdog-tray, corner-crush-mailer, lantern-gable-box
   * system-wide fixes: nudge stays on the face normal at fold = 0.5, multi-part slide-in only
     after 0.45, RSC glue seam trimmed, sloped-roof tabs at 90-phi, soap-band-belly window vs
     notch, book-fold-mailer sequential top flaps, dispenser-box windows, petal-top-box shingles
@@ -232,6 +232,35 @@ def _part_progress(s):
     return u * u * (3.0 - 2.0 * u)
 
 
+def _part_offset(part, s):
+    """Part translation offset at fold s (same contract as three-lite.js / fold-pbr.js partOffsetAt).
+
+    Default parts slide straight with _part_progress(s); parts that carry `waypoints` follow a
+    multi-stage smoothstep-eased path 0 -> wp[0] -> ... -> offset inside their [fs, fe] window.
+    """
+    off = part.get("offset", [0, 0, 0])
+    wps = part.get("waypoints")
+    if not wps:
+        pu = _part_progress(s)
+        return (off[0] * pu, off[1] * pu, off[2] * pu)
+    fs = part.get("fs")
+    fe = part.get("fe")
+    fs = 0.45 if fs is None else float(fs)
+    fe = 1.0 if fe is None else float(fe)
+    if fe <= fs:
+        u = 1.0 if s > fs else 0.0
+    else:
+        u = max(0.0, min(1.0, (s - fs) / (fe - fs)))
+    nseg = len(wps) + 1
+    t = u * nseg
+    i = min(nseg - 1, int(math.floor(t)))
+    l = max(0.0, min(1.0, t - i))
+    e = l * l * (3.0 - 2.0 * l)
+    a = (0.0, 0.0, 0.0) if i == 0 else wps[i - 1]
+    b = off if i == nseg - 1 else wps[i]
+    return (a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e)
+
+
 def _local_of(fs, fe, s):
     if fs is None or fe is None:
         return max(0.0, min(1.0, s))
@@ -257,14 +286,13 @@ def _world(doc, s):
     model = doc["model"]
     faces = model["faces"]
     by_id = {f["id"]: f for f in faces}
-    offs = {p["id"]: p.get("offset", [0, 0, 0]) for p in model.get("parts", [])}
+    parts = {p["id"]: p for p in model.get("parts", [])}
     tube = model.get("upAxis") == "y"
     tilt = model.get("tiltX") or 0.0
-    pu = _part_progress(s)
     out = {}
     for f in faces:
         ch = _chain(f, by_id)
-        off = offs.get(f.get("part"), (0, 0, 0))
+        off = _part_offset(parts.get(f.get("part"), {}), s)
         nv = None
         if f.get("nudge"):
             nd = f["nudge"]
@@ -279,7 +307,7 @@ def _world(doc, s):
             p = (pt[0], pt[1], 0.0)
             for (a, b, ang, fs, fe) in ch:
                 p = _rot_hinge(p, a, b, ang * _local_of(fs, fe, s))
-            pts.append((p[0] + off[0] * pu, p[1] + off[1] * pu, p[2] + off[2] * pu))
+            pts.append((p[0] + off[0], p[1] + off[1], p[2] + off[2]))
         if f.get("lift"):
             n = _newell(pts)
             pts = [(p[0] + n[0] * f["lift"] * s, p[1] + n[1] * f["lift"] * s, p[2] + n[2] * f["lift"] * s)
@@ -603,55 +631,134 @@ class Audit3DTests(unittest.TestCase):
 
 
 class CriticalRebuildTests(unittest.TestCase):
-    def test_cake_carrier_tall_has_drop_front_tray_and_upright_handle(self):
+    def test_cake_carrier_tall_is_two_piece_liftoff_hood_and_tray(self):
         doc = _default_doc("cake-carrier-tall")
         faces = {f["id"]: f for f in doc["model"]["faces"]}
         parts = {p["id"]: p for p in doc["model"]["parts"]}
         t = doc["params"]["t"]
-        Hm = doc["dims"]["inner"]["H"] + t
-        Lm = doc["dims"]["inner"]["L"] + t
-        Wm = doc["dims"]["inner"]["W"] + t
-        w = _world(doc, 1.0)
-        # 1. front drop panel hinged on the roof front edge, hanging vertical to the floor
-        self.assertIn("front", faces)
-        self.assertEqual(faces["front"]["parent"], "roof")
-        self.assertEqual(faces["front"]["hinge"]["angle"], 90.0)
-        fb = _bbox(w["front"])
-        self.assertLess(fb[4], 0.5)                       # reaches the floor
-        self.assertGreater(fb[5], Hm - 1.0)               # up to the roof edge
-        self.assertAlmostEqual(fb[2], fb[3], delta=1.5)   # vertical front plane
-        # 2. pull-out inner tray part with base, 4 rims and corner glue tabs
-        self.assertIn("tray", parts)
+        d = doc["dims"]["inner"]
+        Lm, Wm, Hm = d["L"] + t, d["W"] + t, d["H"] + t
+        clr = max(2.0, min(3.0, 1.5 * t))
+        Lh, Wh = Lm + 2.0 * clr, Wm + 2.0 * clr
+        rh = min(28.0, max(16.0, 0.16 * d["H"]))
+
+        # 1. three separate blanks: tray, hood, handle — hood + handle carry a waypoint lift-off path
+        self.assertEqual(list(parts), ["tray", "hood", "handle"])
+        self.assertEqual(parts["tray"]["offset"], [0.0, 0.0, 0.0])
+        for pid in ("hood", "handle"):
+            self.assertGreaterEqual(len(parts[pid].get("waypoints") or []), 2, pid)
+            self.assertIn("fs", parts[pid])
+            self.assertIn("fe", parts[pid])
+
+        # 2. bottom cake tray: base + 4 low rims folding up (+ thumb scoop on the side rims) + 4 glue tabs
         self.assertIn("t_base", faces)
-        for rim in ("t_back", "t_left", "t_right", "t_front"):
-            self.assertIn(rim, faces)
+        for rim in ("t_back", "t_front", "t_left", "t_right"):
             self.assertEqual(faces[rim]["parent"], "t_base")
-        self.assertGreater(len(faces["t_front"]["poly"]), 8)  # 2 finger cut-outs on the front rim
-        self.assertTrue([f for f in doc["model"]["faces"] if f["id"].startswith("t_tab")])
-        tb = _bbox(w["t_base"])
-        self.assertGreater(tb[0], 0.0)
-        self.assertLess(tb[1], Lm)
-        self.assertGreater(tb[4], 0.0)                    # rests just above the floor
-        # 3. upright carry handle standing above the roof
-        self.assertIn("handle", parts)
-        hb = _bbox(w["handle"])
-        self.assertAlmostEqual(hb[2], hb[3], delta=1.0)   # vertical arch plane (y = const)
-        self.assertGreater(hb[5], Hm + 0.9 * 70.0 - 1.0)  # ~70 mm above the roof
-        self.assertAlmostEqual(hb[4], Hm, delta=0.5)      # legs start on the roof top
-        # roof dog-bone opening + side wall slots/slits
+            self.assertEqual(faces[rim]["hinge"]["angle"], 90.0)
+        ry = [p[1] for p in faces["t_back"]["poly"]]
+        rx = [p[0] for p in faces["t_left"]["poly"]]
+        self.assertAlmostEqual(max(ry) - min(ry), rh, delta=0.2)
+        self.assertAlmostEqual(max(rx) - min(rx), rh, delta=0.2)
+        self.assertGreater(len(faces["t_left"]["poly"]), 8)          # thumb scoop on the side rim
+        self.assertEqual(len([f for f in doc["model"]["faces"] if f["part"] == "tray" and f.get("is_glue")]), 4)
+
+        # 3. lift-off hood: roof + 4 full-height walls folding DOWN + 4 corner glue tabs
+        self.assertEqual(faces["roof"]["part"], "hood")
+        for wall in ("h_back", "h_front", "h_left", "h_right"):
+            self.assertEqual(faces[wall]["parent"], "roof")
+            self.assertEqual(faces[wall]["hinge"]["angle"], -90.0)
+        hy = [p[1] for p in faces["h_back"]["poly"]]
+        self.assertAlmostEqual(max(hy) - min(hy), Hm, delta=0.2)
+        self.assertEqual(len([f for f in doc["model"]["faces"] if f["part"] == "hood" and f.get("is_glue")]), 4)
+        # centred roof dog-bone carry-handle opening
         holes = doc["layers"]["holes"]
-        roof_h = [h for h in holes if h.get("kind") == "handle" and h.get("face") == "roof"]
-        self.assertEqual(len(roof_h), 1)
-        rb = _bbox([(p[0], p[1], 0.0) for p in roof_h[0]["points"]])
-        self.assertAlmostEqual(rb[1] - rb[0], min(120.0, 0.62 * Lm), delta=0.5)
-        self.assertAlmostEqual(rb[3] - rb[2], min(26.0, 0.5 * Wm), delta=0.5)
-        self.assertEqual(len([h for h in holes if h.get("kind") == "handle_mount"]), 2)
-        ls_ = [h for h in holes if h.get("kind") == "lock_slit"]
-        self.assertEqual(len(ls_), 2)
-        for h in ls_:
-            b = _bbox([(p[0], p[1], 0.0) for p in h["points"]])
-            self.assertAlmostEqual(b[1] - b[0], 28.0, delta=0.2)
-            self.assertAlmostEqual(b[3] - b[2], 2.5, delta=0.2)
+        rhl = [h for h in holes if h.get("kind") == "handle" and h.get("face") == "roof"]
+        self.assertEqual(len(rhl), 1)
+        hb = _bbox([(p[0], p[1], 0.0) for p in rhl[0]["points"]])
+        self.assertAlmostEqual(hb[0] + hb[1], Lh, delta=0.5)
+        self.assertAlmostEqual(hb[2] + hb[3], Wh, delta=0.5)
+        self.assertAlmostEqual(hb[1] - hb[0], min(122.0, 0.50 * Lh), delta=0.5)
+        self.assertAlmostEqual(hb[3] - hb[2], min(26.0, 0.14 * Wh), delta=0.5)
+
+        # 4. upright carry handle blank: arch standing on the roof, centred over the slot
+        self.assertEqual(faces["handle"]["parent"], "h_foot")
+        self.assertEqual(faces["handle"]["hinge"]["angle"], 90.0)
+        w1 = _world(doc, 1.0)
+        tb = _bbox(w1["t_base"])
+        hd = _bbox(w1["handle"])
+        self.assertAlmostEqual(hd[2], hd[3], delta=1.0)            # vertical arch plane
+        self.assertAlmostEqual((hd[0] + hd[1]) / 2.0, (tb[0] + tb[1]) / 2.0, delta=1.0)
+        self.assertAlmostEqual(hd[4], Hm, delta=0.6)               # feet start on the roof plane
+        self.assertGreater(hd[5], Hm + 60.0)                       # ~70 mm above the roof
+
+        # 5. clearance: hood surrounds the tray with clr per side — no contact, no z-fight
+        rt = _bbox(w1["t_right"])
+        hl = _bbox(w1["h_left"])
+        hr = _bbox(w1["h_right"])
+        self.assertAlmostEqual(tb[0] - hl[1], clr, delta=0.3)
+        self.assertAlmostEqual(hr[0] - tb[1], clr, delta=0.3)
+        self.assertAlmostEqual(rt[1], tb[1], delta=0.3)
+        self.assertAlmostEqual(hl[4], 0.0, delta=0.3)              # hood wall bottom on the floor
+        self.assertAlmostEqual(hl[5], Hm, delta=0.3)               # roof plane at H + t
+        self.assertAlmostEqual(min(p[2] for pts in w1.values() for p in pts), 0.0, delta=0.3)
+
+        # 6. 3D lift-off sequence: 50 % folded in place on the table -> 80 % hovering directly above
+        #    the tray -> 100 % seated over the tray
+        w05 = _world(doc, 0.5)
+        roof05 = _bbox(w05["roof"])
+        hl05 = _bbox(w05["h_left"])
+        self.assertAlmostEqual(roof05[4], roof05[5], delta=0.3)    # roof still flat ...
+        self.assertLess(roof05[1], tb[0])                          # ... at its own blank left of the tray
+        self.assertGreater(hl05[4], -0.5)                          # not sunk below the table
+        self.assertLess(hl05[4], 12.0)
+        w08 = _world(doc, 0.8)
+        roof08 = _bbox(w08["roof"])
+        hl08 = _bbox(w08["h_left"])
+        self.assertAlmostEqual(roof08[4], roof08[5], delta=0.3)    # roof horizontal
+        self.assertLess(abs((roof08[0] + roof08[1]) / 2.0 - (tb[0] + tb[1]) / 2.0), 8.0)  # directly above
+        hover = hl08[4]
+        self.assertGreater(hover, 40.0)                            # clear air above the tray rim
+        self.assertLess(hover, 100.0)
+
+        # 7. zero penetration / coplanar overlap at 50 %, 80 % (mid-hover) and 100 %
+        for s in (0.5, 0.8, 1.0):
+            self.assertEqual(_penetrations(doc, s), [], "s=%.2f" % s)
+            self.assertEqual(_coplanar(doc, s), [], "s=%.2f" % s)
+
+    def test_cake_carrier_tall_labels_sit_in_their_own_panels(self):
+        doc = _default_doc("cake-carrier-tall")
+        faces = doc["model"]["faces"]
+        ann = doc["layers"]["annotations"]
+        flat = {f["id"]: [(p[0], -p[1]) for p in f["poly"]] for f in faces}
+
+        def contains(fid, x, y, pad=0.0):
+            pts = flat[fid]
+            return (min(p[0] for p in pts) + pad <= x <= max(p[0] for p in pts) - pad and
+                    min(p[1] for p in pts) + pad <= y <= max(p[1] for p in pts) - pad)
+
+        texts = [a for a in ann if a["kind"] == "text"]
+        # the two SIDE RIM labels belong to the tray side rims (not parked on the hood blank)
+        for a in [t for t in texts if t["text"] == "SIDE RIM"]:
+            self.assertTrue(contains("t_left", a["x"], a["y"]) or contains("t_right", a["x"], a["y"]), a)
+        # ROOF / TOP sits on the roof and clear of the dog-bone opening
+        roof = [t for t in texts if t["text"] == "ROOF / TOP"][0]
+        self.assertTrue(contains("roof", roof["x"], roof["y"]))
+        hole = [h for h in doc["layers"]["holes"] if h.get("kind") == "handle"][0]["points"]
+        hole_y = [p[1] for p in hole]
+        self.assertTrue(roof["y"] < min(hole_y) - 5.0 or roof["y"] > max(hole_y) + 5.0)
+        # CARRY HANDLE sits inside the arch window of its own handle blank
+        ch = [t for t in texts if t["text"] == "CARRY HANDLE"][0]
+        hp = flat["handle"]
+        self.assertTrue(min(p[0] for p in hp) < ch["x"] < max(p[0] for p in hp))
+        self.assertTrue(min(p[1] for p in hp) < ch["y"] < max(p[1] for p in hp))
+        # the three part tags (HOOD / TRAY / HANDLE) sit just above their own blank
+        for tag, part in (("HOOD", "hood"), ("TRAY", "tray"), ("HANDLE", "handle")):
+            a = [t for t in texts if t["text"] == tag][0]
+            ys = [p[1] for f in faces if f["part"] == part for p in flat[f["id"]]]
+            xs = [p[0] for f in faces if f["part"] == part for p in flat[f["id"]]]
+            self.assertTrue(min(xs) <= a["x"] <= max(xs), tag)
+            self.assertLess(a["y"], min(ys))
+            self.assertGreater(a["y"], min(ys) - 6.0, tag)
 
     def test_lantern_gable_box_handle_positive_area(self):
         doc = _default_doc("lantern-gable-box")
@@ -706,6 +813,28 @@ class SystemFixTests(unittest.TestCase):
         self.assertLess(_part_progress(0.5), 0.05)
         self.assertAlmostEqual(_part_progress(0.45), 0.0)
         self.assertAlmostEqual(_part_progress(1.0), 1.0)
+
+    def test_part_waypoint_motion_is_mirrored_in_both_viewers(self):
+        # the waypoint part path used by cake-carrier-tall must exist in both 3D viewers
+        import os
+        root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+        for name in ("three-lite.js", "fold-pbr.js"):
+            with open(os.path.join(root, "static", "js", name), encoding="utf-8") as fh:
+                js = fh.read()
+            self.assertIn("function partOffsetAt(p, s)", js, name)
+            self.assertIn("partOffsetAt(", js, name)
+        # and the exact same eased waypoint path in python (test contract)
+        part = {"offset": [100.0, 0.0, 50.0], "fs": 0.0, "fe": 1.0,
+                "waypoints": [[0.0, 0.0, 80.0], [100.0, 0.0, 80.0]]}
+        self.assertEqual(_part_offset(part, 0.0), (0.0, 0.0, 0.0))
+        mid1 = _part_offset(part, 1.0 / 3.0)
+        self.assertAlmostEqual(mid1[2], 80.0, delta=0.01)        # rises straight up first
+        self.assertAlmostEqual(mid1[0], 0.0, delta=0.01)
+        mid2 = _part_offset(part, 2.0 / 3.0)
+        self.assertAlmostEqual(mid2[0], 100.0, delta=0.01)       # glides across at hover height
+        self.assertAlmostEqual(mid2[2], 80.0, delta=0.01)
+        end = _part_offset(part, 1.0)
+        self.assertEqual(end, (100.0, 0.0, 50.0))                # settles straight down
 
     def test_soap_band_belly_window_clears_finger_notch(self):
         doc = _default_doc("soap-band-belly")

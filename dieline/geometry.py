@@ -2816,10 +2816,25 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             for (x, y, z) in folded[m["id"]]:
                 fxs.append(x + ox); fys.append(y + oy); fzs.append(z + oz)
         center = [(min(fxs) + max(fxs)) / 2.0, (min(fys) + max(fys)) / 2.0, (min(fzs) + max(fzs)) / 2.0]
+        # optional multi-stage part motion: a part may follow `waypoints` (absolute offset vectors)
+        # inside its [fs, fe] fold window (e.g. lift straight up -> hover -> settle straight down)
+        pmeta_by_id = {p["id"]: p for p in parts_meta}
+        part_recs = []
+        for pid in parts:
+            o = offs.get(pid, (0, 0, 0))
+            rec = {"id": pid, "offset": [r3(o[0]), r3(o[1]), r3(o[2])]}
+            pm = pmeta_by_id.get(pid) or {}
+            if pm.get("waypoints"):
+                rec["waypoints"] = [[r3(float(q[0])), r3(float(q[1])), r3(float(q[2]))] for q in pm["waypoints"]]
+                if pm.get("fs") is not None:
+                    rec["fs"] = r3(float(pm["fs"]))
+                if pm.get("fe") is not None:
+                    rec["fe"] = r3(float(pm["fe"]))
+            part_recs.append(rec)
         model = {
             "type": "rig",
             "faces": mfaces,
-            "parts": [{"id": pid, "offset": [r3(offs.get(pid, (0, 0, 0))[0]), r3(offs.get(pid, (0, 0, 0))[1]), r3(offs.get(pid, (0, 0, 0))[2])]} for pid in parts],
+            "parts": part_recs,
             "center": [r3(center[0]), r3(center[1]), r3(center[2])],
             "upAxis": "y" if structure in _TUBE_STRUCTURES else "z",
             "sheet": {"minx": r3(minx), "miny": r3(miny), "maxx": r3(maxx), "maxy": r3(maxy)},

@@ -284,10 +284,9 @@ class FrictionFitTests(unittest.TestCase):
             with self.subTest(slug=slug):
                 doc = build(slug)
                 self.assertTrue(doc["ok"], slug)
-                # cake-carrier-tall (2026-12-25 redesign) carries its own 2 receiving lock slits for
-                # the front drop-panel lock tabs (built directly in structures_wave3, outside the
-                # 29-structure registry above).
-                if slug not in ls._SLIT_PLAN and slug != "cake-carrier-tall":
+                # cake-carrier-tall (2026-12-25 2-piece lift-off hood rebuild) is glue-only:
+                # hood + tray corner glue tabs, no lock tabs/slits, so the plain rule holds for it too.
+                if slug not in ls._SLIT_PLAN:
                     self.assertEqual(len(lock_slits_of(doc)), 0, slug)
 
 

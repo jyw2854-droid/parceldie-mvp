@@ -230,7 +230,7 @@ _add("pdq-counter-160", "PDQ Counter Display 160×120×220mm", "pdq-display", "d
 _add("paper-bag-kraft-220", "Kraft Paper Shopping Bag 220×100×300mm", "paper-bag", "apparel", 220, 100, 300, "fc350",
      "Gusseted kraft retail shopping bag with die-cut carry handles for boutiques and pop-ups.")
 _add("cake-carrier-250", "Tall Cake Carrier Box w/ Handle 250×250×150mm", "cake-carrier-tall", "food", 250, 250, 150, "eflute",
-     "Lock-slot cake carrier with a hi-rise integrated carry handle for bakery takeout.")
+     "Two-piece bakery cake box: lift-off hood with a top carry handle and a separate cake tray.")
 _add("cookie-window-110", "Cookie Window Carton 110×80×60mm", "cookie-window-carton", "food", 110, 80, 60, "fc350",
      "Tuck-end bakery carton with a clear display window for cookies and pastries.")
 _add("rsc-full-overlap-400", "Full-Overlap RSC Shipping Box 400×300×250mm", "full-overlap-rsc", "shipping", 400, 300, 250, "bflute",

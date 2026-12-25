@@ -101,6 +101,29 @@
     return u * u * (3 - 2 * u);
   }
 
+  // Part translation offset at fold s (same contract as three-lite.js partOffsetAt): default parts
+  // slide straight with partProgress(s); parts with `waypoints` follow a multi-stage eased path
+  // inside their [fs, fe] window: 0 -> wp[0] -> ... -> offset.
+  function partOffsetAt(p, s) {
+    var off = (p && p.offset) || [0, 0, 0];
+    var wps = p && p.waypoints;
+    if (!wps || !wps.length) {
+      var pu = partProgress(s);
+      return [off[0] * pu, off[1] * pu, off[2] * pu];
+    }
+    var fs = (p.fs != null) ? p.fs : 0.45;
+    var fe = (p.fe != null) ? p.fe : 1.0;
+    var u = (fe <= fs) ? (s <= fs ? 0 : 1) : Math.max(0, Math.min(1, (s - fs) / (fe - fs)));
+    var nseg = wps.length + 1;
+    var t = u * nseg;
+    var i = Math.min(nseg - 1, Math.floor(t));
+    var l = Math.max(0, Math.min(1, t - i));
+    var e = l * l * (3 - 2 * l);
+    var a = (i === 0) ? [0, 0, 0] : wps[i - 1];
+    var b = (i === nseg - 1) ? off : wps[i];
+    return [a[0] + (b[0] - a[0]) * e, a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e];
+  }
+
   function newellNormal(pts) {
     var nx = 0, ny = 0, nz = 0, n = pts.length;
     for (var i = 0; i < n; i++) {
@@ -435,16 +458,15 @@
     PBRView.prototype._rawPoint = function (fi, pt) {
       var f = this.model.faces[fi];
       var chain = this.chains[fi];
-      var off = (this.byPart && this.byPart[f.part]) || [0, 0, 0];
       var s = this.fold;
+      var off = partOffsetAt(this.byPart && this.byPart[f.part], s);
       var p = [pt[0], pt[1], 0];
       for (var i = 0; i < chain.length; i++) {
         var hg = chain[i];
         var local = (hg.fe <= hg.fs) ? s : Math.max(0, Math.min(1, (s - hg.fs) / (hg.fe - hg.fs)));
         p = rotHinge(p, hg.a, hg.b, hg.angle * local);
       }
-      var pu = partProgress(s);
-      p[0] += off[0] * pu; p[1] += off[1] * pu; p[2] += off[2] * pu;
+      p[0] += off[0]; p[1] += off[1]; p[2] += off[2];
       return p;
     };
 
@@ -642,7 +664,7 @@
         return chain;
       });
       this.byPart = {};
-      (model.parts || []).forEach(function (p) { this.byPart[p.id] = p.offset || [0, 0, 0]; }, this);
+      (model.parts || []).forEach(function (p) { this.byPart[p.id] = p; }, this);
       this.center = model.center || [0, 0, 0];
 
       // outer-side sign + panel design basis at the closed state (same as three-lite)
