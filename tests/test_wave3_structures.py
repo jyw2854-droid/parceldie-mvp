@@ -82,12 +82,12 @@ TUBE_W3 = {"cookie-window-carton", "juice-tetra-gable", "dropper-serum-box", "li
 
 class Wave3CatalogTests(unittest.TestCase):
     def test_100_unique_base_structures(self):
-        self.assertEqual(len(g.STRUCTURES), 101)
-        self.assertEqual(len(g.STRUCTURE_ORDER), 101)
-        self.assertEqual(len(set(g.STRUCTURE_ORDER)), 101)
+        self.assertEqual(len(g.STRUCTURES), 102)
+        self.assertEqual(len(g.STRUCTURE_ORDER), 102)
+        self.assertEqual(len(set(g.STRUCTURE_ORDER)), 102)
         # the historic 100 completed base structures keep their order; Wave 4 appends #101
         self.assertEqual(list(g.STRUCTURE_ORDER[:100]), ALL_100)
-        self.assertEqual(list(g.STRUCTURE_ORDER[100:]), ["long-carry-mailer"])
+        self.assertEqual(list(g.STRUCTURE_ORDER[100:]), ["long-carry-mailer", "cake-popup-handle-box"])
         for slug in ALL_100:
             self.assertIn(slug, g.STRUCTURES, slug)
             m = g.STRUCTURES[slug]
@@ -98,7 +98,7 @@ class Wave3CatalogTests(unittest.TestCase):
             self.assertGreaterEqual(len(m["presets"]), 4, slug)
             self.assertTrue(m["name"] and m["blurb"] and m["uses"], slug)
         names = [g.STRUCTURES[s]["name"] for s in g.STRUCTURE_ORDER]
-        self.assertEqual(len(set(names)), 101, "two structures share a name")
+        self.assertEqual(len(set(names)), 102, "two structures share a name")
         codes = [g.STRUCTURES[s]["code"] for s in WAVE3_25]
         self.assertEqual(len(set(codes)), 25, "two Wave 3 structures share a code")
 
@@ -352,9 +352,9 @@ class Wave3WebTests(unittest.TestCase):
         # v2 Phase 1: default /dielines = Best Sellers 24; the full 101 lives in ?view=all
         self.assertEqual(self.c.get("/dielines").data.decode().count('class="struct-card"'), 24)
         html = self.c.get("/dielines?view=all").data.decode()
-        self.assertEqual(html.count('class="struct-card"'), 101)
+        self.assertEqual(html.count('class="struct-card"'), 102)
         self.assertEqual(html.count('class="struct-card tpl-card"'), 0)
-        self.assertIn("<strong>101</strong>", html)
+        self.assertIn("<strong>102</strong>", html)
         self.assertIn("box structures", html)
         for slug in g.STRUCTURE_ORDER:
             self.assertIn('src="/thumb2d/%s.svg"' % slug, html)
@@ -366,7 +366,7 @@ class Wave3WebTests(unittest.TestCase):
         self.assertEqual(self.c.get("/template/mailer-classic-200").status_code, 200)
         self.assertEqual(self.c.get("/dieline/mailer-box").status_code, 200)
         j = self.c.get("/api/health").get_json()
-        self.assertEqual(j["structures"], 101)
+        self.assertEqual(j["structures"], 102)
         self.assertEqual(j["templates"], 100)
 
     def test_sitemap_covers_all_100_structures(self):

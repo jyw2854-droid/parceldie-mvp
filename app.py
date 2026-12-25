@@ -444,8 +444,8 @@ def home_ko():
     _track_landing()
     return render_template(
         "ko.html", page="ko",
-        title="ParcelDie — 무료 3D 박스 도면·패키지 전개도 생성기 (101종 칼선)",
-        meta_desc="박스 패키징·칼선 제작을 위한 무료 박스 도면·패키지 전개도 생성기. 택배 박스 도면부터 화장품 단상자까지 101종 고유 구조와 100종 템플릿, 3D 박스 목업 접기 미리보기, E/B/C/BC 골판지 전개도 두께 반영, 부피무게 계산기까지. 커팅기(크리컷·실루엣)·레이저 커터 호환 1:1 SVG/DXF로 집에서 직접 재단하거나 인쇄소에 발주 — 1:1 SVG·PDF·DXF·AI 파일은 $4 (약 5,500원) 1회 결제 · 한국 자동 할인 적용.",
+        title="ParcelDie — 무료 3D 박스 도면·패키지 전개도 생성기 (102종 칼선)",
+        meta_desc="박스 패키징·칼선 제작을 위한 무료 박스 도면·패키지 전개도 생성기. 택배 박스 도면부터 화장품 단상자까지 102종 고유 구조와 100종 템플릿, 3D 박스 목업 접기 미리보기, E/B/C/BC 골판지 전개도 두께 반영, 부피무게 계산기까지. 커팅기(크리컷·실루엣)·레이저 커터 호환 1:1 SVG/DXF로 집에서 직접 재단하거나 인쇄소에 발주 — 1:1 SVG·PDF·DXF·AI 파일은 $4 (약 5,500원) 1회 결제 · 한국 자동 할인 적용.",
         meta_keywords="박스 도면, 패키지 전개도, 박스 패키징, 칼선 제작, 택배 박스 도면, 택배 박스 도면 생성기, 3D 박스 목업, 부피무게 계산기, 골판지 전개도, 박스 칼선, 패키징 박스, 인쇄소 1:1 PDF, SVG, DXF, AI, 커팅기 도면, 크리컷 도면, 실루엣 도면, 레이저 커터 도면, Glowforge",
         ko_featured=KO_FEATURED,
     )
@@ -497,7 +497,7 @@ def catalog():
         tab = "popular"
     layout = "3d" if request.args.get("layout") == "3d" else "both"
     q = request.args.get("q", "")[:120]
-    # A search from the default view searches the whole 101 library (specialty shapes appear in search only)
+    # A search from the default view searches the whole 102 library (specialty shapes appear in search only)
     if q and tab == "popular":
         tab = "all"
     all_public = _structures_public()
@@ -508,7 +508,7 @@ def catalog():
                                cat_counts=cp.category_counts(), q=q, layout=layout,
                                all_count=len(all_public), lang_ko=lang_ko,
                                title="Box Dieline Templates — 100 Ready-to-Customize Boxes with 3D Preview | %s" % BRAND,
-                               meta_desc="Browse 100 ready-to-customize box templates across 7 categories, each built on one of 101 distinct parametric structures — mailer boxes, pizza and cake boxes, tuck cartons, drawer boxes, polygon gift boxes, shipping cartons and counter displays. Every template exports 1:1 true-scale SVG & DXF for Cricut Design Space, Silhouette, Glowforge and laser cutting — or print-shop ready PDF.")
+                               meta_desc="Browse 100 ready-to-customize box templates across 7 categories, each built on one of 102 distinct parametric structures — mailer boxes, pizza and cake boxes, tuck cartons, drawer boxes, polygon gift boxes, shipping cartons and counter displays. Every template exports 1:1 true-scale SVG & DXF for Cricut Design Space, Silhouette, Glowforge and laser cutting — or print-shop ready PDF.")
     if tab == "popular":
         shown = [s for s in all_public if s["tier"] == "top"]
         title = "24 Best-Selling Box Structures — Parametric Dielines with 3D Fold Preview | %s" % BRAND

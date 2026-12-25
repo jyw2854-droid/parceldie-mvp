@@ -576,6 +576,8 @@ CLEAN_SLUGS = [
     "blister-pharma-carton", "bowtie-mailer", "bento-lunch-box", "burger-clamshell",
     "flip-top-box", "shoe-box-hinged", "double-lid-mailer", "vinyl-lp-mailer",
     "eyeglasses-case-box", "business-card-box", "envelope-clasp-mailer", "watch-pillow-box",
+    # #102 1-piece pop-up handle cake box
+    "cake-popup-handle-box",
 ]
 
 
@@ -628,6 +630,12 @@ class Audit3DTests(unittest.TestCase):
         doc = _default_doc("donut-flat-box")
         self.assertEqual(_penetrations(doc, 0.85), [])
         self.assertEqual(_coplanar(doc, 0.85), [])
+
+    def test_cake_popup_handle_box_clean_at_085_and_closed(self):
+        doc = _default_doc("cake-popup-handle-box")
+        for s in (0.85, 1.0):
+            self.assertEqual(_penetrations(doc, s), [], "s=%.2f" % s)
+            self.assertEqual(_coplanar(doc, s), [], "s=%.2f" % s)
 
 
 class CriticalRebuildTests(unittest.TestCase):

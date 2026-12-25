@@ -64,7 +64,9 @@ def check_doc_clean(tc, doc):
         for lp in doc["layers"].get(layer, []):
             for (x, y) in lp["points"]:
                 tc.assertTrue(math.isfinite(x) and math.isfinite(y), layer)
-    outline_area = sum(g.poly_area([tuple(p) for p in lp["points"]]) for lp in doc["layers"]["cut"])
+    # only closed loops bound the blank; open CUT polylines (wing cut-outs, slits) lie inside it
+    outline_area = sum(g.poly_area([tuple(p) for p in lp["points"]])
+                       for lp in doc["layers"]["cut"] if lp.get("closed", True))
     face_area = st["net_area_mm2"]
     tc.assertLess(abs(outline_area - face_area) / max(face_area, 1.0), 0.005,
                   "outline %.1f vs face %.1f mismatch" % (outline_area, face_area))

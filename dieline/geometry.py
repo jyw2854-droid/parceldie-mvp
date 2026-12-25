@@ -3288,6 +3288,13 @@ from . import structures_wave4 as _wave4  # noqa: E402
 if hasattr(_wave4, "SPECS"):
     _wave4.register()
 
+# --------------------------------------------------------------------------- wave 5 expansion (#102)
+
+from . import structures_wave5 as _wave5  # noqa: E402
+
+if hasattr(_wave5, "SPECS"):
+    _wave5.register()
+
 # --------------------------------------------------------------------------- receiving lock slits (29-box audit)
 
 from . import lock_slits as _lock_slits  # noqa: E402

@@ -259,6 +259,21 @@ def _slits_angled_tuck_box(L, W, H, t):
                "Low right side-wall receiving slit opposite the TUCK FLAP tip (tuck folds inside the low wall)")]
 
 
+def _slits_cake_popup_handle_box(L, W, H, t):
+    """1-piece pop-up handle cake box: the lid front lip drops outside the front wall and its
+    centred lock tongue lands on one catch slit at the tongue tip line.  Sizes come from the
+    builder's own lip_dims() so tab and slit stay 1:1."""
+    from . import structures_wave5 as w5
+    Lm, Wm, Hm = L + t, W + t, H + t
+    ld = w5.lip_dims(Lm, Hm)
+    th = _clamp(0.018 * Lm, 1.8, 3.0)
+    slit_len = max(8.0, ld["tab_w"] - 6.0)
+    z_tip = Hm - ld["lf"] - ld["tab_h"]
+    cy_slit = Wm + z_tip + th / 2.0 + 0.5
+    return [_S("front", Lm / 2.0, cy_slit, slit_len, th, "h",
+               "Front-wall receiving slit at the FRONT LIP lock tongue tip line")]
+
+
 _SLIT_PLAN = {
     "burger-clamshell": _slits_burger_clamshell,
     "bento-lunch-box": _slits_bento_lunch_box,
@@ -275,6 +290,7 @@ _SLIT_PLAN = {
     "flip-top-box": _slits_flip_top_box,
     "vinyl-lp-mailer": _slits_vinyl_lp_mailer,
     "angled-tuck-box": _slits_angled_tuck_box,
+    "cake-popup-handle-box": _slits_cake_popup_handle_box,
 }
 
 
@@ -406,7 +422,11 @@ def _row(name, status, tabs, target_faces, slit_count, reason, before, after):
 
 
 LOCK_SLIT_AUDIT = {
-    # ---- slit_added (15): a lock tab / wing / ear / clasp tongue / skirt tip folds OVER a panel
+    "cake-popup-handle-box": _row(
+        "Pop-Up Handle Cake Box", "slit_added", "FRONT LIP lock tongue (folds down outside the front wall)", ["front"], 1,
+        "The lid front lip drops over the front wall and its centred lock tongue needs a die-cut receiving slit at the tongue tip line.",
+        "FRONT LIP + lock tongue present, front wall plain (0 holes)", "1 horizontal CUT slit on the front wall, centred opposite the lock tongue tip"),
+    # ---- slit_added (16): a lock tab / wing / ear / clasp tongue / skirt tip folds OVER a panel
     "burger-clamshell": _row(
         "Burger Clamshell", "slit_added", "LOCK TAB (front, folds down outside the front wall)", ["front"], 1,
         "Trapezoid lock tab hangs outside the front wall; the wall needs a die-cut receiving slit at the tab tip line so the tab clicks in.",
@@ -556,6 +576,7 @@ SPEC_ROWS = {
     "flip-top-box": ("Receiving slits (front wall ×2)", "min(0.16·L, 46) × clamp(0.018·L, 1.8, 3.0) mm at 0.14·L / 0.86·L on the FRONT SKIRT bottom-edge line"),
     "vinyl-lp-mailer": ("Receiving slits (front wall ×2)", "min(0.14·L, 46) × clamp(0.018·L, 1.8, 3.0) mm at 0.12·L / 0.88·L on the FRONT SKIRT bottom-edge line"),
     "angled-tuck-box": ("Receiving slit (low right side wall)", "0.66 × tuck width × clamp(0.018·L, 1.8, 2.8) mm, at the TUCK FLAP tip line inside the low wall"),
+    "cake-popup-handle-box": ("Receiving slit (front wall)", "0.42·L − 6 mm × clamp(0.018·L, 1.8, 3.0) mm, centred on the FRONT LIP lock tongue tip line"),
 }
 
 

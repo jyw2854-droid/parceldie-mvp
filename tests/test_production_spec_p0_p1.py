@@ -386,9 +386,9 @@ class T12CustomThicknessTests(unittest.TestCase):
 class SalesGateP0Tests(unittest.TestCase):
     def test_gate_counts_11_verified_and_90_beta(self):
         sm = spec.gate_summary(g.STRUCTURES)
-        self.assertEqual(sm["total"], 101)
+        self.assertEqual(sm["total"], 102)
         self.assertEqual(sm["verified"], 11)
-        self.assertEqual(sm["beta"], 90)
+        self.assertEqual(sm["beta"], 91)
         for slug in ("mailer-box", "rsc-shipping-box", "straight-tuck-end", "tuck-end-carton",
                      "auto-lock-bottom", "snap-lock-bottom", "pillow-box", "flip-top-box",
                      "hsc-box", "five-panel-folder", "full-overlap-rsc"):

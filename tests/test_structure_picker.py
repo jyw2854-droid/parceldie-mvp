@@ -108,7 +108,7 @@ class StructurePickerMarkupTests(unittest.TestCase):
         self.assertEqual(tabs[0][1], "true", "All tab starts active")
         self.assertEqual(tabs[0][2].strip(), "All")
         counts = {t[0]: int(t[3]) for t in tabs if t[0] != "all"}
-        self.assertEqual(sum(counts.values()), 101)
+        self.assertEqual(sum(counts.values()), 102)
         for cid, n in counts.items():
             want = sum(1 for sl in g.STRUCTURE_ORDER if g.STRUCTURES[sl]["category"] == cid)
             self.assertEqual(n, want, cid)
@@ -162,7 +162,7 @@ class StructurePickerAcrossPagesTests(unittest.TestCase):
             html = r.get_data(as_text=True)
             self.assertIn('id="structurePickerBtn"', html, slug)
             self.assertIn('id="structureTriggerThumb" src="/static/thumbs_pbr/%s.webp"' % slug, html, slug)
-            self.assertEqual(len(_cards(html)), 101, slug)
+            self.assertEqual(len(_cards(html)), 102, slug)
             active = [c["slug"] for c in _cards(html) if c["active"]]
             self.assertEqual(active, [slug], slug)
 
@@ -173,13 +173,13 @@ class StructurePickerAcrossPagesTests(unittest.TestCase):
         html = r.get_data(as_text=True)
         self.assertIn('id="structurePickerBtn"', html)
         self.assertIn('id="structureTriggerThumb" src="/static/thumbs_pbr/%s.webp"' % p["structure"], html)
-        self.assertEqual(len(_cards(html)), 101)
+        self.assertEqual(len(_cards(html)), 102)
 
         r2 = self.c.get("/dieline/mailer-box/220x160x80mm")
         self.assertEqual(r2.status_code, 200)
         html2 = r2.get_data(as_text=True)
         self.assertIn('id="structurePickerBtn"', html2)
-        self.assertEqual(len(_cards(html2)), 101)
+        self.assertEqual(len(_cards(html2)), 102)
         self.assertEqual([c["slug"] for c in _cards(html2) if c["active"]], ["mailer-box"])
 
 

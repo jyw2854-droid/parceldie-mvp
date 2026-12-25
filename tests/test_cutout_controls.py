@@ -459,7 +459,7 @@ class CutoutExportParityTests(unittest.TestCase):
 
 class LongCarryMailerTests(unittest.TestCase):
     def test_structure_is_registered_as_101st(self):
-        self.assertEqual(len(g.STRUCTURE_ORDER), 101)
+        self.assertEqual(len(g.STRUCTURE_ORDER), 102)
         self.assertIn("long-carry-mailer", g.STRUCTURES)
         m = g.STRUCTURES["long-carry-mailer"]
         self.assertEqual(m["category"], "ecommerce")
@@ -551,9 +551,9 @@ class LongCarryMailerTests(unittest.TestCase):
             self.assertEqual(c.get(path).status_code, 200, path)
         cat = c.get("/dielines?view=all").data.decode()
         self.assertIn('href="/dieline/long-carry-mailer"', cat)
-        self.assertIn("101 box structures", cat)
+        self.assertIn("102 box structures", cat)
         health = c.get("/api/health").get_json()
-        self.assertEqual(health["structures"], 101)
+        self.assertEqual(health["structures"], 102)
 
 
 if __name__ == "__main__":

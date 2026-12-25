@@ -4,10 +4,10 @@ home-page best-sellers and the template column order.
 Source: docs/V2_QUALITY_AUDIT_2026-12-25.md §1.5-1.7 (Pacdora/Packly demand ranking).
 
   TOP24     (24)  best-selling commercial structures — shown first, 6 rows × 4 cards
-  STANDARD  (54)  the rest of the practical library ("All Practical" = TOP24 + STANDARD = 78)
+  STANDARD  (55)  the rest of the practical library ("All Practical" = TOP24 + STANDARD = 79)
   SPECIALTY (23)  novelty / shape boxes — demoted behind their own tab and the bottom of All 101
 
-ALL_ORDER = TOP24 + STANDARD + SPECIALTY (101) must equal set(geometry.STRUCTURES).
+ALL_ORDER = TOP24 + STANDARD + SPECIALTY (102) must equal set(geometry.STRUCTURES).
 """
 from __future__ import annotations
 
@@ -57,6 +57,7 @@ STANDARD = [
     "dropper-serum-box", "lipstick-slim-carton", "soap-band-belly", "blister-pharma-carton", "gift-set-duo-tray",
     "shoe-box-hinged", "tie-belt-sleeve", "business-card-box", "envelope-clasp-mailer", "pallet-tray-collar",
     "shipping-divider-box", "tier-step-display", "hang-tab-sleeve", "long-carry-mailer",
+    "cake-popup-handle-box",
 ]
 
 # 23 "Specialty & Shapes" — demoted from every default view; own tab / bottom of All 101 only

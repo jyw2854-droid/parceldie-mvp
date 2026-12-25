@@ -51,10 +51,10 @@ def _doc(slug):
 class PopularityTests(unittest.TestCase):
     def test_counts_and_invariants(self):
         self.assertEqual(len(pop.TOP24), 24)
-        self.assertEqual(len(pop.STANDARD), 54)
+        self.assertEqual(len(pop.STANDARD), 55)
         self.assertEqual(len(pop.SPECIALTY), 23)
-        self.assertEqual(len(pop.ALL_ORDER), 101)
-        self.assertEqual(len(set(pop.ALL_ORDER)), 101, "zero duplicate slugs")
+        self.assertEqual(len(pop.ALL_ORDER), 102)
+        self.assertEqual(len(set(pop.ALL_ORDER)), 102, "zero duplicate slugs")
         self.assertEqual(set(pop.ALL_ORDER), set(g.STRUCTURES))
         self.assertEqual(pop.validate(g.STRUCTURES), [])
         self.assertEqual(len(pop.TOP24), len(set(pop.TOP24)))
@@ -63,14 +63,14 @@ class PopularityTests(unittest.TestCase):
 
     def test_top24_first_and_specialty_demoted(self):
         self.assertEqual(pop.ALL_ORDER[:24], pop.TOP24)
-        self.assertEqual(pop.ALL_ORDER[24:78], pop.STANDARD)
-        self.assertEqual(pop.ALL_ORDER[78:], pop.SPECIALTY)
+        self.assertEqual(pop.ALL_ORDER[24:79], pop.STANDARD)
+        self.assertEqual(pop.ALL_ORDER[79:], pop.SPECIALTY)
         # the 6×4 grid's first two rows (the "above the fold" best sellers)
         self.assertEqual(pop.BEST8, ["mailer-box", "tuck-end-carton", "rsc-shipping-box", "straight-tuck-end",
                                      "auto-lock-bottom", "snap-lock-bottom", "flip-top-box", "gable-box"])
         for slug in pop.SPECIALTY:
             self.assertEqual(pop.tier(slug), "specialty")
-            self.assertGreater(pop.rank(slug), 78)
+            self.assertGreater(pop.rank(slug), 79)
         for i, slug in enumerate(pop.TOP24, start=1):
             self.assertEqual(pop.rank(slug), i)
             self.assertEqual(pop.tier(slug), "top")
@@ -311,7 +311,7 @@ class PageLayoutTests(unittest.TestCase):
         self.assertIn("/dielines?view=all", html)
         # cards (above the fold) must come before the verbose SEO prose block
         grid_at = html.index('id="structGrid"')
-        prose_at = html.index("About our 101 box structures")
+        prose_at = html.index("About our 102 box structures")
         self.assertLess(grid_at, prose_at)
         # specialty shapes are not mixed into the default grid
         for slug in pop.SPECIALTY:
@@ -319,12 +319,12 @@ class PageLayoutTests(unittest.TestCase):
 
     def test_dielines_tabs(self):
         prac = self.c.get("/dielines?view=practical").data.decode()
-        self.assertEqual(prac.count('class="struct-card"'), 78)
+        self.assertEqual(prac.count('class="struct-card"'), 79)
         spec = self.c.get("/dielines?view=specialty").data.decode()
         self.assertEqual(spec.count('class="struct-card"'), 23)
         self.assertEqual(re.findall(r'data-slug="([^"]+)"', spec)[:3], pop.SPECIALTY[:3])
         allv = self.c.get("/dielines?view=all").data.decode()
-        self.assertEqual(allv.count('class="struct-card"'), 101)
+        self.assertEqual(allv.count('class="struct-card"'), 102)
         self.assertLess(allv.index("tier-divider"), allv.index('data-slug="hexagon-box"'))
         self.assertLess(allv.rindex('data-slug="long-carry-mailer"'), allv.index("tier-divider"))
 

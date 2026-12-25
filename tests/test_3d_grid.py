@@ -56,8 +56,8 @@ class Thumb3dEndpointTests(unittest.TestCase):
             self.assertNotIn("3D FOLDED", body, slug)
             self.assertIn("max-age", r.headers.get("Cache-Control", ""), slug)
             svgs.append(body)
-        self.assertEqual(len(svgs), 101)
-        self.assertEqual(len(set(svgs)), 101, "3D thumbnails must be unique per structure")
+        self.assertEqual(len(svgs), 102)
+        self.assertEqual(len(set(svgs)), 102, "3D thumbnails must be unique per structure")
 
     def test_pillow_box_has_smooth_3d_mesh_and_shadow(self):
         svg = th.thumb3d_svg("pillow-box")
@@ -121,9 +121,9 @@ class CatalogToggleTests(unittest.TestCase):
         self.assertIn('data-layout="3d"', html)
         self.assertIn('data-layout="3d" aria-pressed="true"', html)
         self.assertIn('data-layout="both" aria-pressed="false"', html)
-        self.assertEqual(html.count('class="struct-card"'), 101)
-        self.assertEqual(html.count('loading="lazy"'), 101)
-        self.assertEqual(len(re.findall(r'src="/static/thumbs_pbr/[^"]+\.webp"', html)), 101)
+        self.assertEqual(html.count('class="struct-card"'), 102)
+        self.assertEqual(html.count('loading="lazy"'), 102)
+        self.assertEqual(len(re.findall(r'src="/static/thumbs_pbr/[^"]+\.webp"', html)), 102)
         self.assertEqual(len(re.findall(r'src="/thumb2d/[^"]+\.svg"', html)), 0)
         for slug in g.STRUCTURE_ORDER:
             self.assertIn('src="/static/thumbs_pbr/%s.webp"' % slug, html)
@@ -150,7 +150,7 @@ class CatalogToggleTests(unittest.TestCase):
         html = self.c.get("/dielines?view=all&layout=3d&category=food&q=clamshell").data.decode()
         self.assertIn('data-layout="3d"', html)
         self.assertIn('class="cat-tab is-active" data-cat="food"', html)
-        self.assertEqual(html.count('class="struct-card"'), 101)
+        self.assertEqual(html.count('class="struct-card"'), 102)
         m = re.search(r'id="catalogSearch"[^>]*value="([^"]*)"', html)
         self.assertIsNotNone(m)
         self.assertEqual(m.group(1), "clamshell")
@@ -184,7 +184,7 @@ class CatalogToggleTests(unittest.TestCase):
 
     def test_health_still_100_after_change(self):
         j = self.c.get("/api/health").get_json()
-        self.assertEqual(j["structures"], 101)
+        self.assertEqual(j["structures"], 102)
         self.assertEqual(j["templates"], 100)
 
 

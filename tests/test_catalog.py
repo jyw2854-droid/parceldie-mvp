@@ -223,7 +223,7 @@ class CatalogPageTests(unittest.TestCase):
         self.assertEqual([m for m in re.findall(r'data-slug="([^"]+)"', html)], list(pop.TOP24))
         self.assertEqual(html.count('loading="lazy"'), 48)  # 2D dieline + PBR 3D per card
         self.assertEqual(html.count('role="tab" class="cat-tab'), 8)  # All + 7 categories
-        for tab, label in (("Best Sellers", "24"), ("All Practical", "78"), ("Specialty &amp; Shapes", "23"), ("All 101", None)):
+        for tab, label in (("Best Sellers", "24"), ("All Practical", "79"), ("Specialty &amp; Shapes", "23"), ("All 102", None)):
             self.assertIn(tab, html, tab)
         self.assertIn("/dielines?view=practical", html)
         self.assertIn("/dielines?view=specialty", html)
@@ -242,8 +242,8 @@ class CatalogPageTests(unittest.TestCase):
 
     def test_all_view_shows_all_101_with_specialty_at_bottom(self):
         html = self.c.get("/dielines?view=all").data.decode()
-        self.assertEqual(html.count('class="struct-card"'), 101)
-        self.assertIn("<strong>101</strong>", html)
+        self.assertEqual(html.count('class="struct-card"'), 102)
+        self.assertIn("<strong>102</strong>", html)
         self.assertIn('class="tier-divider"', html)
         self.assertIn("Specialty &amp; Shapes", html)
         slugs = re.findall(r'data-slug="([^"]+)"', html)
@@ -254,11 +254,11 @@ class CatalogPageTests(unittest.TestCase):
             self.assertIn('src="/thumb2d/%s.svg"' % slug, html)
         # specialty cards sit at the bottom of the grid (after the divider)
         self.assertLess(html.index('data-tier-divider="specialty"'), html.index('data-slug="hexagon-box"'))
-        self.assertEqual(html.count('loading="lazy"'), 202)
-        self.assertEqual(len(re.findall(r'src="(/thumb2d/[^"]+\.svg)"', html)), 101)
+        self.assertEqual(html.count('loading="lazy"'), 204)
+        self.assertEqual(len(re.findall(r'src="(/thumb2d/[^"]+\.svg)"', html)), 102)
         # legacy ?view=structures alias still works and shows all 101
         legacy = self.c.get("/dielines?view=structures").data.decode()
-        self.assertEqual(legacy.count('class="struct-card"'), 101)
+        self.assertEqual(legacy.count('class="struct-card"'), 102)
 
     def test_templates_view_keeps_100_ready_size_templates(self):
         html = self.c.get("/dielines?view=templates").data.decode()
@@ -344,7 +344,7 @@ class CatalogPageTests(unittest.TestCase):
     def test_health_reports_catalog(self):
         j = self.c.get("/api/health").get_json()
         self.assertEqual(j["templates"], 100)
-        self.assertEqual(j["structures"], 101)
+        self.assertEqual(j["structures"], 102)
         self.assertEqual(j["structures"], len(g.STRUCTURES))
 
 

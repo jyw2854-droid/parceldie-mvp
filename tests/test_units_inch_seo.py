@@ -268,7 +268,7 @@ class CricutLaserSeoTests(unittest.TestCase):
             self.assertNotIn(bad, self.gen_ko)
 
     def test_title_pattern_for_all_101_structure_pages(self):
-        self.assertEqual(len(geo.STRUCTURES), 101)
+        self.assertEqual(len(geo.STRUCTURES), 102)
         from dieline import production_spec as spec
         c = APP.test_client()
         for slug, meta in geo.STRUCTURES.items():

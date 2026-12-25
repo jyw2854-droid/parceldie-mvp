@@ -40,7 +40,7 @@ class KoLandingTests(unittest.TestCase):
     def test_ko_returns_200_and_korean_seo_tags(self):
         html = self._ko()
         self.assertIn('<html lang="ko">', html)
-        self.assertIn("<title>ParcelDie — 무료 3D 박스 도면·패키지 전개도 생성기 (101종 칼선)</title>", html)
+        self.assertIn("<title>ParcelDie — 무료 3D 박스 도면·패키지 전개도 생성기 (102종 칼선)</title>", html)
         desc = html.split('<meta name="description" content="')[1].split('">')[0]
         for kw in ("박스 도면", "패키지 전개도", "박스 패키징", "칼선 제작", "택배 박스 도면",
                    "3D 박스 목업", "부피무게 계산기", "골판지 전개도", "1:1", "SVG", "PDF", "DXF", "AI"):
@@ -82,7 +82,7 @@ class KoLandingTests(unittest.TestCase):
             rp = self.c.get("/static/thumbs_pbr/%s.webp" % slug)
             self.assertEqual(rp.status_code, 200, slug)
             self.assertEqual(rp.mimetype, "image/webp", slug)
-        for label in ("101종", "100종", "76종", "GLUE", "E/B/C/BC", "dual lock", "원지 수율", "A4"):
+        for label in ("102종", "100종", "77종", "GLUE", "E/B/C/BC", "dual lock", "원지 수율", "A4"):
             self.assertIn(label, html, label)
 
     def test_pricing_facts_match_live_tiers(self):

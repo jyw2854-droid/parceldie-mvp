@@ -34,7 +34,7 @@ AUDITED_29 = [
     "bowtie-mailer", "corner-crush-mailer", "watch-pillow-box", "eyeglasses-case-box",
     "double-lid-mailer", "bento-lunch-box", "cookie-window-carton", "dropper-serum-box",
     "lipstick-slim-carton", "blister-pharma-carton", "shoe-box-hinged", "business-card-box",
-    "envelope-clasp-mailer", "long-carry-mailer",
+    "envelope-clasp-mailer", "long-carry-mailer", "cake-popup-handle-box",
 ]
 
 # export-unlock signatures captured from the pre-audit build (HEAD 33746f9) — the audit must not
@@ -110,13 +110,13 @@ def make_sizes(slug):
 class LockSlitRegistryTests(unittest.TestCase):
     def test_registry_covers_exactly_the_29_audited_structures(self):
         self.assertEqual(set(ls.LOCK_SLIT_AUDIT.keys()), set(AUDITED_29))
-        self.assertEqual(len(ls.LOCK_SLIT_AUDIT), 29)
+        self.assertEqual(len(ls.LOCK_SLIT_AUDIT), 30)
         for slug in AUDITED_29:
             self.assertIn(slug, g.STRUCTURES, slug)
 
     def test_status_counts_and_rows_are_complete(self):
         counts = {s: len(ls.audit_slugs_by_status(s)) for s in ls.VALID_STATUS}
-        self.assertEqual(counts, {"slit_added": 15, "already_done": 2, "friction_fit": 12})
+        self.assertEqual(counts, {"slit_added": 16, "already_done": 2, "friction_fit": 12})
         for slug, row in ls.LOCK_SLIT_AUDIT.items():
             with self.subTest(slug=slug):
                 self.assertIn(row["status"], ls.VALID_STATUS)
@@ -279,7 +279,7 @@ class FrictionFitTests(unittest.TestCase):
                 self.assertEqual(lock_slits_of(doc), [], "%s is friction_fit — no slit should be cut" % slug)
 
     def test_whole_catalogue_still_builds_101(self):
-        self.assertEqual(len(g.STRUCTURE_ORDER), 101)
+        self.assertEqual(len(g.STRUCTURE_ORDER), 102)
         for slug in g.STRUCTURE_ORDER:
             with self.subTest(slug=slug):
                 doc = build(slug)

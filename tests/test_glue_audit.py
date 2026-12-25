@@ -34,7 +34,7 @@ def build(slug, **kw):
 class GlueAuditRegistryTests(unittest.TestCase):
     def test_every_structure_is_explicitly_classified(self):
         self.assertEqual(set(ga.GLUE_AUDIT.keys()), set(g.STRUCTURES.keys()))
-        self.assertEqual(len(ga.GLUE_AUDIT), 101)
+        self.assertEqual(len(ga.GLUE_AUDIT), 102)
         for slug, row in ga.GLUE_AUDIT.items():
             self.assertIn(row["type"], ga.VALID_TYPES, slug)
             self.assertTrue(row.get("reason") and len(row["reason"]) > 12, slug)
