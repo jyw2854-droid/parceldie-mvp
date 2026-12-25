@@ -85,6 +85,8 @@
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     });
     cards.forEach(function (c) {
+      var thumb = c.querySelector('.struct-thumb');
+      if (thumb) thumb.classList.toggle('is-split', next === 'both');
       var img = c.querySelector('img.thumb-img');
       if (!img) return;
       var want = next === '3d' ? img.getAttribute('data-src-3d') : img.getAttribute('data-src-both');

@@ -4,7 +4,7 @@
     {% for s in featured_structures %}
     <article class="struct-card" data-cat="{{ s.category }}" data-slug="{{ s.slug }}">
       <a class="struct-thumb" href="/dieline/{{ s.slug }}" aria-label="{{ s.name }} preview: flat 2D dieline and folded 3D box" tabindex="-1">
-        <img class="thumb-img" src="/thumb3d/{{ s.slug }}.svg" alt="{{ s.name }} — folded 3D box preview" width="360" height="270" loading="{{ 'eager' if loop.index <= 4 else 'lazy' }}" decoding="async">
+        <img class="thumb-img" src="{{ s.thumb_pbr or ('/thumb3d/' ~ s.slug ~ '.svg') }}" alt="{{ s.name }} — folded 3D box preview" width="360" height="270" loading="{{ 'eager' if loop.index <= 4 else 'lazy' }}" decoding="async">
       </a>
       <div class="struct-meta">
         <span class="struct-code">{{ s.code }}</span>

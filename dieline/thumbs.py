@@ -431,6 +431,60 @@ def thumb3d_svg(slug: str) -> str:
     return _svg_3d_shell(doc, meta["name"])
 
 
+# --------------------------------------------------------------------------- 2D-only dieline card
+
+def _svg_2d_shell(doc, label):
+    """Clean 2D-only dieline card (red cut / blue fold on paper) for the 2D + 3D split catalog card."""
+    parts = []
+    parts.append('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" role="img" aria-label="%s 2D dieline preview">'
+                 % (VB_W, VB_H, escape(label, {'"': '&quot;'})))
+    parts.append('<rect x="0.5" y="0.5" width="%d" height="%d" rx="10" fill="%s" stroke="#e6dcc9"/>' % (VB_W - 1, VB_H - 1, PAPER))
+    flat_box = (12, 24, VB_W - 24, VB_H - 36)
+    all_pts = []
+    for layer in ("cut", "holes", "fold", "perf"):
+        for lp in doc["layers"].get(layer, []):
+            for p in lp["points"]:
+                all_pts.append(tuple(p))
+    fx, fy = _fit(all_pts, flat_box)
+    parts.append('<g fill="none" stroke-linejoin="round" stroke-linecap="round">')
+    for lp in doc["layers"].get("fold", []):
+        pts = [(fx(p[0]), fy(p[1])) for p in lp["points"]]
+        parts.append('<path d="%s" stroke="%s" stroke-width="0.9" stroke-dasharray="2.6 1.7"/>' % (_path(pts, False), FOLD))
+    for lp in doc["layers"].get("perf", []):
+        pts = [(fx(p[0]), fy(p[1])) for p in lp["points"]]
+        parts.append('<path d="%s" stroke="%s" stroke-width="1.0" stroke-dasharray="2.8 1.5"/>' % (_path(pts, False), PERF))
+    for lp in doc["layers"].get("cut", []) + doc["layers"].get("holes", []):
+        pts = [(fx(p[0]), fy(p[1])) for p in lp["points"]]
+        sw = 1.1 if lp.get("kind") in ("handle", "window", "hang") else 1.4
+        parts.append('<path d="%s" stroke="%s" stroke-width="%s"/>' % (_path(pts, lp.get("closed", True)), CUT, _fmt(sw, 2)))
+    parts.append("</g>")
+    parts.append('<g font-family="-apple-system, BlinkMacSystemFont, Segoe UI, Arial, sans-serif" font-size="8" '
+                 'font-weight="700" letter-spacing="0.9" fill="#8a7a63"><text x="12" y="17">2D DIELINE</text></g>')
+    parts.append("</svg>")
+    return "\n".join(parts)
+
+
+@functools.lru_cache(maxsize=256)
+def thumb2d_svg(slug: str) -> str:
+    """2D-only dieline thumbnail for one base structure (its default size)."""
+    meta = geo.STRUCTURES[slug]
+    d0 = meta["default"]
+    doc = geo.build_dieline(slug, d0["L"], d0["W"], d0["H"], units="mm", mode="inner",
+                            board=meta["board"], bleed=0.0)
+    return _svg_2d_shell(doc, meta["name"])
+
+
+@functools.lru_cache(maxsize=256)
+def thumb2d_preset_svg(preset_slug: str) -> str:
+    """2D-only dieline thumbnail for one catalog preset (its exact size and options)."""
+    from . import catalog_presets as cp
+    p = cp.get_preset(preset_slug)
+    if p is None:
+        raise KeyError(preset_slug)
+    doc = cp.build_preset_doc(p, bleed=0.0)
+    return _svg_2d_shell(doc, p["title"])
+
+
 @functools.lru_cache(maxsize=256)
 def thumb3d_preset_svg(preset_slug: str) -> str:
     """Crisp 3D-only folded preview for one catalog preset (its exact size and options)."""

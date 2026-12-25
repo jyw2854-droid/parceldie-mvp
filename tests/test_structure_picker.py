@@ -57,7 +57,7 @@ class StructurePickerMarkupTests(unittest.TestCase):
         self.assertIn('aria-expanded="false"', tag)
         self.assertIn('aria-controls="structurePicker"', tag)
         self.assertIn('aria-labelledby="structureLabel structureTriggerName"', tag)
-        self.assertIn('id="structureTriggerThumb" src="/thumb3d/vinyl-lp-mailer.svg"', html)
+        self.assertIn('id="structureTriggerThumb" src="/static/thumbs_pbr/vinyl-lp-mailer.webp"', html)
         self.assertIn('<span class="struct-trigger-name" id="structureTriggerName">Vinyl LP Mailer</span>', html)
         self.assertIn('<span class="struct-trigger-code">Wrap mailer</span> · E-Commerce Mailers', html)
         self.assertIn('class="struct-trigger-chev" aria-hidden="true">▾</span>', html)
@@ -87,7 +87,7 @@ class StructurePickerMarkupTests(unittest.TestCase):
             self.assertEqual(c["href"], "/dieline/%s" % c["slug"])
             self.assertEqual(c["cat"], g.STRUCTURES[c["slug"]]["category"])
         # each card carries its own crisp 3D-only SVG, lazy loaded
-        imgs = re.findall(r'<span class="sp-thumb"><img src="/thumb3d/([^"]+)\.svg" alt="[^"]+" width="360" height="270" loading="lazy" decoding="async"></span>', html)
+        imgs = re.findall(r'<span class="sp-thumb"><img src="/static/thumbs_pbr/([^"]+)\.webp" alt="[^"]+" width="360" height="270" loading="lazy" decoding="async"></span>', html)
         self.assertEqual(imgs, list(pop.ALL_ORDER))
 
     def test_active_card_is_highlighted_and_only_one(self):
@@ -161,7 +161,7 @@ class StructurePickerAcrossPagesTests(unittest.TestCase):
             self.assertEqual(r.status_code, 200, slug)
             html = r.get_data(as_text=True)
             self.assertIn('id="structurePickerBtn"', html, slug)
-            self.assertIn('id="structureTriggerThumb" src="/thumb3d/%s.svg"' % slug, html, slug)
+            self.assertIn('id="structureTriggerThumb" src="/static/thumbs_pbr/%s.webp"' % slug, html, slug)
             self.assertEqual(len(_cards(html)), 101, slug)
             active = [c["slug"] for c in _cards(html) if c["active"]]
             self.assertEqual(active, [slug], slug)
@@ -172,7 +172,7 @@ class StructurePickerAcrossPagesTests(unittest.TestCase):
         self.assertEqual(r.status_code, 200)
         html = r.get_data(as_text=True)
         self.assertIn('id="structurePickerBtn"', html)
-        self.assertIn('src="/thumb3d/%s.svg"' % p["structure"], html)
+        self.assertIn('id="structureTriggerThumb" src="/static/thumbs_pbr/%s.webp"' % p["structure"], html)
         self.assertEqual(len(_cards(html)), 101)
 
         r2 = self.c.get("/dieline/mailer-box/220x160x80mm")

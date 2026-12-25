@@ -66,9 +66,10 @@
   <div class="struct-grid tpl-grid" id="structGrid">
     {% for p in presets %}
     <article class="struct-card tpl-card" data-cat="{{ p.category }}" data-slug="{{ p.slug }}" data-search="{{ p.search }}">
-      <a class="struct-thumb" href="{{ p.href }}" aria-label="{{ p.title }} {{ 'folded 3D box preview' if is3d else 'preview: flat 2D dieline and folded 3D box' }}" tabindex="-1">
-        <img class="thumb-img" src="{{ p.thumb3d if is3d else p.thumb }}"
-             data-src-both="{{ p.thumb }}" data-src-3d="{{ p.thumb3d }}"
+      <a class="struct-thumb{{ ' is-split' if not is3d }}" href="{{ p.href }}" aria-label="{{ p.title }} {{ 'folded 3D box preview' if is3d else 'preview: flat 2D dieline and folded 3D box' }}" tabindex="-1">
+        {% if not is3d %}<img class="thumb-2d" src="{{ p.thumb2d }}" alt="" width="264" height="168" loading="lazy" decoding="async">{% endif %}
+        <img class="thumb-img" src="{{ p.thumb_pbr or p.thumb3d }}"
+             data-src-both="{{ p.thumb_pbr or p.thumb3d }}" data-src-3d="{{ p.thumb_pbr or p.thumb3d }}"
              data-alt-both="{{ p.title }} — real 2D dieline and 3D folded box preview" data-alt-3d="{{ p.title }} — folded 3D box preview"
              alt="{{ p.title }} — {{ 'folded 3D box preview' if is3d else 'real 2D dieline and 3D folded box preview' }}" width="360" height="270" loading="lazy" decoding="async">
       </a>
@@ -101,9 +102,10 @@
     </div>
     {% endif %}
     <article class="struct-card" data-cat="{{ s.category }}" data-tier="{{ s.tier }}" data-rank="{{ s.rank }}" data-slug="{{ s.slug }}" data-search="{{ s.search }}">
-      <a class="struct-thumb" href="{{ s.href }}" aria-label="{{ s.name }} {{ 'folded 3D box preview' if is3d else 'preview: flat 2D dieline and folded 3D box' }}" tabindex="-1">
-        <img class="thumb-img" src="{{ s.thumb3d if is3d else s.thumb }}"
-             data-src-both="{{ s.thumb }}" data-src-3d="{{ s.thumb3d }}"
+      <a class="struct-thumb{{ ' is-split' if not is3d }}" href="{{ s.href }}" aria-label="{{ s.name }} {{ 'folded 3D box preview' if is3d else 'preview: flat 2D dieline and folded 3D box' }}" tabindex="-1">
+        {% if not is3d %}<img class="thumb-2d" src="{{ s.thumb2d }}" alt="" width="264" height="168" loading="lazy" decoding="async">{% endif %}
+        <img class="thumb-img" src="{{ s.thumb_pbr or s.thumb3d }}"
+             data-src-both="{{ s.thumb_pbr or s.thumb3d }}" data-src-3d="{{ s.thumb_pbr or s.thumb3d }}"
              data-alt-both="{{ s.name }} — real 2D dieline and 3D folded box preview" data-alt-3d="{{ s.name }} — folded 3D box preview"
              alt="{{ s.name }} — {{ 'folded 3D box preview' if is3d else 'real 2D dieline and 3D folded box preview' }}" width="360" height="270" loading="lazy" decoding="async">
       </a>

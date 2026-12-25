@@ -6,6 +6,7 @@ import hmac
 import io
 import json
 import math
+import mimetypes
 import os
 import re
 import threading
@@ -34,6 +35,8 @@ BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 BRAND = "ParcelDie"
 TAGLINE = "Right-sized boxes, folded in your browser, owned for $5 once (Launch Event — normally $7)."
 
+mimetypes.add_type("image/webp", ".webp")
+
 app = Flask(__name__, template_folder="templates", static_folder="static")
 app.config["MAX_CONTENT_LENGTH"] = 256 * 1024
 app.config["JSON_SORT_KEYS"] = False
@@ -60,6 +63,29 @@ def _asset_version() -> str:
 
 
 ASSET_V = _asset_version()
+
+# Studio-lit Three.js PBR WebP thumbnails baked offline (scripts/render_thumbs_pbr.py).
+# Optional at runtime: when a file is missing the templates fall back to /thumb3d/<slug>.svg.
+THUMB_PBR_DIR = os.path.join(BASE_DIR, "static", "thumbs_pbr")
+
+
+def _pbr_thumb_url(rel):
+    try:
+        if os.path.exists(os.path.join(THUMB_PBR_DIR, rel + ".webp")):
+            return "/static/thumbs_pbr/%s.webp" % rel
+    except OSError:
+        pass
+    return None
+
+
+def pbr_thumb(slug):
+    """Best available 3D preview for a structure slug: PBR WebP if baked, else the SVG preview."""
+    return _pbr_thumb_url(str(slug)) or ("/thumb3d/%s.svg" % slug)
+
+
+def pbr_thumb_preset(slug):
+    return _pbr_thumb_url("p/" + str(slug)) or ("/thumb3d/p/%s.svg" % slug)
+
 
 DEFAULT_SUPPORT_EMAIL = "patandmat2854@gmail.com"
 DEFAULT_SITE_URL = "https://parceldie.com"
@@ -204,7 +230,8 @@ def _structures_public():
             "fields": m.get("fields", ["L", "W", "H"]), "labels": m["labels"], "presets": m["presets"],
             "formulas": m["formulas"], "options": geo.structure_options(slug), "cutouts": geo.cutout_options(slug),
             "href": "/dieline/%s" % slug, "thumb": "/thumb/%s.svg" % slug,
-            "thumb3d": "/thumb3d/%s.svg" % slug, "search": search,
+            "thumb2d": "/thumb2d/%s.svg" % slug,
+            "thumb3d": "/thumb3d/%s.svg" % slug, "thumb_pbr": _pbr_thumb_url(slug), "search": search,
             "tier": pop.tier(slug), "rank": pop.rank(slug),
         })
     return out
@@ -287,6 +314,8 @@ def inject_globals():
         "canonical_base": SITE_URL or "",
         "asset_v": ASSET_V,
         "template_count": len(cp.PRESETS),
+        "pbr_thumb": pbr_thumb,
+        "pbr_thumb_preset": pbr_thumb_preset,
     }
 
 
@@ -695,6 +724,27 @@ def thumb3d_preset_svg(slug):
     if cp.get_preset(slug) is None:
         abort(404)
     svg = th.thumb3d_preset_svg(slug)
+    resp = Response(svg, mimetype="image/svg+xml")
+    resp.headers["Cache-Control"] = "public, max-age=604800"
+    return resp
+
+
+@app.route("/thumb2d/<slug>.svg")
+def thumb2d_svg(slug):
+    """2D-only dieline preview (red cut / blue fold) for the 2D + 3D split catalog card."""
+    if slug not in geo.STRUCTURES:
+        abort(404)
+    svg = th.thumb2d_svg(slug)
+    resp = Response(svg, mimetype="image/svg+xml")
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
+
+
+@app.route("/thumb2d/p/<slug>.svg")
+def thumb2d_preset_svg(slug):
+    if cp.get_preset(slug) is None:
+        abort(404)
+    svg = th.thumb2d_preset_svg(slug)
     resp = Response(svg, mimetype="image/svg+xml")
     resp.headers["Cache-Control"] = "public, max-age=604800"
     return resp

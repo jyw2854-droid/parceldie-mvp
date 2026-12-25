@@ -221,7 +221,7 @@ class CatalogPageTests(unittest.TestCase):
         self.assertEqual(html.count('class="struct-card"'), 24)
         self.assertEqual(html.count('class="struct-card tpl-card"'), 0)
         self.assertEqual([m for m in re.findall(r'data-slug="([^"]+)"', html)], list(pop.TOP24))
-        self.assertEqual(html.count('loading="lazy"'), 24)
+        self.assertEqual(html.count('loading="lazy"'), 48)  # 2D dieline + PBR 3D per card
         self.assertEqual(html.count('role="tab" class="cat-tab'), 8)  # All + 7 categories
         for tab, label in (("Best Sellers", "24"), ("All Practical", "78"), ("Specialty &amp; Shapes", "23"), ("All 101", None)):
             self.assertIn(tab, html, tab)
@@ -232,12 +232,13 @@ class CatalogPageTests(unittest.TestCase):
             self.assertIn('data-cat="%s"' % cat, html)
         for slug in pop.TOP24:
             self.assertIn('href="/dieline/%s"' % slug, html)
-            self.assertIn('src="/thumb/%s.svg"' % slug, html)
+            self.assertIn('src="/thumb2d/%s.svg"' % slug, html)
+            self.assertIn('src="/static/thumbs_pbr/%s.webp"' % slug, html)
             self.assertIn(g.STRUCTURES[slug]["name"].replace("&", "&amp;"), html)
         # specialty shapes are NOT mixed into the default view
         for slug in pop.SPECIALTY:
             self.assertNotIn('data-slug=%s' % (chr(34) + slug + chr(34)), html)
-        self.assertEqual(len(re.findall(r'src="(/thumb/[^"]+\.svg)"', html)), 24)
+        self.assertEqual(len(re.findall(r'src="(/thumb2d/[^"]+\.svg)"', html)), 24)
 
     def test_all_view_shows_all_101_with_specialty_at_bottom(self):
         html = self.c.get("/dielines?view=all").data.decode()
@@ -250,11 +251,11 @@ class CatalogPageTests(unittest.TestCase):
         self.assertEqual(slugs, list(pop.ALL_ORDER))
         for slug in g.STRUCTURE_ORDER:
             self.assertIn('href="/dieline/%s"' % slug, html)
-            self.assertIn('src="/thumb/%s.svg"' % slug, html)
+            self.assertIn('src="/thumb2d/%s.svg"' % slug, html)
         # specialty cards sit at the bottom of the grid (after the divider)
         self.assertLess(html.index('data-tier-divider="specialty"'), html.index('data-slug="hexagon-box"'))
-        self.assertEqual(html.count('loading="lazy"'), 101)
-        self.assertEqual(len(re.findall(r'src="(/thumb/[^"]+\.svg)"', html)), 101)
+        self.assertEqual(html.count('loading="lazy"'), 202)
+        self.assertEqual(len(re.findall(r'src="(/thumb2d/[^"]+\.svg)"', html)), 101)
         # legacy ?view=structures alias still works and shows all 101
         legacy = self.c.get("/dielines?view=structures").data.decode()
         self.assertEqual(legacy.count('class="struct-card"'), 101)
@@ -264,10 +265,10 @@ class CatalogPageTests(unittest.TestCase):
         self.assertIn("ready-to-customize size templates", html)
         self.assertIn("<strong>100</strong>", html)
         self.assertEqual(html.count('class="struct-card tpl-card"'), 100)
-        self.assertEqual(html.count('loading="lazy"'), 100)
+        self.assertEqual(html.count('loading="lazy"'), 200)
         for p in cp.PRESETS:
             self.assertIn('href="/template/%s"' % p["slug"], html)
-            self.assertIn('src="/thumb/p/%s.svg"' % p["slug"], html)
+            self.assertIn('src="/thumb2d/p/%s.svg"' % p["slug"], html)
             self.assertIn(p["title"].replace("&", "&amp;").replace('"', "&#34;"), html)
 
     def test_search_attributes_cover_name_code_use_feature(self):

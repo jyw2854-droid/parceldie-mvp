@@ -346,7 +346,7 @@ class Wave3WebTests(unittest.TestCase):
         self.assertIn("<strong>101</strong>", html)
         self.assertIn("box structures", html)
         for slug in g.STRUCTURE_ORDER:
-            self.assertIn('src="/thumb/%s.svg"' % slug, html)
+            self.assertIn('src="/thumb2d/%s.svg"' % slug, html)
         # templates view still holds 100 presets and legacy template URLs still work
         html_t = self.c.get("/dielines?view=templates").data.decode()
         self.assertEqual(html_t.count('class="struct-card tpl-card"'), 100)

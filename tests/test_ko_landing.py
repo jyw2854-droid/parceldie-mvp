@@ -75,10 +75,13 @@ class KoLandingTests(unittest.TestCase):
         html = self._ko()
         for slug in FEATURED:
             self.assertIn(slug, g.STRUCTURES, slug)
-            self.assertIn('src="/thumb3d/%s.svg"' % slug, html, slug)
+            self.assertIn('src="/static/thumbs_pbr/%s.webp"' % slug, html, slug)
             r = self.c.get("/thumb3d/%s.svg" % slug)
             self.assertEqual(r.status_code, 200, slug)
             self.assertIn(b"<svg", r.data[:400], slug)
+            rp = self.c.get("/static/thumbs_pbr/%s.webp" % slug)
+            self.assertEqual(rp.status_code, 200, slug)
+            self.assertEqual(rp.mimetype, "image/webp", slug)
         for label in ("101종", "100종", "76종", "GLUE", "E/B/C/BC", "dual lock", "원지 수율", "A4"):
             self.assertIn(label, html, label)
 

@@ -9,6 +9,8 @@ Each preset has a unique slug that also serves as its SEO URL: /template/<slug>
 """
 from __future__ import annotations
 
+import os
+
 from . import geometry as geo
 
 CATEGORY_LABELS = {c["id"]: c["label"] for c in geo.CATEGORIES}
@@ -329,7 +331,10 @@ def _normalise(raw):
     out["category_label"] = CATEGORY_LABELS.get(raw["category"], raw["category"])
     out["href"] = "/template/%s" % raw["slug"]
     out["thumb"] = "/thumb/p/%s.svg" % raw["slug"]
+    out["thumb2d"] = "/thumb2d/p/%s.svg" % raw["slug"]
     out["thumb3d"] = "/thumb3d/p/%s.svg" % raw["slug"]
+    _pbr = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "static", "thumbs_pbr", "p", raw["slug"] + ".webp")
+    out["thumb_pbr"] = ("/static/thumbs_pbr/p/%s.webp" % raw["slug"]) if os.path.exists(_pbr) else None
     out["search"] = " ".join([
         raw["title"], raw["slug"].replace("-", " "), meta["name"], meta["code"],
         raw["category"], out["category_label"], raw["use"], " ".join(feats),

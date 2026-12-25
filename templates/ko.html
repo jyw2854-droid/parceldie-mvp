@@ -214,12 +214,12 @@
       </div>
       <div class="ko-hero-visual">
         <a class="ko-hero-main" href="/dieline/mailer-box" aria-label="우체통형 메일러 박스 3D 접기 미리보기 열기">
-          <img src="/thumb3d/mailer-box.svg" alt="메일러 박스 3D 접기 미리보기 — 박스 도면 생성기 ParcelDie" width="360" height="270" decoding="async">
+          <img src="{{ pbr_thumb('mailer-box') }}" alt="메일러 박스 3D 접기 미리보기 — 박스 도면 생성기 ParcelDie" width="360" height="270" decoding="async">
         </a>
         <div class="ko-hero-mini">
-          <a href="/dieline/long-carry-mailer" aria-label="손잡이 캐리 메일러 3D 도면"><img src="/thumb3d/long-carry-mailer.svg" alt="손잡이 일체형 캐리 메일러 3D 박스 도면" width="360" height="270" loading="lazy" decoding="async"></a>
-          <a href="/dieline/tuck-end-carton" aria-label="단상자 3D 도면"><img src="/thumb3d/tuck-end-carton.svg" alt="화장품 단상자 리버스 텍 카톤 3D 박스 도면" width="360" height="270" loading="lazy" decoding="async"></a>
-          <a href="/dieline/gable-box" aria-label="게이블 손잡이 박스 3D 도면"><img src="/thumb3d/gable-box.svg" alt="게이블 손잡이 베이커리 박스 3D 박스 도면" width="360" height="270" loading="lazy" decoding="async"></a>
+          <a href="/dieline/long-carry-mailer" aria-label="손잡이 캐리 메일러 3D 도면"><img src="{{ pbr_thumb('long-carry-mailer') }}" alt="손잡이 일체형 캐리 메일러 3D 박스 도면" width="360" height="270" loading="lazy" decoding="async"></a>
+          <a href="/dieline/tuck-end-carton" aria-label="단상자 3D 도면"><img src="{{ pbr_thumb('tuck-end-carton') }}" alt="화장품 단상자 리버스 텍 카톤 3D 박스 도면" width="360" height="270" loading="lazy" decoding="async"></a>
+          <a href="/dieline/gable-box" aria-label="게이블 손잡이 박스 3D 도면"><img src="{{ pbr_thumb('gable-box') }}" alt="게이블 손잡이 베이커리 박스 3D 박스 도면" width="360" height="270" loading="lazy" decoding="async"></a>
         </div>
         <div class="ko-hero-cap"><strong>실제 3D 접기 미리보기</strong><span>클릭해서 치수 바꿔 보기 →</span></div>
       </div>
@@ -296,7 +296,7 @@
       <div class="ko-showcase-grid">
         {% for f in ko_featured %}
         <a class="ko-card" href="/dieline/{{ f.slug }}">
-          <span class="ko-card-thumb"><img src="/thumb3d/{{ f.slug }}.svg" alt="{{ f.ko }} 3D 박스 도면 미리보기" width="360" height="270" loading="lazy" decoding="async"></span>
+          <span class="ko-card-thumb"><img src="{{ pbr_thumb(f.slug) }}" alt="{{ f.ko }} 3D 박스 도면 미리보기" width="360" height="270" loading="lazy" decoding="async"></span>
           <span class="ko-card-meta">
             <span class="struct-code">{{ f.code }}</span>
             <h3>{{ f.ko }}</h3>

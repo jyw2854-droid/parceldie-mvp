@@ -210,6 +210,12 @@ input, select, button { min-width: 0; max-width: 100%; }
 .struct-card.is-hidden { display: none; }
 .struct-thumb { display: block; background: #fbf7ef; padding: 0; border-bottom: 1px solid var(--line); aspect-ratio: 264 / 168; overflow: hidden; }
 .thumb-img { display: block; width: 100%; height: 100%; object-fit: contain; }
+/* v2 Phase 2: 2D + 3D split card = crisp 2D dieline (left) + studio-lit PBR WebP render (right) */
+.struct-thumb .thumb-2d { display: none; }
+.struct-thumb.is-split { display: flex; align-items: stretch; background: #fbf7ef; }
+.struct-thumb.is-split .thumb-2d { display: block; flex: 0 0 43%; width: 43%; height: 100%; object-fit: contain; padding: 4px 2px 4px 4px; background: #fbf7ef; border-right: 1px solid var(--line); box-sizing: border-box; }
+.struct-thumb.is-split .thumb-img { flex: 1 1 57%; width: 57%; min-width: 0; height: 100%; object-fit: cover; }
+.struct-thumb.is-split .thumb-img { object-fit: cover; }
 .thumb-svg { display: block; width: 100%; height: auto; }
 .th-bg { fill: var(--paper); }
 .related-grid { grid-template-columns: repeat(4, 1fr); }

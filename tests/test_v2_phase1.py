@@ -324,7 +324,7 @@ class PageLayoutTests(unittest.TestCase):
         expected = ["mailer-box", "rsc-shipping-box", "tuck-end-carton", "flip-top-box", "gable-box", "magnetic-book-box"]
         self.assertEqual([f["slug"] for f in A.KO_FEATURED], expected)
         for slug in expected:
-            self.assertIn('src="/thumb3d/%s.svg"' % slug, html)
+            self.assertIn('src="/static/thumbs_pbr/%s.webp"' % slug, html)
         for old in ("phone-box-telescope",):
             self.assertNotIn('ko-card" href="/dieline/%s"' % old, html)
 

@@ -404,15 +404,16 @@ class OptionApiTests(unittest.TestCase):
         # the +view=templates catalog embeds every preset thumbnail
         html = self.c.get("/dielines?view=all").data.decode()
         for slug in g.STRUCTURE_ORDER:
-            self.assertIn('src="/thumb/%s.svg"' % slug, html)
+            self.assertIn('src="/thumb2d/%s.svg"' % slug, html)
+            self.assertEqual(self.c.get("/thumb2d/%s.svg" % slug).status_code, 200, slug)
         cat = self.c.get("/dielines").data.decode()
         from dieline import popularity as pop
         for slug in pop.TOP24:
-            self.assertIn('src="/thumb/%s.svg"' % slug, cat)
+            self.assertIn('src="/thumb2d/%s.svg"' % slug, cat)
         from dieline import catalog_presets as cp
         cat_t = self.c.get("/dielines?view=templates").data.decode()
         for p in cp.PRESETS:
-            self.assertIn('src="/thumb/p/%s.svg"' % p["slug"], cat_t)
+            self.assertIn('src="/thumb2d/p/%s.svg"' % p["slug"], cat_t)
             r = self.c.get("/thumb/p/%s.svg" % p["slug"])
             self.assertEqual(r.status_code, 200, p["slug"])
             self.assertTrue(r.data.startswith(b"<svg"), p["slug"])

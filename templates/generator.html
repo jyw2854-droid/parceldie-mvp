@@ -22,7 +22,7 @@
       <div class="ctrl-group" id="structureGroup">
         <span class="ctrl-label" id="structureLabel">Structure</span>
         <button type="button" id="structurePickerBtn" class="struct-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="structurePicker" aria-labelledby="structureLabel structureTriggerName">
-          <span class="struct-trigger-thumb" aria-hidden="true"><img id="structureTriggerThumb" src="/thumb3d/{{ slug }}.svg" alt="" width="360" height="270" decoding="async"></span>
+          <span class="struct-trigger-thumb" aria-hidden="true"><img id="structureTriggerThumb" src="{{ pbr_thumb(slug) }}" alt="" width="360" height="270" decoding="async"></span>
           <span class="struct-trigger-text">
             <span class="struct-trigger-name" id="structureTriggerName">{{ meta.name }}</span>
             <span class="struct-trigger-sub"><span class="struct-trigger-code">{{ meta.code }}</span> · {{ cur_struct.category_label if cur_struct else meta.category }}</span>
@@ -787,7 +787,7 @@
       <div class="sp-grid" id="structurePickerGrid">
         {% for s in structures %}
         <a class="sp-card{{ ' is-active' if s.slug == slug }}" href="/dieline/{{ s.slug }}" data-cat="{{ s.category }}" data-slug="{{ s.slug }}" data-search="{{ s.search }}"{% if s.slug == slug %} aria-current="page"{% endif %}>
-          <span class="sp-thumb"><img src="/thumb3d/{{ s.slug }}.svg" alt="{{ s.name }} — folded 3D box preview" width="360" height="270" loading="lazy" decoding="async"></span>
+          <span class="sp-thumb"><img src="{{ pbr_thumb(s.slug) }}" alt="{{ s.name }} — folded 3D box preview" width="360" height="270" loading="lazy" decoding="async"></span>
           <span class="sp-card-text">
             <span class="sp-card-name">{{ s.name }}</span>
             <span class="sp-card-meta">{{ s.code }} · {{ s.category_label }}</span>
@@ -820,6 +820,7 @@
 {% endblock %}
 {% block scripts %}
 <script src="{{ url_for('static', filename='js/three-lite.js') }}?v={{ asset_v }}"></script>
+<script src="{{ url_for('static', filename='js/fold-pbr.js') }}?v={{ asset_v }}"></script>
 <script src="{{ url_for('static', filename='js/nesting.js') }}?v={{ asset_v }}"></script>
 <script src="{{ url_for('static', filename='js/generator.js') }}?v={{ asset_v }}"></script>
 {% endblock %}
