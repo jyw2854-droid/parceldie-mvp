@@ -19,6 +19,7 @@
       <label class="wedge-inline" for="wDivisor"><span>DIM divisor</span>
         <select id="wDivisor" aria-label="DIM divisor preset">
           <option value="us_domestic" selected>US Domestic · 139 in³/lb</option>
+          <option value="us_retail">US Retail · 166 in³/lb</option>
           <option value="metric_intl">Metric / Intl · 5,000 cm³/kg</option>
           <option value="custom">Custom divisor…</option>
         </select>
@@ -84,6 +85,14 @@
           </select></label>
         <label class="mini-field"><span>Est. rate / billable <em class="wu-rate">lb</em> ($)</span>
           <input id="wRate" type="number" inputmode="decimal" min="0" step="0.1" value="2.00" aria-label="Estimated rate per billable unit"></label>
+      </div>
+      <div class="wedge-3 wedge-3-tare">
+        <label class="mini-field"><span>Box tare override (g) <small>blank = blank area × gsm</small></span>
+          <input id="wTare" type="number" inputmode="decimal" min="0" step="1" placeholder="auto" aria-label="Box tare weight override in grams"></label>
+        <label class="mini-field"><span>Padding weight (g)</span>
+          <input id="wPaddingW" type="number" inputmode="decimal" min="0" step="1" placeholder="0" aria-label="Padding weight in grams"></label>
+        <label class="mini-field"><span>Tape + label (g)</span>
+          <input id="wTapeW" type="number" inputmode="decimal" min="0" step="1" placeholder="0" aria-label="Tape and label allowance in grams"></label>
       </div>
     </fieldset>
   </form>

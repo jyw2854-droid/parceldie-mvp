@@ -30,6 +30,139 @@ CUSTOM_T_MAX = 8.0
 LARGE_DIE_W = 1600.0
 LARGE_DIE_H = 1200.0
 
+# Phase 2 (§4) dimension validation defaults: every axis 20–2500 mm unless a structure sets
+# a tighter floor / documented override below.
+DIM_MIN_MM = 20.0
+DIM_MAX_MM = 2500.0
+ASPECT_WARN_RATIO = 6.0
+ASPECT_CONFIRM_RATIO = 10.0
+# Structure-specific floors (§4.1).
+#   mailer-box H: §4.1 example floor is 15 mm (warned below it); the hard floor stays 10 mm so
+#     the thin-mailer tuck clamp (T10, H=10) remains reachable and is reported as a warning.
+#   straight-tuck-end W: 25 mm (§4.1 example).
+STRUCTURE_MIN = {
+    "mailer-box": {"H": 10.0},
+    "straight-tuck-end": {"W": 25.0},
+    # pharma blister carton: catalog preset 95 × 70 × 18 mm is a legitimate flat carton
+    "blister-pharma-carton": {"H": 18.0},
+}
+STRUCTURE_WARN_MIN = {
+    "mailer-box": {"H": 15.0},
+}
+
+_AXIS_NAMES = {"L": "Length L", "W": "Width W", "H": "Height H"}
+
+
+def _axis_floor(structure, axis):
+    return float(STRUCTURE_MIN.get(structure, {}).get(axis, DIM_MIN_MM))
+
+
+def dimension_range_errors(structure, L, W, H):
+    """Phase 2 §4.1 — immediate input validation: 20–2500 mm default, structure floors tighter."""
+    errs = []
+    for axis, v in (("L", L), ("W", W), ("H", H)):
+        lo = _axis_floor(structure, axis)
+        if v > DIM_MAX_MM + 1e-9 or v < lo - 1e-9:
+            errs.append({
+                "code": "dimension_out_of_range", "axis": axis, "value": _r(v),
+                "min": _r(lo), "max": DIM_MAX_MM,
+                "message": ("%s = %s mm is outside the allowed range (%s–%d mm). "
+                            "Enter a value between %s and %d mm.") % (
+                    _AXIS_NAMES[axis], _fmt_mm(v), _fmt_mm(lo), int(DIM_MAX_MM),
+                    _fmt_mm(lo), int(DIM_MAX_MM)),
+            })
+    return errs
+
+
+def min_panel_width(structure, L, W, H, t):
+    """Smallest load-bearing panel span (crease-to-crease / flap depth) in mm (§4.1).
+
+    Tiny features such as the roll gap or a clamped tuck lip are NOT panels; the check protects
+    wall / lid / flap panels that cannot be creased below max(10 mm, 4 × t).
+    """
+    if structure == "mailer-box":
+        return min(W, H)
+    if structure == "rsc-shipping-box":
+        d = rsc_dims(L, W, H, t)
+        return min(d["flap_depth"], H, d["long_panel"], d["short_panel"])
+    return min(L, W, H)
+
+
+def panel_width_error(structure, L, W, H, t):
+    req = max(10.0, 4.0 * t)
+    mp = min_panel_width(structure, L, W, H, t)
+    if mp + 1e-9 < req:
+        return {"min_panel": _r(mp), "required": _r(req),
+                "message": ("A panel is %s mm wide — below the minimum max(10 mm, 4 × t) = %s mm "
+                            "for %.2f mm board. Increase the box dimensions or choose a thinner board.") % (
+                    _fmt_mm(mp), _fmt_mm(req), float(t))}
+    return None
+
+
+def rsc_eflute_size_block(structure, L, W, H, board_key, t):
+    """§3.2 — E-Flute RSC over 900 mm is blocked (B/C-Flute recommended)."""
+    is_eflute = board_key == "eflute" or (board_key is None and 1.2 <= float(t) < 2.5)
+    if structure == "rsc-shipping-box" and is_eflute:
+        mx = max(L, W, H)
+        if mx > 900.0 + 1e-9:
+            return ("E-Flute RSC over 900 mm (largest side %s mm) is blocked — use B-Flute (3.0 mm) "
+                    "or C-Flute (4.0 mm) for a box this size.") % _fmt_mm(mx)
+    return None
+
+
+def dimension_warnings(structure, L, W, H, t, board_key=None):
+    """§4.2 ratio warnings + §3.2 size-linked board warnings."""
+    out = []
+    mn = min(L, W, H)
+    mx = max(L, W, H)
+    ratio = (mx / mn) if mn > 0 else 0.0
+    dims_txt = "%s × %s × %s mm" % (_fmt_mm(L), _fmt_mm(W), _fmt_mm(H))
+    if ratio > ASPECT_CONFIRM_RATIO + 1e-9:
+        out.append(
+            "Aspect ratio 1:%.1f exceeds 1:10 (%s) — MANDATORY FACTORY CONFIRMATION REQUIRED before "
+            "ordering: long thin panels bow and crease pull is uneven. Blocked unless the converter "
+            "confirms the die in writing." % (ratio, dims_txt))
+    elif ratio > ASPECT_WARN_RATIO + 1e-9:
+        out.append(
+            "Aspect ratio 1:%.1f exceeds 1:6 (%s) — long thin panels can bow or twist; confirm "
+            "stiffness and sheet direction with your converter." % (ratio, dims_txt))
+    is_eflute = board_key == "eflute" or (board_key is None and 1.2 <= float(t) < 2.5)
+    is_bc = board_key == "bcflute" or (board_key is None and float(t) >= 5.0)
+    is_paperboard = (board_key in ("fc300", "fc350", "fc400")) or (board_key is None and float(t) < 1.2)
+    if structure == "rsc-shipping-box":
+        if is_eflute and mx > 600.0 + 1e-9:
+            out.append(
+                "E-Flute RSC over 600 mm (largest side %s mm) — E-Flute RSC is rated for small, "
+                "light cartons; confirm stiffness or move to B/C-Flute." % _fmt_mm(mx))
+        if is_bc and mn < 200.0 - 1e-9:
+            out.append(
+                "BC-Flute RSC with a side under 200 mm (smallest %s mm) — 6 mm double-wall fold radius "
+                "and slot gap are tight; test-fold first." % _fmt_mm(mn))
+    if structure == "straight-tuck-end" and is_paperboard and (L > 150.0 + 1e-9 or H > 250.0 + 1e-9):
+        out.append(
+            "Paperboard Straight Tuck End stiffness warning: L %s mm / H %s mm — folding carton board "
+            "over 150 mm length or 250 mm height can buckle; test-fit or use a thicker board." % (
+                _fmt_mm(L), _fmt_mm(H)))
+    for axis, val in (("L", L), ("W", W), ("H", H)):
+        wmin = STRUCTURE_WARN_MIN.get(structure, {}).get(axis)
+        if wmin is not None and val < wmin - 1e-9:
+            out.append(
+                "%s = %s mm is below the %s mm production minimum for %s — %s." % (
+                    _AXIS_NAMES[axis], _fmt_mm(val), _fmt_mm(wmin), structure,
+                    "tuck clamp active" if structure == "mailer-box" else "confirm with the converter"))
+    return out
+
+
+# §1.2 cavity tolerance text — printed verbatim in the NOTES layer of every export.
+TOLERANCE_TEXT = ("Tolerance: ±1.0 mm carton / ±1.5 mm E·B flute / ±2.0 mm C·BC flute "
+                  "(cavity after assembly)")
+FACE_VIEW_TEXT = ("View: INSIDE face up (printed outside face down) · all creases fold AWAY from the "
+                  "viewer (mountain from inside / valley from printed side)")
+GRAIN_TEXT = "Grain / flute direction: vertical ↕ (parallel to blank height / H panels)"
+CREASE_RULE_TEXT = "Crease rule: factory standard applies (crease width/depth matched to board thickness)"
+LAYER_TABLE = ("CUT", "CREASE", "GLUE", "BLEED", "SAFE", "DIMENSIONS", "NOTES", "GRAIN", "PERF")
+LAYER_TABLE_TEXT = "Layers: CUT · CREASE · GLUE · BLEED · SAFE · DIMENSIONS · NOTES · GRAIN · PERF (when used)"
+
 # verified spec definitions shipped in Phase 1 (still beta-gated unless FEFCO/ECMA-coded)
 _SPEC_VERIFIED = set(PHASE1_CORE)
 

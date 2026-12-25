@@ -580,6 +580,12 @@ def _trim2(v):
     return s or "0"
 
 
+def _trim3(v):
+    """Phase 4 §6.3 — inch display precision is 0.001 in (never 0.01 in)."""
+    s = ("%.3f" % float(v)).rstrip("0").rstrip(".")
+    return s or "0"
+
+
 def _display_pre(pre):
     """Mirror the internal mm values in the chosen display unit (mm | in) for the template.
 
@@ -596,12 +602,12 @@ def _display_pre(pre):
         for k in ("L", "W", "H"):
             if out.get(k) not in (None, ""):
                 try:
-                    out[k + "_disp"] = _trim2(float(out[k]) / 25.4)
+                    out[k + "_disp"] = _trim3(float(out[k]) / 25.4)
                 except (TypeError, ValueError):
                     pass
         if out.get("t") not in (None, ""):
             try:
-                out["t_disp"] = _trim2(float(out["t"]) / 25.4)
+                out["t_disp"] = _trim3(float(out["t"]) / 25.4)
             except (TypeError, ValueError):
                 pass
     return out
@@ -627,8 +633,11 @@ def _clean_pre(slug, q):
     bleed_raw = q.get("bleed", "3")
     try:
         bv = float(bleed_raw)
-        if not math.isfinite(bv) or bv < 0 or bv > 20:
-            bleed_raw = "3"
+        if not math.isfinite(bv):
+            raise ValueError("non-finite")
+        # Phase 4 §6.3 / T28: a numeric bleed outside 0–10 mm is KEPT as entered so the
+        # validator rejects it with an explicit message (never silently reset to 3 mm).
+        # Only a non-numeric / missing value falls back to the default 3 mm.
     except (TypeError, ValueError):
         bleed_raw = "3"
     L = _num_text(q.get("L"), d0["L"])
@@ -676,15 +685,23 @@ def _initial_doc(slug, pre, options=None):
     Returns None when the values cannot make a box; the browser then requests the API
     and shows the normal validation message.
     """
+    return _initial_doc_with_error(slug, pre, options)[0]
+
+
+def _initial_doc_with_error(slug, pre, options=None):
+    """Return (doc|None, error_message|None) for the first paint (Phase 2 / T13–T16, T28)."""
     try:
         t = float(pre["t"]) if pre.get("t") else None
         board = None if pre.get("board") == "custom" else pre.get("board")
-        return geo.build_dieline(slug, pre["L"], pre["W"], pre["H"], units=pre.get("units", "mm"),
-                                 mode=pre.get("mode", "inner"), t=t, board=board,
-                                 bleed=pre.get("bleed", "3"), options=options,
-                                 insert=pre.get("insert"))
+        doc = geo.build_dieline(slug, pre["L"], pre["W"], pre["H"], units=pre.get("units", "mm"),
+                                mode=pre.get("mode", "inner"), t=t, board=board,
+                                bleed=pre.get("bleed", "3"), options=options,
+                                insert=pre.get("insert"))
+        return doc, None
+    except geo.GeometryError as e:
+        return None, e.message
     except Exception:
-        return None
+        return None, None
 
 
 def _preset_public(p):
@@ -712,7 +729,7 @@ def _render_preset(slug, canonical_path=None):
     unit_q = (request.args.get("unit") or "").strip().lower()
     if unit_q in ("mm", "in"):
         pre["unit"] = unit_q
-    doc = _initial_doc(structure, pre, options=p["options"])
+    doc, pre_error = _initial_doc_with_error(structure, pre, options=p["options"])
     pre = _display_pre(pre)
     if m.get("beta"):
         title = "%s — Free Dieline Preview (Beta / preview only) | %s" % (p["title"], BRAND)
@@ -739,7 +756,7 @@ def _render_preset(slug, canonical_path=None):
     return render_template("generator.html", page="generator", slug=structure, meta=m, pre=pre, preset=p,
                            meta_json=m, title=title, meta_desc=meta_desc,
                            canonical="%s%s" % (SITE_URL or "", canonical_path or ("/template/%s" % p["slug"])),
-                           initial_doc=doc, related=related, lang_ko=(request.args.get("lang") == "ko"))
+                           initial_doc=doc, pre_error=pre_error, related=related, lang_ko=(request.args.get("lang") == "ko"))
 
 
 @app.route("/template/<slug>")
@@ -787,9 +804,10 @@ def dieline_page(slug):
                             "code": s["code"], "title": s["name"], "sub": s["sub"], "slug": s["slug"]})
     _track_event("dieline_view")
     pre = _display_pre(pre)
+    initial_doc, pre_error = _initial_doc_with_error(slug, pre, options or None)
     return render_template("generator.html", page="generator", slug=slug, meta=m, pre=pre, preset=None,
                            meta_json=_structure_meta(slug), title=title, meta_desc=meta_desc, canonical=canonical,
-                           initial_doc=_initial_doc(slug, pre, options or None), related=related,
+                           initial_doc=initial_doc, pre_error=pre_error, related=related,
                            lang_ko=lang_ko)
 
 
@@ -837,10 +855,11 @@ def _render_generator(slug, pre, canonical_path):
     work["units"] = "mm"
     work["unit"] = (work.get("unit") if work.get("unit") in ("mm", "in") else ("in" if ou == "in" else ""))
     work = _display_pre(work)
+    initial_doc, pre_error = _initial_doc_with_error(slug, work)
     return render_template("generator.html", page="generator", slug=slug, meta=m, pre=work,
                            meta_json=m, title=title, meta_desc=meta_desc,
                            canonical="%s%s" % (SITE_URL or "", canonical_path),
-                           initial_doc=_initial_doc(slug, work),
+                           initial_doc=initial_doc, pre_error=pre_error,
                            related=[s for s in _structures_public() if s["slug"] != slug and s["category"] == m["category"]],
                            lang_ko=(request.args.get("lang") == "ko"))
 

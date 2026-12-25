@@ -14,6 +14,9 @@
   var BETA = !!PAGE.beta;
   // Phase 2 custom thickness allowed range (mm) — out-of-range input is an explicit error, never clamped.
   var CUSTOM_T_MIN = 0.3, CUSTOM_T_MAX = 8.0;
+  // Phase 2 §4.1 dimension range (mm) — immediate error + invalidated summary + disabled exports.
+  var DIM_MIN_MM = 20, DIM_MAX_MM = 2500, BLEED_MIN_MM = 0, BLEED_MAX_MM = 10;
+  var INVALID = false;  // true while the inputs are in an error state (no stale summary / export)
   // Display / input unit ('mm' | 'in'). The backend is ALWAYS millimetres (single source of truth,
   // zero rounding drift): state.L/W/H, state.t and cutout mm values stay in mm and every API
   // request sends units=mm. Only on-screen inputs and the stats bar are converted (1 in = 25.4 mm).
@@ -211,17 +214,19 @@
   function mmToDisplay(mm) { return isInch() ? mm / MM_PER_IN : mm; }
   function displayToMm(v) { return isInch() ? v * MM_PER_IN : v; }
   function round2(v) { return Math.round(v * 100) / 100; }
+  function round3(v) { return Math.round(v * 1000) / 1000; }
   function round4(v) { return Math.round(v * 10000) / 10000; }
-  // Format an internal mm value for an input box in the current display unit (2 dp in inches).
+  // Format an internal mm value for an input box in the current display unit.
+  // Phase 4 §6.3: inch display precision is 0.001 in (never 0.01 in).
   function dispVal(mm) {
     if (mm === null || mm === undefined || mm === '') return '';
     var n = Number(mm);
     if (!isFinite(n)) return '';
-    return String(round2(mmToDisplay(n)));
+    return String(isInch() ? round3(mmToDisplay(n)) : round2(mmToDisplay(n)));
   }
   function fmtDisplay(mm, dp) {
     var n = mmToDisplay(Number(mm));
-    var s = n.toFixed(dp == null ? (isInch() ? 2 : 1) : dp);
+    var s = n.toFixed(dp == null ? (isInch() ? 3 : 1) : dp);
     if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
     return s;
   }
@@ -324,6 +329,62 @@
     });
   }
 
+  // Free downloads are disabled only while the current inputs are invalid (never on Beta pages).
+  function setFreeExportsEnabled(on) {
+    ['btnPreviewPng', 'btnTestFold'].forEach(function (id) {
+      var b = document.getElementById(id);
+      if (b) b.disabled = !on;
+    });
+  }
+
+  // Phase 2 T13 / T14: an error state invalidates the previous summary, formula table and 2D
+  // preview so no stale specification can be read, copied or exported.
+  function invalidateSummary(msg) {
+    INVALID = true;
+    doc = null;
+    setExportsEnabled(false);
+    setFreeExportsEnabled(false);
+    hideWarnings();
+    if (els.stats) {
+      els.stats.innerHTML = '<div class="stat is-invalid"><span>' +
+        T('Summary invalidated — fix the input error', '요약 무효화 — 입력 오류를 고치세요') +
+        '</span><strong>' + (msg ? escHtml(msg) : '—') + '</strong></div>';
+    }
+    var ftb = $('formulaTableBody'); if (ftb) ftb.innerHTML = '';
+    var dt = $('dimTypes'); if (dt) dt.innerHTML = '';
+    var cn = $('clampNotes'); if (cn) cn.innerHTML = '';
+    if (els.dielineSvg) {
+      els.dielineSvg.innerHTML = '<text x="50%" y="45%" text-anchor="middle" font-size="14" fill="#b91c1c">' +
+        escHtml(T('Invalid input — no dieline', '입력 오류 — 도면 없음')) + '</text>';
+    }
+    var ppb = $('printPlanBadge'); if (ppb) ppb.textContent = '';
+  }
+  function hideWarnings() {
+    var box = els.warnings || $('genWarnings');
+    if (box) { box.hidden = true; box.innerHTML = ''; }
+  }
+  // Client-side immediate validation (§4.1): returns an error string or null.
+  function validateInputsClient() {
+    var keys = ['L', 'W', 'H'];
+    for (var i = 0; i < keys.length; i++) {
+      var k = keys[i], mm = state[k];
+      if (!isFinite(mm) || mm <= 0) {
+        return T(k + ' must be greater than 0 (you entered ' + dispVal(mm) + ' ' + (isInch() ? 'in' : 'mm') + ').',
+                 k + ' 값은 0보다 커야 합니다 (입력값: ' + dispVal(mm) + (isInch() ? ' in' : ' mm') + ').');
+      }
+      if (mm > DIM_MAX_MM + 1e-9 || mm < DIM_MIN_MM - 1e-9) {
+        var shown = isInch() ? round3(mm / MM_PER_IN) + ' in' : round2(mm) + ' mm';
+        return T(k + ' = ' + shown + ' is outside the allowed range (' + DIM_MIN_MM + '–' + DIM_MAX_MM + ' mm). Enter a value between ' + DIM_MIN_MM + ' and ' + DIM_MAX_MM + ' mm.',
+                 k + ' = ' + shown + ' 은(는) 허용 범위(' + DIM_MIN_MM + '–' + DIM_MAX_MM + ' mm)를 벗어났습니다. ' + DIM_MIN_MM + '–' + DIM_MAX_MM + ' mm 사이로 입력하세요.');
+      }
+    }
+    if (!isFinite(state.bleed) || state.bleed < BLEED_MIN_MM || state.bleed > BLEED_MAX_MM) {
+      return T('Bleed must be between ' + BLEED_MIN_MM + ' and ' + BLEED_MAX_MM + ' mm (you entered ' + state.bleed + ' mm).',
+               '도련(bleed)은 ' + BLEED_MIN_MM + '–' + BLEED_MAX_MM + ' mm 범위여야 합니다 (입력값: ' + state.bleed + ' mm).');
+    }
+    return null;
+  }
+
   function fmtRowNum(v) {
     var n = Number(v);
     if (!isFinite(n)) return String(v);
@@ -336,7 +397,10 @@
     if (!box) return;
     var ws = (d && d.warnings) || [];
     if (!ws.length) { box.hidden = true; box.innerHTML = ''; return; }
-    box.innerHTML = ws.map(function (w) { return '<p class="gen-warning">' + escHtml(w) + '</p>'; }).join('');
+    box.innerHTML = ws.map(function (w) {
+      var cls = /factory confirmation|large die|split production/i.test(w) ? 'gen-warning is-critical' : 'gen-warning';
+      return '<p class="' + cls + '">' + escHtml(w) + '</p>';
+    }).join('');
     box.hidden = false;
   }
 
@@ -429,6 +493,15 @@
 
   function fetchDoc(after) {
     var my = ++seq;
+    // Phase 2 §4.1: validate immediately — an invalid input never reaches the API and never
+    // leaves a previous summary standing.
+    var bad = validateInputsClient();
+    if (bad) {
+      showError(bad);
+      invalidateSummary(bad);
+      return;
+    }
+    INVALID = false;
     syncUrl();
     updateThickLabel();
     fetch('/api/dieline/' + state.slug + '?' + qs(), { credentials: 'same-origin' })
@@ -442,13 +515,14 @@
             emsg += ' ' + T('Suggested alternative: ', '추천 대체 구조: ') + res.body.alternative + ' → /dieline/' + res.body.alternative;
           }
           showError(emsg);
-          setExportsEnabled(false);
-          renderWarnings(null);
+          invalidateSummary(emsg);
           return;
         }
         hideError();
+        INVALID = false;
         doc = res.body;
         setExportsEnabled(!BETA);
+        setFreeExportsEnabled(true);
         renderAll();
         if (typeof after === 'function') after();
         else if (after && typeof after.after === 'function') after.after();
@@ -456,7 +530,7 @@
       .catch(function () {
         if (my !== seq) return;
         showError('Network error — could not build the dieline.');
-        setExportsEnabled(false);
+        invalidateSummary();
       });
   }
 
@@ -1567,16 +1641,23 @@
     }
     var inch = state.unit === 'in';
     function fmtLen(mm, dp) {
-      return inch ? fmtNum(mm / MM_PER_IN, 2) + ' in' : fmtNum(mm, dp == null ? 1 : dp) + ' mm';
+      // Phase 4 §6.3: 0.1 mm in mm mode, 0.001 in in inch mode (never 0.01 in)
+      return inch ? fmtNum(mm / MM_PER_IN, 3) + ' in' : fmtNum(mm, dp == null ? 1 : dp) + ' mm';
     }
     function boxTxt(b) { return fmtLen(b.L, 1) + ' × ' + fmtLen(b.W, 1) + ' × ' + fmtLen(b.H, 1); }
     var flatTxt = inch
-      ? fmtNum(st.flat_w / MM_PER_IN, 2) + ' × ' + fmtNum(st.flat_h / MM_PER_IN, 2) + ' in'
+      ? fmtNum(st.flat_w / MM_PER_IN, 3) + ' × ' + fmtNum(st.flat_h / MM_PER_IN, 3) + ' in'
       : fmtNum(st.flat_w, 1) + ' × ' + fmtNum(st.flat_h, 1) + ' mm';
+    var sheetW = (d.sheet && d.sheet.sheet_w != null) ? d.sheet.sheet_w : st.flat_w;
+    var sheetH = (d.sheet && d.sheet.sheet_h != null) ? d.sheet.sheet_h : st.flat_h;
+    var sheetTxt = inch
+      ? fmtNum(sheetW / MM_PER_IN, 3) + ' × ' + fmtNum(sheetH / MM_PER_IN, 3) + ' in'
+      : fmtNum(sheetW, 1) + ' × ' + fmtNum(sheetH, 1) + ' mm';
     var cells = [
       [T('Inside box', '내경'), boxTxt(dims.inner)],
       [T('Outside box', '외경'), boxTxt(dims.outer)],
       [T('Flat sheet', '전개 원지'), flatTxt],
+      [T('Sheet size (blank + 2 × bleed)', '시트 크기 (원지 + 도련×2)'), sheetTxt],
       [T('Net board area', '순 원지 면적'), fmtNum(st.net_area_m2, 2) + ' m² · ' + fmtNum(st.net_area_sqin, 1) + ' sq in'],
       [T('Cut line', '재단선'), inch ? fmtNum(st.cut_length / MM_PER_IN, 1) + ' in' : Math.round(st.cut_length) + ' mm'],
       [T('Crease line', '접는선'), inch ? fmtNum(st.fold_length / MM_PER_IN, 1) + ' in' : Math.round(st.fold_length) + ' mm'],
@@ -3398,9 +3479,22 @@
     });
     ['L', 'W', 'H'].forEach(function (k) {
       els[k].addEventListener('input', function () {
-        var v = parseFloat(els[k].value);
-        if (!(v > 0)) return;
+        var raw = String(els[k].value == null ? '' : els[k].value).trim();
+        if (raw === '') {
+          // Phase 2 T14: an empty dimension is an immediate error — never leave the old summary.
+          var msgE = T(k + ' is required — enter a value between ' + DIM_MIN_MM + ' and ' + DIM_MAX_MM + ' mm.',
+                       k + ' 값이 비어 있습니다 — ' + DIM_MIN_MM + '–' + DIM_MAX_MM + ' mm 사이의 값을 입력하세요.');
+          showError(msgE);
+          invalidateSummary(msgE);
+          return;
+        }
+        var v = parseFloat(raw);
+        if (!isFinite(v)) return;
         state[k] = displayToMm(v);
+        // Immediate validation (no debounce): 0 / negative / out-of-range errors clear the summary now.
+        var bad = validateInputsClient();
+        if (bad) { showError(bad); invalidateSummary(bad); return; }
+        hideError();
         scheduleFetch();
       });
     });
@@ -3449,6 +3543,9 @@
     });
     els.bleed.addEventListener('input', function () {
       state.bleed = parseFloat(els.bleed.value);
+      var bad = validateInputsClient();
+      if (bad) { showError(bad); invalidateSummary(bad); return; }
+      hideError();
       updateThickLabel();
       scheduleFetch();
     });
@@ -3551,8 +3648,17 @@
     }
     // First paint comes from the document the server already embedded (no API round trip).
     if (BETA) setExportsEnabled(false);
+    if (PAGE.preError) {
+      // Phase 2 / T28: the server rejected these URL values (e.g. bleed=100, L=10000) — show the
+      // explicit error and an invalidated summary; never fall back to a stale box.
+      showError(PAGE.preError);
+      invalidateSummary(PAGE.preError);
+      return;
+    }
     if (PAGE.doc && PAGE.doc.sheet && PAGE.doc.layers) {
       doc = PAGE.doc;
+      INVALID = false;
+      setFreeExportsEnabled(true);
       renderAll();
       afterFirstPaint();
     } else {

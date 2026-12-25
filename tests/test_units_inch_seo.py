@@ -66,18 +66,18 @@ class InchUnitToggleTests(unittest.TestCase):
         self.assertEqual(pre["unit"], "in")
         self.assertEqual(pre["unit_disp"], "in")
         self.assertEqual((float(pre["L"]), float(pre["W"]), float(pre["H"])), (200.0, 150.0, 50.0))
-        # 1 in = 25.4 mm, cleanly rounded to 2 dp (200 mm → 7.87 in)
-        self.assertEqual(pre["L_disp"], "7.87")
-        self.assertEqual(pre["W_disp"], "5.91")
-        self.assertEqual(pre["H_disp"], "1.97")
+        # 1 in = 25.4 mm — Phase 4 §6.3 inch display precision is 0.001 in (never 0.01 in)
+        self.assertEqual(pre["L_disp"], "7.874")
+        self.assertEqual(pre["W_disp"], "5.906")
+        self.assertEqual(pre["H_disp"], "1.969")
         # embedded doc is still built from millimetres
         self.assertEqual(pd["doc"]["dims"]["inner"]["L"], 200.0)
         self.assertEqual(pd["doc"]["params"]["units"], "mm")
 
     def test_inputs_show_inches_and_step_001_in_inch_mode(self):
-        self.assertRegex(self.en, r'id="inputL"[^>]*step="0\.01"[^>]*value="7\.87"')
-        self.assertRegex(self.en, r'id="inputW"[^>]*step="0\.01"[^>]*value="5\.91"')
-        self.assertRegex(self.en, r'id="inputH"[^>]*step="0\.01"[^>]*value="1\.97"')
+        self.assertRegex(self.en, r'id="inputL"[^>]*step="0\.01"[^>]*value="7\.874"')
+        self.assertRegex(self.en, r'id="inputW"[^>]*step="0\.01"[^>]*value="5\.906"')
+        self.assertRegex(self.en, r'id="inputH"[^>]*step="0\.01"[^>]*value="1\.969"')
         # mm mode keeps step="1" and the mm values
         self.assertRegex(self.mm, r'id="inputL"[^>]*step="1"[^>]*value="200"')
         pd = _page_data(self.mm)
@@ -94,7 +94,7 @@ class InchUnitToggleTests(unittest.TestCase):
         self.assertIn('>in</button>', self.en)
         self.assertIn(">인치</button>", self.ko)
         self.assertIn('seg-btn is-active" data-unit="in"', self.ko)
-        self.assertEqual(_page_data(self.ko)["pre"]["L_disp"], "7.87")
+        self.assertEqual(_page_data(self.ko)["pre"]["L_disp"], "7.874")
         # toggle sits inside the Dimensions block, before the L/W/H inputs
         dims_pos = self.en.index("Dimension units")
         l_pos = self.en.index('id="inputL"')
@@ -106,12 +106,12 @@ class InchUnitToggleTests(unittest.TestCase):
         self.assertEqual(self.en.count('data-mm-step'), 10)
         self.assertIn('data-mm-min="2" data-mm-max="1000" data-mm-step="1"', self.en)
         self.assertIn("Custom board thickness", self.en)
-        # customT input is inch-scaled when ?t= is combined with unit=in
+        # customT input is inch-scaled when ?t= is combined with unit=in (0.001 in precision)
         r = self.c.get("/dieline/mailer-box?t=2.5&unit=in").data.decode()
         pd = _page_data(r)
         self.assertEqual(pd["pre"]["t"], "2.5")
-        self.assertEqual(pd["pre"]["t_disp"], "0.1")
-        self.assertRegex(r, r'id="customT"[^>]*step="0\.01"[^>]*min="0\.012"[^>]*max="0\.315"[^>]*value="0\.1"')
+        self.assertEqual(pd["pre"]["t_disp"], "0.098")
+        self.assertRegex(r, r'id="customT"[^>]*step="0\.01"[^>]*min="0\.012"[^>]*max="0\.315"[^>]*value="0\.098"')
 
     def test_legacy_units_in_link_is_normalised_to_mm_with_inch_display(self):
         r = self.c.get("/dieline/mailer-box?L=7.87&W=5.91&H=1.97&units=in&board=eflute&bleed=3")
@@ -171,7 +171,7 @@ class InchUnitToggleTests(unittest.TestCase):
         for label in ("'Inside box'", "'Outside box'", "'Flat sheet'", "'Board'", "'내경'", "'외경'"):
             self.assertIn(label, js)
         self.assertIn("var inch = state.unit === 'in';", js)
-        self.assertIn("fmtNum(st.flat_w / MM_PER_IN, 2) + ' × ' + fmtNum(st.flat_h / MM_PER_IN, 2) + ' in'", js)
+        self.assertIn("fmtNum(st.flat_w / MM_PER_IN, 3) + ' × ' + fmtNum(st.flat_h / MM_PER_IN, 3) + ' in'", js)
         self.assertIn("fmtNum(dims.outer.L, 1)", js) if False else None
         self.assertIn("function boxTxt(b)", js)
         self.assertIn("fmtLen(dims.across_flats, 1)", js)

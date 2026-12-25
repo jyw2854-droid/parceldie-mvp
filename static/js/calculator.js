@@ -9,8 +9,16 @@
     L: $('dimL'), W: $('dimW'), H: $('dimH'), unit: $('dimUnit'),
     weightValue: $('weightValue'), weightUnit: $('weightUnit'),
     padding: $('padding'), paddingOut: $('paddingOut'),
-    carrier: $('carrier'), boardT: $('boardT')
+    carrier: $('carrier'), boardT: $('boardT'),
+    boxTare: $('boxTare'), boxStyle: $('boxStyle'), padWeight: $('padWeight'), tapeAllow: $('tapeAllow')
   };
+  function optNum(el) {
+    if (!el) return null;
+    var raw = String(el.value == null ? '' : el.value).trim();
+    if (raw === '') return null;
+    var v = parseFloat(raw);
+    return isFinite(v) && v >= 0 ? v : null;
+  }
   var STRUCT_NAMES = {
     'mailer-box': 'Mailer Box · FEFCO 0427',
     'rsc-shipping-box': 'RSC Shipping Box · FEFCO 0201',
@@ -35,16 +43,26 @@
   }
   function mm(v) { return num(v, 1); }
 
-  function payload() {
+    function payload() {
     var unit = els.unit.value;
-    return {
+    var p = {
       product: { L: parseFloat(els.L.value), W: parseFloat(els.W.value), H: parseFloat(els.H.value), unit: unit },
       weight: { value: parseFloat(els.weightValue.value), unit: els.weightUnit.value },
       padding_mm: parseFloat(els.padding.value),
       carrier: els.carrier.value,
       board_t: parseFloat(els.boardT.value),
-      system: unit === 'in' ? 'imperial' : 'metric'
+      box_style: els.boxStyle ? els.boxStyle.value : 'mailer-box'
+      // Phase 3 §5.1: no `system` here — the carrier profile decides the divisor / unit system,
+      // so the same box in mm vs in yields identical billable weight & savings (T18).
     };
+    // T25: manual box tare override + optional padding / tape weight (blank = auto blank area × gsm)
+    var tare = optNum(els.boxTare);
+    if (tare !== null) p.box_tare_g = tare;
+    var pw = optNum(els.padWeight);
+    if (pw !== null) p.padding_weight_g = pw;
+    var tw = optNum(els.tapeAllow);
+    if (tw !== null) p.tape_allowance_g = tw;
+    return p;
   }
 
   function schedule() {
@@ -122,7 +140,23 @@
     html += '<select id="dimStructure" aria-label="Dieline structure">' + opts + '</select>';
     html += '<a class="btn btn-ink" id="dimGenLink" href="' + esc(links['mailer-box'] || '/dielines') + '">Generate dieline for this box →</a>';
     html += '</div>';
-    html += '<p class="res-rule"><strong>Rule applied:</strong> ' + esc(snug.detail || r.carrier.notes) + ' · ' + esc(r.carrier.notes) + '</p>';
+    html += '<p class="res-rule"><strong>Rule applied:</strong> ' + esc(r.rule_line || '') + ' · ' + esc(snug.detail || r.carrier.notes || '') + ' · ' + esc(r.carrier.notes) + '</p>';
+    // T20: three separately labelled volumes (internal cavity / actual outer / carrier rounded)
+    var vols = (snug.volumes || (r.volumes && r.volumes.snug)) || null;
+    if (vols) {
+      html += '<div class="res-volumes" id="dimVolumes"><strong>Volume breakdown (recommended snug box)</strong><ul>';
+      ['inner', 'outer_actual', 'carrier_rounded'].forEach(function (k) {
+        if (vols[k] && vols[k].line) html += '<li>' + esc(vols[k].line) + '</li>';
+      });
+      html += '</ul></div>';
+    }
+    if (r.box_tare) {
+      var ts = r.box_tare.snug, tb = r.box_tare.oversize;
+      html += '<p class="res-rule"><strong>Box tare:</strong> snug ' +
+        (ts ? (esc(ts.grams) + ' g (' + esc(ts.formula) + ')') : 'no estimate — enter a measured tare') +
+        ' · next stock ' + (tb ? (esc(tb.grams) + ' g (' + esc(tb.formula) + ')') : 'no estimate') +
+        (r.actual_breakdown ? (' · actual weight incl. tare: snug ' + esc(r.actual_breakdown.snug_total_g) + ' g / next ' + esc(r.actual_breakdown.oversize_total_g) + ' g') : '') + '</p>';
+    }
     html += '<p class="res-rule">' + esc(r.disclaimer || '') + '</p>';
 
     resultsEl.innerHTML = html;
@@ -134,8 +168,12 @@
   }
 
   form.addEventListener('submit', function (e) { e.preventDefault(); run(); });
-  [els.L, els.W, els.H, els.weightValue].forEach(function (el) { el.addEventListener('input', schedule); });
-  [els.unit, els.weightUnit, els.carrier, els.boardT].forEach(function (el) { el.addEventListener('change', run); });
+  [els.L, els.W, els.H, els.weightValue, els.boxTare, els.padWeight, els.tapeAllow].forEach(function (el) {
+    if (el) el.addEventListener('input', schedule);
+  });
+  [els.unit, els.weightUnit, els.carrier, els.boardT, els.boxStyle].forEach(function (el) {
+    if (el) el.addEventListener('change', run);
+  });
   els.padding.addEventListener('input', function () {
     els.paddingOut.textContent = els.padding.value + ' mm';
     schedule();

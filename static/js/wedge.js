@@ -16,8 +16,16 @@
     weight: $('wWeight'), weightUnit: $('wWeightUnit'), monthly: $('wMonthly'),
     curL: $('wCurL'), curW: $('wCurW'), curH: $('wCurH'),
     clearance: $('wClearance'), style: $('wStyle'), rate: $('wRate'),
-    divisor: $('wDivisor'), customDivisor: $('wCustomDivisor'), customWrap: $('wCustomWrap')
+    divisor: $('wDivisor'), customDivisor: $('wCustomDivisor'), customWrap: $('wCustomWrap'),
+    tare: $('wTare'), paddingW: $('wPaddingW'), tapeW: $('wTapeW')
   };
+  function optNum(el) {
+    if (!el) return null;
+    var raw = String(el.value == null ? '' : el.value).trim();
+    if (raw === '') return null;
+    var v = parseFloat(raw);
+    return isFinite(v) && v >= 0 ? v : null;
+  }
   var UNIT_KEY = 'parceldie.unit';
   var activeBtn = document.querySelector('#dim-calculator .seg-btn.is-active');
   var state = { unit: activeBtn ? activeBtn.getAttribute('data-wunit') : 'in' };
@@ -82,6 +90,9 @@
   }
 
   function payload() {
+    // T24: a blank monthly volume sends null → the API hides monthly savings entirely.
+    var mraw = String(els.monthly && els.monthly.value != null ? els.monthly.value : '').trim();
+    var monthly = mraw === '' ? null : Math.max(0, Math.round(numVal(els.monthly) || 0));
     var p = {
       unit: state.unit,
       product: { L: numVal(els.prodL), W: numVal(els.prodW), H: numVal(els.prodH), unit: state.unit },
@@ -90,9 +101,16 @@
       divisor_preset: els.divisor.value,
       clearance_in: parseFloat(els.clearance.value),
       box_style: els.style.value,
-      monthly_shipments: Math.max(0, Math.round(numVal(els.monthly) || 0)),
+      monthly_shipments: monthly,
       rate_per_unit: Math.max(0, numVal(els.rate) || 0)
     };
+    // T25: box tare override / padding / tape extras (blank = auto estimate from blank area × gsm)
+    var tare = optNum(els.tare);
+    if (tare !== null) p.box_tare_g = tare;
+    var pw = optNum(els.paddingW);
+    if (pw !== null) p.padding_weight_g = pw;
+    var tw = optNum(els.tapeW);
+    if (tw !== null) p.tape_allowance_g = tw;
     if (p.divisor_preset === 'custom') p.custom_divisor = numVal(els.customDivisor);
     return p;
   }
@@ -150,7 +168,12 @@
     if (s.verdict === 'savings') {
       html += '<span class="wedge-verdict-tag">Estimated savings</span>';
       html += '<strong class="wedge-verdict-main">' + esc(d.saved_weight) + ' billable weight <small>(' + esc(d.saved_pct) + ' less per parcel)</small></strong>';
-      html += '<span class="wedge-verdict-money">≈ <b>' + esc(d.est_per_order) + '/order</b> · ≈ <b>' + esc(d.est_per_month) + '/month</b> at ' + esc(d.monthly_shipments) + ' orders</span>';
+      // T24: only show the monthly saving when a monthly volume was entered.
+      if (d.est_per_month) {
+        html += '<span class="wedge-verdict-money">≈ <b>' + esc(d.est_per_order) + '/order</b> · ≈ <b>' + esc(d.est_per_month) + '/month</b> at ' + esc(d.monthly_shipments) + ' orders</span>';
+      } else {
+        html += '<span class="wedge-verdict-money">≈ <b>' + esc(d.est_per_order) + '/order</b> · enter monthly shipments to see a monthly estimate</span>';
+      }
     } else if (s.verdict === 'larger') {
       html += '<span class="wedge-verdict-tag">No estimated DIM savings</span>';
       html += '<strong class="wedge-verdict-main">Your current box is already at or below the optimal size</strong>';
@@ -174,14 +197,31 @@
     if (r.current && r.current.fits_product === false) {
       html += '<p class="wedge-warn">Heads up: your current box is smaller than the product on at least one side — check the numbers.</p>';
     }
+    // T20: three separately labelled volumes — internal cavity / actual outer / carrier rounded
+    var vl = (r.display && r.display.volume_lines) || {};
+    if ((vl.current && vl.current.length) || (vl.optimal && vl.optimal.length)) {
+      html += '<div class="wedge-volumes" id="wedgeVolumes"><strong>Volume breakdown</strong><ul>';
+      (vl.current || []).forEach(function (ln) { html += '<li><span>Current box</span> ' + esc(ln) + '</li>'; });
+      (vl.optimal || []).forEach(function (ln) { html += '<li><span>Optimal box</span> ' + esc(ln) + '</li>'; });
+      html += '</ul></div>';
+    }
+    html += '<p class="wedge-basis"><strong>Rule applied:</strong> ' + esc(r.rule_line || d.rule_line || '') + '</p>';
     html += '<p class="wedge-basis"><strong>How this is estimated:</strong> Current box ' + esc(d.formula_current) + '. Optimal box ' + esc(d.formula_optimal) + '. ' + esc(r.basis.dim_rule) + ' ' + esc(r.basis.actual) + '</p>';
-    html += '<p class="wedge-basis-detail">' + esc(r.basis.clearance) + ' ' + esc(r.basis.board) + ' ' + esc(r.basis.rate) + ' ' + esc(r.basis.carrier_note) + ' <strong>' + esc(d.disclaimer) + '</strong></p>';
+    html += '<p class="wedge-basis-detail">' + esc(r.basis.clearance) + ' ' + esc(r.basis.board) + ' ' + esc(r.basis.rate) + ' ' + esc(r.basis.tare || '') + ' ' + esc(r.basis.carrier_note) + ' <strong>' + esc(d.disclaimer) + '</strong></p>';
+    if (r.box_tare) {
+      var tO = r.box_tare.optimal, tC = r.box_tare.current;
+      html += '<p class="wedge-basis-detail"><strong>Box tare:</strong> ' +
+        (tC ? ('current ' + esc(tC.grams) + ' g' + (tC.source === 'manual' ? ' (manual)' : ' (' + esc(tC.formula) + ')')) : 'current — no estimate (enter a measured tare)') + ' · ' +
+        (tO ? ('optimal ' + esc(tO.grams) + ' g' + (tO.source === 'manual' ? ' (manual)' : ' (' + esc(tO.formula) + ')')) : 'optimal — no estimate (enter a measured tare)') +
+        (r.actual_breakdown ? (' · actual weight incl. box tare: ' + esc(r.actual_breakdown.optimal_total_g) + ' g (optimal) / ' + esc(r.actual_breakdown.current_total_g) + ' g (current)') : '') + '</p>';
+    }
 
     resultsEl.innerHTML = html;
   }
 
   form.addEventListener('submit', function (e) { e.preventDefault(); run(true); });
-  [els.prodL, els.prodW, els.prodH, els.weight, els.monthly, els.curL, els.curW, els.curH, els.rate, els.customDivisor]
+  [els.prodL, els.prodW, els.prodH, els.weight, els.monthly, els.curL, els.curW, els.curH, els.rate, els.customDivisor,
+    els.tare, els.paddingW, els.tapeW]
     .forEach(function (el) { if (el) el.addEventListener('input', schedule); });
   [els.weightUnit, els.clearance, els.style, els.divisor].forEach(function (el) {
     if (el) el.addEventListener('change', function () { syncDivisor(); syncUnitUi(); run(true); });

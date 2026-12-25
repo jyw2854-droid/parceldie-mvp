@@ -192,11 +192,10 @@ def _paddle_create_transaction(cfg, order, base_url):
     d = data.get("data", {})
     txn_id = d.get("id")
     store_provider_ref(order["id"], txn_id)
-    url = (d.get("checkout") or {}).get("url")
-    if not url:
-        # Paddle.js overlay uses the transaction id; the client reads transaction_id
-        url = "paddle-overlay:" + str(txn_id)
-    return url
+    # Phase 5 / T30: always hand back the Paddle.js overlay token (transaction id) so checkout
+    # opens OVER the generator page. Closing the Paddle window then stays on the page with the
+    # exact dimensions/board intact and never redirects to /thanks before payment.
+    return "paddle-overlay:" + str(txn_id)
 
 
 def _stripe_create_session(cfg, order, base_url):

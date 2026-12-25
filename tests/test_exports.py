@@ -82,16 +82,16 @@ class ExportMatrixTests(unittest.TestCase):
                 for sec in ("HEADER", "TABLES", "ENTITIES"):
                     self.assertIn("2\n%s\n" % sec, dxf)
                 self.assertTrue(dxf.rstrip().endswith("0\nEOF"))
-                for layer in ("CUT", "FOLD", "BLEED", "ANNOTATIONS"):
+                for layer in ("CUT", "CREASE", "BLEED", "SAFE", "DIMENSIONS", "NOTES", "GRAIN"):
                     self.assertIn("\n2\n%s\n" % layer, dxf)
                 self.assertIn("$INSUNITS", dxf)
                 m = re.search(r"\$INSUNITS\n70\n(\d+)", dxf)
                 self.assertEqual(m.group(1), "4")  # millimetres
-                # LINE entities on each layer
+                # LINE entities on each layer (Phase 4 §6.1 unified layer table)
                 layers = re.findall(r"0\nLINE\n8\n(\w+)\n", dxf)
                 cnt = Counter(layers)
                 self.assertGreater(cnt["CUT"], 0)
-                self.assertGreater(cnt["FOLD"], 0)
+                self.assertGreater(cnt["CREASE"], 0)
                 self.assertGreater(cnt["BLEED"], 0)
                 # every CUT vertex has even degree (closed loops)
                 lines = re.findall(
@@ -111,7 +111,8 @@ class ExportMatrixTests(unittest.TestCase):
                     # intentional open CUT polylines (slits / internal cut boundaries such as the
                     # long-carry-mailer lock-tab outline) each contribute their two end points
                     self.assertLessEqual(len(odd), 2 * n_open, "open CUT endpoints: %s" % odd[:8])
-                self.assertIn("0\nTEXT\n8\nANNOTATIONS\n", dxf)
+                self.assertIn("0\nTEXT\n8\nDIMENSIONS\n", dxf)
+                self.assertIn("0\nTEXT\n8\nNOTES\n", dxf)
                 self.assertNotIn("nan", dxf.lower())
 
     def test_preview_png(self):

@@ -6,7 +6,11 @@
   <span class="wedge-verdict-tag">{% if s.verdict == 'savings' %}Estimated savings{% else %}No estimated DIM savings{% endif %}</span>
   {% if s.verdict == 'savings' %}
   <strong class="wedge-verdict-main">{{ d.display.saved_weight }} billable weight <small>({{ d.display.saved_pct }} less per parcel)</small></strong>
+  {% if d.display.est_per_month %}
   <span class="wedge-verdict-money">≈ <b>{{ d.display.est_per_order }}/order</b> · ≈ <b>{{ d.display.est_per_month }}/month</b> at {{ d.display.monthly_shipments }} orders</span>
+  {% else %}
+  <span class="wedge-verdict-money">≈ <b>{{ d.display.est_per_order }}/order</b> · enter monthly shipments to see a monthly estimate</span>
+  {% endif %}
   {% elif s.verdict == 'larger' %}
   <strong class="wedge-verdict-main">Your current box is already at or below the optimal size</strong>
   <span class="wedge-verdict-money">Optimal inside size for your product is {{ d.display.optimal_inside }} — nothing to shrink.</span>
@@ -34,5 +38,16 @@
 </table>
 <a class="btn btn-kraft btn-lg wedge-cta" id="wedgeCta" href="{{ d.cta.href }}" data-slug="{{ d.cta.slug }}">{{ d.cta.label }}</a>
 <p class="wedge-cta-micro">Print-ready SVG / PDF / DXF / AI — <strong>$5 one-time</strong>, 14-day file-defect guarantee. No subscription.</p>
+{% set vl = d.display.volume_lines if d.display and d.display.volume_lines else None %}
+{% if vl %}
+<div class="wedge-volumes" id="wedgeVolumes"><strong>Volume breakdown</strong><ul>
+  {% for ln in vl.current %}<li><span>Current box</span> {{ ln }}</li>{% endfor %}
+  {% for ln in vl.optimal %}<li><span>Optimal box</span> {{ ln }}</li>{% endfor %}
+</ul></div>
+{% endif %}
+<p class="wedge-basis"><strong>Rule applied:</strong> {{ d.rule_line }}</p>
 <p class="wedge-basis"><strong>How this is estimated:</strong> Current box {{ d.display.formula_current }}. Optimal box {{ d.display.formula_optimal }}. {{ d.basis.dim_rule }} {{ d.basis.actual }}</p>
-<p class="wedge-basis-detail">{{ d.basis.clearance }} {{ d.basis.board }} {{ d.basis.rate }} {{ d.basis.carrier_note }} <strong>{{ d.display.disclaimer }}</strong></p>
+<p class="wedge-basis-detail">{{ d.basis.clearance }} {{ d.basis.board }} {{ d.basis.rate }} {{ d.basis.tare }} {{ d.basis.carrier_note }} <strong>{{ d.display.disclaimer }}</strong></p>
+{% if d.box_tare %}
+<p class="wedge-basis-detail"><strong>Box tare:</strong> {% if d.box_tare.current %}current {{ d.box_tare.current.grams }} g ({{ d.box_tare.current.formula }}){% else %}current — enter a measured tare{% endif %} · {% if d.box_tare.optimal %}optimal {{ d.box_tare.optimal.grams }} g ({{ d.box_tare.optimal.formula }}){% else %}optimal — enter a measured tare{% endif %}</p>
+{% endif %}

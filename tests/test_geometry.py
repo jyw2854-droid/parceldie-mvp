@@ -46,7 +46,9 @@ class GeometryMatrixTests(unittest.TestCase):
                                     self.assertEqual(spec.board_check(slug, board, bt)["level"], "block")
                                     continue
                                 # out-of-range outer sizes derived for tiny boxes are a legitimate refusal
-                                self.assertIn(e.code, ("too_small", "bad_dimension"), "%s %s: %s" % (slug, board, e.message))
+                                # (Phase 2 §4 adds dimension range / minimum panel width / size-linked blocks)
+                                self.assertIn(e.code, ("too_small", "bad_dimension", "panel_too_narrow", "board_size_blocked"),
+                                              "%s %s: %s" % (slug, board, e.message))
                                 continue
                             self.check_doc(doc)
 

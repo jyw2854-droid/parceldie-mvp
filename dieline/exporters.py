@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import io
 import math
+import re
 from xml.sax.saxutils import escape
 
 from reportlab.lib.units import mm as RL_MM
@@ -23,6 +24,24 @@ GLUE_COLOR = "#B45309"
 GLUE_HATCH_COLOR = "#D99A4E"
 GLUE_FILL_RGB = (0.988, 0.953, 0.886)
 GLUE_HATCH_RGB = (0.851, 0.604, 0.306)
+SAFE_COLOR = "#64748B"
+DIM_COLOR = ANN_COLOR
+NOTES_COLOR = "#1E293B"
+GRAIN_COLOR = "#B45309"
+
+# Phase 4 §6.1 — the unified layer table shared by SVG / PDF / AI / DXF (names verbatim).
+LAYER_TABLE = ("CUT", "CREASE", "GLUE", "BLEED", "SAFE", "DIMENSIONS", "NOTES", "GRAIN", "PERF")
+LAYER_LEGEND = [
+    ("CUT", CUT_COLOR, "Cut — solid, 0.25 pt (closed paths)"),
+    ("CREASE", FOLD_COLOR, "Crease — dashed, 0.25 pt"),
+    ("GLUE", GLUE_COLOR, "Glue / adhesive bond area — hatch fill (not a cut)"),
+    ("BLEED", BLEED_COLOR, "Bleed boundary — dotted"),
+    ("SAFE", SAFE_COLOR, "Safe margin — 3 mm inside the cut"),
+    ("PERF", PERF_COLOR, "Perforation / tear strip — dashed (structures that use it)"),
+    ("DIMENSIONS", DIM_COLOR, "Dimensions & panel labels (non-printing)"),
+    ("NOTES", NOTES_COLOR, "Structure, code, board, tolerance, view, grain, version (non-printing)"),
+    ("GRAIN", GRAIN_COLOR, "Grain / flute direction arrow (non-printing)"),
+]
 
 # Free 2D preview watermark (diagonal repeating text on the raster preview PNG — and, in the
 # browser, the live 2D dieline view). Subtle by design: ~10% opacity so fold lines and the GLUE
@@ -128,6 +147,78 @@ def _fmt(v, nd=3):
     return "0" if s in ("-0", "") else s
 
 
+def doc_notes(doc):
+    """Phase 4 §6.2 notebook lines (tolerance / view / grain / sheet size / version …)."""
+    return [str(x) for x in (doc.get("notes") or []) if str(x).strip()]
+
+
+def _wrap_words(text, cpl):
+    words = str(text).split(" ")
+    lines, cur = [], ""
+    for w in words:
+        cand = (cur + " " + w).strip()
+        if len(cand) <= cpl or not cur:
+            cur = cand
+        else:
+            lines.append(cur)
+            cur = w
+    if cur:
+        lines.append(cur)
+    return lines
+
+
+def notes_layout(doc, max_width_mm=None, max_height_mm=None):
+    """Fit the NOTES block into the top margin. Returns (font_size_mm, [line, ...]).
+
+    Each note is wrapped on its own (so e.g. the full tolerance line stays intact whenever it
+    fits) instead of joining everything into one paragraph.
+    """
+    sh = doc["sheet"]
+    notes = doc_notes(doc)
+    if not notes:
+        return 0.0, []
+    max_w = max(40.0, float(max_width_mm if max_width_mm is not None else sh.get("w", 100.0)))
+    max_h = max(1.5, float(max_height_mm if max_height_mm is not None else sh.get("margin", 10.0) - 1.6))
+    fs = 2.6
+    while fs >= 0.55:
+        cpl = max(12, int(max_w / (fs * 0.52)))
+        lines = []
+        for n in notes:
+            lines.extend(_wrap_words(n, cpl))
+        if len(lines) * fs * 1.18 <= max_h + 1e-6:
+            return fs, lines
+        fs = round(fs - 0.1, 2)
+    cpl = max(12, int(max_w / (0.55 * 0.52)))
+    lines = []
+    for n in notes:
+        lines.extend(_wrap_words(n, cpl))
+    return 0.55, lines
+
+
+def grain_arrow(doc):
+    """GRAIN layer arrow geometry in sheet coordinates (vertical, double-headed)."""
+    gr = doc.get("grain") or {}
+    x = gr.get("x")
+    if x is None:
+        sh = doc["sheet"]
+        x = sh["minx"] - sh.get("margin", 10.0) * 0.45
+    y1 = gr.get("y1", doc["sheet"]["maxy"])
+    y2 = gr.get("y2", doc["sheet"]["miny"])
+    h = 1.7
+    return {
+        "x": x, "y1": y1, "y2": y2, "head": h,
+        "lines": [((x, y1), (x, y2)),
+                  ((x, y1), (x - h * 0.55, y1 + h)), ((x, y1), (x + h * 0.55, y1 + h)),
+                  ((x, y2), (x - h * 0.55, y2 - h)), ((x, y2), (x + h * 0.55, y2 - h))],
+        "label": gr.get("label") or "GRAIN / FLUTE ↕",
+        "label_x": x, "label_y": y2 + 2.0,
+    }
+
+
+def safe_loops(doc):
+    return (doc.get("layers") or {}).get("safe") or []
+
+
 # --------------------------------------------------------------------------- SVG
 
 
@@ -143,10 +234,12 @@ def to_svg(doc) -> bytes:
     title = "%s (%s) — %s" % (doc["name"], doc["code"], "dieline 1:1 mm")
     out.append("  <title>%s</title>" % escape(title))
     desc = (
-        "ParcelDie dieline. Sheet %.1f × %.1f mm. Board %.2f mm. Bleed %.1f mm. "
-        "Layers: CUT, CREASE (fold), GLUE (adhesive area, when the structure has a glued seam), "
-        "BLEED, PERF (perforation), ANNOTATIONS%s." % (
-            doc["sheet"]["w"], doc["sheet"]["h"], doc["params"]["t"], doc["params"]["bleed"],
+        "ParcelDie dieline. Blank %.1f × %.1f mm. Sheet size (blank + 2 × bleed) %.1f × %.1f mm. "
+        "Board %.2f mm. Bleed %.1f mm. "
+        "Layers: CUT, CREASE, GLUE (adhesive area when the structure has a glued seam), BLEED, SAFE, "
+        "DIMENSIONS, NOTES, GRAIN, PERF (perforation)%s." % (
+            doc["sheet"]["w"], doc["sheet"]["h"], doc["sheet"].get("sheet_w", doc["sheet"]["w"]),
+            doc["sheet"].get("sheet_h", doc["sheet"]["h"]), doc["params"]["t"], doc["params"]["bleed"],
             ", insert-cut, insert-slots, insert-fold, insert-annotations"
             if (doc.get("insert") or {}).get("active") else "")
     )
@@ -201,13 +294,53 @@ def to_svg(doc) -> bytes:
         out.append('    <path d="%s"/>' % d)
     out.append("  </g>")
 
-    # annotations layer
+    # Phase 4 §6.1 unified layers — SAFE (3 mm inside the cut) and GRAIN (flute/grain arrow)
+    safe_lps = safe_loops(doc)
+    if safe_lps:
+        out.append('  <g id="safe" data-layer="SAFE" inkscape:groupmode="layer" inkscape:label="SAFE" fill="none" stroke="%s" stroke-width="0.2" stroke-dasharray="0.8 1.2" stroke-linecap="butt">' % SAFE_COLOR)
+        for lp in safe_lps:
+            pts = lp["points"]
+            d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts) + " Z"
+            out.append('    <path d="%s"/>' % d)
+        out.append("  </g>")
+    ga = grain_arrow(doc)
+    if ga:
+        out.append('  <g id="grain" data-layer="GRAIN" inkscape:groupmode="layer" inkscape:label="GRAIN" fill="none" stroke="%s" stroke-width="0.3" stroke-linecap="round">' % GRAIN_COLOR)
+        for (ax, ay), (bx, by) in ga["lines"]:
+            out.append('    <line x1="%s" y1="%s" x2="%s" y2="%s"/>' % (
+                _fmt(x(ax), 2), _fmt(y(ay), 2), _fmt(x(bx), 2), _fmt(y(by), 2)))
+        out.append('    <text x="%s" y="%s" font-size="2" text-anchor="middle" fill="%s" stroke="none" font-weight="bold" transform="rotate(-90 %s %s)">%s</text>' % (
+            _fmt(x(ga["x"]), 2), _fmt(y((ga["y1"] + ga["y2"]) / 2.0), 2), GRAIN_COLOR,
+            _fmt(x(ga["x"]), 2), _fmt(y((ga["y1"] + ga["y2"]) / 2.0), 2), escape(ga["label"])))
+        out.append("  </g>")
+
+    # DIMENSIONS layer: dimension lines / FLAT arrows (non-printing)
+    out.append('  <g id="dimensions" data-layer="DIMENSIONS" inkscape:groupmode="layer" inkscape:label="DIMENSIONS" fill="%s" stroke="none" font-family="Helvetica, Arial, sans-serif">' % DIM_COLOR)
+    for a in doc["layers"]["annotations"]:
+        if a["kind"] != "dim":
+            continue
+        x1, y1, x2, y2 = x(a["x1"]), y(a["y1"]), x(a["x2"]), y(a["y2"])
+        out.append('    <line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="0.18"/>' % (
+            _fmt(x1, 2), _fmt(y1, 2), _fmt(x2, 2), _fmt(y2, 2), DIM_COLOR))
+        if a.get("vertical"):
+            for yy in (y1, y2):
+                out.append('    <line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="0.18"/>' % (
+                    _fmt(x1 - 1.5, 2), _fmt(yy, 2), _fmt(x1 + 1.5, 2), _fmt(yy, 2), DIM_COLOR))
+            mx, my = x1, (y1 + y2) / 2.0
+            out.append('    <text x="%s" y="%s" font-size="2.6" text-anchor="middle" transform="rotate(-90 %s %s)">%s</text>' % (
+                _fmt(mx, 2), _fmt(my, 2), _fmt(mx, 2), _fmt(my, 2), escape(a["text"])))
+        else:
+            for xx in (x1, x2):
+                out.append('    <line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="0.18"/>' % (
+                    _fmt(xx, 2), _fmt(y1 - 1.5, 2), _fmt(xx, 2), _fmt(y1 + 1.5, 2), DIM_COLOR))
+            out.append('    <text x="%s" y="%s" font-size="2.6" text-anchor="middle" stroke="#FFFFFF" stroke-width="0.8" paint-order="stroke">%s</text>' % (
+                _fmt((x1 + x2) / 2.0, 2), _fmt(y1 - 1.0, 2), escape(a["text"])))
+    out.append("  </g>")
+
+    # annotations layer (legacy alias id) — panel-name labels & GLUE markers
     out.append('  <g id="annotations" data-layer="ANNOTATIONS" inkscape:groupmode="layer" inkscape:label="ANNOTATIONS" fill="%s" stroke="none" font-family="Helvetica, Arial, sans-serif">' % ANN_COLOR)
     for a in doc["layers"]["annotations"]:
-        if a["kind"] == "title":
-            out.append('    <text x="%s" y="%s" font-size="3" font-weight="bold">%s</text>' % (
-                _fmt(x(a["x"]), 2), _fmt(y(a["y"]), 2), escape(a["text"])))
-        elif a["kind"] == "text":
+        if a["kind"] == "text":
             size = a.get("size", 3.0)
             out.append('    <text x="%s" y="%s" font-size="%s" text-anchor="middle" font-weight="bold">%s</text>' % (
                 _fmt(x(a["x"]), 2), _fmt(y(a["y"]), 2), _fmt(size * 0.82, 2), escape(a["text"])))
@@ -217,23 +350,16 @@ def to_svg(doc) -> bytes:
         elif a["kind"] == "glue_label":
             out.append('    <text x="%s" y="%s" font-size="%s" text-anchor="middle" fill="%s" font-weight="bold" letter-spacing="0.2">%s</text>' % (
                 _fmt(x(a["x"]), 2), _fmt(y(a["y"]), 2), _fmt(max(1.2, a.get("size", 2.2) * 0.82), 2), GLUE_COLOR, escape(a["text"])))
-        elif a["kind"] == "dim":
-            x1, y1, x2, y2 = x(a["x1"]), y(a["y1"]), x(a["x2"]), y(a["y2"])
-            out.append('    <line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="0.18"/>' % (
-                _fmt(x1, 2), _fmt(y1, 2), _fmt(x2, 2), _fmt(y2, 2), ANN_COLOR))
-            if a.get("vertical"):
-                for yy in (y1, y2):
-                    out.append('    <line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="0.18"/>' % (
-                        _fmt(x1 - 1.5, 2), _fmt(yy, 2), _fmt(x1 + 1.5, 2), _fmt(yy, 2), ANN_COLOR))
-                mx, my = x1, (y1 + y2) / 2.0
-                out.append('    <text x="%s" y="%s" font-size="2.6" text-anchor="middle" transform="rotate(-90 %s %s)">%s</text>' % (
-                    _fmt(mx, 2), _fmt(my, 2), _fmt(mx, 2), _fmt(my, 2), escape(a["text"])))
-            else:
-                for xx in (x1, x2):
-                    out.append('    <line x1="%s" y1="%s" x2="%s" y2="%s" stroke="%s" stroke-width="0.18"/>' % (
-                        _fmt(xx, 2), _fmt(y1 - 1.5, 2), _fmt(xx, 2), _fmt(y1 + 1.5, 2), ANN_COLOR))
-                out.append('    <text x="%s" y="%s" font-size="2.6" text-anchor="middle" stroke="#FFFFFF" stroke-width="0.8" paint-order="stroke">%s</text>' % (
-                    _fmt((x1 + x2) / 2.0, 2), _fmt(y1 - 1.0, 2), escape(a["text"])))
+    out.append("  </g>")
+
+    # NOTES layer: title + tolerance / view / grain / sheet size / version block
+    n_fs, n_lines = notes_layout(doc)
+    out.append('  <g id="notes" data-layer="NOTES" inkscape:groupmode="layer" inkscape:label="NOTES" fill="%s" stroke="none" font-family="Helvetica, Arial, sans-serif">' % NOTES_COLOR)
+    nx = x(doc["sheet"]["minx"])
+    ny0 = y(doc["sheet"]["miny"] - doc["sheet"]["margin"] + 1.0) + n_fs
+    for i, ln in enumerate(n_lines):
+        out.append('    <text x="%s" y="%s" font-size="%s">%s</text>' % (
+            _fmt(nx, 2), _fmt(ny0 + i * n_fs * 1.18, 2), _fmt(n_fs, 2), escape(ln)))
     out.append("  </g>")
     legend = glue_legend_text(doc)
     if legend:
@@ -417,10 +543,8 @@ def _pdf_draw_geometry(c, doc, labels=True):
         if a["kind"] == "text" and not labels:
             continue
         if a["kind"] == "title":
-            c.setFont("Helvetica-Bold", 7.5)
-            px, py = P(a["x"], a["y"])
-            c.drawString(px, py, a["text"])
-        elif a["kind"] == "text":
+            continue  # Phase 4: title is drawn once inside the NOTES block below
+        if a["kind"] == "text":
             size = a.get("size", 3.0)
             c.setFont("Helvetica-Bold", max(4.0, size * 0.82 * RL_MM))
             px, py = P(a["x"], a["y"])
@@ -455,6 +579,65 @@ def _pdf_draw_geometry(c, doc, labels=True):
                 c.setFont("Helvetica", 7.0)
                 c.drawCentredString((px1 + px2) / 2.0, py1 - 2.8 * RL_MM - 2, a["text"])
     c.restoreState()
+
+    # ---- Phase 4 §6: SAFE boundary, GRAIN arrow, NOTES block (tolerance / view / grain / size)
+    safe_lps = safe_loops(doc)
+    if safe_lps:
+        try:
+            c.saveState()
+            r, g, b = _hex_rgb(SAFE_COLOR)
+            c.setStrokeColorRGB(r, g, b)
+            c.setLineWidth(0.55)
+            c.setDash([0.8 * RL_MM, 1.2 * RL_MM])
+            for lp in safe_lps:
+                p = c.beginPath()
+                pts = lp["points"]
+                p.moveTo(*P(*pts[0]))
+                for q in pts[1:]:
+                    p.lineTo(*P(*q))
+                p.close()
+                c.drawPath(p, stroke=1, fill=0)
+            c.restoreState()
+        except Exception:
+            pass
+    try:
+        ga = grain_arrow(doc)
+        if ga:
+            c.saveState()
+            r, g, b = _hex_rgb(GRAIN_COLOR)
+            c.setStrokeColorRGB(r, g, b)
+            c.setFillColorRGB(r, g, b)
+            c.setLineWidth(0.7)
+            c.setLineCap(1)
+            for (ax, ay), (bx, by) in ga["lines"]:
+                c.line(*P(ax, ay), *P(bx, by))
+            c.setFont("Helvetica-Bold", 5.4)
+            lx, ly = P(ga["x"], (ga["y1"] + ga["y2"]) / 2.0)
+            c.saveState()
+            c.translate(lx, ly)
+            c.rotate(90)
+            c.drawCentredString(0, 1.2, ga["label"])
+            c.restoreState()
+            c.restoreState()
+    except Exception:
+        pass
+    try:
+        n_fs, n_lines = notes_layout(doc)
+        if n_lines:
+            c.saveState()
+            r, g, b = _hex_rgb(NOTES_COLOR)
+            c.setFillColorRGB(r, g, b)
+            sh = doc["sheet"]
+            nx, ny = P(sh["minx"], sh["miny"] - sh["margin"] + 1.0)
+            fs_pt = max(1.4, n_fs * RL_MM * 0.86)
+            step_pt = max(fs_pt * 1.05, n_fs * 1.18 * RL_MM)
+            c.setFont("Helvetica", fs_pt)
+            for i, ln in enumerate(n_lines):
+                c.drawString(nx, ny - fs_pt - i * step_pt, ln)
+            c.restoreState()
+    except Exception:
+        pass
+
     legend = glue_legend_text(doc)
     if legend:
         try:
@@ -550,8 +733,14 @@ def _pdf_spec_page(c, doc, extra_rows=None, extra_note=None):
         ("Crease-to-crease", "%.1f × %.1f × %.1f mm" % (doc["dims"]["mfg"]["L"], doc["dims"]["mfg"]["W"], doc["dims"]["mfg"]["H"])),
         ("Outside L × W × H", "%.1f × %.1f × %.1f mm" % (doc["dims"]["outer"]["L"], doc["dims"]["outer"]["W"], doc["dims"]["outer"]["H"])),
         ("Flat sheet (cut extent)", "%.1f × %.1f mm" % (doc["sheet"]["w"], doc["sheet"]["h"])),
+        ("Sheet size (blank + 2 × bleed)", "%.1f × %.1f mm (blank %.1f × %.1f mm + %.1f mm bleed each side)" % (
+            doc["sheet"].get("sheet_w", doc["sheet"]["w"]), doc["sheet"].get("sheet_h", doc["sheet"]["h"]),
+            doc["sheet"]["w"], doc["sheet"]["h"], doc["params"]["bleed"])),
         ("Print page (with margin)", "%.1f × %.1f mm (margin %.1f mm)" % (doc["sheet"]["page_w"], doc["sheet"]["page_h"], doc["sheet"]["margin"])),
         ("Bleed", "%.1f mm" % doc["params"]["bleed"]),
+        ("TrimBox / BleedBox", "%.1f × %.1f mm / %.1f × %.1f mm" % (
+            doc["sheet"]["w"], doc["sheet"]["h"],
+            doc["sheet"].get("sheet_w", doc["sheet"]["w"]), doc["sheet"].get("sheet_h", doc["sheet"]["h"]))),
         ("Cut line length", "%.1f mm" % doc["stats"]["cut_length"]),
         ("Crease line length", "%.1f mm" % doc["stats"]["fold_length"]),
         ("Board area (net)", "%.4f m² · %.1f sq in" % (doc["stats"]["net_area_m2"], doc["stats"]["net_area_sqin"])),
@@ -639,43 +828,82 @@ def _pdf_spec_page(c, doc, extra_rows=None, extra_note=None):
     else:
         y -= 4 * RL_MM
     c.setFont("Helvetica-Bold", 11)
-    c.drawString(18 * RL_MM, y, "Layers / line key")
-    y -= 6.5 * RL_MM
-    legend = [(CUT_COLOR, "Cut — solid", "0"), (FOLD_COLOR, "Fold / crease — dashed", "3 1.5"),
-              (BLEED_COLOR, "Bleed — dotted", "1.2 1.6"), (PERF_COLOR, "Perforation / tear strip — dashed", "4 1.5")]
-    for col, label, dash in legend:
+    c.drawString(18 * RL_MM, y, "Layers / line key (unified table — SVG / PDF / AI / DXF)")
+    y -= 5.8 * RL_MM
+    from reportlab.pdfbase import pdfmetrics as _pm
+    for name, col, label in LAYER_LEGEND:
         r, g, b = _hex_rgb(col)
         c.setStrokeColorRGB(r, g, b)
-        c.setLineWidth(1.2)
-        dvals = [float(x) for x in dash.split()]
-        c.setDash([dvals[0] * RL_MM, dvals[1] * RL_MM] if len(dvals) > 1 else [])
-        c.line(18 * RL_MM, y + 1.0 * RL_MM, 34 * RL_MM, y + 1.0 * RL_MM)
+        c.setLineWidth(1.1)
+        if name in ("CREASE", "PERF"):
+            c.setDash([2.2 * RL_MM, 1.2 * RL_MM])
+        elif name == "BLEED":
+            c.setDash([0.9 * RL_MM, 1.2 * RL_MM])
+        elif name == "SAFE":
+            c.setDash([0.6 * RL_MM, 0.9 * RL_MM])
+        else:
+            c.setDash([])
+        c.line(18 * RL_MM, y + 1.0 * RL_MM, 28 * RL_MM, y + 1.0 * RL_MM)
         c.setDash([])
         c.setFillColorRGB(0.12, 0.16, 0.2)
-        c.setFont("Helvetica", 9)
-        c.drawString(38 * RL_MM, y, label)
-        y -= 5.5 * RL_MM
+        c.setFont("Helvetica-Bold", 7.6)
+        c.drawString(31 * RL_MM, y, name)
+        c.setFont("Helvetica", 7.6)
+        c.drawString(52 * RL_MM, y, "— " + label)
+        y -= 4.4 * RL_MM
 
-    y -= 5 * RL_MM
-    c.setFont("Helvetica-Bold", 11)
+    y -= 2.4 * RL_MM
+    c.setFillColorRGB(0.12, 0.16, 0.2)
+    c.setFont("Helvetica-Bold", 10.5)
+    c.drawString(18 * RL_MM, y, "NOTES (printed in the NOTES layer of the drawing)")
+    y -= 5.0 * RL_MM
+    c.setFont("Helvetica", 7.4)
+    import textwrap as _tw
+    for ln in doc_notes(doc):
+        for part in (_tw.wrap(ln, 128) or [""]):
+            c.drawString(18 * RL_MM, y, part)
+            y -= 4.0 * RL_MM
+
+    y -= 2.2 * RL_MM
+    c.setFillColorRGB(0.12, 0.16, 0.2)
+    c.setFont("Helvetica-Bold", 10.5)
     c.drawString(18 * RL_MM, y, "Before you cut")
-    y -= 6.0 * RL_MM
-    c.setFont("Helvetica", 8.8)
+    y -= 5.2 * RL_MM
+    c.setFont("Helvetica", 7.8)
     lines = [
         "1. Print / open at 100% scale. Check the FLAT dimension arrows on page 1 against a ruler.",
         "2. Cut a physical white dummy on the production board and test-fold it with the real product.",
-        "3. Crease direction, flute compression and board caliper vary by mill — confirm tolerances with your printer.",
-        "4. For mass production, ask the die maker to confirm knife heights (cut) and crease rule heights.",
-        "5. Snap-lock and auto-lock bottoms should be sample-folded before a run; 3D previews are kinematic guides.",
+        "3. Flute compression, caliper and grain direction vary by mill — confirm with your printer.",
+        "4. Mass production: ask the die maker to confirm knife height (cut) and crease rule height. Snap-lock / auto-lock bottoms: sample-fold first.",
         DISCLAIMER,
     ]
-    import textwrap
     for ln in lines:
-        for part in (textwrap.wrap(ln, 104) or [""]):
+        for part in (_tw.wrap(ln, 118) or [""]):
             c.drawString(18 * RL_MM, y, part)
-            y -= 5.2 * RL_MM
-        y -= 1.2 * RL_MM
+            y -= 4.6 * RL_MM
+        y -= 0.8 * RL_MM
     c.showPage()
+
+
+def _inject_boxes(pdf_bytes, doc):
+    """Phase 4 §6.3: set TrimBox (= cut bbox) and BleedBox (= blank + bleed) on page 1."""
+    sh = doc["sheet"]
+    tb, bb = sh.get("trim_box"), sh.get("bleed_box")
+    if not tb or not bb:
+        return pdf_bytes
+    ph_pt = sh["page_h"] * RL_MM
+
+    def _rect(box):
+        x0, y0, x1, y1 = box  # sheet coords (mm, y down from the page top)
+        return "[%.3f %.3f %.3f %.3f]" % (x0 * RL_MM, ph_pt - y1 * RL_MM, x1 * RL_MM, ph_pt - y0 * RL_MM)
+
+    trim = _rect(tb).encode("ascii")
+    bleed = _rect(bb).encode("ascii")
+    m = re.search(rb"/MediaBox\s*\[[^\]]*\]", pdf_bytes)
+    if not m:
+        return pdf_bytes
+    ins = m.group(0) + b" /TrimBox " + trim + b" /BleedBox " + bleed
+    return pdf_bytes[:m.start()] + ins + pdf_bytes[m.end():]
 
 
 def to_pdf(doc) -> bytes:
@@ -691,7 +919,7 @@ def to_pdf(doc) -> bytes:
     c.showPage()
     _pdf_spec_page(c, doc)
     c.save()
-    return buf.getvalue()
+    return _inject_boxes(buf.getvalue(), doc)
 
 
 def to_ai(doc) -> bytes:
@@ -720,7 +948,7 @@ def to_ai(doc) -> bytes:
             if a["kind"] == "title":
                 title_txt = a["text"]
                 break
-        note = "Illustrator-compatible PDF (.ai) · 1:1 mm vector"
+        note = "Illustrator-compatible PDF (.ai) · 1:1 mm vector · unified layers"
         tw = pdfmetrics.stringWidth(title_txt, "Helvetica-Bold", 7.5) if title_txt else 0.0
         nw = pdfmetrics.stringWidth(note, "Helvetica", 6.0)
         if tw + nw + 30 * RL_MM <= pw * RL_MM:
@@ -733,7 +961,7 @@ def to_ai(doc) -> bytes:
         pass
     c.showPage()
     c.save()
-    return buf.getvalue()
+    return _inject_boxes(buf.getvalue(), doc)
 
 
 # --------------------------------------------------------------------------- DXF (R12 ASCII)
@@ -768,8 +996,10 @@ def to_dxf(doc) -> bytes:
         out.append(_dxf_pair(73, 0))
     out.append("0\nENDTAB\n")
     ins_dxf = doc.get("insert") or {}
-    dxf_layers = [("CUT", 1, "CONTINUOUS"), ("FOLD", 5, "DASHED"), ("BLEED", 3, "DOTTED"),
-                  ("PERF", 6, "PERFO"), ("ANNOTATIONS", 8, "CONTINUOUS")]
+    # Phase 4 §6.1 — unified layer table (same names as SVG / PDF / AI)
+    dxf_layers = [("CUT", 1, "CONTINUOUS"), ("CREASE", 5, "DASHED"), ("BLEED", 3, "DOTTED"),
+                  ("SAFE", 9, "DASHED"), ("PERF", 6, "PERFO"), ("DIMENSIONS", 8, "CONTINUOUS"),
+                  ("NOTES", 7, "CONTINUOUS"), ("GRAIN", 4, "CONTINUOUS")]
     if glue_faces(doc):
         # GLUE is an informative annotation layer: hatch reads as bond area, never a cut contour
         dxf_layers += [("GLUE", 30, "DASHED")]
@@ -809,7 +1039,16 @@ def to_dxf(doc) -> bytes:
         rng = range(len(pts) - 1) if not lp.get("closed") else range(len(pts))
         for i in rng:
             a = pts[i]; b = pts[(i + 1) % len(pts)]
-            seg("FOLD", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
+            seg("CREASE", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
+    for lp in safe_loops(doc):
+        pts = lp["points"]
+        for i in range(len(pts)):
+            a = pts[i]; b = pts[(i + 1) % len(pts)]
+            seg("SAFE", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
+    gdxf = grain_arrow(doc)
+    if gdxf:
+        for (ax, ay), (bx, by) in gdxf["lines"]:
+            seg("GRAIN", dx(ax), dy(ay), dx(bx), dy(by))
     for lp in doc["layers"].get("perf", []):
         pts = lp["points"]
         for i in range(len(pts) - 1):
@@ -848,15 +1087,24 @@ def to_dxf(doc) -> bytes:
                 a = pts[i]; b = pts[i + 1]
                 seg("INSERT_FOLD", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
 
-    def text(tx, ty, height, s):
+    _dxf_map = (("±", "+/-"), ("×", "x"), ("·", "-"), ("—", "-"), ("–", "-"), ("↕", "V"), ("↔", "H"),
+                ("°", " deg"), ("²", "2"), ("³", "3"))
+
+    def _dxf_clean(s):
+        s = str(s).replace("\n", " ")
+        for a, b in _dxf_map:
+            s = s.replace(a, b)
+        return s
+
+    def text(tx, ty, height, s, layer="DIMENSIONS", rot=0):
         nonlocal n
-        out.append("0\nTEXT\n8\nANNOTATIONS\n10\n%s\n20\n%s\n30\n0\n40\n%s\n1\n%s\n50\n0\n7\nSTANDARD\n" % (
-            _fmt(tx, 2), _fmt(ty, 2), _fmt(height, 2), str(s).replace("\n", " ")))
+        out.append("0\nTEXT\n8\n%s\n10\n%s\n20\n%s\n30\n0\n40\n%s\n1\n%s\n50\n%s\n7\nSTANDARD\n" % (
+            layer, _fmt(tx, 2), _fmt(ty, 2), _fmt(height, 2), _dxf_clean(s), _fmt(rot, 1)))
         n += 1
 
     for a in doc["layers"]["annotations"]:
         if a["kind"] == "title":
-            text(dx(a["x"]), dy(a["y"]), 2.4, a["text"])
+            continue  # title is carried by the NOTES layer block below
         elif a["kind"] == "text":
             text(dx(a["x"]) - 1.5, dy(a["y"]), max(1.8, a.get("size", 3.0) * 0.8), a["text"])
             if a.get("sub"):
@@ -864,18 +1112,28 @@ def to_dxf(doc) -> bytes:
         elif a["kind"] == "glue_label":
             text(dx(a["x"]) - 2.5, dy(a["y"]), max(1.4, a.get("size", 2.2) * 0.75), "GLUE")
         elif a["kind"] == "dim":
-            seg("ANNOTATIONS", dx(a["x1"]), dy(a["y1"]), dx(a["x2"]), dy(a["y2"]))
+            seg("DIMENSIONS", dx(a["x1"]), dy(a["y1"]), dx(a["x2"]), dy(a["y2"]))
             text((dx(a["x1"]) + dx(a["x2"])) / 2.0 - 8, dy(a["y1"]) + 1.5, 2.2, a["text"])
+    # GRAIN label
+    if gdxf:
+        text(dx(gdxf["x"]) - 1.0, dy((gdxf["y1"] + gdxf["y2"]) / 2.0), 1.8, gdxf["label"],
+             layer="GRAIN", rot=90)
+    # NOTES layer block: title + tolerance / view / grain / sheet size / version
+    ndx_fs, ndx_lines = notes_layout(doc)
+    sh_dxf = doc["sheet"]
+    for i, ln in enumerate(ndx_lines):
+        text(dx(sh_dxf["minx"]), dy(sh_dxf["miny"] - sh_dxf["margin"] + 1.0) - (i + 1) * ndx_fs * 1.18,
+             max(1.2, ndx_fs), ln, layer="NOTES")
     if ins_dxf.get("active"):
         for a in ins_dxf.get("annotations", []):
             if a["kind"] == "section":
-                text(dx(a["x"]), dy(a["y"]), 3.0, a["text"])
+                text(dx(a["x"]), dy(a["y"]), 3.0, a["text"], layer="DIMENSIONS")
                 if a.get("sub"):
-                    text(dx(a["x"]), dy(a["y"] + 3.4), 1.9, a["sub"])
+                    text(dx(a["x"]), dy(a["y"] + 3.4), 1.9, a["sub"], layer="DIMENSIONS")
             else:
-                text(dx(a["x"]) - 2.0, dy(a["y"]), max(1.6, a.get("size", 2.6) * 0.8), a["text"])
+                text(dx(a["x"]) - 2.0, dy(a["y"]), max(1.6, a.get("size", 2.6) * 0.8), a["text"], layer="DIMENSIONS")
                 if a.get("sub"):
-                    text(dx(a["x"]) - 2.0, dy(a["y"] + a.get("size", 2.6) * 0.95), 1.5, a["sub"])
+                    text(dx(a["x"]) - 2.0, dy(a["y"] + a.get("size", 2.6) * 0.95), 1.5, a["sub"], layer="DIMENSIONS")
     out.append("0\nENDSEC\n")
     out.append("0\nEOF\n")
     return "".join(out).encode("ascii", "replace")

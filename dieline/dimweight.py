@@ -115,8 +115,191 @@ def amazon_tier(outer_mm, actual_g):
     return {"tier": "Special oversize", "dim_applied": True, "rule": "above large oversize limits"}
 
 
+# ============================================================================================
+# Phase 3 (§5) — unified canonical DIM core.  All inputs are canonical (mm, g).
+# Unit switches only change presentation; the same physical box in mm or in gives the SAME
+# DIM weight, billable weight and savings because nothing here reads the input unit.
+# ============================================================================================
+
+DEFAULT_SYSTEM_BY_CARRIER = {
+    "ups_daily": "imperial", "ups_retail": "imperial", "fedex": "imperial",
+    "usps": "imperial", "amazon_fba": "imperial", "dhl": "metric",
+}
+
+
+def make_profile(pid, label, system, divisor, dim_round=None, step=None, note=""):
+    """Build a normalised carrier/divisor profile (data, never hidden hard-coding)."""
+    system = "metric" if str(system).lower() == "metric" else "imperial"
+    unit = "cm³/kg" if system == "metric" else "in³/lb"
+    if dim_round is None:
+        dim_round = "ceil_cm" if system == "metric" else "ceil_in"
+    if step is None:
+        step = 0.5 if system == "metric" else 1.0
+    return {"id": pid, "label": label, "system": system, "divisor": float(divisor),
+            "divisor_unit": unit, "dim_round": dim_round, "step": float(step),
+            "step_unit": "kg" if system == "metric" else "lb", "note": note or ""}
+
+
+def carrier_profile(carrier_id, system=None):
+    """Carrier profile from CARRIERS.  The system comes from the carrier profile, NOT the input unit."""
+    if carrier_id not in CARRIER_BY_ID:
+        raise DimError("bad_carrier", "Unknown carrier.")
+    c = CARRIER_BY_ID[carrier_id]
+    if system not in ("imperial", "metric"):
+        system = DEFAULT_SYSTEM_BY_CARRIER.get(carrier_id, "imperial")
+    if system == "metric" and not c.get("div_cm"):
+        system = "imperial"
+    divisor = c["div_cm"] if system == "metric" else c["div_in"]
+    step = (c["step_kg"] if system == "metric" else c["step_lb"]) or (0.5 if system == "metric" else 1.0)
+    dim_round = "none" if c.get("no_dim_round") else ("ceil_cm" if system == "metric" else "ceil_in")
+    prof = make_profile(carrier_id, c["name"], system, divisor, dim_round, step, c.get("notes", ""))
+    prof["short"] = c["short"]
+    if c.get("threshold_in3"):
+        prof["threshold_volume"] = float(c["threshold_in3"])
+    return prof
+
+
+def profile_rule_line(profile):
+    """One-line rule string shown with every result (profile-driven, never stale)."""
+    system = profile["system"]
+    d = profile["divisor"]
+    d_txt = ("%s" % format(int(d), ",")) if float(d).is_integer() else _fmt_num(d, 2)
+    step_txt = _fmt_num(profile["step"], 2)
+    if system == "imperial":
+        rnd = ("each side rounded UP to the next whole inch" if profile["dim_round"] == "ceil_in"
+               else "no dimension rounding")
+        return ("DIM = rounded volume ÷ %s in³/lb · %s · weight rounded UP to %s lb steps · "
+                "billable = max(actual, DIM)") % (d_txt, rnd, step_txt)
+    rnd = ("each side rounded UP to the next whole cm" if profile["dim_round"] == "ceil_cm"
+           else "no dimension rounding")
+    return ("DIM = volume ÷ %s cm³/kg · %s · weight rounded UP to %s kg steps · "
+            "billable = max(actual, DIM)") % (d_txt, rnd, step_txt)
+
+
+def _ceil_snap(x: float, step: float) -> float:
+    """Round UP to the next snap step and NEVER fall below x (T17: achieved >= requested)."""
+    x = float(x)
+    if not step or step <= 0:
+        return x
+    n = math.ceil(x / step - 1e-9)
+    v = n * step
+    guard = 0
+    while v + 1e-9 < x and guard < 8:
+        v += step
+        guard += 1
+    return v
+
+
+def _fmt_vol(v):
+    if v is None:
+        return None
+    s = "%.1f" % float(v)
+    if s.endswith(".0"):
+        s = s[:-2]
+    return s
+
+
+def _dims_meas_text(vals, system):
+    unit = "in" if system == "imperial" else "cm"
+    return " × ".join(_fmt_num(v, 2) for v in vals) + " " + unit
+
+
+def _dims_compact_text(vals, system):
+    unit = "in" if system == "imperial" else "cm"
+    return "×".join(_fmt_num(v, 2) for v in vals) + " " + unit
+
+
+def dim_core(outer_mm: dict, actual_g: float, profile: dict, inner_mm: dict | None = None) -> dict:
+    """Canonical DIM core (inputs mm & g; profile decides divisor / rounding / steps).
+
+    Returns DIM raw + billed, actual raw + billed, billable weight, the one-line rule string and
+    THREE separately labelled volumes: internal cavity, actual outer, carrier rounded (§5.2 / T20).
+    """
+    system = profile["system"]
+    divisor = float(profile["divisor"])
+    dim_round = profile.get("dim_round") or ("ceil_cm" if system == "metric" else "ceil_in")
+    step = float(profile.get("step") or (0.5 if system == "metric" else 1.0))
+    vol_unit = "in³" if system == "imperial" else "cm³"
+    w_unit = "lb" if system == "imperial" else "kg"
+    o_vals = [float(outer_mm["L"]), float(outer_mm["W"]), float(outer_mm["H"])]
+    f_meas = 1.0 / 25.4 if system == "imperial" else 1.0 / 10.0
+    outer_meas = [v * f_meas for v in o_vals]
+    if dim_round in ("ceil_in", "ceil_cm"):
+        carrier_dims = [_ceil(v) for v in outer_meas]
+    else:
+        carrier_dims = list(outer_meas)
+    outer_vol = _volume_disp(o_vals[0] * o_vals[1] * o_vals[2], system)
+    carrier_vol = carrier_dims[0] * carrier_dims[1] * carrier_dims[2]
+    outer_meas_r = [round(v, 2) for v in outer_meas]
+    carrier_meas_r = [round(v, 2) for v in carrier_dims]
+
+    inner_vol = None
+    inner_dims_txt = None
+    if inner_mm:
+        i_vals = [float(inner_mm["L"]), float(inner_mm["W"]), float(inner_mm["H"])]
+        if dim_round == "none":
+            # no dimension rounding: the carrier uses the exact outer volume
+            inner_meas_r = [round(v * f_meas, 2) for v in i_vals]
+        else:
+            inner_meas_r = [round(v * f_meas, 2) for v in i_vals]
+        inner_vol = inner_meas_r[0] * inner_meas_r[1] * inner_meas_r[2]
+        inner_dims_txt = _dims_meas_text(inner_meas_r, system)
+
+    dim_raw = carrier_vol / divisor
+    dim_billed = _ceil_step(dim_raw, step)
+    actual_raw = actual_g * LB_PER_G if system == "imperial" else actual_g / 1000.0
+    actual_billed = _ceil_step(actual_raw, step)
+    billable = max(actual_billed, dim_billed)
+
+    if system == "imperial":
+        detail = "%s in³ ÷ %s = %s lb" % (_fmt_num(carrier_vol, 0),
+                                          ("%s" % format(int(divisor), ",")) if divisor.is_integer() else _fmt_num(divisor),
+                                          _fmt_num(dim_billed, 2))
+    else:
+        detail = "%s cm³ ÷ %s = %s kg" % (_fmt_num(carrier_vol, 0),
+                                          ("%s" % format(int(divisor), ",")) if divisor.is_integer() else _fmt_num(divisor),
+                                          _fmt_num(dim_billed, 2))
+
+    volumes = {
+        "unit": vol_unit,
+        "inner": ({"key": "inner", "label": "Internal cavity volume", "value": round(inner_vol, 1),
+                   "value_text": _fmt_vol(inner_vol), "dims_text": inner_dims_txt,
+                   "line": "Internal cavity volume (%s %s)" % (_fmt_vol(inner_vol), vol_unit)}
+                  if inner_vol is not None else None),
+        "outer_actual": {"key": "outer_actual", "label": "Actual outer volume", "value": round(outer_vol, 1),
+                         "value_text": _fmt_vol(outer_vol), "dims_text": _dims_meas_text(outer_meas_r, system),
+                         "line": "Actual outer volume (%s %s)" % (_fmt_vol(outer_vol), vol_unit)},
+        "carrier_rounded": {"key": "carrier_rounded", "label": "Carrier rounded volume",
+                            "value": round(carrier_vol, 1), "value_text": _fmt_vol(carrier_vol),
+                            "dims_text": _dims_compact_text(carrier_meas_r, system),
+                            "rounded": bool(dim_round != "none"),
+                            "line": "Carrier rounded volume (%s %s — %s)" % (
+                                _fmt_vol(carrier_vol), vol_unit, _dims_compact_text(carrier_meas_r, system))},
+    }
+    return {
+        "system": system, "divisor": divisor, "divisor_unit": profile.get("divisor_unit"),
+        "weight_unit": w_unit, "step": step, "dim_round": dim_round,
+        "outer_dims": {"L": round(o_vals[0], 2), "W": round(o_vals[1], 2), "H": round(o_vals[2], 2)},
+        "carrier_dims": {"L": carrier_dims[0], "W": carrier_dims[1], "H": carrier_dims[2]},
+        "carrier_dims_text": _dims_compact_text(carrier_meas_r, system),
+        "dim_raw": _r(dim_raw, 2), "dim_weight": _r(dim_billed, 2),
+        "actual_raw": _r(actual_raw, 2), "actual_billed": _r(actual_billed, 2),
+        "billable": _r(billable, 2), "dim_applied": True,
+        "rule_line": profile_rule_line(profile), "detail": detail,
+        "volumes": volumes,
+    }
+
+
+def _volume_disp(mm3: float, system: str) -> float:
+    return mm3 / (25.4 ** 3) if system == "imperial" else mm3 / 1000.0
+
+
 def calc_box(outer_mm: dict, actual_g: float, carrier_id: str, system: str = "imperial"):
-    """One box against one carrier. Returns DIM weight, billable weight and the rule applied."""
+    """One box against one carrier. Returns DIM weight, billable weight and the rule applied.
+
+    Thin compatibility wrapper over the unified canonical core dim_core() — legacy field names
+    (dim_lb / dim_kg / billable_lb / billable_kg / detail) stay intact.
+    """
     if carrier_id not in CARRIER_BY_ID:
         raise DimError("bad_carrier", "Unknown carrier.")
     c = CARRIER_BY_ID[carrier_id]
@@ -126,13 +309,16 @@ def calc_box(outer_mm: dict, actual_g: float, carrier_id: str, system: str = "im
     out = {
         "carrier": carrier_id, "carrier_name": c["name"], "system": system,
         "actual_lb": _r(actual_lb, 2), "actual_kg": _r(actual_kg, 3),
-        "dim_lb": None, "dim_kg": None, "billable_lb": _r(_ceil_step(actual_lb, 1.0) if False else _ceil(actual_lb), 2),
+        "dim_lb": None, "dim_kg": None, "billable_lb": _r(_ceil(actual_lb), 2),
         "billable_kg": _r(_ceil_step(actual_kg, 0.5), 2),
         "dim_applied": True, "tier": None, "rule": c["notes"], "cubic_tier": None, "detail": "",
     }
     # Amazon FBA has its own tier logic (always in inches / lb)
     if carrier_id == "amazon_fba":
         t = amazon_tier(outer_mm, actual_g)
+        core = dim_core(outer_mm, actual_g, carrier_profile("amazon_fba", "imperial"))
+        out.update({"rule_line": core["rule_line"], "volumes": core["volumes"],
+                    "dim_raw": core["dim_raw"], "actual_billed": core["actual_billed"]})
         out["tier"] = t["tier"]
         out["dim_applied"] = t["dim_applied"]
         out["detail"] = t["rule"]
@@ -157,11 +343,11 @@ def calc_box(outer_mm: dict, actual_g: float, carrier_id: str, system: str = "im
 
     # USPS is always imperial and has the 1 ft3 threshold
     if carrier_id == "usps":
-        Li = _ceil(L * IN_PER_MM)
-        Wi = _ceil(W * IN_PER_MM)
-        Hi = _ceil(H * IN_PER_MM)
-        vol = Li * Wi * Hi
-        actual_lb_ceil = _ceil(actual_lb)
+        core = dim_core(outer_mm, actual_g, carrier_profile("usps", "imperial"))
+        vol = core["carrier_dims"]["L"] * core["carrier_dims"]["W"] * core["carrier_dims"]["H"]
+        actual_lb_ceil = _ceil_step(actual_lb, 1.0)
+        out.update({"rule_line": core["rule_line"], "volumes": core["volumes"],
+                    "dim_raw": core["dim_raw"], "actual_billed": actual_lb_ceil})
         out["billable_lb"] = _r(actual_lb_ceil, 2)
         out["billable_kg"] = _r(actual_lb_ceil * 0.45359237, 3)
         # Priority Mail Cubic indication (DMM 223.1.3, effective 7-12-2026): piece <= 0.5 ft3,
@@ -182,7 +368,7 @@ def calc_box(outer_mm: dict, actual_g: float, carrier_id: str, system: str = "im
             out["dim_applied"] = False
             out["detail"] = "Under 1 ft³ (%s in³) — USPS bills actual weight only" % ("%d" % vol)
             return out
-        dim_lb = _ceil(vol / c["div_in"])
+        dim_lb = core["dim_weight"]
         bill = max(actual_lb_ceil, dim_lb)
         out["dim_lb"] = _r(dim_lb, 2)
         out["dim_kg"] = _r(dim_lb * 0.45359237, 3)
@@ -191,32 +377,29 @@ def calc_box(outer_mm: dict, actual_g: float, carrier_id: str, system: str = "im
         out["detail"] = "Over 1 ft³ — DIM %d in³ ÷ 139 = %d lb" % (vol, int(dim_lb))
         return out
 
-    if system == "metric" and c["div_cm"]:
-        vals = [L / 10.0, W / 10.0, H / 10.0]
-        if not c["no_dim_round"]:
-            vals = [_ceil(v) for v in vals]
-        vol_cm3 = vals[0] * vals[1] * vals[2]
-        dim_kg = _ceil_step(vol_cm3 / c["div_cm"], 0.5)
-        bill_kg = max(_ceil_step(actual_kg, 0.5), dim_kg)
+    prof = carrier_profile(carrier_id, system)
+    core = dim_core(outer_mm, actual_g, prof)
+    out["system"] = prof["system"]
+    out["rule"] = c["notes"]
+    out["rule_line"] = core["rule_line"]
+    out["volumes"] = core["volumes"]
+    out["dim_raw"] = core["dim_raw"]
+    out["actual_billed"] = core["actual_billed"]
+    out["detail"] = core["detail"]
+    if prof["system"] == "metric":
+        dim_kg = core["dim_weight"]
+        bill_kg = core["billable"]
         out["dim_kg"] = _r(dim_kg, 2)
         out["dim_lb"] = _r(dim_kg / 0.45359237, 2)
         out["billable_kg"] = _r(bill_kg, 2)
         out["billable_lb"] = _r(bill_kg / 0.45359237, 2)
-        out["detail"] = "%.0f cm³ ÷ %d = %.1f kg (rounded to 0.5 kg)" % (vol_cm3, c["div_cm"], dim_kg)
-        return out
-
-    # imperial path
-    vals = [L * IN_PER_MM, W * IN_PER_MM, H * IN_PER_MM]
-    if not c["no_dim_round"]:
-        vals = [_ceil(v) for v in vals]
-    vol_in3 = vals[0] * vals[1] * vals[2]
-    dim_lb = _ceil_step(vol_in3 / c["div_in"], c["step_lb"])
-    bill_lb = max(_ceil_step(actual_lb, c["step_lb"]), dim_lb)
-    out["dim_lb"] = _r(dim_lb, 2)
-    out["dim_kg"] = _r(dim_lb * 0.45359237, 3)
-    out["billable_lb"] = _r(bill_lb, 2)
-    out["billable_kg"] = _r(bill_lb * 0.45359237, 3)
-    out["detail"] = "%.0f in³ ÷ %d = %.1f lb" % (vol_in3, c["div_in"], dim_lb)
+    else:
+        dim_lb = core["dim_weight"]
+        bill_lb = core["billable"]
+        out["dim_lb"] = _r(dim_lb, 2)
+        out["dim_kg"] = _r(dim_lb * 0.45359237, 3)
+        out["billable_lb"] = _r(bill_lb, 2)
+        out["billable_kg"] = _r(bill_lb * 0.45359237, 3)
     return out
 
 
@@ -307,9 +490,13 @@ def calculate(payload: dict) -> dict:
     carrier = payload.get("carrier") or "ups_daily"
     if carrier not in CARRIER_BY_ID:
         raise DimError("bad_carrier", "Choose a supported carrier.")
-    system = (payload.get("system") or ("imperial" if unit == "in" else "metric")).lower()
-    if system not in ("metric", "imperial"):
-        system = "metric"
+    # Phase 3 §5.1: the carrier profile decides the unit system & divisor — NOT the input unit.
+    # The same physical box entered in mm, cm or in therefore gives identical DIM weight.
+    system_in = payload.get("system")
+    if system_in not in ("metric", "imperial"):
+        system_in = None
+    prof = carrier_profile(carrier, system_in)
+    system = prof["system"]
 
     try:
         board_t = float(payload.get("board_t", 1.5) or 1.5)
@@ -345,10 +532,41 @@ def calculate(payload: dict) -> dict:
     snug_outer = outer_of(snug_inner)
     big_outer = outer_of(big_inner)
 
-    snug_res = calc_box(snug_outer, weight_g, carrier, system)
-    big_res = calc_box(big_outer, weight_g, carrier, system)
+    # ---- T25: box tare weight = blank area × board gsm (auto estimate, manual override allowed)
+    style = str(payload.get("box_style") or "mailer-box")
+    if style not in ("mailer-box", "rsc-shipping-box", "tuck-end-carton"):
+        style = "mailer-box"
 
-    # savings (use lb when DIM applies in imperial, otherwise kg metric)
+    def _opt_g(key):
+        v = payload.get(key)
+        if v in (None, ""):
+            return None
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            return None
+        return f if math.isfinite(f) and f >= 0 else None
+
+    tare_override = _opt_g("box_tare_g")
+    padding_w = _opt_g("padding_weight_g") or 0.0
+    tape_w = _opt_g("tape_allowance_g") or 0.0
+    snug_tare = estimate_box_tare_g(style, snug_inner, board_t)
+    big_tare = estimate_box_tare_g(style, big_inner, board_t)
+    if tare_override is not None:
+        snug_tare = {"grams": round(tare_override, 1), "source": "manual", "formula": "manual override (user entered)"}
+        big_tare = dict(snug_tare)
+    snug_tare_g = (snug_tare or {}).get("grams") or 0.0
+    big_tare_g = (big_tare or {}).get("grams") or 0.0
+    snug_actual_g = weight_g + snug_tare_g + padding_w + tape_w
+    big_actual_g = weight_g + big_tare_g + padding_w + tape_w
+
+    snug_res = calc_box(snug_outer, snug_actual_g, carrier, system)
+    big_res = calc_box(big_outer, big_actual_g, carrier, system)
+    # Phase 3 §5.2 / T20: the THREE labelled volumes (internal cavity / actual outer / carrier rounded)
+    core_snug = dim_core(snug_outer, snug_actual_g, prof, inner_mm=snug_inner)
+    core_big = dim_core(big_outer, big_actual_g, prof, inner_mm=big_inner)
+
+    # savings (use lb when the carrier profile bills in lb, otherwise kg)
     def _w(r):
         return r["billable_lb"] if system == "imperial" or carrier in ("usps", "amazon_fba") else r["billable_kg"]
 
@@ -370,35 +588,58 @@ def calculate(payload: dict) -> dict:
     def _vol_m3(inner):
         return inner["L"] * inner["W"] * inner["H"] / 1e9
 
+    rule_line = snug_res.get("rule_line") or profile_rule_line(prof)
     result = {
         "ok": True,
         "carrier": {"id": carrier, "name": CARRIER_BY_ID[carrier]["name"], "short": CARRIER_BY_ID[carrier]["short"],
-                    "divisor": (CARRIER_BY_ID[carrier]["div_cm"] if (system == "metric" and CARRIER_BY_ID[carrier]["div_cm"]) else CARRIER_BY_ID[carrier]["div_in"]),
-                    "divisor_unit": ("cm³/kg" if (system == "metric" and CARRIER_BY_ID[carrier]["div_cm"]) else "in³/lb") if carrier != "usps" else "in³/lb",
-                    "notes": CARRIER_BY_ID[carrier]["notes"]},
-        "system": system, "unit_label": unit_label,
+                    "divisor": prof["divisor"], "divisor_unit": prof["divisor_unit"],
+                    "notes": CARRIER_BY_ID[carrier]["notes"] if carrier != "usps" else CARRIER_BY_ID[carrier]["notes"]},
+        "system": system, "unit_label": unit_label, "rule_line": rule_line,
+        "profile": {"id": prof["id"], "label": prof["label"], "system": prof["system"],
+                    "divisor": prof["divisor"], "divisor_unit": prof["divisor_unit"],
+                    "dim_round": prof["dim_round"], "step": prof["step"], "step_unit": prof["step_unit"]},
         "product": {"L": _r(dims_mm["L"], 1), "W": _r(dims_mm["W"], 1), "H": _r(dims_mm["H"], 1), "unit": unit,
                     "weight_g": _r(weight_g, 2), "padding_mm": _r(padding, 1), "board_t": _r(board_t, 2),
                     "volume_m3": round(prod_vol / 1e9, 5)},
+        "box_tare": {
+            "style": style,
+            "snug": snug_tare, "oversize": big_tare,
+            "manual_override": tare_override is not None,
+            "formula": "Box tare = blank area × board gsm (manual override allowed)",
+        },
+        "actual_breakdown": {
+            "product_g": _r(weight_g, 2), "box_tare_snug_g": _r(snug_tare_g, 1), "box_tare_oversize_g": _r(big_tare_g, 1),
+            "padding_weight_g": _r(padding_w, 1), "tape_allowance_g": _r(tape_w, 1),
+            "snug_total_g": _r(snug_actual_g, 1), "oversize_total_g": _r(big_actual_g, 1),
+        },
+        "volumes": {"snug": core_snug["volumes"], "oversize": core_big["volumes"]},
         "snug": {
             "label": "Recommended snug box", "inner": {k: _r(snug_inner[k], 1) for k in ("L", "W", "H")},
             "outer": {k: _r(snug_outer[k], 1) for k in ("L", "W", "H")},
             "volume_m3": round(_vol_m3(snug_inner), 5), "fill_pct": round(min(100.0, prod_vol / vol_snug * 100.0), 1),
             "dim_weight": _r(snug_dim, 2) if snug_dim is not None else None,
+            "dim_raw": snug_res.get("dim_raw"),
             "billable_weight": _r(snug_bill, 2), "dim_applied": snug_res["dim_applied"],
             "tier": snug_res.get("tier"), "cubic_tier": snug_res.get("cubic_tier"),
             "detail": snug_res.get("detail", ""), "rule": snug_res.get("rule", ""),
             "actual_weight": _r(snug_res["actual_lb"] if unit_label == "lb" else snug_res["actual_kg"], 2),
+            "actual_total_g": _r(snug_actual_g, 1),
+            "volumes": core_snug["volumes"],
+            "box_tare": snug_tare,
         },
         "oversize": {
             "label": big_inner.get("label", "next standard box"), "inner": {k: _r(big_inner[k], 1) for k in ("L", "W", "H")},
             "outer": {k: _r(big_outer[k], 1) for k in ("L", "W", "H")},
             "volume_m3": round(_vol_m3(big_inner), 5), "fill_pct": round(min(100.0, prod_vol / vol_big * 100.0), 1),
             "dim_weight": _r(big_dim, 2) if big_dim is not None else None,
+            "dim_raw": big_res.get("dim_raw"),
             "billable_weight": _r(big_bill, 2), "dim_applied": big_res["dim_applied"],
             "tier": big_res.get("tier"), "cubic_tier": big_res.get("cubic_tier"),
             "detail": big_res.get("detail", ""), "rule": big_res.get("rule", ""),
             "actual_weight": _r(big_res["actual_lb"] if unit_label == "lb" else big_res["actual_kg"], 2),
+            "actual_total_g": _r(big_actual_g, 1),
+            "volumes": core_big["volumes"],
+            "box_tare": big_tare,
         },
         "savings": {
             "billable_weight_saved": _r(max(0.0, big_bill - snug_bill), 2),
@@ -417,6 +658,48 @@ def calculate(payload: dict) -> dict:
                        "retail vs daily rates and actual carrier scans can differ."),
     }
     return result
+
+
+_BOARD_KEY_BY_T = {0.4: "fc300", 0.5: "fc350", 0.55: "fc400", 1.5: "eflute", 3.0: "bflute",
+                   4.0: "cflute", 6.0: "bcflute"}
+
+
+def _board_key_for_t(t):
+    try:
+        tf = float(t)
+    except (TypeError, ValueError):
+        return None
+    for k, v in _BOARD_KEY_BY_T.items():
+        if abs(tf - k) < 0.02:
+            return v
+    return None
+
+
+def estimate_box_tare_g(style_slug, inner_mm, board_t, board_key=None):
+    """T25 — box tare weight estimate = blank area (m²) × board gsm (g/m²).
+
+    Uses the real geometry engine's blank bounding area for the given box style + board. Returns
+    None when that combo cannot be built (then the caller reports no estimate and the visitor can
+    enter a measured tare override).
+    """
+    try:
+        from . import geometry as _geo
+        key = board_key or _board_key_for_t(board_t)
+        if not key:
+            return None
+        board = _geo.BOARD_BY_KEY.get(key)
+        if not board or not board.get("gsm"):
+            return None
+        doc = _geo.build_dieline(style_slug, inner_mm["L"], inner_mm["W"], inner_mm["H"],
+                                 units="mm", mode="inner", board=key, bleed=3.0)
+        blank_m2 = float(doc["stats"]["blank_area_m2"])
+        gsm = float(board["gsm"])
+        grams = blank_m2 * gsm
+        return {"grams": round(grams, 1), "source": "estimated",
+                "blank_area_m2": round(blank_m2, 5), "board_gsm": gsm, "board": key,
+                "formula": "blank area %.4f m² × %g g/m² = %.1f g" % (blank_m2, gsm, grams)}
+    except Exception:
+        return None
 
 
 def _dieline_links(inner):
@@ -462,19 +745,25 @@ WEDGE_BOX_STYLES = {
 WEDGE_DIVISOR_PRESETS = {
     "us_domestic": {
         "id": "us_domestic", "label": "US Domestic — UPS Daily · FedEx · USPS retail",
-        "imperial": 139, "metric": 5000,
+        "imperial": 139, "metric": 5000, "system": "imperial",
         "note": ("Published 2026 US domestic divisor: 139 in³/lb for UPS Daily Rates, FedEx Express & Ground "
                  "and USPS retail (USPS applies DIM only above 1,728 in³ / 1 ft³)."),
     },
+    "us_retail": {
+        "id": "us_retail", "label": "US Retail — UPS Retail · 166 in³/lb",
+        "imperial": 166, "metric": 6000, "system": "imperial",
+        "note": ("Published 2026 US retail divisor: 166 in³/lb for UPS Retail Rates (US domestic counter "
+                 "rates) and 6,000 cm³/kg."),
+    },
     "metric_intl": {
         "id": "metric_intl", "label": "Metric / International — DHL Express · Amazon FBA",
-        "imperial": 139, "metric": 5000,
+        "imperial": 139, "metric": 5000, "system": "metric",
         "note": ("Published 2026 international / FBA divisor: 5,000 cm³/kg (DHL Express international, "
                  "Amazon FBA fee weight)."),
     },
     "custom": {
         "id": "custom", "label": "Custom divisor",
-        "imperial": None, "metric": None,
+        "imperial": None, "metric": None, "system": None,
         "note": "Custom divisor — use the factor from your own carrier contract or rate card.",
     },
 }
@@ -546,14 +835,11 @@ def calculate_savings(payload: dict) -> dict:
     if max(prod_mm.values()) > 3000:
         raise DimError("too_large", "Product dimensions are too large (max 3000 mm).")
 
-    system = str(payload.get("system") or ("imperial" if unit == "in" else "metric")).strip().lower()
-    if system not in ("imperial", "metric"):
-        system = "imperial" if unit == "in" else "metric"
-
+    # Phase 3 §5.1: the divisor profile (not the input unit) decides the unit system below.
     wv = payload.get("weight") or {}
     if not isinstance(wv, dict):
         raise DimError("bad_weight", "Enter the product weight as a number.")
-    wunit = str(wv.get("unit") or ("lb" if system == "imperial" else "kg")).strip().lower()
+    wunit = str(wv.get("unit") or ("lb" if unit == "in" else "kg")).strip().lower()
     wf = {"g": 1.0, "kg": 1000.0, "oz": 28.349523125, "lb": 453.59237}.get(wunit)
     if wf is None:
         raise DimError("bad_weight_unit", "Weight unit must be lb, oz, kg or g.")
@@ -596,72 +882,105 @@ def calculate_savings(payload: dict) -> dict:
         preset_key = "us_domestic"
     preset = WEDGE_DIVISOR_PRESETS[preset_key]
     if preset_key == "custom":
+        # custom divisor: system comes from an explicit payload.system, else the input unit
+        sys_in = str(payload.get("system") or ("imperial" if unit == "in" else "metric")).strip().lower()
+        if sys_in not in ("imperial", "metric"):
+            sys_in = "imperial" if unit == "in" else "metric"
         try:
             divisor = float(payload.get("custom_divisor"))
         except (TypeError, ValueError):
             raise DimError("bad_divisor", "Enter your custom DIM divisor.")
         if not math.isfinite(divisor) or divisor <= 0 or divisor > 1000000:
             raise DimError("bad_divisor", "Custom divisor must be a positive number.")
+        system = sys_in
+        profile = make_profile("custom", preset["label"], system, divisor, note=preset["note"])
     else:
+        # Phase 3 §5.1 — the divisor profile fixes the unit system, NOT the input unit, so the
+        # same physical box entered in mm vs in gives IDENTICAL DIM / billable / savings (T18).
+        system = preset.get("system") or ("metric" if preset_key == "metric_intl" else "imperial")
         divisor = float(preset["metric" if system == "metric" else "imperial"])
-    divisor_unit = "cm³/kg" if system == "metric" else "in³/lb"
+        profile = make_profile(preset_key, preset["label"], system, divisor,
+                               dim_round=("ceil_cm" if system == "metric" else "ceil_in"),
+                               step=(0.5 if system == "metric" else 1.0), note=preset["note"])
+    divisor_unit = profile["divisor_unit"]
+    wl = profile["step_unit"]
 
-    # Optimal box: inside = product + clearance per side, snapped up (0.25 in imperial / 1 mm metric);
-    # outside = inside + 2 × board, because carriers measure the outside.
+    # Optimal box: inside = product + clearance per side, snapped UP to the next snap step.
+    # T17 (§4.3): the achieved cavity is ALWAYS >= product + 2 × clearance — never rounds down.
     cl_mm = clearance_in * 25.4
     raw_inside = {k: prod_mm[k] + 2.0 * cl_mm for k in ("L", "W", "H")}
-    if system == "imperial":
-        inside_mm = {k: _dim_ceil(raw_inside[k] / 6.35 - 1e-9) * 6.35 for k in ("L", "W", "H")}
-    else:
-        inside_mm = {k: _dim_ceil(raw_inside[k]) for k in ("L", "W", "H")}
-    for k in ("L", "W", "H"):
-        if inside_mm[k] + 1e-6 < raw_inside[k]:
-            inside_mm[k] = raw_inside[k]
+    snap_mm = 6.35 if system == "imperial" else 1.0
+    inside_mm = {k: _ceil_snap(raw_inside[k], snap_mm) for k in ("L", "W", "H")}
     outer_mm = {k: inside_mm[k] + 2.0 * board_t for k in ("L", "W", "H")}
+    achieved_clearance_mm = min((inside_mm[k] - prod_mm[k]) / 2.0 for k in ("L", "W", "H"))
+    achieved_clearance_in = achieved_clearance_mm / 25.4
 
-    def _measure(box_outer_mm):
+    # current-box cavity for the internal-volume breakdown (same box style build-up)
+    cur_inner_mm = None
+    try:
+        from . import production_spec as _pspec
+        _ci = _pspec.outer_to_inner(style["slug"], cur_mm["L"], cur_mm["W"], cur_mm["H"], board_t)
+        cur_inner_mm = {"L": _ci[0], "W": _ci[1], "H": _ci[2]}
+        if min(cur_inner_mm.values()) <= 0:
+            cur_inner_mm = None
+    except Exception:
+        cur_inner_mm = None
+
+    # ---- T25: box tare = blank area × board gsm (auto) with manual override
+    def _opt_g(key):
+        v = payload.get(key)
+        if v in (None, ""):
+            return None
+        try:
+            f = float(v)
+        except (TypeError, ValueError):
+            return None
+        return f if math.isfinite(f) and f >= 0 else None
+
+    padding_w = _opt_g("padding_weight_g") or 0.0
+    tape_w = _opt_g("tape_allowance_g") or 0.0
+    tare_cur = (estimate_box_tare_g(style["slug"], cur_inner_mm, board_t, board_key=style["board"])
+                if cur_inner_mm else None)
+    tare_opt = estimate_box_tare_g(style["slug"], inside_mm, board_t, board_key=style["board"])
+    ov_cur = _opt_g("current_box_tare_g")
+    ov_opt = _opt_g("optimal_box_tare_g")
+    ov_both = _opt_g("box_tare_g")
+
+    def _apply_tare(info, ov):
+        if ov is None:
+            return info
+        return {"grams": round(ov, 1), "source": "manual", "formula": "manual override (user entered)"}
+
+    tare_cur = _apply_tare(tare_cur, ov_cur if ov_cur is not None else ov_both)
+    tare_opt = _apply_tare(tare_opt, ov_opt if ov_opt is not None else ov_both)
+    tare_cur_g = (tare_cur or {}).get("grams") or 0.0
+    tare_opt_g = (tare_opt or {}).get("grams") or 0.0
+    actual_cur_g = weight_g + tare_cur_g + padding_w + tape_w
+    actual_opt_g = weight_g + tare_opt_g + padding_w + tape_w
+
+    def _measure(box_outer_mm, box_inner_mm, actual_total_g):
+        core = dim_core(box_outer_mm, actual_total_g, profile, inner_mm=box_inner_mm)
+        dims_txt = " × ".join(_fmt_num(core["carrier_dims"][k], 0) for k in ("L", "W", "H"))
         if system == "imperial":
-            dims = {k: _ceil(box_outer_mm[k] * IN_PER_MM) for k in ("L", "W", "H")}
-            vol = dims["L"] * dims["W"] * dims["H"]
-            dim_raw = vol / divisor
-            dim_w = _ceil_step(dim_raw, 1.0)
-            actual = weight_g * LB_PER_G
-            actual_bill = _ceil_step(actual, 1.0)
-            bill = max(actual_bill, dim_w)
-            formula = "(%s × %s × %s in) ÷ %s = %s → %s lb DIM" % (
-                _fmt_num(dims["L"], 0), _fmt_num(dims["W"], 0), _fmt_num(dims["H"], 0),
-                _fmt_num(divisor), _fmt_num(dim_raw), _fmt_num(dim_w))
-            return {
-                "outer_used": {k: int(round(dims[k])) for k in ("L", "W", "H")},
-                "volume": int(round(vol)), "volume_unit": "in³",
-                "vol_text": "%s in³" % format(int(round(vol)), ","),
-                "dim_raw": _r(dim_raw, 2), "dim_weight": _r(dim_w, 2),
-                "actual_weight": _r(actual, 2), "actual_billable": _r(actual_bill, 2),
-                "billable_weight": _r(bill, 2), "formula": formula,
-            }
-        dims = {k: _ceil(box_outer_mm[k] / 10.0) for k in ("L", "W", "H")}
-        vol = dims["L"] * dims["W"] * dims["H"]
-        dim_raw = vol / divisor
-        dim_w = _ceil_step(dim_raw, 0.5)
-        actual = weight_g / 1000.0
-        actual_bill = _ceil_step(actual, 0.5)
-        bill = max(actual_bill, dim_w)
-        formula = "(%s × %s × %s cm) ÷ %s = %s → %s kg DIM" % (
-            _fmt_num(dims["L"], 0), _fmt_num(dims["W"], 0), _fmt_num(dims["H"], 0),
-            format(int(divisor), ",") if divisor == int(divisor) else _fmt_num(divisor),
-            _fmt_num(dim_raw), _fmt_num(dim_w))
+            formula = "(%s in) ÷ %s = %s → %s lb DIM" % (
+                dims_txt, _fmt_num(divisor), _fmt_num(core["dim_raw"]), _fmt_num(core["dim_weight"]))
+        else:
+            d_txt = format(int(divisor), ",") if divisor == int(divisor) else _fmt_num(divisor)
+            formula = "(%s cm) ÷ %s = %s → %s kg DIM" % (
+                dims_txt, d_txt, _fmt_num(core["dim_raw"]), _fmt_num(core["dim_weight"]))
+        vol_v = core["volumes"]["carrier_rounded"]["value"]
         return {
-            "outer_used": {k: int(round(dims[k])) for k in ("L", "W", "H")},
-            "volume": int(round(vol)), "volume_unit": "cm³",
-            "vol_text": "%s cm³" % format(int(round(vol)), ","),
-            "dim_raw": _r(dim_raw, 2), "dim_weight": _r(dim_w, 2),
-            "actual_weight": _r(actual, 2), "actual_billable": _r(actual_bill, 2),
-            "billable_weight": _r(bill, 2), "formula": formula,
+            "outer_used": {k: int(round(core["carrier_dims"][k])) for k in ("L", "W", "H")},
+            "volume": int(round(vol_v)), "volume_unit": core["volumes"]["unit"],
+            "vol_text": "%s %s" % (format(int(round(vol_v)), ","), core["volumes"]["unit"]),
+            "dim_raw": core["dim_raw"], "dim_weight": core["dim_weight"],
+            "actual_weight": core["actual_raw"], "actual_billable": core["actual_billed"],
+            "billable_weight": core["billable"], "formula": formula,
+            "rule_line": core["rule_line"], "volumes": core["volumes"], "detail": core["detail"],
         }
 
-    cur = _measure(cur_mm)
-    opt = _measure(outer_mm)
-    wl = "lb" if system == "imperial" else "kg"
+    cur = _measure(cur_mm, cur_inner_mm, actual_cur_g)
+    opt = _measure(outer_mm, inside_mm, actual_opt_g)
 
     default_rate = 2.0 if system == "imperial" else 4.4
     try:
@@ -671,11 +990,16 @@ def calculate_savings(payload: dict) -> dict:
     if not math.isfinite(rate) or rate < 0 or rate > 10000:
         raise DimError("bad_rate", "The estimated rate per billable %s must be between 0 and 10,000." % wl)
 
-    try:
-        monthly = int(float(payload.get("monthly_shipments", 500)))
-    except (TypeError, ValueError):
-        monthly = 500
-    monthly = max(0, min(monthly, 10_000_000))
+    # T24 (§5.3): a blank monthly volume means NO monthly saving is shown (never invent 500).
+    monthly_raw = payload.get("monthly_shipments", None)
+    monthly = None
+    if monthly_raw not in (None, ""):
+        try:
+            mv = int(float(monthly_raw))
+            if mv > 0:
+                monthly = min(mv, 10_000_000)
+        except (TypeError, ValueError):
+            monthly = None
 
     delta = round(cur["billable_weight"] - opt["billable_weight"], 2)
     if delta > 0.001:
@@ -686,7 +1010,7 @@ def calculate_savings(payload: dict) -> dict:
         verdict = "none"
     saved = max(0.0, delta)
     est_order = round(saved * rate, 2)
-    est_month = round(saved * rate * monthly, 2)
+    est_month = round(saved * rate * monthly, 2) if monthly is not None else None
     pct = round(saved / cur["billable_weight"] * 100.0, 1) if cur["billable_weight"] > 0 else 0.0
     vol_pct = round((cur["volume"] - opt["volume"]) / cur["volume"] * 100.0, 1) if cur["volume"] > 0 else 0.0
 
@@ -711,26 +1035,37 @@ def calculate_savings(payload: dict) -> dict:
 
     div_text = ("%s %s" % (format(int(divisor), ",") if divisor == int(divisor) else _fmt_num(divisor), divisor_unit))
     rate_text = "$%s/%s" % (format(rate, ",.2f"), wl)
+    d_txt = format(int(divisor), ",") if divisor == int(divisor) else _fmt_num(divisor)
     if system == "imperial":
-        dim_rule = ("Each outer side is rounded up to the next whole inch, then volume ÷ %s."
-                    % _fmt_num(divisor))
+        if profile["dim_round"] == "ceil_in":
+            dim_rule = "Each outer side is rounded UP to the next whole inch, then volume ÷ %s." % d_txt
+        else:
+            dim_rule = "No dimension rounding — exact outer size, then volume ÷ %s." % d_txt
         actual_rule = "Billable weight = greater of actual weight (rounded up to the next whole lb) and DIM weight."
         snap = "0.25 in"
     else:
-        dim_rule = ("Each outer side is rounded up to the next whole cm, then volume ÷ %s; DIM is rounded up to the next 0.5 kg."
-                    % (format(int(divisor), ",") if divisor == int(divisor) else _fmt_num(divisor)))
+        if profile["dim_round"] == "ceil_cm":
+            dim_rule = ("Each outer side is rounded UP to the next whole cm, then volume ÷ %s; DIM is rounded up to the next 0.5 kg."
+                        % d_txt)
+        else:
+            dim_rule = "No dimension rounding — exact outer size, then volume ÷ %s." % d_txt
         actual_rule = "Billable weight = greater of actual weight (rounded up to the next 0.5 kg) and DIM weight."
         snap = "1 mm"
 
     basis = {
         "dim_rule": dim_rule,
-        "clearance": ("Optimal inside = product + %s in (%s mm) clearance per side, snapped up to the next %s."
-                      % (_fmt_num(clearance_in, 3), _fmt_num(cl_mm, 2), snap)),
+        "rule_line": profile_rule_line(profile),
+        "clearance": ("Optimal inside = product + %s in (%s mm) clearance per side, snapped UP to the next %s "
+                      "— achieved clearance %s in (%s mm) per side, always ≥ requested." % (
+                          _fmt_num(clearance_in, 3), _fmt_num(cl_mm, 2), snap,
+                          _fmt_num(achieved_clearance_in, 3), _fmt_num(achieved_clearance_mm, 2))),
         "board": "Optimal outside = inside + 2 × %s mm %s board." % (_fmt_num(board_t, 2), style["label"]),
         "actual": actual_rule,
         "rate": ("The rate per billable %s (%s) is your own editable assumption — not a live carrier quote."
                  % (wl, rate_text)),
         "carrier_note": preset["note"],
+        "tare": ("Actual weight = product + box tare (blank area × board gsm, override allowed) + padding + "
+                 "tape/label allowance."),
     }
 
     display = {
@@ -750,15 +1085,24 @@ def calculate_savings(payload: dict) -> dict:
         "saved_weight": "%s %s" % (_fmt_num(saved), wl),
         "saved_pct": "%s%%" % _fmt_num(pct, 1),
         "est_per_order": _money(est_order),
-        "est_per_month": _money(est_month),
+        "est_per_month": (_money(est_month) if est_month is not None else None),
         "rate": rate_text,
         "rate_plain": "$%s" % format(rate, ",.2f"),
         "clearance": "%s in (%s mm) per side" % (_fmt_num(clearance_in, 3), _fmt_num(cl_mm, 2)),
+        "achieved_clearance": "%s in (%s mm) per side (≥ requested)" % (
+            _fmt_num(achieved_clearance_in, 3), _fmt_num(achieved_clearance_mm, 2)),
         "board": "%s · %s" % (style["label"], style["board_label"]),
         "divisor": div_text,
-        "monthly_shipments": format(monthly, ",d"),
+        "rule_line": profile_rule_line(profile),
+        "monthly_shipments": (format(monthly, ",d") if monthly is not None else None),
         "formula_current": cur["formula"],
         "formula_optimal": opt["formula"],
+        "volume_lines": {
+            "current": [v["line"] for v in (cur["volumes"]["inner"], cur["volumes"]["outer_actual"],
+                                              cur["volumes"]["carrier_rounded"]) if v],
+            "optimal": [v["line"] for v in (opt["volumes"]["inner"], opt["volumes"]["outer_actual"],
+                                              opt["volumes"]["carrier_rounded"]) if v],
+        },
         "disclaimer": WEDGE_DISCLAIMER,
     }
 
@@ -773,8 +1117,17 @@ def calculate_savings(payload: dict) -> dict:
         "divisor_preset": preset_key,
         "divisor_label": preset["label"],
         "divisor_text": div_text,
+        "profile": {"id": profile["id"], "label": profile["label"], "system": profile["system"],
+                    "divisor": profile["divisor"], "divisor_unit": profile["divisor_unit"],
+                    "dim_round": profile["dim_round"], "step": profile["step"], "step_unit": profile["step_unit"]},
+        "rule_line": profile_rule_line(profile),
         "clearance_in": clearance_in,
         "clearance_mm": _r(cl_mm, 2),
+        "achieved_clearance_in": _r(achieved_clearance_in, 3),
+        "achieved_clearance_mm": _r(achieved_clearance_mm, 2),
+        "clearance_snap": {"snap_unit": ("0.25 in" if system == "imperial" else "1 mm"),
+                           "snap_mm": snap_mm, "raw_inside_mm": {k: _r(raw_inside[k], 2) for k in ("L", "W", "H")},
+                           "snapped_inside_mm": {k: _r(inside_mm[k], 2) for k in ("L", "W", "H")}},
         "box_style": style["slug"],
         "box_style_label": style["label"],
         "board": style["board"],
@@ -782,6 +1135,18 @@ def calculate_savings(payload: dict) -> dict:
         "board_label": style["board_label"],
         "product": {"L": L, "W": W, "H": H, "unit": unit},
         "actual_weight_input": {"value": weight_val, "unit": wunit},
+        "box_tare": {
+            "current": tare_cur, "optimal": tare_opt,
+            "padding_weight_g": _r(padding_w, 1), "tape_allowance_g": _r(tape_w, 1),
+            "formula": "Box tare = blank area × board gsm (manual override allowed)",
+        },
+        "actual_breakdown": {
+            "product_g": _r(weight_g, 2), "box_tare_current_g": _r(tare_cur_g, 1),
+            "box_tare_optimal_g": _r(tare_opt_g, 1), "padding_weight_g": _r(padding_w, 1),
+            "tape_allowance_g": _r(tape_w, 1), "current_total_g": _r(actual_cur_g, 1),
+            "optimal_total_g": _r(actual_opt_g, 1),
+        },
+        "volumes": {"current": cur["volumes"], "optimal": opt["volumes"]},
         "current": {
             "size": {"L": cL, "W": cW, "H": cH, "unit": unit},
             "size_text": display["current_size"],
@@ -807,6 +1172,7 @@ def calculate_savings(payload: dict) -> dict:
             "est_savings_per_order": est_order,
             "est_savings_per_month": est_month,
             "monthly_shipments": monthly,
+            "monthly_shown": monthly is not None,
             "rate_per_unit": rate,
             "rate_unit": "%s/%s" % ("$", wl),
         },

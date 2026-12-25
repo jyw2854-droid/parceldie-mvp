@@ -295,15 +295,21 @@
     var orderId = st.orderId, claimCode = st.claimCode;
     if (!st.active && !orderId) return;
     stopCheckoutWatch();
+    // Phase 5 / T30: closing the Paddle window without paying keeps the visitor on the page
+    // (no redirect), clears the "Starting checkout…" modal completely and leaves every
+    // dimension / board / structure input untouched.
     var clear = function () {
       resetCheckoutState(M('Checkout window closed — no payment was taken. You can try again anytime.', '결제 창을 닫았습니다 — 결제가 이루어지지 않았습니다. 언제든 다시 시도할 수 있습니다.'));
+      PD._after = null;
+      PD.closeDialog();
+      PD.toast(M('Checkout closed — no payment was taken.', '결제 창이 닫혔어요 — 결제되지 않았습니다.'));
     };
     if (orderId && claimCode) {
       // One last check: the webhook may have marked the order paid right as the window closed.
       claimPass(orderId, claimCode).then(function (res) {
         var j = res.body || {};
         if (res.status === 200 && j.ready && j.pass_token) { PD.finishPaid(j); }
-        else { clear(); PD.toast(M('Checkout closed — no payment was taken.', '결제 창이 닫혔어요 — 결제되지 않았습니다.')); }
+        else { clear(); }
       }).catch(function () { clear(); });
     } else { clear(); }
   }

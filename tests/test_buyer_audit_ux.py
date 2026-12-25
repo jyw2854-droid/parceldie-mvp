@@ -231,11 +231,15 @@ class LiveDebouncedUpdatesTests(unittest.TestCase):
         self.assertIn("timer = setTimeout(fetchDoc, DEBOUNCE_MS);", self.js)
 
     def test_dimension_inputs_have_input_listeners(self):
-        m = re.search(r"\['L', 'W', 'H'\]\.forEach\(function \(k\) \{\s*els\[k\]\.addEventListener\('input', function \(\) \{(.*?)\}\);", self.js, re.S)
+        m = re.search(r"\['L', 'W', 'H'\]\.forEach\(function \(k\) \{\s*els\[k\]\.addEventListener\('input', function \(\) \{(.*?)\}\);\n    \}\);", self.js, re.S)
         self.assertIsNotNone(m, "L/W/H input listener block not found")
         body = m.group(1)
-        self.assertIn("parseFloat(els[k].value)", body)
-        self.assertIn("if (!(v > 0)) return;", body)   # empty / 0 ignored cleanly
+        self.assertIn("parseFloat(raw)", body)
+        # Phase 2 (T14): 0 / negative / empty is an IMMEDIATE error with an invalidated summary
+        # (the old silent `if (!(v > 0)) return;` no-op is gone).
+        self.assertIn("validateInputsClient()", body)
+        self.assertIn("invalidateSummary(bad)", body)
+        self.assertNotIn("if (!(v > 0)) return;", body)
         self.assertIn("scheduleFetch();", body)
 
     def test_thickness_input_is_live_and_guards_invalid(self):

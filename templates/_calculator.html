@@ -58,6 +58,28 @@
         <option value="4">C-Flute corrugated (4.0 mm)</option>
       </select>
     </div>
+
+    <div class="dim-field">
+      <span class="field-label">Box tare override (g) <small>blank = blank area × gsm</small></span>
+      <div class="dim-pair">
+        <label class="mini-field"><span class="sr-only">Box tare weight override (g)</span><input id="boxTare" name="box_tare" type="number" inputmode="decimal" min="0" step="1" placeholder="auto" aria-label="Box tare weight override in grams"></label>
+        <label class="mini-field mini-select"><span class="sr-only">Box style</span>
+          <select id="boxStyle" aria-label="Box style for the tare estimate">
+            <option value="mailer-box" selected>Mailer Box</option>
+            <option value="rsc-shipping-box">RSC Shipping Box</option>
+            <option value="tuck-end-carton">Tuck-End Carton</option>
+          </select>
+        </label>
+      </div>
+    </div>
+
+    <div class="dim-field">
+      <span class="field-label">Padding / tape weight (g)</span>
+      <div class="dim-pair">
+        <label class="mini-field"><span class="sr-only">Padding weight (g)</span><input id="padWeight" name="padding_weight" type="number" inputmode="decimal" min="0" step="1" placeholder="padding 0" aria-label="Padding weight in grams"></label>
+        <label class="mini-field"><span class="sr-only">Tape and label allowance (g)</span><input id="tapeAllow" name="tape_allowance" type="number" inputmode="decimal" min="0" step="1" placeholder="tape 0" aria-label="Tape and label allowance in grams"></label>
+      </div>
+    </div>
   </div>
 
   <div class="dim-actions">

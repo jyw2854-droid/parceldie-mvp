@@ -28,6 +28,7 @@ from __future__ import annotations
 import hashlib
 import json
 import math
+from datetime import datetime, timezone
 from typing import Optional
 
 from . import inserts as _inserts
@@ -2615,8 +2616,11 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
         raise GeometryError("bad_thickness",
                             "Board thickness must be between %g and %g mm (you entered %s mm)."
                             % (_spec.CUSTOM_T_MIN, _spec.CUSTOM_T_MAX, ("%g" % t) if math.isfinite(t) else t))
-    if not math.isfinite(bleed) or bleed < 0 or bleed > 20:
-        raise GeometryError("bad_bleed", "Bleed must be between 0 and 20 mm.")
+    # Phase 4 §6.3 / T28: bleed is 0–10 mm only. Out-of-range values (URL params included) are
+    # rejected with an explicit message — never silently reset to 3 mm.
+    if not math.isfinite(bleed) or bleed < 0 or bleed > 10:
+        raise GeometryError("bad_bleed", "Bleed must be between 0 and 10 mm (you entered %s mm)." % (
+            (("%g" % bleed) if math.isfinite(bleed) else str(bleed))), {"min": 0.0, "max": 10.0})
 
     # Phase 2 board × structure matrix — blocked combinations never build or export.
     bchk = _spec.board_check(structure, board_key or "", t)
@@ -2636,8 +2640,26 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
         hex_derived = {"across_flats": Win}
     if min(Lin, Win, Hin) < 6.0:
         raise GeometryError("too_small", "Box is too small for this board thickness (minimum inside dimension 6 mm).")
-    if max(Lin, Win, Hin) > 2500.0:
-        raise GeometryError("too_large", "Box is too large for this generator (maximum 2500 mm).")
+    # Phase 2 §4.1 — immediate dimension range validation on the ENTERED dimensions
+    # (20–2500 mm default; structure floors tighter). In outer mode the entered outer dims are
+    # validated (a 20 mm outer shell with a 3 mm board is valid); in inner mode the cavity dims.
+    if mode == "outer":
+        _val_dims = (Lv, (Win if structure in _ACROSS_FLATS_FACTOR else Wv), Hv)
+    else:
+        _val_dims = (Lin, Win, Hin)
+    _range_errs = _spec.dimension_range_errors(structure, *_val_dims)
+    if _range_errs:
+        raise GeometryError("bad_dimension", _range_errs[0]["message"], {"details": _range_errs, **{
+            k: _range_errs[0][k] for k in ("axis", "min", "max")}})
+    # §4.1 minimum panel width max(10 mm, 4 × t)
+    _panel_err = _spec.panel_width_error(structure, Lin, Win, Hin, t)
+    if _panel_err is not None:
+        raise GeometryError("panel_too_narrow", _panel_err["message"],
+                            {"required": _panel_err["required"], "min_panel": _panel_err["min_panel"]})
+    # §3.2 E-Flute RSC over 900 mm is blocked (B/C-Flute recommended)
+    _size_block = _spec.rsc_eflute_size_block(structure, Lin, Win, Hin, board_key, t)
+    if _size_block:
+        raise GeometryError("board_size_blocked", _size_block, {"alternative": "bflute"})
 
     res = _BUILDERS[structure](Lin, Win, Hin, t)
     res.setdefault("holes", [])
@@ -3079,6 +3101,7 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
         board_warning = bchk["message"]
         warnings.append(board_warning)
     warnings.extend(_spec.blank_warnings(flat_w, flat_h))
+    warnings.extend(_spec.dimension_warnings(structure, Lin, Win, Hin, t, board_key))
     formula_table = None
     if structure in _spec.PHASE1_CORE:
         rows, clamps, fwarn = _spec.formula_rows(structure, Lin, Win, Hin, t)
@@ -3101,6 +3124,42 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             "body_H": r3(gd["body_H"]), "roof_H": r3(gd["roof_H"]), "handle_H": r3(gd["handle_H"]),
             "total_H": r3(gd["total_H"]), "body_outer_H": r3(gd["outer_body_H"]),
         }
+
+    # ---- Phase 4 §6: unified NOTE block, SAFE boundary (3 mm inside the cut) and GRAIN arrow
+    _sheet_w = flat_w + 2.0 * bleed
+    _sheet_h = flat_h + 2.0 * bleed
+    _board_short = BOARD_BY_KEY[board_key]["short"] if board_key else ("%.2f mm board" % t)
+    _board_label = BOARD_BY_KEY[board_key]["label"] if board_key else ("custom board")
+    _gen_date = datetime.now(timezone.utc).strftime("%Y-%m-%d")
+    _notes = [
+        title,
+        "Outer (max, DIM) %.1f × %.1f × %.1f mm · Blank %.1f × %.1f mm · Sheet size (blank + 2 × bleed) "
+        "%.1f × %.1f mm · ParcelDie dieline v2.5 · %s" % (
+            outer_d["L"], outer_d["W"], outer_d["H"], flat_w, flat_h, _sheet_w, _sheet_h, _gen_date),
+        _spec.TOLERANCE_TEXT,
+        _spec.FACE_VIEW_TEXT,
+        _spec.GRAIN_TEXT + " — see GRAIN arrow · " + _spec.CREASE_RULE_TEXT,
+        _spec.LAYER_TABLE_TEXT,
+    ]
+    _safe = []
+    for part in parts:
+        ppts = []
+        for lp in cut_lines:
+            if lp.get("part") == part:
+                ppts.extend(lp["points"])
+        if not ppts:
+            continue
+        sx0 = min(p[0] for p in ppts)
+        sx1 = max(p[0] for p in ppts)
+        sy0 = min(p[1] for p in ppts)
+        sy1 = max(p[1] for p in ppts)
+        inset = 3.0
+        if sx1 - sx0 > 2.0 * inset + 1.0 and sy1 - sy0 > 2.0 * inset + 1.0:
+            _safe.append({"points": [[r3(sx0 + inset), r3(sy0 + inset)], [r3(sx1 - inset), r3(sy0 + inset)],
+                                     [r3(sx1 - inset), r3(sy1 - inset)], [r3(sx0 + inset), r3(sy1 - inset)]],
+                          "closed": True, "part": part})
+    _grain = {"x": r3(minx - margin * 0.45), "y1": r3(maxy), "y2": r3(miny),
+              "label": "GRAIN / FLUTE ↕", "direction": "vertical", "reference": "parallel to H panels"}
 
     doc = {
         "ok": True,
@@ -3131,7 +3190,16 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
         "sheet": {
             "w": r3(flat_w), "h": r3(flat_h), "minx": r3(minx), "miny": r3(miny), "maxx": r3(maxx), "maxy": r3(maxy),
             "margin": r3(margin), "page_w": r3(page_w), "page_h": r3(page_h),
+            # Phase 4 §6.3 / T27: sheet size = blank bounding box + 2 × bleed (each axis)
+            "blank_w": r3(flat_w), "blank_h": r3(flat_h),
+            "sheet_w": r3(_sheet_w), "sheet_h": r3(_sheet_h),
+            "bleed": r3(bleed), "trim_box": [r3(margin), r3(margin), r3(margin + flat_w), r3(margin + flat_h)],
+            "bleed_box": [r3(margin - bleed), r3(margin - bleed), r3(margin + flat_w + bleed), r3(margin + flat_h + bleed)],
         },
+        "notes": _notes,
+        "grain": _grain,
+        "version": "2.5",
+        "generated": _gen_date,
         "options": {k: opts[k] for k in OPTION_VALUES},
         "cutouts": cut_info,
         "layers": {
@@ -3141,6 +3209,7 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             "bleed": bleed_lines,
             "perf": perf_lines,
             "glue": glue_layer,
+            "safe": _safe,
             "annotations": ann,
         },
         "glue": {
