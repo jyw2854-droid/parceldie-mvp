@@ -338,11 +338,13 @@ class Wave3WebTests(unittest.TestCase):
             self.assertEqual(r.status_code, 402, "%s print pdf" % slug)
 
     def test_catalog_default_100_is_honest_final_view(self):
-        html = self.c.get("/dielines").data.decode()
+        # v2 Phase 1: default /dielines = Best Sellers 24; the full 101 lives in ?view=all
+        self.assertEqual(self.c.get("/dielines").data.decode().count('class="struct-card"'), 24)
+        html = self.c.get("/dielines?view=all").data.decode()
         self.assertEqual(html.count('class="struct-card"'), 101)
         self.assertEqual(html.count('class="struct-card tpl-card"'), 0)
         self.assertIn("<strong>101</strong>", html)
-        self.assertIn("All 101 unique silhouettes", html)
+        self.assertIn("box structures", html)
         for slug in g.STRUCTURE_ORDER:
             self.assertIn('src="/thumb/%s.svg"' % slug, html)
         # templates view still holds 100 presets and legacy template URLs still work

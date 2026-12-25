@@ -30,8 +30,6 @@ _add("mailer-small-150", "Small Subscription Mailer 150×120×40mm", "mailer-box
      "Compact mailer for beauty samples, phone accessories and monthly drops.")
 _add("mailer-medium-250", "Medium Mailer Box 250×200×80mm", "mailer-box", "ecommerce", 250, 200, 80, "eflute",
      "Bestselling e-commerce mailer for shoes, bags and boxed gift sets.")
-_add("mailer-large-300", "Large Mailer Box 300×220×80mm", "mailer-box", "ecommerce", 300, 220, 80, "eflute",
-     "Large flat mailer for hoodies, homeware and multi-item orders.")
 _add("mailer-window-220", "Mailer Box with Window 220×160×60mm", "mailer-box", "ecommerce", 220, 160, 60, "eflute",
      "Show-off unboxing mailer with a rounded display window on the lid.", window_style="rect", window_size="medium")
 _add("mailer-window-circle-250", "Mailer Box w/ Circle Window 250×180×70mm", "mailer-box", "ecommerce", 250, 180, 70, "eflute",
@@ -42,18 +40,12 @@ _add("mailer-tear-strip-280", "Zipper Tear-Strip Mailer 280×200×70mm", "mailer
      "Easy-open mailer with a perforated tear strip across the lid.", tear_strip="on")
 _add("mailer-thumb-notch-230", "Thumb-Notch Mailer 230×170×60mm", "mailer-box", "ecommerce", 230, 170, 60, "eflute",
      "Finger-notch mailer for quick one-hand opening at the packing bench.", thumb_notch="on", tear_strip="on")
-_add("mailer-subscription-kit-320", "Subscription Kit Mailer 320×240×90mm", "mailer-box", "ecommerce", 320, 240, 90, "eflute",
-     "Deep monthly-box mailer with tear strip and thumb notch for repeat subscribers.", tear_strip="on", thumb_notch="on")
 _add("mailer-gift-set-240", "Gift Set Mailer 240×180×55mm", "mailer-box", "ecommerce", 240, 180, 55, "fc350",
      "Rigid folding-carton mailer for curated gift sets and press kits.", window_style="rect", window_size="small")
-_add("mailer-tech-accessory-180", "Tech Accessory Mailer 180×130×45mm", "mailer-box", "ecommerce", 180, 130, 45, "eflute",
-     "Slim mailer for cables, chargers and phone cases with an oval window.", window_style="oval", window_size="small")
 _add("mailer-candle-170", "Candle Mailer Box 170×120×95mm", "mailer-box", "ecommerce", 170, 120, 95, "eflute",
      "Deep single-jar candle mailer with a finger notch lid.", thumb_notch="on")
 _add("mailer-apparel-300", "Apparel Mailer 300×230×45mm", "mailer-box", "ecommerce", 300, 230, 45, "eflute",
      "Flat apparel mailer for folded tees and knitwear, with tear strip.", tear_strip="on")
-_add("mailer-pharma-200", "Supplement Mailer 200×140×70mm", "mailer-box", "ecommerce", 200, 140, 70, "eflute",
-     "Sturdy mailer for supplement tubs with a round window on the lid.", window_style="circle", window_size="medium")
 _add("mailer-bundle-340", "Bundle Mailer w/ Handles & Tear Strip 340×240×100mm", "mailer-box", "ecommerce", 340, 240, 100, "eflute",
      "Extra-deep mailer with side handles, tear strip and thumb notch for heavy bundles.", handle_style="side_oval", tear_strip="on", thumb_notch="on")
 
@@ -62,8 +54,6 @@ _add("pizza-box-12", "Pizza Box 12\" (305×305×45mm)", "flip-top-box", "food", 
      "The classic 12-inch pizza box: hinged lid, corner tabs and front skirt.")
 _add("pizza-box-14", "Pizza Box 14\" (355×355×45mm)", "flip-top-box", "food", 355, 355, 45, "eflute",
      "14-inch pizza box for family-size pies and flatbreads.")
-_add("pizza-box-10", "Pizza Box 10\" (255×255×40mm)", "flip-top-box", "food", 255, 255, 40, "eflute",
-     "10-inch pizza box for personal pies and calzones.")
 _add("pizza-white-12-notch", "White Pizza Box 12\" w/ Thumb Notch (305×305×45mm)", "flip-top-box", "food", 305, 305, 45, "eflute",
      "White-board 12-inch pizza box with a thumb notch on the front wall.", thumb_notch="on")
 _add("cake-box-window-250", "Cake Box with Window 250×250×120mm", "flip-top-box", "food", 250, 250, 120, "eflute",
@@ -74,8 +64,6 @@ _add("donut-box-12", "Donut Box 12-Pack 330×250×70mm", "flip-top-box", "food",
      "Wide 12-pack donut box with a full-lid viewing window.", window_style="rect", window_size="large")
 _add("cookie-mailer-200", "Cookie Gift Mailer 200×150×60mm", "mailer-box", "food", 200, 150, 60, "eflute",
      "Roll-end cookie mailer with a round window on the lid.", window_style="circle", window_size="medium")
-_add("macaron-6-window", "Macaron 6-Pack Window Box 180×120×55mm", "flip-top-box", "food", 180, 120, 55, "fc350",
-     "Six-macaron box in folding board with a large lid window.", window_style="rect", window_size="large")
 _add("cupcake-2-window", "Cupcake 2-Pack Window Box 120×80×95mm", "tuck-end-carton", "food", 120, 80, 95, "fc350",
      "Two-cupcake carton with a window on the front face.", window_style="rect", window_size="medium")
 _add("gable-bakery-180", "Gable Bakery Box 180×100×110mm", "gable-box", "food", 180, 100, 110, "fc350",
@@ -86,8 +74,8 @@ _add("gable-window-160", "Gable Box w/ Window 160×90×100mm", "gable-box", "foo
      "Gable carry box with a small front window for pastries.", window_style="rect", window_size="small")
 _add("gable-takeaway-220", "Takeaway Meal Gable Box 220×120×130mm", "gable-box", "food", 220, 120, 130, "eflute",
      "Large takeaway gable box in corrugated board for burger or rice meals.", handle_style="top_slot")
-_add("burger-clamshell-120", "Burger Clamshell Box 120×120×80mm", "flip-top-box", "food", 120, 120, 80, "fc350",
-     "Single burger flip-top clamshell in folding board.")
+_add("burger-clamshell-120", "Burger Clamshell Box 120×110×40mm", "burger-clamshell", "food", 120, 110, 40, "fc350",
+     "Classic hinged burger clamshell with a locking front tab — single burger takeout in folding board.")
 _add("sandwich-box-140", "Sandwich / Toastie Box 140×110×75mm", "flip-top-box", "food", 140, 110, 75, "fc350",
      "Sandwich and toastie box with a thumb notch on the front wall.", thumb_notch="on")
 
@@ -144,8 +132,6 @@ _add("accessory-drawer-180", "Accessory Drawer Box 180×120×40mm", "drawer-box"
      "Slide drawer box for sunglasses, belts and leather goods.")
 _add("jersey-flip-300", "Jersey Flip-Top Box 300×220×60mm", "flip-top-box", "apparel", 300, 220, 60, "eflute",
      "Flip-top box for jerseys and knitwear with a thumb notch.", thumb_notch="on")
-_add("belt-two-piece-160", "Belt / Watch Gift Box 160×120×50mm", "two-piece-box", "apparel", 160, 120, 50, "fc350",
-     "Compact two-piece retail box for belts and watches.")
 _add("lingerie-pillow-250", "Lingerie Pillow Box 250×120×45mm", "pillow-box", "apparel", 250, 120, 45, "fc350",
      "Long pillow box for lingerie and swimwear.")
 _add("denim-mailer-350", "Denim Shipping Mailer 350×260×70mm", "mailer-box", "apparel", 350, 260, 70, "eflute",
@@ -194,8 +180,6 @@ _add("rsc-large-400", "RSC Heavy-Duty Shipping Box 400×300×250mm", "rsc-shippi
      "Large double-wall-ready carton for bulky goods.")
 _add("rsc-xl-600", "RSC Pallet-Size Carton 600×400×400mm", "rsc-shipping-box", "shipping", 600, 400, 400, "cflute",
      "C-flute master carton for pallet building and wholesale shipments.")
-_add("rsc-tall-300", "RSC Tall Carton 300×200×300mm", "rsc-shipping-box", "shipping", 300, 200, 300, "bflute",
-     "Tall shipping carton for lamps, bottles and upright items.")
 _add("rsc-tear-350", "RSC Easy-Open Tear-Strip Box 350×250×200mm", "rsc-shipping-box", "shipping", 350, 250, 200, "bflute",
      "Customer-friendly shipper with a perforated tear strip on the front.", tear_strip="on")
 _add("rsc-handles-350", "RSC Shipping Box w/ Handles 350×250×200mm", "rsc-shipping-box", "shipping", 350, 250, 200, "bflute",
@@ -224,8 +208,6 @@ _add("counter-tray-cosmetics-220", "Cosmetics Counter Tray 220×120×70mm", "dis
      "Slim counter tray for lip products and serums with a thumb notch.", thumb_notch="on")
 _add("counter-tray-bakery-250", "Bakery Display Tray 250×200×60mm", "display-tray", "display", 250, 200, 60, "fc350",
      "Folding-board bakery tray for pastries and cookies on the counter.")
-_add("counter-tray-tester-150", "Tester / Sample Display Tray 150×100×70mm", "display-tray", "display", 150, 100, 70, "eflute",
-     "Small tester tray with a thumb notch at the front lip.", thumb_notch="on")
 _add("counter-tray-sachet-180", "Sachet Counter Tray 180×120×60mm", "display-tray", "display", 180, 120, 60, "eflute",
      "Sachet-sized counter tray with carry handles.", handle_style="side_oval")
 _add("peg-window-carton-90", "Pegboard Window Box 90×60×150mm", "straight-tuck-end", "display", 90, 60, 150, "fc350",
@@ -236,6 +218,87 @@ _add("counter-window-auto-110", "Counter Window Carton 110×80×140mm", "auto-lo
      "Crash-lock counter carton with a large window and round hang hole.", window_style="rect", window_size="large", hang_tab="round")
 _add("shelf-flip-display-280", "Shelf-Ready Flip-Top Display 280×220×100mm", "flip-top-box", "display", 280, 220, 100, "eflute",
      "Flip-top shelf display with a large lid window.", window_style="rect", window_size="large")
+
+# ---------------------------------------------------------------- v2 Top-24 missing structures (9 new)
+# One representative template for every Top-24 best seller that had 0 templates (v2 Phase 1).
+_add("magnetic-gift-200", "Magnetic Gift Book Box 200×150×45mm", "magnetic-book-box", "gift", 200, 150, 45, "fc350",
+     "Book-style flip-top gift box with magnetic front flap for luxury retail and corporate gifting.")
+_add("pdq-counter-160", "PDQ Counter Display 160×120×220mm", "pdq-display", "display", 160, 120, 220, "eflute",
+     "Shelf-ready PDQ counter display with printed header for POS multipacks and impulse buys.")
+_add("paper-bag-kraft-220", "Kraft Paper Shopping Bag 220×100×300mm", "paper-bag", "apparel", 220, 100, 300, "fc350",
+     "Gusseted kraft retail shopping bag with die-cut carry handles for boutiques and pop-ups.")
+_add("cake-carrier-250", "Tall Cake Carrier Box w/ Handle 250×250×150mm", "cake-carrier-tall", "food", 250, 250, 150, "eflute",
+     "Lock-slot cake carrier with a hi-rise integrated carry handle for bakery takeout.")
+_add("cookie-window-110", "Cookie Window Carton 110×80×60mm", "cookie-window-carton", "food", 110, 80, 60, "fc350",
+     "Tuck-end bakery carton with a clear display window for cookies and pastries.")
+_add("rsc-full-overlap-400", "Full-Overlap RSC Shipping Box 400×300×250mm", "full-overlap-rsc", "shipping", 400, 300, 250, "bflute",
+     "FEFCO 0203 full-overlap shipper for heavy goods with full top and bottom flap coverage.")
+_add("rigid-mailer-a4", "Rigid Document Mailer A4 320×240×45mm", "rigid-envelope", "ecommerce", 320, 240, 45, "eflute",
+     "Flat rigid document mailer with peel-seal flap for certificates, apparel and print.")
+_add("euro-hang-60", "Euro Hang Box 60×40×120mm", "euro-hang-box", "display", 60, 40, 120, "fc350",
+     "Pegboard euro-slot hanging carton for cosmetics, accessories and small retail items.")
+_add("stand-up-pouch-150", "Stand-Up Pouch 150×40×220mm", "stand-up-pouch", "food", 150, 40, 220, "fc350",
+     "Doyen stand-up pouch with bottom gusset for coffee, snacks and supplements.")
+
+# ---------------------------------------------------------------- popularity ordering (v2 Phase 1)
+# First 24 = one representative template per Top-24 best seller, in TOP24 order.
+_TOP24_PRESET = {
+    "mailer-box": "mailer-classic-200",
+    "tuck-end-carton": "serum-tuck-40",
+    "rsc-shipping-box": "rsc-medium-300",
+    "straight-tuck-end": "skincare-straight-65",
+    "auto-lock-bottom": "supplement-auto-90",
+    "snap-lock-bottom": "vitamin-snap-75",
+    "flip-top-box": "pizza-box-12",
+    "gable-box": "gable-bakery-180",
+    "two-piece-box": "classic-gift-box-180",
+    "magnetic-book-box": "magnetic-gift-200",
+    "drawer-box": "jewelry-drawer-120",
+    "sleeve-box": "soap-sleeve-window-110",
+    "display-tray": "counter-tray-200",
+    "pdq-display": "pdq-counter-160",
+    "paper-bag": "paper-bag-kraft-220",
+    "burger-clamshell": "burger-clamshell-120",
+    "pillow-box": "scarf-pillow-220",
+    "cake-carrier-tall": "cake-carrier-250",
+    "cookie-window-carton": "cookie-window-110",
+    "full-overlap-rsc": "rsc-full-overlap-400",
+    "hsc-box": "hsc-shelf-tray-400",
+    "rigid-envelope": "rigid-mailer-a4",
+    "euro-hang-box": "euro-hang-60",
+    "stand-up-pouch": "stand-up-pouch-150",
+}
+
+
+def _round_robin(rest):
+    """Interleave the remaining templates by structure so no structure repeats 3+ times in a row."""
+    buckets = {}
+    for p in rest:
+        buckets.setdefault(p["structure"], []).append(p)
+    out = []
+    last = None
+    run = 0
+    while any(buckets.values()):
+        cands = [s for s, v in buckets.items() if v and not (s == last and run >= 2)]
+        if not cands:  # allow a single repeat pair
+            cands = [s for s, v in buckets.items() if v]
+        # pick the deepest bucket first (ties keep registry order)
+        pick = max(cands, key=lambda s: (len(buckets[s]),))
+        out.append(buckets[pick].pop(0))
+        if pick == last:
+            run += 1
+        else:
+            last, run = pick, 1
+    return out
+
+
+def _popular_order(presets):
+    by_slug = {p["slug"]: p for p in presets}
+    top = [by_slug[s] for s in _TOP24_PRESET.values() if s in by_slug]
+    used = {p["slug"] for p in top}
+    rest = [p for p in presets if p["slug"] not in used]
+    return top + _round_robin(rest)
+
 
 
 def _normalise(raw):
@@ -275,10 +338,12 @@ def _normalise(raw):
     return out
 
 
-PRESETS = [_normalise(r) for r in _RAW]
+PRESETS = _popular_order([_normalise(r) for r in _RAW])
 PRESET_BY_SLUG = {p["slug"]: p for p in PRESETS}
 assert len(PRESETS) == 100, "catalog must hold exactly 100 templates (got %d)" % len(PRESETS)
 assert len(PRESET_BY_SLUG) == 100, "duplicate preset slug in catalog"
+# first 24 templates = Top-24 best-selling structures, one each, in popularity order
+assert [p["structure"] for p in PRESETS[:24]] == list(_TOP24_PRESET.keys()), "first 24 templates must follow Top-24 order"
 
 
 def get_preset(slug):

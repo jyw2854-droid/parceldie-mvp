@@ -31,6 +31,7 @@ import math
 from typing import Optional
 
 from . import inserts as _inserts
+from . import fold_choreo as _fold_choreo
 
 # --------------------------------------------------------------------------- constants
 
@@ -1575,6 +1576,120 @@ def _apply_options(structure, opts, res, L, W, H, t):
 # --------------------------------------------------------------------------- builders
 
 
+# --------------------------------------------------------------------------- flap fillets
+# Real commercial carry handles, tuck tabs and lid skirts are die-cut with rounded free corners.
+# A hinge-attached axis-aligned rectangle gets its two FREE corners (the edge opposite the hinge)
+# filleted directly in the face polygon, so the CUT outline (union of face polygons) and the 3D
+# face outline share the exact same rounded shoulder.
+_FILLET_KW = ("HANDLE", "CARRY", "TUCK", "SKIRT")
+
+
+def _signed_area2(poly):
+    a = 0.0
+    n = len(poly)
+    for i in range(n):
+        x1, y1 = poly[i]
+        x2, y2 = poly[(i + 1) % n]
+        a += x1 * y2 - x2 * y1
+    return a / 2.0
+
+
+def _round_rect_poly(x0, y0, x1, y1, corners, r, segs=6):
+    """Rectangle with selected corners ('tl','tr','br','bl') rounded, clockwise in y-down sheet coords."""
+    pts = []
+
+    def arc(cx, cy, a0, a1):
+        for i in range(segs + 1):
+            a = a0 + (a1 - a0) * i / segs
+            pts.append((round(cx + r * math.cos(a), 3), round(cy + r * math.sin(a), 3)))
+
+    # TL
+    if "tl" in corners:
+        arc(x0 + r, y0 + r, math.pi, 1.5 * math.pi)
+    else:
+        pts.append((x0, y0))
+    # TR
+    if "tr" in corners:
+        arc(x1 - r, y0 + r, 1.5 * math.pi, 2.0 * math.pi)
+    else:
+        pts.append((x1, y0))
+    # BR
+    if "br" in corners:
+        arc(x1 - r, y1 - r, 0.0, 0.5 * math.pi)
+    else:
+        pts.append((x1, y1))
+    # BL
+    if "bl" in corners:
+        arc(x0 + r, y1 - r, 0.5 * math.pi, math.pi)
+    else:
+        pts.append((x0, y1))
+    return pts
+
+
+def _fillet_hinged_flap(fc):
+    """Round the two free corners of a hinge-attached rectangular handle / tuck / skirt flap.
+
+    Returns True when the face was filleted. Only axis-aligned 4-point rectangles qualify, so
+    handcrafted curved flaps (mailer tuck, cake carrier handle, hang-tab hook) are left alone.
+    """
+    poly = fc.get("poly") or []
+    hinge = fc.get("hinge")
+    if not hinge or len(poly) != 4:
+        return False
+    lab = (fc.get("label") or "").upper()
+    if not any(k in lab for k in _FILLET_KW):
+        return False
+    xs = sorted({round(p[0], 4) for p in poly})
+    ys = sorted({round(p[1], 4) for p in poly})
+    if len(xs) != 2 or len(ys) != 2:
+        return False
+    x0, x1 = xs
+    y0, y1 = ys
+    (ax, ay), (bx, by) = hinge
+    eps = 1e-3
+    edges = []
+    if abs(ay - y0) < eps and abs(by - y0) < eps:
+        edges.append("top")
+    if abs(ay - y1) < eps and abs(by - y1) < eps:
+        edges.append("bottom")
+    if abs(ax - x0) < eps and abs(bx - x0) < eps:
+        edges.append("left")
+    if abs(ax - x1) < eps and abs(bx - x1) < eps:
+        edges.append("right")
+    if len(edges) != 1:
+        return False
+    edge = edges[0]
+    if edge in ("top", "bottom"):
+        w, h = x1 - x0, y1 - y0
+    else:
+        w, h = y1 - y0, x1 - x0
+    if min(w, h) < 4.0:
+        return False
+    if "HANDLE" in lab or "CARRY" in lab:
+        # carry-handle shoulders: r = clamp(min(h * 0.35, w * 0.08), 8, 18)
+        r = max(8.0, min(18.0, min(h * 0.35, w * 0.08)))
+    else:
+        # tuck tabs / lid skirts: gentler fillet so the tuck still slides inside the wall
+        r = max(2.5, min(10.0, min(h * 0.34, w * 0.06)))
+    r = min(r, min(w, h) * 0.45)
+    if r < 1.0:
+        return False
+    if edge == "top":
+        corners = {"br", "bl"}
+    elif edge == "bottom":
+        corners = {"tl", "tr"}
+    elif edge == "left":
+        corners = {"tr", "br"}
+    else:
+        corners = {"tl", "bl"}
+    new_poly = _round_rect_poly(x0, y0, x1, y1, corners, r)
+    if (_signed_area2(new_poly) > 0) != (_signed_area2(poly) > 0):
+        new_poly.reverse()
+    fc["poly"] = new_poly
+    fc["fillet_r"] = round(r, 2)
+    return True
+
+
 def _f(fid, label, poly, parent=None, hinge=None, angle=90.0, part="main", **kw):
     d = {
         "id": fid,
@@ -2456,6 +2571,14 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
     # over a wall — see dieline/lock_slits.py LOCK_SLIT_AUDIT for the 29-structure classification
     _lock_slits.add_receiving_slits(structure, res, Lin, Win, Hin, t)
     faces = res["faces"]
+    # ---- realistic rounded corners on carry handles / tuck tabs / lid skirts (v2 Phase 1)
+    # Applied to the face polygons themselves, so the CUT outline and the 3D face match exactly.
+    for _fc in faces:
+        _fillet_hinged_flap(_fc)
+    # ---- staggered fold choreography (fold_s / fold_e) for every structure (v2 Phase 1)
+    # Handcrafted choreographies (long-carry-mailer) are preserved untouched by the helper.
+    if not res.get("pillow"):
+        _fold_choreo.assign_fold_windows(faces, up_axis="y" if structure in _TUBE_STRUCTURES else "z")
     # ---- glue metadata: every adhesive / bond face carries is_glue=True (explicit kw or GLUE/SEAM/PASTE label)
     for _fc in faces:
         _lb = (_fc.get("label") or "").upper()
@@ -2603,7 +2726,10 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
     model = None
     center = [0.0, 0.0, 0.0]
     if pillow:
-        model = {"type": "pillow", "L": r3(Lin), "W": r3(Win), "H": r3(Hin), "P": r3(pillow["P"]), "E": r3(pillow["E"])}
+        # Pillow boxes fold along continuous curved ridges (no hinged faces) — the whole curve
+        # runs across the slider, so the model carries the default window (0 -> 1).
+        model = {"type": "pillow", "L": r3(Lin), "W": r3(Win), "H": r3(Hin), "P": r3(pillow["P"]), "E": r3(pillow["E"]),
+                 "fold_s": 0.0, "fold_e": 1.0}
         # flat panel polygons for the panel editor (the pillow outline is a single curved loop now)
         model["panels"] = {fc["id"]: [[r3(x), r3(y)] for x, y in fc["poly"]]
                            for fc in faces if fc["id"] in ("front", "back")}
@@ -2635,6 +2761,8 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             }
             if fc.get("is_glue"):
                 mf["is_glue"] = True
+            if fc.get("fillet_r"):
+                mf["fillet_r"] = fc["fillet_r"]
             if fc.get("nudge") and any(abs(v) > 1e-9 for v in fc["nudge"]):
                 nd = fc["nudge"]
                 mf["nudge"] = [r3(nd[0]), r3(nd[1]), r3(nd[2])]

@@ -549,9 +549,9 @@ class LongCarryMailerTests(unittest.TestCase):
         for path in ("/dieline/long-carry-mailer", "/api/dieline/long-carry-mailer?L=720&W=250&H=250&board=bflute",
                      "/thumb/long-carry-mailer.svg", "/thumb3d/long-carry-mailer.svg"):
             self.assertEqual(c.get(path).status_code, 200, path)
-        cat = c.get("/dielines").data.decode()
+        cat = c.get("/dielines?view=all").data.decode()
         self.assertIn('href="/dieline/long-carry-mailer"', cat)
-        self.assertIn("101 unique silhouettes", cat)
+        self.assertIn("101 box structures", cat)
         health = c.get("/api/health").get_json()
         self.assertEqual(health["structures"], 101)
 

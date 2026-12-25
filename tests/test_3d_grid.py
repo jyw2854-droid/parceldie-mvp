@@ -104,16 +104,19 @@ class CatalogToggleTests(unittest.TestCase):
         self.assertIn('data-layout="3d" aria-pressed="false"', html)
         self.assertIn("2D + 3D", html)
         self.assertIn("3D Grid", html)
-        # default view is unchanged: 2D+3D thumbnails, with the 3D-only URL ready for the toggle
-        self.assertEqual(html.count('class="struct-card"'), 101)
-        self.assertEqual(html.count('loading="lazy"'), 101)
-        for slug in g.STRUCTURE_ORDER:
+        # v2 default view: Best Sellers 24 (2D+3D thumbnails), with the 3D-only URL ready for the toggle
+        from dieline import popularity as pop
+        top24 = pop.TOP24
+        self.assertEqual(html.count('class="struct-card"'), 24)
+        self.assertEqual(html.count('loading="lazy"'), 24)
+        for slug in top24:
             self.assertIn('src="/thumb/%s.svg"' % slug, html)
             self.assertIn('data-src-3d="/thumb3d/%s.svg"' % slug, html)
-        self.assertEqual(len(re.findall(r'src="/thumb/[^"]+\.svg"', html)), 101)
+        self.assertEqual(len(re.findall(r'src="/thumb/[^"]+\.svg"', html)), 24)
+        self.assertIn("Best Sellers", html)
 
     def test_layout_3d_renders_big_3d_only_thumbnails(self):
-        html = self.c.get("/dielines?layout=3d").data.decode()
+        html = self.c.get("/dielines?view=all&layout=3d").data.decode()
         self.assertIn('data-layout="3d"', html)
         self.assertIn('data-layout="3d" aria-pressed="true"', html)
         self.assertIn('data-layout="both" aria-pressed="false"', html)
@@ -128,6 +131,10 @@ class CatalogToggleTests(unittest.TestCase):
         # search + category tabs still on the page
         self.assertIn('id="catalogSearch"', html)
         self.assertEqual(html.count('role="tab" class="cat-tab'), 8)
+        # default popular view also supports the 3D-only grid (24 best sellers)
+        pop3d = self.c.get("/dielines?layout=3d").data.decode()
+        self.assertEqual(pop3d.count('class="struct-card"'), 24)
+        self.assertEqual(len(re.findall(r'src="/thumb3d/[^"]+\.svg"', pop3d)), 24)
 
     def test_layout_both_explicit_and_bad_value_fallback(self):
         html = self.c.get("/dielines?layout=both").data.decode()
@@ -138,7 +145,7 @@ class CatalogToggleTests(unittest.TestCase):
         self.assertIn('src="/thumb/mailer-box.svg"', html2)
 
     def test_layout_3d_keeps_search_and_category_query(self):
-        html = self.c.get("/dielines?layout=3d&category=food&q=clamshell").data.decode()
+        html = self.c.get("/dielines?view=all&layout=3d&category=food&q=clamshell").data.decode()
         self.assertIn('data-layout="3d"', html)
         self.assertIn('class="cat-tab is-active" data-cat="food"', html)
         self.assertEqual(html.count('class="struct-card"'), 101)

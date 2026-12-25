@@ -2,6 +2,7 @@ import hashlib
 import hmac
 import json
 import os
+import re
 import sys
 import tempfile
 import time
@@ -66,13 +67,20 @@ class PageTests(unittest.TestCase):
         self.assertIn("Sitemap:", rb)
 
     def test_home_has_structures_and_category_tabs(self):
+        # v2 Phase 1: the home hero showcases the Best-8 best sellers (not all 101) with direct links.
+        from dieline import popularity as pop
         html = self.c.get("/").data.decode()
-        for slug in g.STRUCTURE_ORDER:
+        home_best = re.findall(r'class="struct-card" data-cat="[^"]+" data-slug="([^"]+)"', html)
+        self.assertEqual(home_best, list(pop.BEST8))
+        for slug in pop.BEST8:
             self.assertIn('href="/dieline/%s"' % slug, html)
+        self.assertIn('href="/dielines"', html)
+        self.assertNotIn('data-slug="octagon-box"', html)  # specialty shapes demoted from home
+        cat_html = self.c.get("/dielines").data.decode()
         for cat in ("E-Commerce Mailers", "Food &amp; Bakery", "Cosmetics &amp; Wellness", "Apparel &amp; Retail",
                     "Gifting &amp; Events", "Shipping &amp; Heavy-Duty", "Display &amp; Counter"):
-            self.assertIn(cat, html)
-        self.assertIn('data-cat="all"', html)
+            self.assertIn(cat, cat_html)
+        self.assertIn('data-cat="all"', cat_html)
         self.assertIn("DEMO / SANDBOX CHECKOUT", html)
 
     def test_pricing_shows_tiers_and_no_auto_renewal(self):

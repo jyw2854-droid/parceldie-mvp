@@ -1,12 +1,23 @@
-{# Catalog with category tabs + instant search — `view` is either 'structures' (unique
-   base structures, default) or 'templates' (100 ready-size presets).
+{# Catalog with popularity tabs + category pills + instant search.
+   `view` is either 'structures' (base structures) or 'templates' (100 ready-size presets).
+   `catalog_tab` for structures: popular (Best Sellers 24, default) | practical (78) | specialty (23) | all (101).
    `layout` is 'both' (2D dieline + 3D folded, default) or '3d' (big clean 3D-only grid). #}
 {% set is3d = layout == '3d' %}
-<div class="catalog" id="catalog" data-view="{{ view }}" data-layout="{{ '3d' if is3d else 'both' }}">
+{% set tab = catalog_tab or 'popular' %}
+{% set lq = '?layout=3d' if is3d else '' %}
+{% set amp = '&amp;layout=3d' if is3d else '' %}
+<div class="catalog" id="catalog" data-view="{{ view }}" data-layout="{{ '3d' if is3d else 'both' }}" data-tab="{{ tab }}">
+  <nav class="tier-tabs" aria-label="Structure collections">
+    <a class="tier-tab{{ ' is-active' if tab == 'popular' }}" href="/dielines{{ lq }}"{% if tab == 'popular' %} aria-current="page"{% endif %}>Best Sellers <span class="cat-count">{{ tab_counts.popular }}</span></a>
+    <a class="tier-tab{{ ' is-active' if tab == 'practical' }}" href="/dielines?view=practical{{ amp }}"{% if tab == 'practical' %} aria-current="page"{% endif %}>All Practical <span class="cat-count">{{ tab_counts.practical }}</span></a>
+    <a class="tier-tab{{ ' is-active' if tab == 'specialty' }}" href="/dielines?view=specialty{{ amp }}"{% if tab == 'specialty' %} aria-current="page"{% endif %}>Specialty &amp; Shapes <span class="cat-count">{{ tab_counts.specialty }}</span></a>
+    <a class="tier-tab{{ ' is-active' if tab == 'all' }}" href="/dielines?view=all{{ amp }}"{% if tab == 'all' %} aria-current="page"{% endif %}>All {{ tab_counts.all }}</a>
+    <a class="tier-tab tier-tab-tpl{{ ' is-active' if tab == 'templates' }}" href="/dielines?view=templates{{ amp }}"{% if tab == 'templates' %} aria-current="page"{% endif %}>Templates <span class="cat-count">{{ presets|length }}</span></a>
+  </nav>
   <div class="catalog-toolbar">
     {% if view == 'templates' %}
-    <div class="catalog-count" id="catalogCount">
-      <strong>{{ presets|length }}</strong> ready-to-customize size templates · built on {{ structures|length }} unique structures
+    <div class="catalog-count" id="catalogCount" data-dynamic="0">
+      <strong>{{ presets|length }}</strong> ready-to-customize size templates · built on {{ all_count or structures|length }} unique structures
     </div>
     <label class="catalog-search" for="catalogSearch">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -14,11 +25,19 @@
     </label>
     {% else %}
     <div class="catalog-count" id="catalogCount">
-      <strong>{{ structures|length }}</strong> distinct box structures · All {{ structures|length }} unique silhouettes
+      {% if tab == 'popular' %}
+      <strong>{{ structures|length }}</strong> best-selling box structures · {{ all_count }} in the full library
+      {% elif tab == 'practical' %}
+      <strong>{{ structures|length }}</strong> practical box structures · best sellers + commercial library
+      {% elif tab == 'specialty' %}
+      <strong>{{ structures|length }}</strong> specialty &amp; novelty shapes
+      {% else %}
+      <strong>{{ structures|length }}</strong> box structures · best sellers first, specialty shapes last
+      {% endif %}
     </div>
     <label class="catalog-search" for="catalogSearch">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-      <input id="catalogSearch" type="search" placeholder="Search {{ structures|length }} structures — clamshell, star, tube, easel, FEFCO 0203…" autocomplete="off" aria-label="Search box structures" value="{{ q }}">
+      <input id="catalogSearch" type="search" placeholder="Search {{ structures|length }} box structures — mailer, clamshell, window, FEFCO 0203…" autocomplete="off" aria-label="Search box structures" value="{{ q }}">
     </label>
     {% endif %}
     <div class="layout-toggle" id="layoutToggle" role="group" aria-label="Gallery view">
@@ -75,7 +94,13 @@
   {% else %}
   <div class="struct-grid" id="structGrid">
     {% for s in structures %}
-    <article class="struct-card" data-cat="{{ s.category }}" data-slug="{{ s.slug }}" data-search="{{ s.search }}">
+    {% if tab == 'all' and s.tier == 'specialty' and (loop.first or structures[loop.index0 - 1].tier != 'specialty') %}
+    <div class="tier-divider" data-tier-divider="specialty">
+      <h2>Specialty &amp; Shapes <span>({{ tab_counts.specialty }})</span></h2>
+      <p>Novelty silhouettes — heart, star, polygon and gift-shop shapes. Kept out of the default best-seller view.</p>
+    </div>
+    {% endif %}
+    <article class="struct-card" data-cat="{{ s.category }}" data-tier="{{ s.tier }}" data-rank="{{ s.rank }}" data-slug="{{ s.slug }}" data-search="{{ s.search }}">
       <a class="struct-thumb" href="{{ s.href }}" aria-label="{{ s.name }} {{ 'folded 3D box preview' if is3d else 'preview: flat 2D dieline and folded 3D box' }}" tabindex="-1">
         <img class="thumb-img" src="{{ s.thumb3d if is3d else s.thumb }}"
              data-src-both="{{ s.thumb }}" data-src-3d="{{ s.thumb3d }}"

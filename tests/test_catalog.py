@@ -214,26 +214,50 @@ class CatalogPageTests(unittest.TestCase):
     def setUp(self):
         self.c = APP.test_client()
 
-    def test_default_catalog_shows_100_unique_structures(self):
+    def test_default_catalog_shows_best_sellers_24(self):
+        # v2 Phase 1: /dielines default = Best Sellers 24 (Top-24 popularity order); the full 101 lives in ?view=all.
+        from dieline import popularity as pop
         html = self.c.get("/dielines").data.decode()
-        self.assertIn("genuinely distinct box structures", html)
-        self.assertIn("<strong>101</strong>", html)
-        self.assertIn("All 101 unique silhouettes", html)
-        self.assertIn('id="catalogSearch"', html)
-        self.assertEqual(html.count('class="struct-card"'), 101)
+        self.assertEqual(html.count('class="struct-card"'), 24)
         self.assertEqual(html.count('class="struct-card tpl-card"'), 0)
+        self.assertEqual([m for m in re.findall(r'data-slug="([^"]+)"', html)], list(pop.TOP24))
+        self.assertEqual(html.count('loading="lazy"'), 24)
         self.assertEqual(html.count('role="tab" class="cat-tab'), 8)  # All + 7 categories
-        self.assertIn('loading="lazy"', html)
-        self.assertEqual(html.count('loading="lazy"'), 101)
+        for tab, label in (("Best Sellers", "24"), ("All Practical", "78"), ("Specialty &amp; Shapes", "23"), ("All 101", None)):
+            self.assertIn(tab, html, tab)
+        self.assertIn("/dielines?view=practical", html)
+        self.assertIn("/dielines?view=specialty", html)
+        self.assertIn("/dielines?view=all", html)
         for cat in [c["id"] for c in g.CATEGORIES]:
             self.assertIn('data-cat="%s"' % cat, html)
-        # every structure card links to its own /dieline/<slug> generator and uses its own thumbnail
-        for slug in g.STRUCTURE_ORDER:
+        for slug in pop.TOP24:
             self.assertIn('href="/dieline/%s"' % slug, html)
             self.assertIn('src="/thumb/%s.svg"' % slug, html)
             self.assertIn(g.STRUCTURES[slug]["name"].replace("&", "&amp;"), html)
-        # all 100 thumbnails are unique
+        # specialty shapes are NOT mixed into the default view
+        for slug in pop.SPECIALTY:
+            self.assertNotIn('data-slug=%s' % (chr(34) + slug + chr(34)), html)
+        self.assertEqual(len(re.findall(r'src="(/thumb/[^"]+\.svg)"', html)), 24)
+
+    def test_all_view_shows_all_101_with_specialty_at_bottom(self):
+        html = self.c.get("/dielines?view=all").data.decode()
+        self.assertEqual(html.count('class="struct-card"'), 101)
+        self.assertIn("<strong>101</strong>", html)
+        self.assertIn('class="tier-divider"', html)
+        self.assertIn("Specialty &amp; Shapes", html)
+        slugs = re.findall(r'data-slug="([^"]+)"', html)
+        from dieline import popularity as pop
+        self.assertEqual(slugs, list(pop.ALL_ORDER))
+        for slug in g.STRUCTURE_ORDER:
+            self.assertIn('href="/dieline/%s"' % slug, html)
+            self.assertIn('src="/thumb/%s.svg"' % slug, html)
+        # specialty cards sit at the bottom of the grid (after the divider)
+        self.assertLess(html.index('data-tier-divider="specialty"'), html.index('data-slug="hexagon-box"'))
+        self.assertEqual(html.count('loading="lazy"'), 101)
         self.assertEqual(len(re.findall(r'src="(/thumb/[^"]+\.svg)"', html)), 101)
+        # legacy ?view=structures alias still works and shows all 101
+        legacy = self.c.get("/dielines?view=structures").data.decode()
+        self.assertEqual(legacy.count('class="struct-card"'), 101)
 
     def test_templates_view_keeps_100_ready_size_templates(self):
         html = self.c.get("/dielines?view=templates").data.decode()
@@ -247,7 +271,7 @@ class CatalogPageTests(unittest.TestCase):
             self.assertIn(p["title"].replace("&", "&amp;").replace('"', "&#34;"), html)
 
     def test_search_attributes_cover_name_code_use_feature(self):
-        html = self.c.get("/dielines").data.decode()
+        html = self.c.get("/dielines?view=all").data.decode()
         m = re.search(r'data-slug="burger-clamshell"[^>]*data-search="([^"]+)"', html)
         self.assertTrue(m)
         hay = m.group(1).lower()

@@ -75,18 +75,20 @@ class StructurePickerMarkupTests(unittest.TestCase):
         self.assertRegex(body, r'<option value="vinyl-lp-mailer" selected>')
 
     def test_modal_dialog_has_100_lazy_3d_thumbnail_cards(self):
+        from dieline import popularity as pop
         html = self.html
         dlg = re.search(r'<dialog id="structurePicker" class="struct-picker" aria-labelledby="structurePickerTitle">', html)
         self.assertIsNotNone(dlg)
         cards = _cards(html)
         self.assertEqual(len(cards), len(g.STRUCTURE_ORDER))
-        self.assertEqual([c["slug"] for c in cards], list(g.STRUCTURE_ORDER))
+        # v2 Phase 1: picker cards follow the popularity order (best sellers first, specialty last)
+        self.assertEqual([c["slug"] for c in cards], list(pop.ALL_ORDER))
         for c in cards:
             self.assertEqual(c["href"], "/dieline/%s" % c["slug"])
             self.assertEqual(c["cat"], g.STRUCTURES[c["slug"]]["category"])
         # each card carries its own crisp 3D-only SVG, lazy loaded
         imgs = re.findall(r'<span class="sp-thumb"><img src="/thumb3d/([^"]+)\.svg" alt="[^"]+" width="360" height="270" loading="lazy" decoding="async"></span>', html)
-        self.assertEqual(imgs, list(g.STRUCTURE_ORDER))
+        self.assertEqual(imgs, list(pop.ALL_ORDER))
 
     def test_active_card_is_highlighted_and_only_one(self):
         cards = _cards(self.html)

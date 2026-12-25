@@ -18,19 +18,6 @@
 <section class="wrap gen-layout">
   <aside class="gen-controls" aria-label="Dieline settings">
     <form id="genForm" novalidate>
-      <div class="ctrl-group" id="projectsGroup">
-        <div class="ctrl-row">
-          <span class="ctrl-label">My projects · saved on this device</span>
-          <span class="ctrl-value" id="projectsCount">0 saved</span>
-        </div>
-        <input id="projectName" class="ctrl-input" type="text" maxlength="60" placeholder="Project name (e.g. Coffee mailer v2)" autocomplete="off">
-        <div class="project-actions">
-          <button type="button" class="btn btn-kraft btn-sm" id="saveDraftBtn">Save Draft</button>
-          <button type="button" class="btn btn-ghost btn-sm" id="openProjectsBtn">Saved Projects</button>
-        </div>
-        <p class="ctrl-note">No login — saved in this browser only (localStorage). Export a <span class="mono">.parceldie.json</span> backup to move it to another device.</p>
-      </div>
-
       {% set cur_struct = (structures|selectattr('slug', 'equalto', slug)|list|first) %}
       <div class="ctrl-group" id="structureGroup">
         <span class="ctrl-label" id="structureLabel">Structure</span>
@@ -435,13 +422,27 @@
           <label><input type="checkbox" data-layer="annotations" checked> Dimensions</label>
         </div>
       </div>
+
+      <div class="ctrl-group" id="projectsGroup">
+        <div class="ctrl-row">
+          <span class="ctrl-label">My projects · saved on this device</span>
+          <span class="ctrl-value" id="projectsCount">0 saved</span>
+        </div>
+        <input id="projectName" class="ctrl-input" type="text" maxlength="60" placeholder="Project name (e.g. Coffee mailer v2)" autocomplete="off">
+        <div class="project-actions">
+          <button type="button" class="btn btn-kraft btn-sm" id="saveDraftBtn">Save Draft</button>
+          <button type="button" class="btn btn-ghost btn-sm" id="openProjectsBtn">Saved Projects</button>
+        </div>
+        <p class="ctrl-note">No login — saved in this browser only (localStorage). Export a <span class="mono">.parceldie.json</span> backup to move it to another device.</p>
+      </div>
+
     </form>
   </aside>
 
   <div class="gen-stage">
     <div class="stage-tabs" role="tablist" aria-label="Preview mode">
-      <button type="button" role="tab" class="stage-tab is-active" data-view="2d" aria-selected="true">2D Dieline</button>
-      <button type="button" role="tab" class="stage-tab" data-view="3d" aria-selected="false">3D Fold Preview</button>
+      <button type="button" role="tab" class="stage-tab is-active" data-view="3d" aria-selected="true">3D Fold Preview</button>
+      <button type="button" role="tab" class="stage-tab" data-view="2d" aria-selected="false">2D Dieline</button>
       <button type="button" role="tab" class="stage-tab" data-view="yield" aria-selected="false">Sheet Yield</button>
       <div class="stage-legend" aria-hidden="true">
         <span><i class="lg lg-cut"></i>Cut</span>
@@ -452,21 +453,27 @@
       </div>
     </div>
 
-    <div class="example-strip" id="exampleStrip" aria-label="Design mockup examples">
-      <span class="example-label">Try a mockup example:</span>
-      <div class="example-chips" role="group" aria-label="One-click design mockup examples">
-        <button type="button" class="chip chip-btn example-chip" data-example="coffee_kraft">☕ Minimal Coffee Kraft</button>
-        <button type="button" class="chip chip-btn example-chip" data-example="black_gold_candle">🕯️ Luxury Black &amp; Gold Candle</button>
-        <button type="button" class="chip chip-btn example-chip" data-example="pastel_skincare">🌿 Pastel Skincare Tuck</button>
-        <button type="button" class="chip chip-btn example-chip" data-example="bakery_window">🥐 Bakery Window Box</button>
-      </div>
-    </div>
-
     <div class="stage-body">
-      <div id="view2d" class="view view-2d">
+      <div id="view2d" class="view view-2d" hidden>
         <div id="dielineSvg" class="svg-wrap" role="img" aria-label="2D dieline preview"><div class="svg-loading">Building your dieline…</div></div>
       </div>
-      <div id="view3d" class="view view-3d" hidden>
+      <div id="view3d" class="view view-3d">
+        <p class="canvas-hint">Drag to spin · pinch or − / + to zoom · ⟳ Auto rotates 360°</p>
+        <canvas id="fold3d" tabindex="0" aria-label="3D fold preview — drag to orbit, pinch or plus/minus to zoom"></canvas>
+        <div class="fold-bar">
+          <div class="fold-pill" role="group" aria-label="Fold preview from open to close">
+            <span class="fold-pill-end" aria-hidden="true">Open</span>
+            <input id="foldSlider" type="range" min="0" max="100" value="100" aria-label="Fold amount: Open (0 percent flat) to Close (100 percent closed box)">
+            <span class="fold-pill-end" aria-hidden="true">Close</span>
+          </div>
+          <div class="fold-actions">
+            <button type="button" data-fold="0">Flat 0%</button>
+            <button type="button" data-fold="50">Half 50%</button>
+            <button type="button" data-fold="100" class="is-active">Closed 100%</button>
+            <span class="fold-pct" id="foldPct">100%</span>
+            <button type="button" class="share-3d-btn" id="share3dBtn" title="Copy a link that opens this exact box, colours and text in 3D — no login needed">Copy 3D link</button>
+          </div>
+        </div>
         <div class="cam-bar" role="group" aria-label="3D camera views">
           <div class="cam-presets">
             <button type="button" class="cam-btn cam-auto" id="autoSpinBtn" aria-pressed="false" title="Slowly rotate the box 360° — tap again or touch the box to stop"><span class="cam-auto-ico" aria-hidden="true">⟳</span> Auto</button>
@@ -485,54 +492,53 @@
             <button type="button" class="cam-btn cam-save" id="saveSheetPng" title="Download a free 2×2 studio mockup sheet (Iso Closed · Open 55% · Front · Top) — no internal dimensions">Mockup Sheet</button>
           </div>
         </div>
-        <div class="studio-bar" id="studioBar" aria-label="Studio backdrop and lighting">
-          <div class="studio-field">
-            <label for="studioBackdrop">Backdrop</label>
-            <select id="studioBackdrop" class="ctrl-input">
-              <option value="warm">Warm Studio</option>
-              <option value="white">Clean White</option>
-              <option value="gradient">Soft Gradient</option>
-              <option value="dark">Dark Luxury</option>
-              <option value="kraftdesk">Kraft Desk</option>
-            </select>
-          </div>
-          <div class="studio-field">
-            <label for="studioLighting">Lighting</label>
-            <select id="studioLighting" class="ctrl-input">
-              <option value="softbox">Softbox</option>
-              <option value="dramatic">Dramatic Side</option>
-              <option value="topflatlay">Top Flatlay</option>
-            </select>
-          </div>
-          <div class="studio-field">
-            <label for="studioMaterial">Material / finish boost</label>
-            <select id="studioMaterial" class="ctrl-input">
-              <option value="auto">Match swatch</option>
-              <option value="kraft_corrugated">Kraft Corrugated</option>
-              <option value="uncoated_matte">Uncoated Matte</option>
-              <option value="silk_satin">Silk Satin</option>
-              <option value="spot_gloss">Spot Gloss</option>
-              <option value="foil_gold">Metallic Foil · Gold</option>
-              <option value="foil_silver">Metallic Foil · Silver</option>
-            </select>
-          </div>
-        </div>
-        <p class="canvas-hint">Drag to spin · pinch or − / + to zoom · ⟳ Auto rotates 360°</p>
-        <canvas id="fold3d" tabindex="0" aria-label="3D fold preview — drag to orbit, pinch or plus/minus to zoom"></canvas>
-        <div class="fold-bar">
-          <div class="fold-pill" role="group" aria-label="Fold preview from open to close">
-            <span class="fold-pill-end" aria-hidden="true">Open</span>
-            <input id="foldSlider" type="range" min="0" max="100" value="100" aria-label="Fold amount: Open (0 percent flat) to Close (100 percent closed box)">
-            <span class="fold-pill-end" aria-hidden="true">Close</span>
-          </div>
-          <div class="fold-actions">
-            <button type="button" data-fold="0">Flat 0%</button>
-            <button type="button" data-fold="50">Half 50%</button>
-            <button type="button" data-fold="100" class="is-active">Closed 100%</button>
-            <span class="fold-pct" id="foldPct">100%</span>
-            <button type="button" class="share-3d-btn" id="share3dBtn" title="Copy a link that opens this exact box, colours and text in 3D — no login needed">Copy 3D link</button>
+        <details class="studio-details">
+          <summary class="studio-summary">Studio · backdrop, lighting &amp; material</summary>
+            <div class="studio-bar" id="studioBar" aria-label="Studio backdrop and lighting">
+              <div class="studio-field">
+                <label for="studioBackdrop">Backdrop</label>
+                <select id="studioBackdrop" class="ctrl-input">
+                  <option value="warm">Warm Studio</option>
+                  <option value="white">Clean White</option>
+                  <option value="gradient">Soft Gradient</option>
+                  <option value="dark">Dark Luxury</option>
+                  <option value="kraftdesk">Kraft Desk</option>
+                </select>
+              </div>
+              <div class="studio-field">
+                <label for="studioLighting">Lighting</label>
+                <select id="studioLighting" class="ctrl-input">
+                  <option value="softbox">Softbox</option>
+                  <option value="dramatic">Dramatic Side</option>
+                  <option value="topflatlay">Top Flatlay</option>
+                </select>
+              </div>
+              <div class="studio-field">
+                <label for="studioMaterial">Material / finish boost</label>
+                <select id="studioMaterial" class="ctrl-input">
+                  <option value="auto">Match swatch</option>
+                  <option value="kraft_corrugated">Kraft Corrugated</option>
+                  <option value="uncoated_matte">Uncoated Matte</option>
+                  <option value="silk_satin">Silk Satin</option>
+                  <option value="spot_gloss">Spot Gloss</option>
+                  <option value="foil_gold">Metallic Foil · Gold</option>
+                  <option value="foil_silver">Metallic Foil · Silver</option>
+                </select>
+              </div>
+            </div>
+        </details>
+        <details class="example-details">
+          <summary class="example-summary">Try a mockup example</summary>
+        <div class="example-strip" id="exampleStrip" aria-label="Design mockup examples">
+          <span class="example-label">Try a mockup example:</span>
+          <div class="example-chips" role="group" aria-label="One-click design mockup examples">
+            <button type="button" class="chip chip-btn example-chip" data-example="coffee_kraft">☕ Minimal Coffee Kraft</button>
+            <button type="button" class="chip chip-btn example-chip" data-example="black_gold_candle">🕯️ Luxury Black &amp; Gold Candle</button>
+            <button type="button" class="chip chip-btn example-chip" data-example="pastel_skincare">🌿 Pastel Skincare Tuck</button>
+            <button type="button" class="chip chip-btn example-chip" data-example="bakery_window">🥐 Bakery Window Box</button>
           </div>
         </div>
+        </details>
       </div>
       <div id="viewYield" class="view view-yield" hidden>
         <div class="yield-wrap">
@@ -590,21 +596,24 @@
           <a href="/sheet-calculator" id="costSheetLink">Sheet yield →</a>
         </div>
       </div>
-      <div class="cost-grid">
-        <div class="cost-readout" id="costReadout" aria-live="polite"></div>
-        <div class="cost-inputs">
-          <label>Product weight (g) <input id="costProductG" type="number" inputmode="decimal" min="0" step="10" value="250"></label>
-          <label>Order qty <input id="costQty" type="number" inputmode="numeric" min="1" max="100000" step="100" value="1000"></label>
-          <label>Paper $/m² <input id="costPaperM2" type="number" inputmode="decimal" min="0" step="0.05" placeholder="auto"></label>
-          <label>Print $/box <input id="costPrintBox" type="number" inputmode="decimal" min="0" step="0.01" value="0.10"></label>
-          <label>Print setup $ <input id="costSetup" type="number" inputmode="decimal" min="0" step="5" value="35"></label>
-          <label>Die plate $ <input id="costDie" type="number" inputmode="decimal" min="0" step="10" value="120"></label>
-          <label>Shipping +% <input id="costShipPct" type="number" inputmode="decimal" min="0" max="100" step="1" value="8"></label>
-          <label>Board gsm override <input id="costGsm" type="number" inputmode="numeric" min="40" max="2500" step="10" placeholder="auto"></label>
+      <details class="cost-details">
+        <summary class="cost-summary">Open weight &amp; cost estimator — inputs &amp; shipping</summary>
+        <div class="cost-grid">
+          <div class="cost-readout" id="costReadout" aria-live="polite"></div>
+          <div class="cost-inputs">
+            <label>Product weight (g) <input id="costProductG" type="number" inputmode="decimal" min="0" step="10" value="250"></label>
+            <label>Order qty <input id="costQty" type="number" inputmode="numeric" min="1" max="100000" step="100" value="1000"></label>
+            <label>Paper $/m² <input id="costPaperM2" type="number" inputmode="decimal" min="0" step="0.05" placeholder="auto"></label>
+            <label>Print $/box <input id="costPrintBox" type="number" inputmode="decimal" min="0" step="0.01" value="0.10"></label>
+            <label>Print setup $ <input id="costSetup" type="number" inputmode="decimal" min="0" step="5" value="35"></label>
+            <label>Die plate $ <input id="costDie" type="number" inputmode="decimal" min="0" step="10" value="120"></label>
+            <label>Shipping +% <input id="costShipPct" type="number" inputmode="decimal" min="0" max="100" step="1" value="8"></label>
+            <label>Board gsm override <input id="costGsm" type="number" inputmode="numeric" min="40" max="2500" step="10" placeholder="auto"></label>
+          </div>
         </div>
-      </div>
-      <div class="cost-ship" id="costShipReadout"></div>
-      <p class="cost-disclaimer" id="costDisclaimer">Estimates only — paper price, print setup, die-cut plate and freight vary by mill, region and quantity. Confirm with your printer before ordering.</p>
+        <div class="cost-ship" id="costShipReadout"></div>
+        <p class="cost-disclaimer" id="costDisclaimer">Estimates only — paper price, print setup, die-cut plate and freight vary by mill, region and quantity. Confirm with your printer before ordering.</p>
+      </details>
     </div>
 
     <div class="export-bar">

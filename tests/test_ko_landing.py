@@ -25,7 +25,7 @@ from dieline import geometry as g  # noqa: E402
 APP = A.app
 APP.config["TESTING"] = True
 SITE = "https://parceldie.com"
-FEATURED = ["mailer-box", "long-carry-mailer", "tuck-end-carton", "gable-box", "rsc-shipping-box", "phone-box-telescope"]
+FEATURED = ["mailer-box", "rsc-shipping-box", "tuck-end-carton", "flip-top-box", "gable-box", "magnetic-book-box"]
 
 
 class KoLandingTests(unittest.TestCase):

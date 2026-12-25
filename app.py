@@ -24,6 +24,7 @@ from dieline import inserts as ins_mod
 from dieline import metrics as mx
 from dieline import nesting as nest
 from dieline import payments as pay
+from dieline import popularity as pop
 from dieline import printkit as pk
 from dieline import store as st
 from dieline import thumbs as th
@@ -187,7 +188,7 @@ def _rate_limit(bucket: str, limit: int, window_s: int) -> bool:
 def _structures_public():
     cat_labels = {c["id"]: c["label"] for c in geo.CATEGORIES}
     out = []
-    for slug in geo.STRUCTURE_ORDER:
+    for slug in pop.ALL_ORDER:
         m = geo.STRUCTURES[slug]
         d0 = m["default"]
         board_label = geo.BOARD_BY_KEY[m["board"]]["short"] if m["board"] in geo.BOARD_BY_KEY else m["board"]
@@ -204,6 +205,7 @@ def _structures_public():
             "formulas": m["formulas"], "options": geo.structure_options(slug), "cutouts": geo.cutout_options(slug),
             "href": "/dieline/%s" % slug, "thumb": "/thumb/%s.svg" % slug,
             "thumb3d": "/thumb3d/%s.svg" % slug, "search": search,
+            "tier": pop.tier(slug), "rank": pop.rank(slug),
         })
     return out
 
@@ -276,6 +278,8 @@ def inject_globals():
         "tiers": [st.TIERS[k] for k in st.TIER_ORDER],
         "categories": geo.CATEGORIES,
         "structures": _structures_public(),
+        "tab_counts": {"popular": pop.BEST_SELLER_COUNT, "practical": pop.PRACTICAL_COUNT,
+                        "specialty": pop.SPECIALTY_COUNT, "all": pop.ALL_COUNT},
         "boards": geo.BOARDS,
         "year": datetime.now(timezone.utc).year,
         "pass_info": STORE.pass_info(tok),
@@ -322,25 +326,27 @@ def security_headers(resp):
 @app.route("/")
 def home():
     _track_landing()
+    best8 = [s for s in _structures_public() if s["rank"] <= len(pop.BEST8)]
     return render_template("index.html", page="home", title="%s — Free DIM Weight Calculator + Parametric Box Dieline Generator" % BRAND,
-                           meta_desc="Right-size your box for free: DIM weight calculator + 101 genuinely distinct parametric box structures (the complete collection) and 100 ready-to-customize templates with 3D fold preview. Print-ready SVG, vector PDF, DXF & Illustrator-compatible AI (PDF) for a $5 one-time pass (Launch Event through Jan 24, 2027 — normally $7) — no subscription, no auto-renewal.",
-                           preselect_cat=request.args.get("category", "all"))
+                           meta_desc="Right-size your box for free: DIM weight calculator + 24 best-selling parametric box structures (101 in total) and 100 ready-to-customize templates with 3D fold preview. Print-ready SVG, vector PDF, DXF & Illustrator-compatible AI (PDF) for a $5 one-time pass (Launch Event through Jan 24, 2027 — normally $7) — no subscription, no auto-renewal.",
+                           preselect_cat=request.args.get("category", "all"),
+                           featured_structures=best8)
 
 
-# Korean SEO landing (/ko): curated examples with natural Korean labels.
+# Korean SEO landing (/ko): curated examples — Top-6 practical best sellers (v2 Phase 1).
 KO_FEATURED = [
     {"slug": "mailer-box", "code": "FEFCO 0427", "ko": "우체통형 메일러 박스",
      "desc": "앞면 텅크로 여닫는 쇼핑몰 택배·선물 포장용 박스. 접착 없이 조립됩니다."},
-    {"slug": "long-carry-mailer", "code": "Carry mailer", "ko": "손잡이 일체형 캐리 메일러",
-     "desc": "5패널 이중 덮개에 유로 손잡이 구멍과 2개 고정 슬롯을 넣은 길쭉한 크라프트 휴대용 박스."},
-    {"slug": "tuck-end-carton", "code": "ECMA A20.20.03.01", "ko": "리버스 텍 끝단 카톤 (단상자)",
-     "desc": "위는 앞면, 아래는 뒷면으로 여닫는 화장품·영양제·차 단상자."},
-    {"slug": "gable-box", "code": "Gable carry box", "ko": "게이블 손잡이 박스",
-     "desc": "손잡이가 일체로 접히는 베이커리·컵케이크·답례품 박스."},
     {"slug": "rsc-shipping-box", "code": "FEFCO 0201", "ko": "RSC 택배 박스",
      "desc": "가장 흔한 일반 슬롯형 택배 상자. 출고·FBA 발송용."},
-    {"slug": "phone-box-telescope", "code": "Rigid telescope box", "ko": "텔레스코프 폰박스",
-     "desc": "깊은 덮개와 안쪽 크래들 트레이가 있는 타이트한 휴대폰 박스."},
+    {"slug": "tuck-end-carton", "code": "ECMA A20.20.03.01", "ko": "리버스 텍 끝단 카톤 (단상자)",
+     "desc": "위는 앞면, 아래는 뒷면으로 여닫는 화장품·영양제·차 단상자."},
+    {"slug": "flip-top-box", "code": "FEFCO 0426", "ko": "플립탑 피자·베이커리 박스",
+     "desc": "경첩 덮개로 한 번에 여는 피자·케이크·베이커리 박스."},
+    {"slug": "gable-box", "code": "Gable carry box", "ko": "게이블 손잡이 박스",
+     "desc": "손잡이가 일체로 접히는 베이커리·컵케이크·답례품 박스."},
+    {"slug": "magnetic-book-box", "code": "Book-style rigid box", "ko": "자석 여닫이 책형 선물 박스",
+     "desc": "자석 앞날개로 책처럼 여닫는 럭셔리 선물·기업 답례품 박스."},
 ]
 
 
@@ -387,22 +393,63 @@ def catalog():
     cat = request.args.get("category", "all")
     if cat not in cp.CATEGORY_LABELS:
         cat = "all"
-    view = "templates" if request.args.get("view") == "templates" else "structures"
+    raw_view = (request.args.get("view") or "").strip().lower()
+    if raw_view in ("", "popular", "best", "bestsellers", "best-sellers"):
+        tab = "popular"
+    elif raw_view in ("practical", "all-practical"):
+        tab = "practical"
+    elif raw_view in ("specialty", "special", "shapes"):
+        tab = "specialty"
+    elif raw_view in ("all", "structures"):
+        tab = "all"
+    elif raw_view == "templates":
+        tab = "templates"
+    else:
+        tab = "popular"
     layout = "3d" if request.args.get("layout") == "3d" else "both"
     q = request.args.get("q", "")[:120]
-    if view == "templates":
-        return render_template("catalog.html", page="dielines", view="templates", preselect_cat=cat, presets=cp.PRESETS,
+    # A search from the default view searches the whole 101 library (specialty shapes appear in search only)
+    if q and tab == "popular":
+        tab = "all"
+    all_public = _structures_public()
+    if tab == "templates":
+        return render_template("catalog.html", page="dielines", view="templates", catalog_tab="templates",
+                               preselect_cat=cat, presets=cp.PRESETS,
                                cat_counts=cp.category_counts(), q=q, layout=layout,
+                               all_count=len(all_public),
                                title="Box Dieline Templates — 100 Ready-to-Customize Boxes with 3D Preview | %s" % BRAND,
                                meta_desc="Browse 100 ready-to-customize box templates across 7 categories, each built on one of 101 distinct parametric structures — mailer boxes, pizza and cake boxes, tuck cartons, drawer boxes, polygon gift boxes, shipping cartons and counter displays.")
-    struct_counts = {"all": len(geo.STRUCTURE_ORDER)}
+    if tab == "popular":
+        shown = [s for s in all_public if s["tier"] == "top"]
+        title = "24 Best-Selling Box Structures — Parametric Dielines with 3D Fold Preview | %s" % BRAND
+        meta_desc = ("The 24 most-used commercial box structures first — mailer box, reverse tuck end, RSC shipping box, "
+                     "gable box, pizza box, magnetic gift box, paper bag and more — each a parametric dieline with live "
+                     "3D fold preview and 1:1 SVG, vector PDF, DXF and AI export.")
+    elif tab == "practical":
+        shown = [s for s in all_public if s["tier"] in ("top", "standard")]
+        title = "%d Practical Box Structures — Best Sellers First | %s" % (len(shown), BRAND)
+        meta_desc = ("All %d practical box structures — the 24 best sellers plus the full commercial library of mailers, "
+                     "cartons, trays, tubes and carriers — each with 2D dieline and 3D fold preview." % len(shown))
+    elif tab == "specialty":
+        shown = [s for s in all_public if s["tier"] == "specialty"]
+        title = "%d Specialty &amp; Novelty Box Structures — Heart, Star, Polygon &amp; More | %s" % (len(shown), BRAND)
+        meta_desc = ("%d specialty and novelty box structures — hexagon, octagon, heart, star, pyramid, petal-top, "
+                     "treasure chest and more — parametric dielines with 3D preview." % len(shown))
+    else:
+        shown = all_public
+        title = "%d Unique Box Structures — Parametric Dielines with 3D Fold Preview | %s" % (len(shown), BRAND)
+        meta_desc = ("Browse all %d box structures — best sellers first, then the commercial library, then specialty shapes — "
+                     "every card is a different silhouette with 2D dieline, live 3D fold preview and 1:1 export." % len(shown))
+    struct_counts = {"all": len(shown)}
     for c in geo.CATEGORIES:
         if c["id"] != "all":
-            struct_counts[c["id"]] = sum(1 for sl in geo.STRUCTURE_ORDER if geo.STRUCTURES[sl]["category"] == c["id"])
-    return render_template("catalog.html", page="dielines", view="structures", preselect_cat=cat, presets=cp.PRESETS,
-                           cat_counts=struct_counts, q=q, layout=layout,
-                           title="%d Unique Box Structures — Parametric Dielines with 3D Fold Preview | %s" % (len(geo.STRUCTURE_ORDER), BRAND),
-                           meta_desc="Browse %d genuinely distinct box structures — every card is a different silhouette and fold mechanism (mailers, clamshells, frustum sleeves, polygon gift boxes, bottles carriers, tubes, bins and more). All %d distinct parametric box structures — the complete collection — each with 2D dieline and 3D fold preview." % (len(geo.STRUCTURE_ORDER), len(geo.STRUCTURE_ORDER)))
+            struct_counts[c["id"]] = sum(1 for s in shown if s["category"] == c["id"])
+    return render_template("catalog.html", page="dielines", view="structures", catalog_tab=tab,
+                           preselect_cat=cat, structures=shown, all_count=len(all_public),
+                           presets=cp.PRESETS, cat_counts=struct_counts, q=q, layout=layout,
+                           tab_counts={"popular": pop.BEST_SELLER_COUNT, "practical": pop.PRACTICAL_COUNT,
+                                       "specialty": pop.SPECIALTY_COUNT, "all": pop.ALL_COUNT},
+                           title=title, meta_desc=meta_desc)
 
 
 OPTION_KEYS = ("handle_style", "window_style", "window_size", "thumb_notch", "hang_tab", "tear_strip", "carry_handle", "handle_mount")

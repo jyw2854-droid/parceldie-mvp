@@ -35,7 +35,7 @@
     L: parseFloat(PAGE.pre.L), W: parseFloat(PAGE.pre.W), H: parseFloat(PAGE.pre.H),
     units: PAGE.pre.units || 'mm', mode: PAGE.pre.mode || 'inner',
     board: PAGE.pre.board || PAGE.meta.board, t: null, bleed: parseFloat(PAGE.pre.bleed || 3),
-    material: 'kraft', accent: null, labelImg: null, fold: 1, view: '2d',
+    material: 'kraft', accent: null, labelImg: null, fold: 1, view: '3d',
     options: defaultOptions(),
     art: { img: null, url: null, name: '', opacity: 0.85, scale: 1, ox: 0, oy: 0, flip: false, mode: '2d' },
     // Outside / inside board finish (independent colours) + surface gloss (0 matte .. 1 gloss)
@@ -1376,16 +1376,24 @@
 
   function renderStats(d) {
     var st = d.stats, dims = d.dims;
+    // Clean readout: at most 1 decimal place, trailing .0 stripped (518 × 296.3 mm, never 296.288).
+    function fmtNum(v, dp) {
+      var n = Number(v);
+      if (!isFinite(n)) return String(v);
+      var s = n.toFixed(dp == null ? 1 : dp);
+      if (s.indexOf('.') >= 0) s = s.replace(/0+$/, '').replace(/\.$/, '');
+      return s;
+    }
     var cells = [
-      ['Flat sheet', st.flat_w + ' × ' + st.flat_h + ' mm'],
-      ['Net board area', st.net_area_m2 + ' m² · ' + st.net_area_sqin + ' sq in'],
+      ['Flat sheet', fmtNum(st.flat_w, 1) + ' × ' + fmtNum(st.flat_h, 1) + ' mm'],
+      ['Net board area', fmtNum(st.net_area_m2, 2) + ' m² · ' + fmtNum(st.net_area_sqin, 1) + ' sq in'],
       ['Cut line', Math.round(st.cut_length) + ' mm'],
       ['Crease line', Math.round(st.fold_length) + ' mm'],
-      ['Outside box', dims.outer.L + ' × ' + dims.outer.W + ' × ' + dims.outer.H + ' mm'],
-      ['Board', (d.board.short || 'custom') + ' · ' + d.params.t + ' mm']
+      ['Outside box', fmtNum(dims.outer.L, 1) + ' × ' + fmtNum(dims.outer.W, 1) + ' × ' + fmtNum(dims.outer.H, 1) + ' mm'],
+      ['Board', (d.board.short || 'custom') + ' · ' + fmtNum(d.params.t, 2) + ' mm']
     ];
     if (isNgonSlug(d.structure)) {
-      cells[4] = ['Across flats', dims.across_flats + ' mm'];
+      cells[4] = ['Across flats', fmtNum(dims.across_flats, 1) + ' mm'];
     }
     els.stats.innerHTML = cells.map(function (c) {
       return '<div class="stat"><span>' + c[0] + '</span><strong>' + c[1] + '</strong></div>';
