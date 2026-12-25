@@ -174,7 +174,7 @@
     html += '<select id="dimStructure" aria-label="' + T('Dieline structure', '도면 구조') + '">' + opts + '</select>';
     html += '<a class="btn btn-ink" id="dimGenLink" href="' + esc(defaultHref) + '">' + T('Generate dieline for this box →', '이 박스 도면 만들기 →') + '</a>';
     html += '</div>';
-    html += '<p class="res-rule"><strong>' + T('Rule applied:', '적용된 규칙:') + '</strong> ' + esc(KO ? ruleLineKo(r) : (r.rule_line || '')) + (KO ? '' : ' · ' + esc(snug.detail || r.carrier.notes || '')) + ' · ' + esc(r.carrier.notes) + '</p>';
+    html += '<p class="res-rule"><strong>' + T('Rule applied:', '적용된 규칙:') + '</strong> ' + esc(KO ? ruleLineKo(r) : ((r.rule_line || '') + ' · ' + (snug.detail || r.carrier.notes || '') + ' · ' + (r.carrier.notes || ''))) + '</p>';
     // T20: three separately labelled volumes (internal cavity / actual outer / carrier rounded)
     var vols = (snug.volumes || (r.volumes && r.volumes.snug)) || null;
     if (vols) {

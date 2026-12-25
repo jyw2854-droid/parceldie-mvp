@@ -575,12 +575,19 @@ def catalog():
     all_public = _structures_public()
     lang_ko = _want_ko()
     if tab == "templates":
+        if lang_ko:
+            t_title = "박스 도면 템플릿 — 바로 쓰는 100종 규격, 3D 미리보기 | %s" % BRAND
+            t_desc = ("7개 카테고리의 바로 쓰는 박스 템플릿 100종 — 각각 102종 서로 다른 파라메트릭 구조 기반. "
+                      "메일러 박스, 피자·케이크 박스, 텍 단상자, 서랍 박스, 다각형 선물 박스, 택배 상자, 진열대까지. "
+                      "모든 템플릿을 크리컷 디자인 스페이스·실루엣·Glowforge·레이저 커터용 1:1 실척 SVG·DXF나 인쇄소용 PDF로 내보냅니다.")
+        else:
+            t_title = "Box Dieline Templates — 100 Ready-to-Customize Boxes with 3D Preview | %s" % BRAND
+            t_desc = ("Browse 100 ready-to-customize box templates across 7 categories, each built on one of 102 distinct parametric structures — mailer boxes, pizza and cake boxes, tuck cartons, drawer boxes, polygon gift boxes, shipping cartons and counter displays. Every template exports 1:1 true-scale SVG & DXF for Cricut Design Space, Silhouette, Glowforge and laser cutting — or print-shop ready PDF.")
         return render_template("catalog.html", page="dielines", view="templates", catalog_tab="templates",
                                preselect_cat=cat, presets=cp.PRESETS,
                                cat_counts=cp.category_counts(), q=q, layout=layout,
                                all_count=len(all_public), lang_ko=lang_ko,
-                               title="Box Dieline Templates — 100 Ready-to-Customize Boxes with 3D Preview | %s" % BRAND,
-                               meta_desc="Browse 100 ready-to-customize box templates across 7 categories, each built on one of 102 distinct parametric structures — mailer boxes, pizza and cake boxes, tuck cartons, drawer boxes, polygon gift boxes, shipping cartons and counter displays. Every template exports 1:1 true-scale SVG & DXF for Cricut Design Space, Silhouette, Glowforge and laser cutting — or print-shop ready PDF.")
+                               title=t_title, meta_desc=t_desc)
     if tab == "popular":
         shown = [s for s in all_public if s["tier"] == "top"]
         title = "24 Best-Selling Box Structures — Parametric Dielines with 3D Fold Preview | %s" % BRAND
@@ -606,6 +613,23 @@ def catalog():
         meta_desc = ("Browse all %d box structures — best sellers first, then the commercial library, then specialty shapes — "
                      "every card is a different silhouette with 2D dieline, live 3D fold preview and print-shop or DIY "
                      "cutting-machine ready 1:1 true-scale SVG & DXF (Cricut Design Space, Silhouette, Glowforge, laser cutting)." % len(shown))
+    if lang_ko:
+        if tab == "popular":
+            title = "인기 박스 도면 24종 — 3D 접힘 미리보기 파라메트릭 칼선 | %s" % BRAND
+            meta_desc = ("가장 많이 쓰는 박스 구조 24종 — 메일러 박스, 리버스 텍 단상자, RSC 택배 박스, 게이블 박스, 피자 박스 등. "
+                         "모두 실시간 3D 접힘 미리보기와 인쇄소용 또는 크리컷·실루엣·Glowforge·레이저 커터용 1:1 SVG·PDF·DXF·AI 내보내기를 갖춘 파라메트릭 도면입니다.")
+        elif tab == "practical":
+            title = "실용 박스 구조 %d종 — 인기 먼저 | %s" % (len(shown), BRAND)
+            meta_desc = ("실용 박스 구조 %d종 전체 — 인기 24종과 메일러·단상자·트레이·튜브·캐리어 등 상용 라이브러리. "
+                         "2D 전개도, 3D 접힘 미리보기, 1:1 실척 SVG·DXF를 제공합니다." % len(shown))
+        elif tab == "specialty":
+            title = "특별·노벨티 박스 구조 %d종 — 하트·별·다각형 | %s" % (len(shown), BRAND)
+            meta_desc = ("특별·노벨티 박스 구조 %d종 — 육각형, 팔각형, 하트, 별, 피라미드, 꽃잎 덮개, 보물 상자 등. "
+                         "파라메트릭 전개도, 3D 미리보기, 1:1 SVG·DXF 내보내기를 제공합니다." % len(shown))
+        else:
+            title = "박스 구조 전체 %d종 — 3D 접힘 미리보기 파라메트릭 칼선 | %s" % (len(shown), BRAND)
+            meta_desc = ("박스 구조 %d종 전체 — 인기 먼저, 그다음 상용 라이브러리, 마지막에 특별 모양. "
+                         "모든 구조가 2D 전개도, 실시간 3D 접힘 미리보기, 1:1 실척 SVG·DXF·PDF·AI 내보내기를 갖춘 파라메트릭 도면입니다." % len(shown))
     struct_counts = {"all": len(shown)}
     for c in geo.CATEGORIES:
         if c["id"] != "all":

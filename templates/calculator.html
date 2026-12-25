@@ -59,7 +59,7 @@
             <td><strong>{{ d.name }}</strong></td>
             <td class="mono">{{ d.imperial }}</td>
             <td class="mono">{{ d.metric }}</td>
-            <td>{{ d.notes }}</td>
+            <td>{{ d.notes_ko if ko else d.notes }}</td>
           </tr>
           {% endfor %}
         </tbody>

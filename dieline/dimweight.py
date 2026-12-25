@@ -712,6 +712,16 @@ def _dieline_links(inner):
     return out
 
 
+CARRIER_NOTES_KO = {
+    "ups_daily": "139 in³/lb · 5,000 cm³/kg · 각 변을 다음 1인치로 올림",
+    "ups_retail": "166 in³/lb · 6,000 cm³/kg · 일반(카운터) 요율",
+    "fedex": "139 in³/lb · 5,000 cm³/kg · 각 변을 다음 1인치로 올림",
+    "usps": "2026-07-12부터 139 in³/lb · 1,728 in³(1 ft³) 초과분만 부피무게 적용 · 다음 정수 lb로 올림",
+    "dhl": "5,000 cm³/kg · 139 in³/lb · 치수 반올림 없음 · 0.5 kg 단위 과금",
+    "amazon_fba": "139 in³/lb · 소형 표준은 단품 무게만 · bulky 등급은 폭·높이 최소 2 in",
+}
+
+
 def divisors_table():
     """Public reference table (for the calculator page / README)."""
     rows = []
@@ -721,6 +731,7 @@ def divisors_table():
             "imperial": "%d in³/lb" % c["div_in"],
             "metric": ("%s cm³/kg" % format(c["div_cm"], ",")) if c["div_cm"] else "— (imperial only)",
             "notes": c["notes"],
+            "notes_ko": CARRIER_NOTES_KO.get(c["id"], c["notes"]),
         })
     return rows
 
