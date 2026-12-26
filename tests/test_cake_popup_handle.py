@@ -780,6 +780,11 @@ class CakePopupPetFilmTests(unittest.TestCase):
         self.assertIn(b"PET WINDOW FILM", svg)
         self.assertIn("165.1 × 177.4 mm".encode("utf-8"), svg)
         self.assertIn(b'id="film"', svg)
+        svg_s = svg.decode("utf-8")
+        # the FILM wash sits UNDER the CREASE / CUT layers so the wing cut-outs and finger holes
+        # are never washed out by the film fill
+        self.assertLess(svg_s.index('id="film"'), svg_s.index('id="fold"'))
+        self.assertLess(svg_s.index('id="film"'), svg_s.index('id="cut"'))
         self.assertIn(b"PET WINDOW FILM", ex.to_pdf(self.doc))
         self.assertIn(b"PET WINDOW FILM", ex.to_ai(self.doc))
         dxf = ex.to_dxf(self.doc)

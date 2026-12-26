@@ -274,6 +274,17 @@ def to_svg(doc) -> bytes:
             out.append('    <path d="%s" fill="url(#glueHatch)" stroke="%s" stroke-width="0.22" stroke-dasharray="1.2 1.0" stroke-opacity="0.75"/>' % (d, GLUE_COLOR))
         out.append("  </g>")
 
+    # PET window film guide layer (non-cutting annotation: dashed sheet on the lid underside,
+    # drawn under the CREASE / CUT layers so the wing hinge and cut lines stay crisp on top)
+    films = film_patches(doc)
+    if films:
+        out.append('  <g id="film" data-layer="FILM" inkscape:groupmode="layer" inkscape:label="FILM" fill="%s" fill-opacity="0.32" stroke="%s" stroke-width="0.28" stroke-dasharray="2.4 1.5" stroke-linejoin="round">' % (FILM_COLOR, FILM_COLOR))
+        for fp in films:
+            pts = fp["points"]
+            d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts) + " Z"
+            out.append('    <path d="%s"/>' % d)
+        out.append("  </g>")
+
     # fold layer
     out.append('  <g id="fold" data-layer="CREASE" inkscape:groupmode="layer" inkscape:label="CREASE" fill="none" stroke="%s" stroke-width="0.25" stroke-dasharray="3 1.5" stroke-linecap="butt" stroke-linejoin="round">' % FOLD_COLOR)
     for lp in doc["layers"]["fold"]:
@@ -283,16 +294,6 @@ def to_svg(doc) -> bytes:
             d += " Z"
         out.append('    <path d="%s"/>' % d)
     out.append("  </g>")
-
-    # PET window film guide layer (non-cutting annotation: dashed sheet on the lid underside)
-    films = film_patches(doc)
-    if films:
-        out.append('  <g id="film" data-layer="FILM" inkscape:groupmode="layer" inkscape:label="FILM" fill="%s" fill-opacity="0.32" stroke="%s" stroke-width="0.28" stroke-dasharray="2.4 1.5" stroke-linejoin="round">' % (FILM_COLOR, FILM_COLOR))
-        for fp in films:
-            pts = fp["points"]
-            d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts) + " Z"
-            out.append('    <path d="%s"/>' % d)
-        out.append("  </g>")
 
     # perforation / tear strip layer
     perf_lines = doc["layers"].get("perf", [])
@@ -491,6 +492,29 @@ def _pdf_draw_geometry(c, doc, labels=True):
             c.drawPath(p2, stroke=1, fill=0)
             c.restoreState()
 
+    # PET window film guide (non-cutting): soft cyan fill + dashed outline on the lid underside,
+    # drawn UNDER the bleed / fold / cut lines so the wing hinge and cut lines stay crisp on top
+    films = film_patches(doc)
+    if films:
+        c.saveState()
+        r, g, b = _hex_rgb(FILM_COLOR)
+        c.setFillColorRGB(*FILM_FILL_RGB)
+        c.setStrokeColorRGB(r, g, b)
+        c.setLineWidth(0.6)
+        c.setLineJoin(1)
+        c.setDash([FILM_DASH_MM[0] * RL_MM, FILM_DASH_MM[1] * RL_MM])
+        for fp in films:
+            pts = fp["points"]
+            if len(pts) < 3:
+                continue
+            p = c.beginPath()
+            p.moveTo(*P(*pts[0]))
+            for q in pts[1:]:
+                p.lineTo(*P(*q))
+            p.close()
+            c.drawPath(p, stroke=1, fill=1)
+        c.restoreState()
+
     # bleed
     c.saveState()
     r, g, b = _hex_rgb(BLEED_COLOR)
@@ -558,28 +582,6 @@ def _pdf_draw_geometry(c, doc, labels=True):
             p.close()
         c.drawPath(p, stroke=1, fill=0)
     c.restoreState()
-
-    # PET window film guide (non-cutting): soft cyan fill + dashed outline on the lid underside
-    films = film_patches(doc)
-    if films:
-        c.saveState()
-        r, g, b = _hex_rgb(FILM_COLOR)
-        c.setFillColorRGB(*FILM_FILL_RGB)
-        c.setStrokeColorRGB(r, g, b)
-        c.setLineWidth(0.6)
-        c.setLineJoin(1)
-        c.setDash([FILM_DASH_MM[0] * RL_MM, FILM_DASH_MM[1] * RL_MM])
-        for fp in films:
-            pts = fp["points"]
-            if len(pts) < 3:
-                continue
-            p = c.beginPath()
-            p.moveTo(*P(*pts[0]))
-            for q in pts[1:]:
-                p.lineTo(*P(*q))
-            p.close()
-            c.drawPath(p, stroke=1, fill=1)
-        c.restoreState()
 
     # annotations
     c.saveState()
@@ -1344,6 +1346,13 @@ def to_preview_png(doc, max_px=1400) -> bytes:
             d.line([P(ax, ay), P(bx, by)], fill=(226, 178, 118), width=1)
         d.line(pts + [pts[0]], fill=(200, 140, 70), width=1)
 
+    # PET window film guide wash (non-cutting): drawn UNDER the fold / cut lines so the wing
+    # cut-out and finger holes stay crisp; the dashed cyan outline comes back on top after cut.
+    for fp in film_patches(doc):
+        pts = [P(px, py) for px, py in fp["points"]]
+        if len(pts) >= 3:
+            d.polygon(pts, fill=(226, 243, 253))
+
     for lp in doc["layers"]["bleed"]:
         pts = [P(px, py) for px, py in lp["points"]]
         _dash_line(d, pts + [pts[0]], (16, 185, 129), 1, dash=(3, 4))
@@ -1360,13 +1369,12 @@ def to_preview_png(doc, max_px=1400) -> bytes:
         if lp.get("closed", True):
             pts.append(pts[0])
         d.line(pts, fill=(225, 29, 72), width=2, joint="curve")
-    # PET window film guide: dashed cyan rectangle with a faint wash (non-cutting annotation)
+    # PET window film guide outline: dashed cyan rectangle on top of the cut lines
     for fp in film_patches(doc):
         pts = [P(px, py) for px, py in fp["points"]]
         if len(pts) < 3:
             continue
-        d.polygon(pts, fill=(224, 242, 254))
-        _dash_line(d, pts + [pts[0]], (8, 145, 178), 1, dash=(4, 3))
+        _dash_line(d, pts + [pts[0]], (8, 145, 178), 2, dash=(5, 3))
 
     f_title = _font(max(10, min(18, W / 60)))
     f_small = _font(max(9, min(15, W / 80)))
