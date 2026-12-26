@@ -229,6 +229,29 @@
     </div>
   </section>
 
+  <section class="trust-badges" aria-label="ParcelDie 도면에 포함된 것">
+    <div class="wrap">
+      <div class="trust-badge-grid">
+        <div class="trust-badge">
+          <span class="trust-badge-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="10" height="10" rx="1" stroke-dasharray="2 2"/></svg></span>
+          <span class="trust-badge-txt"><strong>블리드 · 안전선</strong><span>유료 도면마다 3 mm 도련과 안전 여백 표시</span></span>
+        </div>
+        <div class="trust-badge">
+          <span class="trust-badge-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4z"/><path d="M7 9h10M7 12h6M7 15h8"/></svg></span>
+          <span class="trust-badge-txt"><strong>FEFCO · ECMA 규격</strong><span>검증 {{ public_verified_count }}종 구조의 표준 규격 코드 표기</span></span>
+        </div>
+        <div class="trust-badge">
+          <span class="trust-badge-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.2 7.8 20 18M8.2 16.2 20 6"/></svg></span>
+          <span class="trust-badge-txt"><strong>DXF 컷팅기 호환</strong><span>1:1 실척 SVG·DXF — 크리컷·실루엣·레이저 커터</span></span>
+        </div>
+        <div class="trust-badge">
+          <span class="trust-badge-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V4h10v4"/><rect x="4" y="8" width="16" height="9" rx="1.6"/><path d="M7 17v3h10v-3"/></svg></span>
+          <span class="trust-badge-txt"><strong>1:1 인쇄용 PDF</strong><span>인쇄소용 1:1 벡터 PDF·AI, A4 분할 출력</span></span>
+        </div>
+      </div>
+    </div>
+  </section>
+
   <section class="trust-strip" aria-label="ParcelDie 핵심 수치">
     <div class="wrap trust-grid">
       <div><strong>{{ public_count }}종</strong><span>공개 박스 구조 (검증 {{ public_verified_count }} + Beta {{ public_beta_count }})</span></div>
@@ -367,17 +390,17 @@
     <div class="wrap">
       <div class="section-head">
         <div>
-          <p class="eyebrow">디자인 프리셋 · 실제 3D 엔진 렌더</p>
+          <p class="eyebrow">업종별 카드 · 실제 3D 엔진 렌더</p>
           <h2 class="section-title">실제 3D 렌더 — 누르면 그 박스가 그대로 열립니다</h2>
-          <p class="section-sub">아래 사진은 모두 이 사이트의 ParcelDie 3D 엔진이 그린 실제 화면입니다. 카드를 누르면 <strong>같은 구조·같은 치수·같은 색상 프리셋</strong>으로 생성기가 열립니다 — AI 이미지나 다른 박스가 아닙니다.</p>
+          <p class="section-sub">업종별 대표 카드 4종 — <strong>이커머스 메일러</strong>, <strong>카페 · 베이커리</strong>, <strong>화장품 · 스킨케어</strong>, <strong>선물 · 캔들</strong>. 아래 사진은 모두 이 사이트의 ParcelDie 3D 엔진이 실제 패널 디자인(색·인쇄 그래픽·문구)을 입혀 그린 화면입니다. 카드를 누르면 <strong>같은 구조·같은 치수·같은 색상·같은 그래픽</strong>으로 생성기가 열립니다 — AI 이미지나 다른 박스가 아닙니다.</p>
         </div>
         <a class="btn btn-ghost" href="/dielines?layout=3d&lang=ko">3D로 직접 만들어 보기 →</a>
       </div>
       <div class="mockup-grid">
         {% for m in studio_mockups %}
         <figure class="mockup-card">
-          <a class="mockup-img" href="{{ m.href }}"><img src="{{ url_for('static', filename='mockups/' + m.file) }}" alt="{{ m.title_show }} — 실제 3D 엔진 렌더 ({{ m.note }})" width="960" height="720" loading="lazy" decoding="async"></a>
-          <figcaption><strong>{{ m.title_show }}</strong><span>{{ m.note_show }}</span><em class="mockup-tag">실제 3D 엔진 렌더 · 이 박스가 그대로 열림</em></figcaption>
+          <a class="mockup-img" href="{{ m.href }}"><img src="{{ url_for('static', filename='mockups/' + m.file) }}" alt="{{ m.industry_show }} — {{ m.title_show }} — 실제 3D 엔진 렌더 ({{ m.note }})" width="960" height="720" loading="lazy" decoding="async"></a>
+          <figcaption><strong class="mockup-industry">{{ m.industry_show }}</strong><span class="mockup-name">{{ m.title_show }}</span><span>{{ m.note_show }}</span><em class="mockup-tag">실제 3D 엔진 렌더 · 이 박스가 그대로 열림</em></figcaption>
         </figure>
         {% endfor %}
       </div>

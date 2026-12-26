@@ -990,8 +990,12 @@
       var det = M[0] * M[3] - M[1] * M[2] || 1;
       var u = (M[3] * sx - M[1] * sy) / det;
       var v = (-M[2] * sx + M[0] * sy) / det;
-      arr[vi * 2] = u / basis.dw;
-      arr[vi * 2 + 1] = 1 - v / basis.dh;   // design top-left -> texture top-left (flipY)
+      // design coords are measured from the basis origin (u0, v0) — the face's own bbox corner,
+      // i.e. the same origin generator.js panelTexture() draws the canvas from. (2026-12-26:
+      // without subtracting u0/v0 only one quadrant of the panel texture mapped to the face,
+      // so Panel Editor text/barcodes landed half off the 3D box.)
+      arr[vi * 2] = (u - basis.u0) / basis.dw;
+      arr[vi * 2 + 1] = 1 - (v - basis.v0) / basis.dh;   // design top-left -> texture top-left (flipY)
     }
 
     // ---- materials
@@ -1079,8 +1083,12 @@
           c2.fillStyle = baseHex; c2.fillRect(0, 0, cw, chh);
           var ftc = fiberTextures(texKind);
           if (ftc && ftc.map && ftc.map.image) {
+            // multiply the paper grain over the panel colour (same maths as the blank-stock mean
+            // colour × fibre map) — a 50%-alpha white overlay washed blush/black panels out grey
             var pat = c2.createPattern(ftc.map.image, 'repeat');
-            c2.globalAlpha = 0.5; c2.fillStyle = pat; c2.fillRect(0, 0, cw, chh); c2.globalAlpha = 1;
+            c2.globalCompositeOperation = 'multiply';
+            c2.fillStyle = pat; c2.fillRect(0, 0, cw, chh);
+            c2.globalCompositeOperation = 'source-over';
           }
           try { c2.drawImage(texCv, 0, 0, cw, chh); } catch (e) { /* ignore */ }
           var pt = new THREE.CanvasTexture(cv);

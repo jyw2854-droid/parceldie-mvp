@@ -65,6 +65,74 @@ def frame_to_4x3(im, size=(960, 720), pad_frac=0.10):
     return canvas
 
 
+def _frame_bad(cand):
+    """True when a canvas screenshot is blank (backdrop only) or a pure-black silhouette
+    (SwiftShader lost its shader programs after a redraw — happens intermittently). A healthy
+    dark-backdrop candle render has <0.2% pixels below luminance 8; a lost frame is near 100%."""
+    a = np.asarray(cand.convert("L")).astype("float32")
+    if float(a.std()) < 8.0:
+        return True
+    return float((a < 8).mean()) > 0.03
+
+
+def capture_card(browser, base, card, out_dir, errors):
+    ctx = browser.new_context(viewport={"width": 1440, "height": 1000}, device_scale_factor=2)
+    page = ctx.new_page()
+    card_err = []
+    page.on("pageerror", lambda e: card_err.append("pageerror: %s" % e))
+    page.on("console", lambda m: card_err.append("console: %s" % m.text) if m.type == "error" else None)
+    url = "%s/dieline/%s?example=%s" % (base, card["slug"], card["example"])
+    page.goto(url, wait_until="networkidle", timeout=60000)
+    page.wait_for_function(
+        "() => !!(window.PDFoldView && window.PDFoldView.__backend && window.PDFoldView.__backend.renderer)",
+        timeout=60000)
+    # 2026-12-26: ?example=<id> refetches the dieline (dims + options) after the first paint,
+    # which rebuilds the WebGL model — wait until the canvas holds the real box.
+    page.wait_for_timeout(2600)
+    el = page.query_selector("#fold3d")
+    for _ in range(10):
+        probe = Image.open(io.BytesIO(el.screenshot(type="png"))).convert("RGB")
+        if not _frame_bad(probe):
+            break
+        page.evaluate("() => { try { window.PDFoldView.resize(); window.PDFoldView.draw(); } catch(e){} }")
+        page.wait_for_timeout(700)
+    page.evaluate("() => { try { window.PDFoldView.setFold(1); window.PDFoldView.resize(); window.PDFoldView.draw(); } catch(e){} }")
+    page.wait_for_timeout(400)
+    if card_err:
+        errors.extend(card_err[:4])
+        ctx.close()
+        return None, None
+    dims = page.evaluate("() => { const c = document.getElementById('fold3d'); const r = c.getBoundingClientRect(); return {w: Math.round(r.width), h: Math.round(r.height)}; }")
+    im = None
+    for z in (1.0, 0.86, 0.74, 0.64, 0.55):
+        cand = None
+        for _try in range(4):
+            page.evaluate("() => { window.PDFoldView.setZoom(%s); window.PDFoldView.draw(); }" % z)
+            page.wait_for_timeout(320)
+            cand = Image.open(io.BytesIO(el.screenshot(type="png"))).convert("RGB")
+            if not _frame_bad(cand):
+                break
+            page.wait_for_timeout(700)
+            page.evaluate("() => { try { window.PDFoldView.resize(); window.PDFoldView.draw(); } catch(e){} }")
+        if cand is None or _frame_bad(cand) or card_err:
+            errors.extend(card_err[:4])
+            ctx.close()
+            return None, dims
+        W, H = cand.size
+        arr = np.asarray(cand).astype("float32")
+        bg = arr[:12, :12].reshape(-1, 3).mean(axis=0)
+        ys, xs = np.where(np.abs(arr - bg).sum(axis=2) > 30)
+        touches = False
+        if len(xs):
+            touches = (xs.min() <= W * 0.03 or xs.max() >= W * 0.97 or
+                       ys.min() <= H * 0.05 or ys.max() >= H * 0.95)
+        im = cand
+        if not touches:
+            break
+    ctx.close()
+    return frame_to_4x3(im, (960, 720)), dims
+
+
 def main():
     out_dir = os.path.join(ROOT, "static", "mockups")
     os.makedirs(out_dir, exist_ok=True)
@@ -75,41 +143,19 @@ def main():
     failures = []
     with sync_playwright() as p:
         browser = p.chromium.launch(headless=True, args=ARGS)
-        ctx = browser.new_context(viewport={"width": 1440, "height": 1000}, device_scale_factor=2)
-        page = ctx.new_page()
         errors = []
-        page.on("pageerror", lambda e: errors.append("pageerror: %s" % e))
-        page.on("console", lambda m: errors.append("console: %s" % m.text) if m.type == "error" else None)
         for card in A.MOCKUP_CARDS:
-            url = "%s/dieline/%s?example=%s" % (base, card["slug"], card["example"])
-            page.goto(url, wait_until="networkidle", timeout=60000)
-            # wait for the PBR WebGL backend and a rendered 3D canvas
-            page.wait_for_function(
-                "() => !!(window.PDFoldView && window.PDFoldView.__backend && window.PDFoldView.__backend.renderer)",
-                timeout=60000)
-            page.wait_for_timeout(1200)
-            page.evaluate("() => { try { window.PDFoldView.setFold(1); window.PDFoldView.resize(); window.PDFoldView.draw(); } catch(e){} }")
-            page.wait_for_timeout(400)
-            dims = page.evaluate("() => { const c = document.getElementById('fold3d'); const r = c.getBoundingClientRect(); return {w: Math.round(r.width), h: Math.round(r.height)}; }")
-            el = page.query_selector("#fold3d")
+            # 2026-12-26: fresh context per card + retry on a blank/black SwiftShader frame.
             im = None
-            for z in (1.0, 0.86, 0.74, 0.64, 0.55):
-                page.evaluate("() => { window.PDFoldView.setZoom(%s); window.PDFoldView.draw(); }" % z)
-                page.wait_for_timeout(300)
-                cand = Image.open(io.BytesIO(el.screenshot(type="png"))).convert("RGB")
-                W, H = cand.size
-                touches = False
-                if np is not None:
-                    arr = np.asarray(cand).astype("float32")
-                    bg = arr[:12, :12].reshape(-1, 3).mean(axis=0)
-                    ys, xs = np.where(np.abs(arr - bg).sum(axis=2) > 30)
-                    if len(xs):
-                        touches = (xs.min() <= W * 0.03 or xs.max() >= W * 0.97 or
-                                   ys.min() <= H * 0.05 or ys.max() >= H * 0.95)
-                im = cand
-                if not touches:
+            dims = None
+            for attempt in range(3):
+                im, dims = capture_card(browser, base, card, out_dir, errors)
+                if im is not None:
                     break
-            im = frame_to_4x3(im, (960, 720))
+                print("  retry", card["example"], "attempt", attempt + 1)
+            if im is None:
+                failures.append("capture failed: " + card["example"])
+                continue
             outp = os.path.join(out_dir, card["file"])
             im.save(outp, "WEBP", quality=88, method=6)
             print("saved", outp, im.size, "canvas css", dims, "bytes", os.path.getsize(outp))

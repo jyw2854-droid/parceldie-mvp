@@ -27,6 +27,29 @@
   </div>
 </section>
 
+<section class="trust-badges" aria-label="What every ParcelDie dieline includes">
+  <div class="wrap">
+    <div class="trust-badge-grid">
+      <div class="trust-badge">
+        <span class="trust-badge-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="10" height="10" rx="1" stroke-dasharray="2 2"/></svg></span>
+        <span class="trust-badge-txt"><strong>Bleed &amp; safe zones</strong><span>3 mm bleed + safe margin drawn on every paid dieline</span></span>
+      </div>
+      <div class="trust-badge">
+        <span class="trust-badge-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4z"/><path d="M7 9h10M7 12h6M7 15h8"/></svg></span>
+        <span class="trust-badge-txt"><strong>FEFCO &amp; ECMA codes</strong><span>Verified FEFCO / ECMA codes on the spec sheet</span></span>
+      </div>
+      <div class="trust-badge">
+        <span class="trust-badge-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.2 7.8 20 18M8.2 16.2 20 6"/></svg></span>
+        <span class="trust-badge-txt"><strong>DXF cutting tables</strong><span>1:1 true-scale SVG &amp; DXF for Cricut, Silhouette and lasers</span></span>
+      </div>
+      <div class="trust-badge">
+        <span class="trust-badge-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V4h10v4"/><rect x="4" y="8" width="16" height="9" rx="1.6"/><path d="M7 17v3h10v-3"/></svg></span>
+        <span class="trust-badge-txt"><strong>1:1 Print PDF</strong><span>Print-shop vector PDF + AI, tiled A4 / US Letter</span></span>
+      </div>
+    </div>
+  </div>
+</section>
+
 <section class="maker-strip-section" aria-label="Cricut, Silhouette, Glowforge and laser cutting compatibility">
   <div class="wrap">
     <div class="maker-strip">
@@ -127,17 +150,17 @@
   <div class="wrap">
     <div class="section-head">
       <div>
-        <p class="eyebrow">Design presets · real 3D engine renders</p>
+        <p class="eyebrow">Industry cards · real 3D engine renders</p>
         <h2 class="section-title">Real 3D renders — click a box and that exact box opens</h2>
-        <p class="section-sub">Every picture below is rendered by the ParcelDie 3D engine on this site. Click one and the generator opens that <strong>exact structure, size and colour preset</strong> — not a stock photo or an AI image.</p>
+        <p class="section-sub">Four industry starters — <strong>E-commerce Mailer</strong>, <strong>Café &amp; Bakery</strong>, <strong>Cosmetics &amp; Skincare</strong> and <strong>Gift &amp; Candle</strong>. Every picture is rendered by the ParcelDie 3D engine on this site with its real panel design (colour, print graphics, letters). Click one and the generator opens that <strong>exact structure, size, colours and artwork</strong> — not a stock photo or an AI image.</p>
       </div>
       <a class="btn btn-ghost" href="/dielines">Try a structure in 3D →</a>
     </div>
     <div class="mockup-grid">
       {% for m in studio_mockups %}
       <figure class="mockup-card">
-        <a class="mockup-img" href="{{ m.href }}"><img src="{{ url_for('static', filename='mockups/' + m.file) }}" alt="{{ m.title_show }} — real 3D engine render ({{ m.note }})" width="960" height="720" loading="lazy" decoding="async"></a>
-        <figcaption><strong>{{ m.title_show }}</strong><span>{{ m.note_show }}</span><em class="mockup-tag">Real 3D engine render · opens this exact box</em></figcaption>
+        <a class="mockup-img" href="{{ m.href }}"><img src="{{ url_for('static', filename='mockups/' + m.file) }}" alt="{{ m.industry_show }} — {{ m.title_show }} — real 3D engine render ({{ m.note }})" width="960" height="720" loading="lazy" decoding="async"></a>
+        <figcaption><strong class="mockup-industry">{{ m.industry_show }}</strong><span class="mockup-name">{{ m.title_show }}</span><span>{{ m.note_show }}</span><em class="mockup-tag">Real 3D engine render · opens this exact box</em></figcaption>
       </figure>
       {% endfor %}
     </div>

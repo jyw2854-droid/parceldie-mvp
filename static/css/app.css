@@ -352,11 +352,15 @@ input, select, button { min-width: 0; max-width: 100%; }
 .seg-btn { font: inherit; font-size: .8rem; font-weight: 650; background: transparent; border: 0; padding: 6px 11px; cursor: pointer; color: var(--ink-2); }
 .seg-btn + .seg-btn { border-left: 1px solid var(--line-2); }
 .seg-btn.is-active { background: var(--ink); color: #fff; }
-.dims-inputs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
-.dims-inputs.two { grid-template-columns: 1fr 1fr; }
-.dim-input { display: flex; flex-direction: column; gap: 3px; font-size: .76rem; font-weight: 700; color: var(--ink-2); }
-.dim-input small { display: block; font-weight: 500; font-size: .66rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dim-input input { width: 100%; height: 38px; border: 1px solid var(--line-2); border-radius: 9px; padding: 0 8px; font: inherit; font-size: .95rem; font-family: var(--mono); }
+/* minmax(0, 1fr) + min-width: 0: a number input's intrinsic minimum size (~170px) used to push
+   the H column and its label 20–40px past the sidebar border (2026-12-26 screenshot: pillow box
+   H=80). Every track is now strictly bounded by the sidebar at 1440 / 1024 / 390 px. */
+.dims-inputs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; }
+.dims-inputs.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.dim-input { display: flex; flex-direction: column; gap: 3px; min-width: 0; font-size: .76rem; font-weight: 700; color: var(--ink-2); }
+.dim-input > span { display: block; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dim-input small { display: block; min-width: 0; font-weight: 500; font-size: .66rem; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.dim-input input { width: 100%; min-width: 0; max-width: 100%; height: 38px; border: 1px solid var(--line-2); border-radius: 9px; padding: 0 8px; font: inherit; font-size: .95rem; font-family: var(--mono); }
 .dim-input.is-hidden { display: none; }
 .custom-t { display: flex; align-items: center; gap: 6px; margin-top: 6px; font-size: .82rem; }
 .custom-t input { width: 90px; height: 34px; border: 1px solid var(--line-2); border-radius: 8px; padding: 0 8px; font: inherit; font-family: var(--mono); }
@@ -652,6 +656,14 @@ dialog.pay-dialog::backdrop { background: rgba(17, 28, 35, .55); backdrop-filter
 .pp-inline input[type="color"] { width: 34px; height: 28px; padding: 0; border: 1px solid var(--line-2); border-radius: 6px; background: #fff; }
 .pp-file { display: block; width: 100%; margin-top: 4px; font-size: .78rem; max-width: 100%; }
 .pp-actions { margin-top: 4px; }
+/* Panel Editor — vector Barcode / QR block */
+.bc-field { border-top: 1px dashed var(--line); padding-top: 10px; margin-top: 10px; }
+.bc-row { display: grid; grid-template-columns: minmax(0, 1.05fr) auto minmax(0, 1fr); align-items: center; gap: 6px; }
+.bc-row .ctrl-input { min-width: 0; height: 36px; padding: 0 7px; font-size: .82rem; }
+.bc-face-lbl { font-size: .7rem; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; white-space: nowrap; }
+.bc-hint { min-height: 1em; }
+.bc-hint.is-error { color: #b91c1c; font-weight: 650; }
+.bc-hint.is-ok { color: var(--green, #1f7a4d); }
 .cam-save { background: var(--kraft); color: #fff; border-color: var(--kraft); }
 .cam-save:hover { background: var(--kraft-2); border-color: var(--kraft-2); color: #fff; }
 .svg-wrap svg g[data-layer] { pointer-events: none; }
@@ -997,6 +1009,27 @@ dialog.struct-picker[open] { display: flex; }
 .mockup-card figcaption strong { font-size: .9rem; }
 .mockup-card figcaption span { color: var(--muted); }
 .mockup-tag { font-style: normal; align-self: flex-start; margin-top: 4px; font-size: .64rem; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; color: #7a4a12; background: var(--amber-soft); border: 1px solid #e9c886; border-radius: 99px; padding: 2px 7px; }
+.mockup-industry { font-size: .95rem !important; font-weight: 800; color: var(--ink) !important; letter-spacing: -.01em; }
+.mockup-name { color: var(--ink-2) !important; font-weight: 650; }
+
+/* ---------- first-screen 4-cell trust badges (EN / + KO /ko): 4×1 desktop, 2×2 tablet/mobile */
+.trust-badges { padding: 2px 0 0; }
+.trust-badge-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.trust-badge { display: flex; align-items: center; gap: 11px; min-width: 0; background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 13px 14px; box-shadow: 0 1px 0 rgba(27, 42, 51, .03); }
+.trust-badge-ico { flex: 0 0 auto; width: 38px; height: 38px; border-radius: 11px; display: inline-flex; align-items: center; justify-content: center; background: var(--kraft-soft); color: var(--kraft-2); }
+.trust-badge-ico svg { width: 21px; height: 21px; display: block; }
+.trust-badge-txt { display: flex; flex-direction: column; min-width: 0; gap: 1px; }
+.trust-badge-txt strong { font-size: .93rem; color: var(--ink); line-height: 1.2; letter-spacing: -.01em; }
+.trust-badge-txt span { font-size: .76rem; color: var(--muted); line-height: 1.3; overflow-wrap: anywhere; }
+@media (max-width: 900px) {
+  .trust-badge-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+}
+@media (max-width: 420px) {
+  .trust-badge { padding: 11px; gap: 9px; }
+  .trust-badge-ico { width: 34px; height: 34px; }
+  .trust-badge-txt strong { font-size: .85rem; }
+  .trust-badge-txt span { font-size: .69rem; }
+}
 .reward-banner { margin-top: 18px; display: flex; align-items: center; justify-content: space-between; gap: 18px; flex-wrap: wrap; padding: 20px 22px; border-radius: 16px; background: var(--ink); color: #e9eef1; }
 .reward-banner .eyebrow { color: #e0a970; margin-bottom: .3rem; }
 .reward-banner h3 { color: #fff; margin: 0 0 6px; font-size: 1.14rem; }
@@ -1072,7 +1105,7 @@ dialog.struct-picker[open] { display: flex; }
 }
 
 /* ---------- DIM savings wedge hero (2026-12-25) */
-.hero.hero-wedge { padding: 26px 0 24px; }
+.hero.hero-wedge { padding: 26px 0 12px; }
 .hero-wedge .hero-grid { grid-template-columns: minmax(0, .92fr) minmax(0, 1.08fr); gap: 32px; }
 .hero-wedge h1 { font-size: clamp(1.8rem, 2.9vw, 2.6rem); margin-bottom: .55rem; }
 .hero-wedge .hero-copy .lede { font-size: 1.04rem; max-width: 560px; }

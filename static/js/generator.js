@@ -151,6 +151,8 @@
     ppLogoX: $('ppLogoX'), ppLogoXVal: $('ppLogoXVal'), ppLogoY: $('ppLogoY'), ppLogoYVal: $('ppLogoYVal'),
     ppLogoRot: $('ppLogoRot'), ppLogoRotVal: $('ppLogoRotVal'),
     ppLogoReset: $('ppLogoReset'), ppLogoRemove: $('ppLogoRemove'), ppResetPanel: $('ppResetPanel'),
+    bcType: $('bcType'), bcData: $('bcData'), bcDataWrap: $('bcDataWrap'), bcDataLabel: $('bcDataLabel'),
+    bcSize: $('bcSize'), bcSizeVal: $('bcSizeVal'), bcFace: $('bcFace'), bcHint: $('bcHint'),
     printModeSeg: $('printModeSeg'), printSheetSeg: $('printSheetSeg'), printPlanBadge: $('printPlanBadge'),
     btnShare3d: $('btnShare3d'), share3dBtn: $('share3dBtn'),
     // insert / divider
@@ -1053,8 +1055,24 @@
   function newPanelState() {
     return {
       bg: null, text1: '', text2: '', textColor: '#1b2a33', size: 16, bold: true, align: 'center',
-      img: null, url: null, name: '', imgTok: 0, scale: 100, ox: 0, oy: 0, rot: 0
+      img: null, url: null, name: '', imgTok: 0, scale: 100, ox: 0, oy: 0, rot: 0,
+      bc: null   // vector barcode / QR: { type: 'ean13'|'qr', data, size } or null
     };
+  }
+
+  // Validated barcode spec for a panel side (null when none / invalid).
+  function panelBcSpec(p) {
+    if (!p || !p.bc || !p.bc.type || p.bc.type === 'none' || !window.PDBarcode) return null;
+    var type = p.bc.type === 'qr' ? 'qr' : 'ean13';
+    var size = +p.bc.size || (type === 'qr' ? 25 : 37);
+    var lay = window.PDBarcode.layout(type, p.bc.data, size);
+    if (!lay || !lay.ok) return null;
+    return { type: type, data: lay.data || p.bc.data, size: size };
+  }
+
+  function selectedBcPanel() {
+    var def = selectedDef();
+    return def ? getPanel(def.faceId, state.design.editSide) : null;
   }
 
   function getPanel(faceId, side) {
@@ -1072,8 +1090,10 @@
 
   // Render a panel's text + logo into a transparent canvas sized to the panel (mm -> px).
   function panelTexture(p, wmm, hmm) {
-    if (!p || (!p.text1 && !p.text2 && !p.img)) return null;
+    var bcSpec = panelBcSpec(p);
+    if (!p || (!p.text1 && !p.text2 && !p.img && !bcSpec)) return null;
     var sig = [p.text1, p.text2, p.textColor, p.size, p.bold, p.align, p.imgTok, p.scale, p.ox, p.oy, p.rot,
+      bcSpec ? (bcSpec.type + ':' + bcSpec.data + ':' + bcSpec.size) : '',
       wmm.toFixed(2), hmm.toFixed(2)].join('|');
     if (p._tex && p._tex.sig === sig) return p._tex.canvas;
     var pxPerMm = Math.max(2.5, Math.min(9, 720 / Math.max(wmm, hmm)));
@@ -1120,8 +1140,32 @@
         c.fillText(t, tx, y0 + idx * lh + base * 0.04);
       });
     }
+    // vector barcode / QR drawn last — bottom-centre of the panel, black on white, in mm units
+    if (bcSpec && window.PDBarcode) {
+      try { window.PDBarcode.drawCanvas(c, wmm, hmm, bcSpec); } catch (eBc) { /* ignore */ }
+    }
     p._tex = { sig: sig, canvas: cv };
     return cv;
+  }
+
+  // Append the vector barcode group (in design-space mm, y down) inside a transformed <g>.
+  function appendBarcodeSvg(g, wmm, hmm, spec, faceId) {
+    if (!window.PDBarcode) return;
+    var pl = window.PDBarcode.place(wmm, hmm, spec);
+    if (!pl) return;
+    var lay = pl.layout;
+    var grp = svgEl('g', { 'data-barcode-2d': faceId, 'data-barcode-type': lay.kind, 'data-barcode-data': String(lay.data).slice(0, 120) });
+    var pad = Math.max(0.6, lay.module * 1.2);
+    grp.appendChild(svgEl('rect', { x: pl.x - pad, y: pl.y - pad, width: pl.w + 2 * pad, height: pl.h + 2 * pad, fill: '#ffffff' }));
+    lay.rects.forEach(function (r) {
+      grp.appendChild(svgEl('rect', { x: pl.x + r[0], y: pl.y + r[1], width: r[2], height: r[3], fill: '#000000' }));
+    });
+    lay.digits.forEach(function (dg) {
+      var t = svgEl('text', { x: pl.x + dg.x, y: pl.y + dg.y, 'font-size': dg.size, 'text-anchor': 'middle', 'font-family': 'Helvetica, Arial, sans-serif', fill: '#000000' });
+      t.textContent = dg.ch;
+      grp.appendChild(t);
+    });
+    g.appendChild(grp);
   }
 
   function renderPanels2D() {
@@ -1155,27 +1199,31 @@
       g.appendChild(pg);
       var basis = basisFor(def, side);
       var tex = panelTexture(p, basis.dw, basis.dh);
-      if (tex) {
+      var bcSpec = panelBcSpec(p);
+      if (tex || bcSpec) {
         var cid = 'pdclip-' + def.faceId;
         if (defsEl) {
           var cp = svgEl('clipPath', { id: cid, clipPathUnits: 'userSpaceOnUse' });
           cp.appendChild(svgEl('path', { d: dStr, 'clip-rule': 'evenodd' }));
           defsEl.appendChild(cp);
         }
-        var url = tex.toDataURL('image/png');
-        // Place the design texture through the panel basis. The dieline schematic never shows
+        // Place the design through the panel basis. The dieline schematic never shows
         // mirrored lettering and prefers upright text: of the rotation-only placements that fit
         // the panel box, pick the one where the design's "down" points down the sheet.
         var pl = panelPlacement(def, side);
         var mat = [pl.a, pl.b, pl.c, pl.d, pl.tx, pl.ty].map(function (v) { return (+v.toFixed(5)); }).join(' ');
         var wrap = svgEl('g', { 'clip-path': 'url(#' + cid + ')', 'pointer-events': 'none', 'data-panel-wrap': def.faceId });
         var ig = svgEl('g', { transform: 'matrix(' + mat + ')' });
-        var im = svgEl('image', {
-          x: 0, y: 0, width: basis.dw, height: basis.dh,
-          href: url, preserveAspectRatio: 'none', 'data-panel-tex': def.faceId
-        });
-        try { im.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url); } catch (e) { /* older Safari */ }
-        ig.appendChild(im);
+        if (tex) {
+          var url = tex.toDataURL('image/png');
+          var im = svgEl('image', {
+            x: 0, y: 0, width: basis.dw, height: basis.dh,
+            href: url, preserveAspectRatio: 'none', 'data-panel-tex': def.faceId
+          });
+          try { im.setAttributeNS('http://www.w3.org/1999/xlink', 'xlink:href', url); } catch (e) { /* older Safari */ }
+          ig.appendChild(im);
+        }
+        if (bcSpec) appendBarcodeSvg(ig, basis.dw, basis.dh, bcSpec, def.faceId);
         wrap.appendChild(ig);
         g.appendChild(wrap);
       }
@@ -1256,6 +1304,77 @@
     if (els.ppLogoYVal) els.ppLogoYVal.textContent = Math.round(p.oy || 0) + '%';
     if (els.ppLogoRot) els.ppLogoRot.value = String(p.rot || 0);
     if (els.ppLogoRotVal) els.ppLogoRotVal.textContent = Math.round(p.rot || 0) + '°';
+    syncBcForm(p);
+  }
+
+  // Panel Editor — vector Barcode / QR form (per selected panel side)
+  function updateBcHint(p) {
+    var el = els.bcHint;
+    if (!el) return;
+    el.classList.remove('is-error', 'is-ok');
+    el.textContent = '';
+    if (!p || !p.bc || !p.bc.type || p.bc.type === 'none' || !window.PDBarcode) return;
+    var raw = String(p.bc.data == null ? '' : p.bc.data).trim();
+    if (!raw) {
+      el.textContent = p.bc.type === 'qr'
+        ? T('Type a URL or text — drawn as a real, scannable QR on the panel.', 'URL이나 문구를 입력하면 패널에 실제로 스캔되는 QR로 그려집니다.')
+        : T('Type 12 digits — the 13th check digit is added automatically.', '12자리를 입력하면 13번째 체크디지트를 자동으로 계산합니다.');
+      return;
+    }
+    if (p.bc.type === 'ean13') {
+      var nn = window.PDBarcode.normalizeEan13(raw);
+      if (nn.ok) {
+        el.classList.add('is-ok');
+        el.textContent = nn.computed
+          ? T('EAN-13 ' + nn.data + ' — check digit ' + nn.data.slice(-1) + ' added automatically.', 'EAN-13 ' + nn.data + ' — 체크디지트 ' + nn.data.slice(-1) + ' 자동 계산됨.')
+          : T('EAN-13 ' + nn.data + ' — check digit valid, scannable.', 'EAN-13 ' + nn.data + ' — 체크디지트 정상, 스캔 가능.');
+      } else if (nn.message === 'check_digit') {
+        el.classList.add('is-error');
+        el.textContent = T('Check digit should be ' + nn.expected + ' (not ' + raw.slice(-1) + ') — fix the 13th digit or enter 12 digits.', '체크디지트가 ' + nn.expected + '여야 합니다 (입력값 ' + raw.slice(-1) + ') — 13번째 자리를 고치거나 12자리만 입력하세요.');
+      } else {
+        el.classList.add('is-error');
+        el.textContent = T('EAN-13 needs 12 digits (check digit added) or 13 digits.', 'EAN-13은 12자리(체크디지트 자동) 또는 13자리를 입력합니다.');
+      }
+    } else {
+      var q = window.PDBarcode.qrMatrix(raw);
+      if (q.ok) {
+        el.classList.add('is-ok');
+        el.textContent = T('QR v' + q.version + ' · ' + q.size + '×' + q.size + ' modules — scannable vector.', 'QR v' + q.version + ' · ' + q.size + '×' + q.size + ' 모듈 — 스캔 가능한 벡터.');
+      } else {
+        el.classList.add('is-error');
+        el.textContent = T('QR text is too long — up to 213 bytes (UTF-8).', 'QR 내용이 너무 깁니다 — 최대 213바이트(UTF-8).');
+      }
+    }
+  }
+
+  function syncBcForm(p) {
+    var b = (p && p.bc && p.bc.type) ? p.bc : { type: 'none', data: '', size: 0 };
+    var isQr = b.type === 'qr', isEan = b.type === 'ean13';
+    if (els.bcType) els.bcType.value = (isQr || isEan) ? b.type : 'none';
+    if (els.bcDataWrap) els.bcDataWrap.hidden = !(isQr || isEan);
+    if (els.bcDataLabel) els.bcDataLabel.textContent = isQr ? T('QR text or URL', 'QR 내용 (URL·텍스트)') : T('EAN-13 digits (12–13)', 'EAN-13 숫자 (12–13자리)');
+    if (els.bcData) {
+      els.bcData.value = b.data || '';
+      els.bcData.setAttribute('inputmode', isQr ? 'text' : 'numeric');
+      els.bcData.setAttribute('maxlength', isQr ? '213' : '17');
+      els.bcData.placeholder = isQr ? T('e.g. https://yourshop.com/p/123', '예: https://yourshop.com/p/123') : T('e.g. 400638133393', '예: 400638133393');
+    }
+    var sz = Math.round(+b.size || (isQr ? 25 : 37));
+    if (els.bcSize) els.bcSize.value = String(Math.max(12, Math.min(80, sz)));
+    if (els.bcSizeVal) els.bcSizeVal.textContent = sz + ' mm';
+    updateBcHint(p);
+    if (els.bcFace && doc) {
+      var defs = panelsFor(doc);
+      var cur = state.design.selectedFace;
+      els.bcFace.innerHTML = '';
+      defs.forEach(function (dd) {
+        var o = document.createElement('option');
+        o.value = dd.faceId;
+        o.textContent = LANG_KO ? panelNameKo(dd.name) : dd.name;
+        o.selected = dd.faceId === cur;
+        els.bcFace.appendChild(o);
+      });
+    }
   }
 
   function syncDesignTo3D() {
@@ -1537,6 +1656,34 @@
       if (els.ppLogoUpload) els.ppLogoUpload.value = '';
       syncPanelForm(); refreshDesign();
     });
+    // ---- vector Barcode / QR controls (edit the selected panel side)
+    if (els.bcType) els.bcType.addEventListener('change', function () {
+      editSelected(function (p) {
+        var t = els.bcType.value === 'qr' ? 'qr' : (els.bcType.value === 'ean13' ? 'ean13' : 'none');
+        if (t === 'none') { p.bc = null; return; }
+        if (!p.bc || !p.bc.type || p.bc.type === 'none') p.bc = { type: t, data: '', size: t === 'qr' ? 25 : 37 };
+        else { p.bc.type = t; if (!p.bc.size) p.bc.size = t === 'qr' ? 25 : 37; }
+      });
+      syncPanelForm(); refreshDesign();
+    });
+    if (els.bcData) els.bcData.addEventListener('input', function () {
+      editSelected(function (p) {
+        if (!p.bc || !p.bc.type || p.bc.type === 'none') p.bc = { type: 'ean13', data: '', size: 37 };
+        p.bc.data = els.bcData.value;
+      });
+      updateBcHint(selectedBcPanel());
+      refreshDesign();
+    });
+    if (els.bcSize) els.bcSize.addEventListener('input', function () {
+      var v = parseFloat(els.bcSize.value) || 25;
+      if (els.bcSizeVal) els.bcSizeVal.textContent = Math.round(v) + ' mm';
+      editSelected(function (p) {
+        if (!p.bc || !p.bc.type || p.bc.type === 'none') return;
+        p.bc.size = v;
+      });
+      refreshDesign();
+    });
+    if (els.bcFace) els.bcFace.addEventListener('change', function () { selectFace(els.bcFace.value); });
     if (els.save3dPng) els.save3dPng.addEventListener('click', saveMockupPng);
   }
 
@@ -1794,7 +1941,7 @@
       return;
     }
     if (fmt === 'pdf') { exportPrintPdf(isRetry); return; }
-    var url = '/api/export/' + state.slug + '/' + fmt + '?' + qs();
+    var url = '/api/export/' + state.slug + '/' + fmt + '?' + qs() + ((fmt === 'svg' || fmt === 'ai') ? barcodesQuery() : '');
     fetch(url, { credentials: 'same-origin' })
       .then(function (r) {
         if (r.status === 402 || r.status === 403) {
@@ -1861,7 +2008,8 @@
         if (mode === 'artwork') {
           var pn = parseInt(r.headers.get('X-ParcelDie-Artwork-Panels') || '0', 10) || 0;
           var ln = parseInt(r.headers.get('X-ParcelDie-Artwork-Logos') || '0', 10) || 0;
-          note = ' · artwork (' + pn + ' panel' + (pn === 1 ? '' : 's') + (ln ? ', ' + ln + ' logo' + (ln === 1 ? '' : 's') : '') + ')';
+          var bn = parseInt(r.headers.get('X-ParcelDie-Artwork-Barcodes') || '0', 10) || 0;
+          note = ' · artwork (' + pn + ' panel' + (pn === 1 ? '' : 's') + (ln ? ', ' + ln + ' logo' + (ln === 1 ? '' : 's') : '') + (bn ? ', ' + bn + ' barcode/QR' : '') + ')';
         }
         return r.blob().then(function (blob) { _downloadBlob(blob, fname, passHdr, note); });
       })
@@ -1939,7 +2087,8 @@
 
   function panelExportItem(p, def, side) {
     if (!p) return null;
-    var hasContent = p.bg || (p.text1 && p.text1.trim()) || (p.text2 && p.text2.trim()) || p.img;
+    var bcSpec = panelBcSpec(p);
+    var hasContent = p.bg || (p.text1 && p.text1.trim()) || (p.text2 && p.text2.trim()) || p.img || bcSpec;
     if (!hasContent) return null;
     var pl = panelPlacement(def, side);
     var item = {
@@ -1954,7 +2103,25 @@
         item.logo = logo; item.logoScale = p.scale || 100; item.logoX = p.ox || 0; item.logoY = p.oy || 0; item.logoRot = p.rot || 0;
       }
     }
+    if (bcSpec) item.barcode = { type: bcSpec.type, data: bcSpec.data, size: bcSpec.size };
     return item;
+  }
+
+  // Compact ?bc= list (base64url JSON) for the SVG / PDF / AI export URLs.
+  function barcodesQuery() {
+    if (!doc || !window.PDBarcode) return '';
+    var list = [], seen = {};
+    panelsFor(doc).forEach(function (def) {
+      var f = state.design.panels[def.faceId];
+      if (!f || seen[def.faceId]) return;
+      ['outer', 'inner'].forEach(function (side) {
+        if (seen[def.faceId]) return;
+        var spec = panelBcSpec(f[side]);
+        if (spec) { seen[def.faceId] = true; list.push({ f: def.faceId, t: spec.type, d: spec.data, s: spec.size }); }
+      });
+    });
+    if (!list.length) return '';
+    try { return '&bc=' + encodeURIComponent(utf8ToB64url(JSON.stringify(list))); } catch (e) { return ''; }
   }
 
   function buildDesignPayload() {
@@ -2842,49 +3009,53 @@
 
   // ------------------------------------------------------------------ one-click design mockup examples
 
+  // 2026-12-26: the four industry cards on / and /ko. Each one is a real design preset rendered by
+  // the site's own 3D engine at ?example=<id> — same structure, size, colours and panel graphics.
   var EXAMPLES = {
     coffee_kraft: {
-      label: 'Minimal Coffee Kraft', structure: 'mailer-box',
+      label: 'E-commerce Mailer · Roast & Co.', structure: 'mailer-box',
       dims: { L: 220, W: 160, H: 70 }, units: 'mm', mode: 'inner', board: 'eflute', bleed: 3, options: {},
-      finish: { outer: '#b98a5c', outerKey: 'kraft', inner: '#f3efe4', innerKey: 'white', gloss: 0, sheen: 'matte', foil: null, texture: 'uncoated_kraft' },
+      finish: { outer: '#b08152', outerKey: 'kraft', inner: '#f3efe4', innerKey: 'white', gloss: 0, sheen: 'matte', foil: null, texture: 'uncoated_kraft' },
       studio: { backdrop: 'warm', lighting: 'softbox', material: 'uncoated_matte' },
       panels: {
-        front: { outer: { bg: null, text1: 'ROAST & CO.', text2: 'DARK ROAST · 250 g', textColor: '#2b1a0f', size: 18, bold: true, align: 'center' } },
-        lid: { outer: { bg: null, text1: 'ROAST & CO.', text2: 'Single origin espresso beans', textColor: '#2b1a0f', size: 14, bold: true, align: 'center' } },
-        back: { outer: { bg: null, text1: 'Roasted in small batches', text2: 'roastandco.example', textColor: '#3d2a1c', size: 11, bold: false, align: 'center' } }
-      }
-    },
-    black_gold_candle: {
-      label: 'Luxury Black & Gold Candle', structure: 'straight-tuck-end',
-      dims: { L: 80, W: 60, H: 140 }, units: 'mm', mode: 'inner', board: 'fc350', bleed: 3, options: {},
-      finish: { outer: '#1e2125', outerKey: 'black', inner: '#15171a', innerKey: 'black', gloss: 0.65, sheen: 'foil_gold', foil: '#e2b857', texture: 'matte_black' },
-      studio: { backdrop: 'dark', lighting: 'dramatic', material: 'foil_gold' },
-      panels: {
-        front: { outer: { bg: null, text1: 'NOIR ATELIER', text2: 'AMBER & OUD · 220 g', textColor: '#e2b857', size: 16, bold: true, align: 'center' } },
-        back: { outer: { bg: null, text1: 'Hand-poured soy wax', text2: 'NOIR ATELIER · PARIS', textColor: '#d8b45a', size: 10, bold: false, align: 'center' } },
-        side_l: { outer: { bg: null, text1: 'Nº 07', text2: '', textColor: '#d8b45a', size: 18, bold: true, align: 'center' } }
-      }
-    },
-    pastel_skincare: {
-      label: 'Pastel Skincare Tuck', structure: 'tuck-end-carton',
-      dims: { L: 70, W: 50, H: 150 }, units: 'mm', mode: 'inner', board: 'fc350', bleed: 3, options: {},
-      finish: { outer: '#e9d8d3', outerKey: 'custom', inner: '#dfe9df', innerKey: 'custom', gloss: 0, sheen: 'matte', foil: null, texture: 'coated_white' },
-      studio: { backdrop: 'gradient', lighting: 'softbox', material: 'uncoated_matte' },
-      panels: {
-        front: { outer: { bg: '#e9d8d3', text1: 'LUNE', text2: 'daily barrier serum', textColor: '#4a5a52', size: 18, bold: true, align: 'center' } },
-        back: { outer: { bg: '#dfe9df', text1: 'SAGE + HYALURONIC', text2: '30 ml · gentle formula', textColor: '#4a5a52', size: 10, bold: false, align: 'center' } },
-        side_l: { outer: { bg: '#f3e8e3', text1: 'LUNE', text2: '', textColor: '#4a5a52', size: 14, bold: true, align: 'center' } }
+        lid: { outer: { bg: null, text1: 'ROAST & CO.', text2: 'SINGLE ORIGIN ESPRESSO · 250 g', textColor: '#26160c', size: 15, bold: true, align: 'center' } },
+        back: { outer: { bg: null, text1: 'Roasted in small batches', text2: 'roastandco.example', textColor: '#3d2a1c', size: 10, bold: false, align: 'center' } }
       }
     },
     bakery_window: {
-      label: 'Bakery Window Box', structure: 'flip-top-box',
+      label: 'Café & Bakery · Golden Crumb', structure: 'flip-top-box',
       dims: { L: 260, W: 220, H: 70 }, units: 'mm', mode: 'inner', board: 'eflute', bleed: 3,
-      options: { window_style: 'rect', window_size: 'medium' },
-      finish: { outer: '#f6f1e6', outerKey: 'custom', inner: '#ffffff', innerKey: 'white', gloss: 0, sheen: 'matte', foil: null, texture: 'coated_white' },
+      options: { window_style: 'rect', window_w: 92, window_h: 56, window_y: -66 },
+      finish: { outer: '#f4ead8', outerKey: 'custom', inner: '#ffffff', innerKey: 'white', gloss: 0, sheen: 'matte', foil: null, texture: 'coated_white' },
       studio: { backdrop: 'white', lighting: 'topflatlay', material: 'uncoated_matte' },
       panels: {
-        lid: { outer: { bg: null, text1: 'Golden Crumb Bakery', text2: 'FRESH FROM THE OVEN', textColor: '#6b4a2b', size: 16, bold: true, align: 'center' } },
-        front: { outer: { bg: null, text1: 'Golden Crumb', text2: 'Butter Croissant Box', textColor: '#6b4a2b', size: 12, bold: true, align: 'center' } }
+        lid: { outer: { bg: null, text1: 'Golden Crumb', text2: 'FRESH FROM THE OVEN · BUTTER CROISSANT', textColor: '#7a4a22', size: 12, bold: true, align: 'center' } },
+        front: { outer: { bg: null, text1: 'Golden Crumb', text2: 'BAKERY', textColor: '#7a4a22', size: 8, bold: true, align: 'center' } }
+      }
+    },
+    pastel_skincare: {
+      label: 'Cosmetics & Skincare · LUNE', structure: 'tuck-end-carton',
+      dims: { L: 70, W: 50, H: 150 }, units: 'mm', mode: 'inner', board: 'fc350', bleed: 3, options: {},
+      finish: { outer: '#ead1ca', outerKey: 'custom', inner: '#dcebdf', innerKey: 'custom', gloss: 0.45, sheen: 'satin', foil: null, texture: 'coated_white' },
+      studio: { backdrop: 'gradient', lighting: 'softbox', material: 'silk_satin' },
+      panels: {
+        back: { outer: { bg: '#ead1ca', text1: 'LUNE', text2: 'daily barrier serum · 30 ml', textColor: '#3f5a4c', size: 15, bold: true, align: 'center' } },
+        side_l: { outer: { bg: '#dcebdf', text1: 'LUNE', text2: '30 ml', textColor: '#3f5a4c', size: 11, bold: true, align: 'center' } },
+        side_r: { outer: { bg: '#dcebdf', text1: 'SERUM', text2: '30 ml', textColor: '#3f5a4c', size: 10, bold: true, align: 'center' } },
+        front: { outer: { bg: '#ead1ca', text1: 'SAGE + HYALURONIC', text2: 'gentle formula · daily use', textColor: '#3f5a4c', size: 8, bold: true, align: 'center' } },
+        top_closure: { outer: { bg: '#ead1ca', text1: 'LUNE', text2: '', textColor: '#3f5a4c', size: 16, bold: true, align: 'center' } }
+      }
+    },
+    black_gold_candle: {
+      label: 'Gift & Candle · Noir Atelier', structure: 'straight-tuck-end',
+      dims: { L: 80, W: 60, H: 140 }, units: 'mm', mode: 'inner', board: 'fc350', bleed: 3, options: {},
+      finish: { outer: '#16181c', outerKey: 'black', inner: '#121417', innerKey: 'black', gloss: 0.4, sheen: 'spot', foil: null, texture: 'matte_black' },
+      studio: { backdrop: 'dark', lighting: 'dramatic', material: 'auto' },
+      panels: {
+        back: { outer: { bg: null, text1: 'NOIR ATELIER', text2: 'AMBER & OUD · 220 g', textColor: '#e3bd63', size: 13, bold: true, align: 'center' } },
+        side_l: { outer: { bg: null, text1: 'Nº 07', text2: 'HAND-POURED', textColor: '#e3bd63', size: 12, bold: true, align: 'center' } },
+        front: { outer: { bg: null, text1: 'HAND-POURED SOY WAX', text2: 'NOIR ATELIER · PARIS', textColor: '#e3bd63', size: 8, bold: true, align: 'center' } },
+        top_closure: { outer: { bg: null, text1: 'NOIR', text2: 'ATELIER', textColor: '#e3bd63', size: 14, bold: true, align: 'center' } }
       }
     }
   };
@@ -2896,6 +3067,7 @@
     state.bleed = ex.bleed != null ? ex.bleed : 3;
     state.options = defaultOptions();
     OPT_KEYS.forEach(function (k) { if (ex.options && ex.options[k] != null) state.options[k] = ex.options[k]; });
+    NUM_KEYS.forEach(function (k) { if (ex.options && ex.options[k] != null) state.options[k] = ex.options[k]; });
     var f = ex.finish || {};
     state.finish.outer = f.outer || state.finish.outer; state.finish.outerKey = f.outerKey || 'custom';
     state.finish.inner = f.inner || state.finish.inner; state.finish.innerKey = f.innerKey || 'custom';
@@ -2909,6 +3081,7 @@
     };
     state.design.panels = {};
     var panels = ex.panels || {};
+    var logoToks = [];
     Object.keys(panels).forEach(function (fid) {
       ['outer', 'inner'].forEach(function (side) {
         var src = panels[fid][side];
@@ -2917,19 +3090,30 @@
         p.bg = src.bg || null; p.text1 = src.text1 || ''; p.text2 = src.text2 || '';
         p.textColor = src.textColor || '#1b2a33'; p.size = src.size || 16;
         p.bold = src.bold !== false; p.align = src.align || 'center';
+        if (src.bc && (src.bc.type === 'ean13' || src.bc.type === 'qr')) {
+          p.bc = { type: src.bc.type, data: String(src.bc.data || '').slice(0, 213), size: +src.bc.size || (src.bc.type === 'qr' ? 25 : 37) };
+        }
+        if (src.logo && typeof src.logo === 'string' && /^data:image\//.test(src.logo)) {
+          p.scale = src.logoScale || 100; p.ox = src.logoX || 0; p.oy = src.logoY || 0; p.rot = src.logoRot || 0;
+          p.name = src.logoName || 'graphic';
+          logoToks.push(loadLogoIntoPanel(p, src.logo));
+        }
         state.design.panels[fid] = state.design.panels[fid] || {};
         state.design.panels[fid][side] = p;
       });
     });
+    if (logoToks.length) {
+      Promise.all(logoToks).then(function () { refreshDesign(); });
+    }
     state.projects.name = ex.label || '';
     if (els.projectName) els.projectName.value = state.projects.name;
     syncControlsFromState();
     applyFinish();
     syncDesignTo3D();
     if (fromLoad && doc) {
-      renderAll();
-      switchView('3d');
-      if (foldView) foldView.resize();
+      // The server-rendered doc may still be the default size / options (e.g. ?example=id alone),
+      // so refetch: the 3D box then matches the preset exactly (dims, board, window, …).
+      fetchDoc({ after: function () { switchView('3d'); if (foldView) foldView.resize(); } });
     } else {
       fetchDoc({ after: function () { switchView('3d'); if (foldView) foldView.resize(); } });
       if (window.PD) window.PD.toast(T('Applied mockup example: ' + (ex.label || '') + ' — tweak any panel, colour or studio setting.', '목업 예시를 적용했습니다: ' + (ex.label || '') + ' — 패널·색·스튜디오 설정을 자유롭게 바꿔 보세요.'));
@@ -3022,13 +3206,16 @@
         ['outer', 'inner'].forEach(function (side) {
           var p = f[side];
           if (!p) return;
-          var hasContent = p.bg || (p.text1 && p.text1.trim()) || (p.text2 && p.text2.trim()) || p.img;
+          var hasContent = p.bg || (p.text1 && p.text1.trim()) || (p.text2 && p.text2.trim()) || p.img || panelBcSpec(p);
           if (!hasContent) return;
           var o = { bg: p.bg || null, text1: (p.text1 || '').slice(0, 40), text2: (p.text2 || '').slice(0, 40),
             textColor: p.textColor || '#1b2a33', size: p.size || 16, bold: p.bold !== false, align: p.align || 'center' };
           if (p.url) {
             o.logo = p.url; o.logoName = p.name || 'logo'; o.logoScale = p.scale || 100;
             o.logoX = p.ox || 0; o.logoY = p.oy || 0; o.logoRot = p.rot || 0;
+          }
+          if (p.bc && (p.bc.type === 'ean13' || p.bc.type === 'qr')) {
+            o.bc = { type: p.bc.type, data: String(p.bc.data || '').slice(0, 213), size: +p.bc.size || (p.bc.type === 'qr' ? 25 : 37) };
           }
           entry[side] = o;
         });
@@ -3082,6 +3269,9 @@
           if (numOk(src.size)) p.size = Math.max(6, Math.min(36, src.size));
           if (src.bold === false) p.bold = false;
           if (src.align === 'left' || src.align === 'right' || src.align === 'center') p.align = src.align;
+          if (src.bc && (src.bc.type === 'ean13' || src.bc.type === 'qr')) {
+            p.bc = { type: src.bc.type, data: String(src.bc.data || '').slice(0, 213), size: numOk(src.bc.size) ? src.bc.size : (src.bc.type === 'qr' ? 25 : 37) };
+          }
           if (typeof src.logo === 'string' && /^data:image\//.test(src.logo)) {
             p.scale = numOk(src.logoScale) ? src.logoScale : 100;
             p.ox = numOk(src.logoX) ? src.logoX : 0;

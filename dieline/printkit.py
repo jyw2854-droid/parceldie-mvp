@@ -41,6 +41,7 @@ from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas as rl_canvas
 
 from dieline import exporters as ex
+from dieline import barcode as bcmod
 
 # --------------------------------------------------------------------------- constants
 
@@ -66,6 +67,7 @@ MAX_LOGO_CHARS = 2_600_000        # data-URL characters per logo
 MAX_LOGO_BYTES = 1_900_000        # decoded bytes per logo
 MAX_LOGO_PIXELS = 16_000_000
 MAX_TOTAL_LOGO_BYTES = 7_000_000
+MAX_BARCODES = 24            # vector EAN-13 / QR symbols in one artwork proof
 
 _DATA_URL_RE = re.compile(r"^data:image/(png|jpeg|jpg|webp);base64,([A-Za-z0-9+/=\s]+)$", re.I)
 
@@ -318,7 +320,7 @@ def parse_design(payload, doc):
     logo_alpha = {}
     logo_keys = {}
     total_logo_bytes = 0
-    stats = {"panels": 0, "texts": 0, "logos": 0, "frames_fallback": 0}
+    stats = {"panels": 0, "texts": 0, "logos": 0, "barcodes": 0, "frames_fallback": 0}
     panels = {}
     for fid, sides in list(panels_in.items())[:MAX_PANELS]:
         if fid not in by_id or not isinstance(sides, dict):
@@ -365,7 +367,16 @@ def parse_design(payload, doc):
                 if key is not None:
                     item["logo_key"] = key
             has_text = bool(item["text1"] or item["text2"])
-            if not item["bg"] and not has_text and not item["logo_key"]:
+            # 2026-12-26: vector EAN-13 / QR Code on this panel (validated; invalid payloads ignored)
+            item["barcode"] = None
+            bc_raw = raw.get("barcode")
+            if isinstance(bc_raw, dict) and stats["barcodes"] < MAX_BARCODES:
+                bc_spec = bcmod.make_spec(fid, bc_raw.get("type"), bc_raw.get("data"), bc_raw.get("size"))
+                if bc_spec:
+                    bc_spec.pop("face", None)
+                    item["barcode"] = bc_spec
+                    stats["barcodes"] += 1
+            if not item["bg"] and not has_text and not item["logo_key"] and not item["barcode"]:
                 continue
             panels.setdefault(fid, {})[side] = item
             stats["panels"] += 1
@@ -502,7 +513,43 @@ def _draw_item(c, sh, face, item, design):
                     c.drawCentredString(dw / 2.0, yl, s)
             except Exception:
                 pass
+    # ---- vector barcode / QR (bottom-centre of the panel, scannable black-on-white)
+    if item.get("barcode"):
+        _draw_barcode_in_frame(c, dw, dh, item["barcode"])
     c.restoreState()
+
+
+def _draw_barcode_in_frame(c, dw, dh, spec):
+    """Draw one vector EAN-13 / QR inside the current design frame (mm, origin top-left, y up).
+
+    The design frame maps design x -> +x and design v (down) -> -y, so a design point (u, v)
+    is drawn at (u, -v) in the current coordinate system — the same rule the Panel Editor
+    text and logo follow.
+    """
+    try:
+        pl = bcmod.place_in_face((0.0, 0.0, float(dw), float(dh)), spec)
+        if not pl:
+            return
+        lay = pl["layout"]
+        x0, y0, w, h = pl["x"], pl["y"], pl["w"], pl["h"]
+        pad = max(0.6, lay["module"] * 1.2)
+        c.saveState()
+        # white quiet-zone backing so the symbol scans on any panel colour
+        c.setFillColorRGB(1, 1, 1)
+        c.rect(x0 - pad, -(y0 + h + pad), w + 2 * pad, h + 2 * pad, stroke=0, fill=1)
+        c.setFillColorRGB(0, 0, 0)
+        for (rx, ry, rw, rh) in lay["rects"]:
+            c.rect(x0 + rx, -(y0 + ry + rh), rw, rh, stroke=0, fill=1)
+        for dg in lay["digits"]:
+            fs = max(0.5, float(dg["size"]))
+            try:
+                c.setFont("Helvetica", fs)
+                c.drawCentredString(x0 + dg["x"], -(y0 + dg["y"]), dg["ch"])
+            except Exception:
+                pass
+        c.restoreState()
+    except Exception:
+        pass
 
 
 def _draw_artwork(c, sh, doc, design, side):
@@ -671,8 +718,8 @@ def _spec_rows(doc, mode, design, sheet, tile=None, tile_plan=None):
             (ins.get("stats") or {}).get("part_count", 0), (ins.get("stats") or {}).get("slot_count", 0),
             (ins.get("stats") or {}).get("cavity_count", 0))))
     if mode == "artwork":
-        rows.append(("Artwork", "%d panel side(s) designed · %d text block(s) · %d logo(s) · 1:1 mm true scale" % (
-            stats["panels"], stats["texts"], stats["logos"])))
+        rows.append(("Artwork", "%d panel side(s) designed · %d text block(s) · %d logo(s) · %d barcode/QR · 1:1 mm true scale" % (
+            stats["panels"], stats["texts"], stats["logos"], stats.get("barcodes", 0))))
     else:
         rows.append(("Printing", "100% Actual Size · check the 50 mm ruler with a real ruler"))
     return rows

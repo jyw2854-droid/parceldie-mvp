@@ -1,6 +1,7 @@
 """ParcelDie — Flask app: SEO pages, dieline JSON API, DIM optimizer API, exports and checkout."""
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import io
@@ -132,27 +133,31 @@ VISIBLE_SLUGS = tuple(s for s in geo.STRUCTURE_ORDER if s in CATALOG_VISIBLE)
 HIDDEN_SLUGS = tuple(s for s in geo.STRUCTURE_ORDER if s not in CATALOG_VISIBLE)
 VISIBLE_PRESETS = tuple(p for p in cp.PRESETS if p["structure"] in CATALOG_VISIBLE)
 
-# Real 3D-engine design preset cards (static/mockups/example-*.webp): each image is a screenshot of
-# the generator's own live 3D view at `?example=<id>` (fold-pbr.js PBR render, real screenshot of the
-# site), and the card links to that SAME structure with the SAME `example` preset — the picture is
-# the exact box that opens. No AI-generated images.
+# Real 3D-engine industry cards (static/mockups/example-*.webp): each image is a screenshot of
+# the generator's own live 3D view at `?example=<id>` (fold-pbr.js PBR render, real screenshot of
+# the site), and the card links to that SAME structure with the SAME `example` preset — the picture
+# is the exact box that opens. No AI-generated images. 2026-12-26: the four industry cards.
 MOCKUP_CARDS = [
     {"file": "example-coffee-kraft.webp", "slug": "mailer-box", "example": "coffee_kraft",
+     "industry": "E-commerce Mailer", "industry_ko": "이커머스 메일러",
      "title": "E-commerce mailer · coffee kraft", "title_ko": "이커머스 메일러 · 커피 크라프트",
      "note": "Mailer Box 220×160×70 mm · E-flute · uncoated kraft",
      "note_ko": "메일러 박스 220×160×70 mm · E플루트 · 크라프트"},
     {"file": "example-bakery-window.webp", "slug": "flip-top-box", "example": "bakery_window",
+     "industry": "Café & Bakery", "industry_ko": "카페 · 베이커리",
      "title": "Bakery box · window", "title_ko": "베이커리 창 박스",
      "note": "Flip-Top Box 260×220×70 mm · E-flute · cut window",
      "note_ko": "플립탑 박스 260×220×70 mm · E플루트 · 사각 창"},
     {"file": "example-pastel-skincare.webp", "slug": "tuck-end-carton", "example": "pastel_skincare",
+     "industry": "Cosmetics & Skincare", "industry_ko": "화장품 · 스킨케어",
      "title": "Cosmetics tuck carton · pastel", "title_ko": "화장품 단상자 · 파스텔",
      "note": "Reverse Tuck End 70×50×150 mm · 350 gsm folding carton",
      "note_ko": "리버스 텍 단상자 70×50×150 mm · 350g 접지 박스지"},
     {"file": "example-black-gold-candle.webp", "slug": "straight-tuck-end", "example": "black_gold_candle",
+     "industry": "Gift & Candle", "industry_ko": "선물 · 캔들",
      "title": "Gift candle carton · black & gold", "title_ko": "선물 캔들 단상자 · 블랙 & 골드",
-     "note": "Straight Tuck End 80×60×140 mm · 350 gsm · gold foil",
-     "note_ko": "스트레이트 텍 단상자 80×60×140 mm · 350g · 골드 포일"},
+     "note": "Straight Tuck End 80×60×140 mm · 350 gsm · matte black · gold print",
+     "note_ko": "스트레이트 텍 단상자 80×60×140 mm · 350g · 무광 블랙 · 골드 인쇄"},
 ]
 
 
@@ -164,7 +169,8 @@ def _mockup_cards(lang_ko=False):
         q = "?example=" + m["example"] + ("&lang=ko" if lang_ko else "")
         out.append({**m, "href": "/dieline/%s%s" % (m["slug"], q),
                     "title_show": m["title_ko"] if lang_ko else m["title"],
-                    "note_show": m["note_ko"] if lang_ko else m["note"]})
+                    "note_show": m["note_ko"] if lang_ko else m["note"],
+                    "industry_show": m["industry_ko"] if lang_ko else m["industry"]})
     return out
 
 # Public layered sample downloads (/api/sample/<slug>-layered.svg|pdf). Genuine engine output.
@@ -1432,6 +1438,24 @@ _EXPORT_FORMATS = {
 }
 
 
+def _barcodes_from_query():
+    """Optional `?bc=<base64url(JSON)>` vector barcode/QR list sent by the Panel Editor.
+
+    Shape: [{"f": faceId, "t": "ean13"|"qr", "d": data, "s": size_mm}, …]. It only adds a
+    vector BARCODE layer to the exported file — geometry, signature and pricing are untouched.
+    Invalid or missing values yield None (the export is byte-identical to the plain dieline).
+    """
+    raw = request.args.get("bc")
+    if not raw:
+        return None
+    try:
+        padded = raw + "=" * (-len(raw) % 4)
+        data = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
+    except Exception:
+        return None
+    return data if isinstance(data, list) else None
+
+
 @app.route("/api/export/<slug>/<fmt>")
 def api_export(slug, fmt):
     if slug not in geo.STRUCTURES:
@@ -1459,7 +1483,8 @@ def api_export(slug, fmt):
             "pass": info,
         }), status
     ctype, ext, fn = _EXPORT_FORMATS[fmt]
-    data = fn(doc)
+    barcodes = _barcodes_from_query() if fmt in ("svg", "pdf", "ai") else None
+    data = fn(doc, barcodes=barcodes) if barcodes else fn(doc)
     inner = doc["dims"]["inner"]
     fname = "parceldie-%s-%gx%gx%gmm-t%g.%s" % (slug, inner["L"], inner["W"], inner["H"], doc["params"]["t"], ext)
     resp = Response(data, mimetype=ctype)
@@ -1568,6 +1593,7 @@ def api_export_print(slug):
     resp.headers["X-ParcelDie-Sheet"] = sheet
     resp.headers["X-ParcelDie-Artwork-Panels"] = str((design or {}).get("stats", {}).get("panels", 0)) if design else "0"
     resp.headers["X-ParcelDie-Artwork-Logos"] = str((design or {}).get("stats", {}).get("logos", 0)) if design else "0"
+    resp.headers["X-ParcelDie-Artwork-Barcodes"] = str((design or {}).get("stats", {}).get("barcodes", 0)) if design else "0"
     if info and info.get("credits_remaining") is not None:
         resp.headers["X-ParcelDie-Credits"] = str(info["credits_remaining"])
     _track_event("paid_export")

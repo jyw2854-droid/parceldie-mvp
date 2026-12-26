@@ -14,6 +14,8 @@ from xml.sax.saxutils import escape
 from reportlab.lib.units import mm as RL_MM
 from reportlab.pdfgen import canvas as rl_canvas
 
+from dieline import barcode as bcmod
+
 CUT_COLOR = "#E11D48"
 FOLD_COLOR = "#2563EB"
 BLEED_COLOR = "#10B981"
@@ -255,10 +257,86 @@ def safe_loops(doc):
     return (doc.get("layers") or {}).get("safe") or []
 
 
+# --------------------------------------------------------------------------- optional barcode / QR
+
+
+def _barcode_placements(doc, barcodes):
+    """Validated (spec, placement) pairs for the optional `?bc=` vector barcode/QR specs."""
+    if not barcodes:
+        return []
+    out = []
+    try:
+        bboxes = bcmod.face_bboxes(doc)
+        for spec in bcmod.normalize_specs(barcodes, bboxes):
+            pl = bcmod.place_in_face(bboxes[spec["face"]], spec)
+            if pl:
+                out.append((spec, pl))
+    except Exception:
+        return []
+    return out
+
+
+def _svg_barcode_group(out, doc, barcodes, x, y):
+    """Append the BARCODE layer (vector white quiet-zone + black bars/modules + digits)."""
+    pls = _barcode_placements(doc, barcodes)
+    if not pls:
+        return
+    out.append('  <g id="barcode" data-layer="BARCODE" inkscape:groupmode="layer" inkscape:label="BARCODE" fill="#000000">')
+    for spec, pl in pls:
+        lay = pl["layout"]
+        pad = max(0.6, lay["module"] * 1.2)
+        bx, by, bw, bh = pl["x"], pl["y"], pl["w"], pl["h"]
+        out.append('    <g data-barcode="%s" data-barcode-type="%s" data-barcode-data="%s" data-barcode-size="%s">' % (
+            escape(spec["face"]), lay["kind"], escape(str(lay["data"])), _fmt(bw, 2)))
+        out.append('      <rect x="%s" y="%s" width="%s" height="%s" fill="#ffffff"/>' % (
+            _fmt(x(bx - pad), 3), _fmt(y(by - pad), 3), _fmt(bw + 2 * pad, 3), _fmt(bh + 2 * pad, 3)))
+        for (rx, ry, rw, rh) in lay["rects"]:
+            out.append('      <rect x="%s" y="%s" width="%s" height="%s"/>' % (
+                _fmt(x(bx + rx), 3), _fmt(y(by + ry), 3), _fmt(rw, 3), _fmt(rh, 3)))
+        for dg in lay.get("digits") or []:
+            out.append('      <text x="%s" y="%s" font-size="%s" text-anchor="middle" font-family="Helvetica, Arial, sans-serif">%s</text>' % (
+                _fmt(x(bx + dg["x"]), 3), _fmt(y(by + dg["y"]), 3), _fmt(dg["size"], 3), escape(dg["ch"])))
+        out.append("    </g>")
+    out.append("  </g>")
+
+
+def _pdf_draw_barcodes(c, doc, barcodes):
+    """Draw the optional vector barcode/QR layer onto the 1:1 PDF page (sheet mm, y-down)."""
+    pls = _barcode_placements(doc, barcodes)
+    if not pls:
+        return
+    x, y, pw, ph = _tx(doc)
+    ph_pt = ph * RL_MM
+
+    def P(px, py):
+        return x(px) * RL_MM, ph_pt - y(py) * RL_MM
+
+    c.saveState()
+    for spec, pl in pls:
+        lay = pl["layout"]
+        pad = max(0.6, lay["module"] * 1.2)
+        bx, by, bw, bh = pl["x"], pl["y"], pl["w"], pl["h"]
+        c.setFillColorRGB(1, 1, 1)
+        X, Y = P(bx - pad, by + bh + pad)
+        c.rect(X, Y, (bw + 2 * pad) * RL_MM, (bh + 2 * pad) * RL_MM, stroke=0, fill=1)
+        c.setFillColorRGB(0, 0, 0)
+        for (rx, ry, rw, rh) in lay["rects"]:
+            X2, Y2 = P(bx + rx, by + ry + rh)
+            c.rect(X2, Y2, rw * RL_MM, rh * RL_MM, stroke=0, fill=1)
+        for dg in lay.get("digits") or []:
+            try:
+                c.setFont("Helvetica", max(0.5, float(dg["size"])) * RL_MM)
+                cx, cy = P(bx + dg["x"], by + dg["y"])
+                c.drawCentredString(cx, cy, dg["ch"])
+            except Exception:
+                pass
+    c.restoreState()
+
+
 # --------------------------------------------------------------------------- SVG
 
 
-def to_svg(doc) -> bytes:
+def to_svg(doc, barcodes=None) -> bytes:
     x, y, pw, ph = _tx(doc)
     out = []
     out.append('<?xml version="1.0" encoding="UTF-8"?>')
@@ -340,6 +418,9 @@ def to_svg(doc) -> bytes:
         d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts) + (" Z" if lp.get("closed", True) else "")
         out.append('    <path d="%s"/>' % d)
     out.append("  </g>")
+
+    # optional vector barcode / QR layer (only present when the generator sent ?bc=...)
+    _svg_barcode_group(out, doc, barcodes, x, y)
 
     # Phase 4 §6.1 unified layers — SAFE (3 mm inside the cut) and GRAIN (flute/grain arrow)
     safe_lps = safe_loops(doc)
@@ -1030,7 +1111,7 @@ def _inject_boxes(pdf_bytes, doc):
     return pdf_bytes[:m.start()] + ins + pdf_bytes[m.end():]
 
 
-def to_pdf(doc) -> bytes:
+def to_pdf(doc, barcodes=None) -> bytes:
     x, y, pw, ph = _tx(doc)
     buf = io.BytesIO()
     c = rl_canvas.Canvas(buf, pagesize=(pw * RL_MM, ph * RL_MM), pageCompression=0)
@@ -1040,13 +1121,14 @@ def to_pdf(doc) -> bytes:
     c.setCreator("ParcelDie export engine")
     c.setKeywords("dieline,%s,%s" % (doc["structure"], doc["signature"]))
     _pdf_draw_geometry(c, doc)
+    _pdf_draw_barcodes(c, doc, barcodes)
     c.showPage()
     _pdf_spec_page(c, doc)
     c.save()
     return _inject_boxes(buf.getvalue(), doc)
 
 
-def to_ai(doc) -> bytes:
+def to_ai(doc, barcodes=None) -> bytes:
     """Illustrator-compatible PDF (.ai) — one 1:1 mm vector page, no raster.
 
     Modern Adobe Illustrator opens PDF-based .ai files directly, so this is a genuine
@@ -1064,6 +1146,7 @@ def to_ai(doc) -> bytes:
     c.setCreator("ParcelDie export engine")
     c.setKeywords("dieline,%s,%s,ai,illustrator-compatible pdf" % (doc["structure"], doc["signature"]))
     _pdf_draw_geometry(c, doc)
+    _pdf_draw_barcodes(c, doc, barcodes)
     # Honest format note in the bottom margin, only when it fits beside the title line.
     try:
         from reportlab.pdfbase import pdfmetrics

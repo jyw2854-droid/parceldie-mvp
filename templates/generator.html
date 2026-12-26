@@ -404,6 +404,28 @@
                 </div>
               </div>
             </div>
+            <div class="opt-field bc-field" id="bcField">
+              <label class="opt-label" for="bcType">{% if lang_ko %}바코드 / QR (벡터){% else %}Barcode / QR (vector){% endif %}</label>
+              <div class="bc-row">
+                <select id="bcType" class="ctrl-input bc-type">
+                  <option value="none">{% if lang_ko %}없음{% else %}None{% endif %}</option>
+                  <option value="ean13">EAN-13</option>
+                  <option value="qr">QR Code</option>
+                </select>
+                <label class="bc-face-lbl" for="bcFace">{% if lang_ko %}면{% else %}Face{% endif %}</label>
+                <select id="bcFace" class="ctrl-input bc-face" aria-label="{% if lang_ko %}바코드를 넣을 면{% else %}Face for the barcode{% endif %}"></select>
+              </div>
+              <div id="bcDataWrap" hidden>
+                <label class="opt-label pp-label-gap" for="bcData" id="bcDataLabel">{% if lang_ko %}EAN-13 숫자 (12–13자리){% else %}EAN-13 digits (12–13){% endif %}</label>
+                <input id="bcData" class="ctrl-input" type="text" inputmode="numeric" maxlength="213" autocomplete="off" spellcheck="false" placeholder="{% if lang_ko %}예: 400638133393{% else %}e.g. 400638133393{% endif %}">
+                <div class="art-slider-row">
+                  <label for="bcSize">{% if lang_ko %}크기{% else %}Size{% endif %}</label>
+                  <input id="bcSize" type="range" min="12" max="80" step="1" value="37">
+                  <output id="bcSizeVal">37 mm</output>
+                </div>
+                <p class="ctrl-note bc-hint" id="bcHint" aria-live="polite"></p>
+              </div>
+            </div>
             <div class="art-actions pp-actions">
               <button type="button" class="mini-btn" id="ppResetPanel">{% if lang_ko %}이 패널 초기화{% else %}Reset this panel{% endif %}</button>
             </div>
@@ -1063,5 +1085,6 @@
 <script src="{{ url_for('static', filename='js/three-lite.js') }}?v={{ asset_v }}"></script>
 <script src="{{ url_for('static', filename='js/fold-pbr.js') }}?v={{ asset_v }}"></script>
 <script src="{{ url_for('static', filename='js/nesting.js') }}?v={{ asset_v }}"></script>
+<script src="{{ url_for('static', filename='js/barcode.js') }}?v={{ asset_v }}"></script>
 <script src="{{ url_for('static', filename='js/generator.js') }}?v={{ asset_v }}"></script>
 {% endblock %}
