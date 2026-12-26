@@ -441,13 +441,19 @@ class SalesGateP0Tests(unittest.TestCase):
         self.assertEqual(r.status_code, 402)  # pass required, not a beta block
 
     def test_catalog_marks_beta_cards(self):
+        # 2026-12-26 cleanup: the public catalog is the 11 verified + cake-popup-handle-box (Beta);
+        # every visible template is built on a verified structure, so only the structures view
+        # carries the single Beta pill.
         c = APP.test_client()
         html = c.get("/dielines?view=all").data.decode()
         self.assertIn("Beta / preview only", html)
         self.assertIn('pill pill-beta', html)
-        # templates view too
+        self.assertEqual(html.count('pill pill-beta'), 1)
+        self.assertIn('data-slug="cake-popup-handle-box"', html)
+        self.assertNotIn("cake-carrier-tall", html)
         tpl = c.get("/dielines?view=templates").data.decode()
-        self.assertIn('pill pill-beta', tpl)
+        self.assertNotIn('pill pill-beta', tpl)
+        self.assertNotIn("cake-carrier-tall", tpl)
 
 
 class T29SampleLinksTests(unittest.TestCase):
@@ -487,13 +493,18 @@ class T32PriceDisplayTests(unittest.TestCase):
             self.assertNotIn("Paddle Billing", html, page)
             self.assertNotIn("mode_label", html, page)
             self.assertNotIn("(live)", html, page)
-            self.assertNotIn("$4", html, page)
+            # 2026-12-26: English pages carry the honest one-line regional notice (e.g. $4 KR) only —
+            # never a Korean won price or a competing $4 button price.
             self.assertNotIn("₩5,500", html, page)
             self.assertNotIn("5,500원", html, page)
             self.assertNotIn("₩7,000", html, page)
         self.assertIn("$5 one-time", c.get("/pricing").data.decode())
         self.assertIn("$5 one-time", c.get("/dieline/mailer-box").data.decode())
         self.assertIn("$5 once", c.get("/").data.decode())
+        # the regional pricing notice sits next to the English buy surfaces
+        notice = "Regional pricing is auto-applied at checkout — your exact price and tax are shown before you pay."
+        for page in ("/", "/pricing", "/dieline/mailer-box"):
+            self.assertIn(notice, c.get(page).data.decode(), page)
 
     def test_t32_korean_single_price_and_no_dev_labels(self):
         c = APP.test_client()
@@ -506,7 +517,7 @@ class T32PriceDisplayTests(unittest.TestCase):
             self.assertNotIn("₩5,500", html, page)
         gen = c.get("/dieline/mailer-box?lang=ko").data.decode()
         self.assertIn("$4", gen)
-        self.assertIn("5,500원", gen)
+        self.assertIn("VAT 포함", gen)
 
     def test_t32_api_never_leaks_internal_payment_labels(self):
         c = APP.test_client()
@@ -527,7 +538,13 @@ class T32PriceDisplayTests(unittest.TestCase):
             self.assertIn("production template", low, name)
             self.assertIn("dummy", low, name)
         self.assertIn("physical dummy test required before a press run", terms.replace("–", "-"))
-        self.assertIn("refund scope", pricing.lower())
+        # 2026-12-26 #13070: ONE identical refund sentence on landing, pay dialog, pricing, terms and refund page
+        canonical = ("File defective or your print shop rejects it for a file defect? We fix it or refund you "
+                     "within 14 days. Wrong size or board choices are not covered — always cut a physical dummy "
+                     "with your actual board first.")
+        home = c.get("/").data.decode()
+        for html, name in ((home, "home"), (pricing, "pricing"), (gen, "generator"), (terms, "terms"), (refund, "refund")):
+            self.assertIn(canonical, html, name)
         self.assertIn("file defect", refund.lower())
 
 

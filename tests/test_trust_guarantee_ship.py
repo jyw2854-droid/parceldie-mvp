@@ -37,10 +37,10 @@ from dieline import printkit as pk  # noqa: E402
 APP = A.app
 APP.config["TESTING"] = True
 
-GUARANTEE = "Print-shop rejects this file due to a file defect? 1 free fix within 24h — or 100% refund."
-KR_NOTE = "한국 자동 할인 적용 · 해외결제 수수료 별도 가능"
-EN_PRICE_NOTE = "Regional pricing auto-applied at checkout"
-KO_PRICE = "$4 (약 5,500원)"
+GUARANTEE = "File defective or your print shop rejects it for a file defect? We fix it or refund you within 14 days. Wrong size or board choices are not covered — always cut a physical dummy with your actual board first."
+KR_NOTE = "한국 자동 할인 적용(VAT 포함) · 결제창에서 최종 금액 확인"
+EN_PRICE_NOTE = "Regional pricing is auto-applied at checkout"
+KO_PRICE = "$4 (VAT 포함)"
 
 
 class GuaranteeAndRefundTests(unittest.TestCase):
@@ -69,13 +69,14 @@ class GuaranteeAndRefundTests(unittest.TestCase):
         for s in ("dimension input mistakes", "Wrong board thickness", "equipment or finishing limits",
                   "Artwork / design issues"):
             self.assertIn(s, html)
-        # procedure and termination
+        # procedure and termination (2026-12-26 #13070: fix or refund within 14 days)
         self.assertIn("14 days", html)
-        self.assertIn("24 hours", html)
         self.assertIn("screenshot or email", html)
+        self.assertNotIn("24 hours", html)
         self.assertIn("100% of the pass price", html)
         self.assertIn("ends the commercial-use licence", html)
         self.assertIn("Single ($5)", html)
+        self.assertIn("Regional pricing is auto-applied at checkout — your exact price and tax are shown before you pay.", html)
         self.assertIn("5-Pack ($19)", html)
         self.assertIn("30-Day ($29)", html)
         self.assertIn("ParcelDie Support", html)
@@ -94,7 +95,7 @@ class GuaranteeAndRefundTests(unittest.TestCase):
         # generator export bar
         self.assertIn('id="genGuarantee"', self.gen)
         # Korean landing guarantee
-        self.assertIn("24시간 내 무료 수정본 1회 — 또는 100% 환불", self.ko)
+        self.assertIn("파일 결함 또는 인쇄소 파일 결함 거부 시 14일 이내 수정 또는 환불합니다. 치수·보드 선택 실수는 제외 — 생산 전에 반드시 실제 보드로 더미를 떠 보세요.", self.ko)
         self.assertIn('/refund', self.ko)
 
     def test_refund_links_and_sitemap(self):
@@ -109,13 +110,16 @@ class GuaranteeAndRefundTests(unittest.TestCase):
         self.assertIn("File-defect guarantee &amp; refund policy", terms)
 
     def test_launch_rate_copy_is_clean_not_urgent(self):
+        # 2026-12-26 (#13070): the regular-price / launch-rate copy is gone — one visible price only.
         for html in (self.pricing, self.gen, self.home):
             self.assertNotIn("LAUNCH EVENT", html)
             self.assertNotIn("Ends Jan 24, 2027", html)
-        self.assertIn("Launch rate · regular $7", self.pricing)
+            self.assertNotIn("Launch rate", html)
+            self.assertNotIn("$7", html)
+            self.assertNotIn("was-price", html)
         self.assertIn("$5 one-time", self.pricing)
-        self.assertIn("Launch rate · regular $7", self.gen)  # pay dialog
         self.assertIn("$5 one-time", self.gen)
+        self.assertIn("Regional pricing is auto-applied at checkout", self.pricing)
 
     def test_instant_download_redownload_and_kr_note(self):
         for html in (self.pricing, self.gen):
@@ -125,11 +129,14 @@ class GuaranteeAndRefundTests(unittest.TestCase):
         # English views: one price only ($5 one-time) + a single muted regional note.
         self.assertIn(EN_PRICE_NOTE, self.pricing)
         self.assertIn(EN_PRICE_NOTE, self.gen)
+        notice = "Regional pricing is auto-applied at checkout — your exact price and tax are shown before you pay."
         for html in (self.pricing, self.gen, self.home):
-            self.assertNotIn("$4", html)
             self.assertNotIn("₩7,000", html)
             self.assertNotIn("₩5,500", html)
             self.assertNotIn(KR_NOTE, html)
+            # 2026-12-26: "$4" may appear ONLY inside the honest regional notice
+            self.assertIn(notice, html)
+            self.assertNotIn("$4", html.replace(notice, ""), "unexpected $4 outside the notice")
         # Korean view: one price only — the verified live KR $4 override.
         self.assertIn(KR_NOTE, self.ko)
         self.assertIn(KO_PRICE, self.ko)
@@ -316,7 +323,7 @@ class KoreanHelperTests(unittest.TestCase):
         for s in ("3D 접힘 미리보기", "2D 전개도", "원지 수율", "내경 길이 L", "폭 W", "높이 H",
                   "외경", "전개 원지", "도련", "E-플루트 골판지", "손잡이 컷아웃", "창 컷아웃",
                   "플라스틱 손잡이", "무료 A4 가접기 PDF", "무료 2D PNG", "3D 공유 링크",
-                  "인쇄용 파일 구매", "24시간 내 무료 수정본 1회", KO_PRICE, KR_NOTE):
+                  "인쇄용 파일 구매", "파일 결함 또는 인쇄소 파일 결함 거부 시 14일 이내 수정 또는 환불합니다. 치수·보드 선택 실수는 제외 — 생산 전에 반드시 실제 보드로 더미를 떠 보세요.", KO_PRICE, KR_NOTE):
             self.assertIn(s, html, s)
         self.assertIn('href="/refund?lang=ko"', html)
         self.assertIn('"langKo": true', html)
@@ -330,14 +337,16 @@ class KoreanHelperTests(unittest.TestCase):
         self.assertIn("3D Fold Preview", plain)
         self.assertIn("Free A4 test-fold PDF", plain)
         self.assertIn("$5 one-time", plain)
-        self.assertNotIn("$4", plain)
+        self.assertIn("Regional pricing is auto-applied at checkout — your exact price and tax are shown before you pay.", plain)
+        self.assertNotIn("₩5,500", plain)
         self.assertNotIn(KR_NOTE, plain)
 
     def test_ko_landing_links_carry_lang_ko(self):
         ko = self.c.get("/ko").data.decode()
         self.assertIn("/dielines?layout=3d&lang=ko", ko)
         self.assertIn("/dieline/mailer-box?lang=ko", ko)
-        self.assertIn("/dieline/long-carry-mailer?lang=ko", ko)
+        self.assertIn("/dieline/flip-top-box?lang=ko", ko)
+        self.assertNotIn("long-carry-mailer", ko)
 
     def test_generator_js_keeps_lang_ko_in_url(self):
         js = self.c.get("/static/js/generator.js").data.decode()
@@ -353,31 +362,49 @@ class StudioMockupAndRewardTests(unittest.TestCase):
         cls.thanks = APP.test_client().get("/thanks").data.decode()
 
     def test_mockup_files_exist(self):
-        for fn in ("mailer-box-kraft.webp", "gable-box-bakery.webp",
-                   "magnetic-book-box-luxury.webp", "tuck-end-skincare.webp"):
+        # 2026-12-26: the 4 AI mockups are gone — replaced by real generator 3D renders
+        # (same engine, same structure/colour preset as the card link opens).
+        for fn in ("example-coffee-kraft.webp", "example-bakery-window.webp",
+                   "example-pastel-skincare.webp", "example-black-gold-candle.webp"):
             self.assertTrue(os.path.exists(os.path.join(ROOT, "static", "mockups", fn)), fn)
-        r = self.c.get("/static/mockups/mailer-box-kraft.webp")
-        self.assertEqual(r.status_code, 200)
+            r = self.c.get("/static/mockups/" + fn)
+            self.assertEqual(r.status_code, 200, fn)
+            self.assertEqual(r.mimetype, "image/webp")
+        for old in ("mailer-box-kraft.webp", "gable-box-bakery.webp",
+                    "magnetic-book-box-luxury.webp", "tuck-end-skincare.webp"):
+            self.assertFalse(os.path.exists(os.path.join(ROOT, "static", "mockups", old)), old)
+            self.assertEqual(self.c.get("/static/mockups/" + old).status_code, 404)
+            self.assertNotIn("/static/mockups/" + old, self.home)
+            self.assertNotIn("/static/mockups/" + old, self.ko)
         self.assertIn("image/webp", r.headers["Content-Type"])
 
     def test_home_studio_mockups_strip_honest_label(self):
-        self.assertIn("Studio Design Mockups (rendered examples)", self.home)
-        self.assertIn("Studio Render · Not a customer review", self.home)
-        for fn in ("mailer-box-kraft.webp", "gable-box-bakery.webp",
-                   "magnetic-book-box-luxury.webp", "tuck-end-skincare.webp"):
+        # 2026-12-26: real 3D-engine design preset cards — clicking one opens that exact box
+        self.assertIn("Real 3D renders — click a box and that exact box opens", self.home)
+        self.assertIn("Real 3D engine render · opens this exact box", self.home)
+        for fn in ("example-coffee-kraft.webp", "example-bakery-window.webp",
+                   "example-pastel-skincare.webp", "example-black-gold-candle.webp"):
             self.assertIn("/static/mockups/" + fn, self.home)
-        # five-card labels: honest label appears on each card (4) + section intro (1)
-        self.assertGreaterEqual(self.home.count("Studio Render · Not a customer review"), 4)
+        # every card links to the generator with the SAME preset that rendered the picture
+        for href in ("/dieline/mailer-box?example=coffee_kraft",
+                     "/dieline/flip-top-box?example=bakery_window",
+                     "/dieline/tuck-end-carton?example=pastel_skincare",
+                     "/dieline/straight-tuck-end?example=black_gold_candle"):
+            self.assertIn('href="%s"' % href, self.home)
+        self.assertEqual(self.home.count("Real 3D engine render · opens this exact box"), 4)
+        self.assertNotIn("Studio Render · Not a customer review", self.home)
         # zero fake reviews
         for bad in ("verified buyer", "5-star review", "customers love", "★★★★★"):
             self.assertNotIn(bad.lower(), self.home.lower())
 
     def test_ko_studio_mockups_strip(self):
-        self.assertIn("스튜디오 디자인 목업 (렌더 예시)", self.ko)
-        self.assertIn("Studio Render · 실제 고객 후기 아님", self.ko)
-        for fn in ("mailer-box-kraft.webp", "gable-box-bakery.webp",
-                   "magnetic-book-box-luxury.webp", "tuck-end-skincare.webp"):
+        self.assertIn("실제 3D 렌더 — 누르면 그 박스가 그대로 열립니다", self.ko)
+        self.assertIn("실제 3D 엔진 렌더 · 이 박스가 그대로 열림", self.ko)
+        for fn in ("example-coffee-kraft.webp", "example-bakery-window.webp",
+                   "example-pastel-skincare.webp", "example-black-gold-candle.webp"):
             self.assertIn("/static/mockups/" + fn, self.ko)
+        self.assertIn("/dieline/mailer-box?example=coffee_kraft&amp;lang=ko", self.ko)
+        self.assertNotIn("스튜디오 디자인 목업", self.ko)
 
     def test_photo_reward_banner_home_and_thanks(self):
         for html in (self.home, self.thanks):

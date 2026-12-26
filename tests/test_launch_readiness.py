@@ -123,15 +123,18 @@ class SeoTests(unittest.TestCase):
         self.assertTrue(all(loc.startswith(SITE + "/") for loc in locs))
         self.assertEqual(len(set(locs)), len(locs))
         loc_set = set(locs)
-        for slug in g.STRUCTURE_ORDER:
+        import app as _A
+        for slug in _A.VISIBLE_SLUGS:
             self.assertIn("%s/dieline/%s" % (SITE, slug), loc_set)
-        for p in cp.PRESETS:
+        for p in _A.VISIBLE_PRESETS:
             self.assertIn("%s/template/%s" % (SITE, p["slug"]), loc_set)
         for path in ("/dim-weight-calculator", "/sheet-calculator", "/pricing", "/terms", "/privacy"):
             self.assertIn(SITE + path, loc_set)
-        self.assertEqual(sum(1 for l in locs if "/template/" in l), len(cp.PRESETS))
+        self.assertEqual(sum(1 for l in locs if "/template/" in l), len(_A.VISIBLE_PRESETS))
         self.assertEqual(sum(1 for l in locs if l.count("/dieline/") == 1 and l.rsplit("/", 1)[1] in g.STRUCTURES),
-                         len(g.STRUCTURE_ORDER))
+                         len(_A.VISIBLE_SLUGS))
+        for slug in ("cake-carrier-tall", "gable-box", "heart-box"):
+            self.assertNotIn("%s/dieline/%s" % (SITE, slug), loc_set)
 
 
 class MetricsTests(unittest.TestCase):
@@ -375,7 +378,7 @@ class PaddleReadinessTests(unittest.TestCase):
             self.assertNotIn("is-demo", html)
             self.assertIn("Payment processed securely", html)
             self.assertNotIn("Paddle Billing", html)
-            self.assertIn("Instant download · Print-shop ready · 14-day file guarantee", html)
+            self.assertIn("Instant download · Production template · 14-day file guarantee", html)
             self.assertIn("Buy for $5", html)
             self.assertNotIn("Payment keys are not connected", c.get("/").data.decode())
             csp = r.headers.get("Content-Security-Policy", "")

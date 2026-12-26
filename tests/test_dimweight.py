@@ -124,7 +124,12 @@ class OptimizerTests(unittest.TestCase):
         self.assertEqual(r["unit_label"], "lb")
         snug = r["snug"]
         self.assertEqual(snug["inner"], {"L": 282.0, "W": 231.0, "H": 180.0})
-        self.assertEqual(snug["outer"], {"L": 285.0, "W": 234.0, "H": 183.0})
+        # 2026-12-26: the mailer outside uses the FEFCO 0427 double-rolled side wall (L + 2 × (2t + 2.5t)
+        # = +13.5 mm), W/H + 2t = +3 mm — the same formula as the mailer generator.
+        self.assertEqual(snug["outer"], {"L": 295.5, "W": 234.0, "H": 183.0})
+        from dieline import geometry as _g
+        _doc = _g.build_dieline("mailer-box", snug["inner"]["L"], snug["inner"]["W"], snug["inner"]["H"], board="eflute")
+        self.assertEqual(snug["outer"], _doc["dims"]["outer"])
         self.assertEqual(snug["dim_weight"], 7)
         self.assertEqual(snug["billable_weight"], 7)
         big = r["oversize"]

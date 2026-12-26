@@ -35,15 +35,16 @@ except Exception:  # pragma: no cover - psycopg not installed
 TIERS = {
     "single": {
         "id": "single", "name": "Single Dieline Pass", "price": "$5", "price_cents": 500,
-        # Launch Event (2026-12-24 through 2027-01-24): $5 instead of the regular $7.
-        # On 2027-01-24 switch PADDLE_PRICE_SINGLE back to the preserved $7 price
-        # (pri_01mak925vys8r1ywvyvd4wng6x) and restore price/price_cents to $7 / 700 here.
-        "regular_price": "$7", "regular_price_cents": 700,
-        "launch_event": True, "launch_ends": "2027-01-24", "launch_ends_label": "Jan 24, 2027",
-        "launch_badge": "Launch rate · $5 one-time (regular $7)",
+        # 2026-12-26 (#13070): the "$7 regular price" strikethrough is no longer shown — one visible
+        # price per locale. The $5 list price stays; Paddle applies regional pricing at checkout and
+        # the exact amount is shown before payment. (Preserved $7 Paddle price object if ever needed:
+        # pri_01mak925vys8r1ywvyvd4wng6x.)
+        "regular_price": "", "regular_price_cents": 0,
+        "launch_event": False, "launch_ends": "2027-01-24", "launch_ends_label": "Jan 24, 2027",
+        "launch_badge": "$5 one-time",
         "credits": 1, "unlimited": False, "valid_days": None,
         "tagline": "SVG + PDF + DXF + AI (.ai) · 1 dieline", "per": "one box design, all formats (SVG, PDF, DXF, AI)",
-        "note": "One-time payment. No auto-renewal. Launch rate through Jan 24, 2027 (regular $7).",
+        "note": "One-time payment. No auto-renewal. Regional pricing is auto-applied at checkout.",
     },
     "pack5": {
         "id": "pack5", "name": "5-Dieline Pack", "price": "$19", "price_cents": 1900,

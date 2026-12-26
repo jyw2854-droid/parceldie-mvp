@@ -414,14 +414,16 @@ class PrintUnlockedTests(unittest.TestCase):
         self.assertFalse(any("INSIDE ARTWORK" in _texts(data, i) for i in range(plan["pages"])))
 
     def test_too_many_tiles_is_rejected_not_hung(self):
+        # 2026-12-26: a blank large enough for an absurd tile count is also a large-die size, so the
+        # production lock rejects it before tiling (HTTP 400 large_die) — never hangs rendering tiles.
         big = g.build_dieline("rsc-shipping-box", 900, 700, 500, units="mm", board="eflute", bleed=3)
-        self.assertGreater(pk.tile_plan(big, "a4")["pages"], pk.MAX_TILES)
+        self.assertTrue(big["production_block"]["required"])
         r = self.cu.post("/api/export/rsc-shipping-box/pdf?L=900&W=700&H=500&units=mm&mode=inner&board=eflute&bleed=3",
                          json={"mode": "dieline", "sheet": "a4"})
         self.assertEqual(r.status_code, 400)
         j = r.get_json()
-        self.assertEqual(j["error"], "too_many_pages")
-        self.assertIn("single-sheet", j["message"])
+        self.assertEqual(j["error"], "large_die")
+        self.assertIn("factory confirmation", j["message"].lower())
 
     def test_all_12_structures_render_dieline_and_tiled(self):
         from dieline import production_spec as _spec

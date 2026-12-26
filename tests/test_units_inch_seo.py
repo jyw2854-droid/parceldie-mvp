@@ -35,8 +35,8 @@ from dieline import geometry as geo  # noqa: E402
 APP = A.app
 APP.config["TESTING"] = True
 
-REASSURE_EN = "Instant download · Print-shop ready · 14-day file guarantee"
-REASSURE_KO = "결제 즉시 다운로드 · 인쇄소 호환 · 14일 파일 보장"
+REASSURE_EN = "Instant download · Production template · 14-day file guarantee"
+REASSURE_KO = "결제 즉시 다운로드 · 생산용 템플릿 · 14일 파일 보장"
 EN_TITLE = "%s Dieline Template — Free Preview, Print-Ready SVG &amp; PDF | ParcelDie"
 
 
@@ -204,7 +204,7 @@ class CricutLaserSeoTests(unittest.TestCase):
         self.assertIn('class="maker-strip"', self.home)
         for chip in ("Cricut Design Space", "Silhouette Studio", "Glowforge", "Laser cutting", "1:1 true-scale SVG &amp; DXF"):
             self.assertIn(chip, self.home, chip)
-        self.assertIn("Print-shop ready OR DIY cutting machine ready", self.home)
+        self.assertIn("Production template — always cut a physical dummy with your own board before a press run", self.home)
         self.assertIn("Can I cut the dieline on a Cricut, Silhouette or Glowforge laser cutter?", self.home)
         # the visible FAQ question is also in the FAQPage JSON-LD
         ld = self.home.split('<script type="application/ld+json">')[1].split("</script>")[0]

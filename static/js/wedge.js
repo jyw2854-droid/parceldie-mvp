@@ -1,9 +1,14 @@
-/* ParcelDie hero DIM savings calculator — current box vs optimal box (ESTIMATED).
+/* ParcelDie hero DIM calculator — product + current box → right-sized box (wedge spec 2026-12-26).
  *
- * Honesty: every dollar figure is an estimate built from the visitor's own editable rate;
- * each render carries the DIM divisor, formula and clearance assumption.
- * Telemetry: dim_calc_completed fires only on a REAL user change (never the initial demo
- * render); dim_open_optimal_dieline fires on the CTA click into the generator.
+ * Honesty rules:
+ *   - Nothing is calculated or shown before the visitor submits / edits (placeholder until then).
+ *   - No dollar figure without a visitor-entered rate → billable-weight difference only.
+ *   - Monthly savings only when monthly shipments were entered (T24).
+ *   - "I don't have a current box" → right-sized box only, no savings.
+ *   - Zero / negative savings are reported as "already right-sized".
+ *   - Every result carries its "Based on:" basis line (divisor, rounding, monthly volume, rate source).
+ *   - Carrier comparison is same-box only; savings never come from switching carriers.
+ * Telemetry: dim_calc_completed fires only on a REAL user calculation; dim_open_optimal_dieline on CTA.
  */
 (function () {
   'use strict';
@@ -14,7 +19,7 @@
   var els = {
     prodL: $('wProdL'), prodW: $('wProdW'), prodH: $('wProdH'),
     weight: $('wWeight'), weightUnit: $('wWeightUnit'), monthly: $('wMonthly'),
-    curL: $('wCurL'), curW: $('wCurW'), curH: $('wCurH'),
+    curL: $('wCurL'), curW: $('wCurW'), curH: $('wCurH'), noCurrent: $('wNoCurrent'), curRow: $('wCurRow'),
     clearance: $('wClearance'), style: $('wStyle'), rate: $('wRate'),
     divisor: $('wDivisor'), customDivisor: $('wCustomDivisor'), customWrap: $('wCustomWrap'),
     tare: $('wTare'), paddingW: $('wPaddingW'), tapeW: $('wTapeW')
@@ -47,6 +52,7 @@
   }
   function r2(v) { return Math.round(v * 100) / 100; }
   function r3(v) { return Math.round(v * 1000) / 1000; }
+  function noCurrent() { return !!(els.noCurrent && els.noCurrent.checked); }
 
   function syncUnitUi() {
     document.querySelectorAll('#dim-calculator .seg-btn[data-wunit]').forEach(function (b) {
@@ -62,6 +68,20 @@
 
   function syncDivisor() {
     if (els.customWrap) els.customWrap.hidden = els.divisor.value !== 'custom';
+    var hint = $('wRuleHint');
+    if (hint) {
+      var rules = {};
+      try { rules = JSON.parse(form.getAttribute('data-divisor-rules') || '{}'); } catch (e0) { rules = {}; }
+      var text = rules[els.divisor.value] || '';
+      if (els.divisor.value === 'custom' && els.customDivisor && els.customDivisor.value) {
+        text = text.replace('your own divisor', '÷' + els.customDivisor.value);
+      }
+      hint.textContent = text;
+    }
+  }
+
+  function syncCurrent() {
+    if (els.curRow) els.curRow.hidden = noCurrent();
   }
 
   // mm <-> in: convert the dimension fields, the weight value + unit (lb<->kg, oz<->g) and the rate.
@@ -97,13 +117,20 @@
       unit: state.unit,
       product: { L: numVal(els.prodL), W: numVal(els.prodW), H: numVal(els.prodH), unit: state.unit },
       weight: { value: numVal(els.weight), unit: els.weightUnit.value },
-      current_box: { L: numVal(els.curL), W: numVal(els.curW), H: numVal(els.curH) },
       divisor_preset: els.divisor.value,
       clearance_in: parseFloat(els.clearance.value),
       box_style: els.style.value,
-      monthly_shipments: monthly,
-      rate_per_unit: Math.max(0, numVal(els.rate) || 0)
+      monthly_shipments: monthly
     };
+    if (noCurrent()) {
+      p.no_current_box = true;
+      p.current_box = null;
+    } else {
+      p.current_box = { L: numVal(els.curL), W: numVal(els.curW), H: numVal(els.curH) };
+    }
+    // Rate is OPTIONAL: blank → the API returns the billable-weight difference only (no dollar).
+    var rate = optNum(els.rate);
+    if (rate !== null) p.rate_per_unit = rate;
     // T25: box tare override / padding / tape extras (blank = auto estimate from blank area × gsm)
     var tare = optNum(els.tare);
     if (tare !== null) p.box_tare_g = tare;
@@ -116,7 +143,8 @@
   }
 
   function showError(msg) {
-    resultsEl.innerHTML = '<div class="res-error">' + esc(msg) + '</div>';
+    // Invalid input invalidates the previous result (and its paid CTA) completely.
+    resultsEl.innerHTML = '<div class="res-error" id="wedgeError">' + esc(msg) + '</div>';
   }
 
   function schedule() {
@@ -131,12 +159,16 @@
       return;
     }
     if (!(p.weight.value > 0)) { showError('Enter the actual product weight.'); return; }
-    if (!(p.current_box.L > 0 && p.current_box.W > 0 && p.current_box.H > 0)) {
-      showError('Enter your current box length, width and height.');
+    if (!p.no_current_box && !(p.current_box.L > 0 && p.current_box.W > 0 && p.current_box.H > 0)) {
+      showError('Enter your current box length, width and height — or tick "I don\'t have a current box".');
       return;
     }
     if (p.divisor_preset === 'custom' && !(p.custom_divisor > 0)) {
       showError('Enter a custom DIM divisor greater than 0.');
+      return;
+    }
+    if (p.rate_per_unit !== undefined && p.rate_per_unit < 0) {
+      showError('Your rate per billable unit must be 0 or more — leave it blank to see the weight difference only.');
       return;
     }
     var sig = JSON.stringify(p);
@@ -154,66 +186,100 @@
             lastSig = sig;
             track('dim_calc_completed');
           }
-        } else if (lastSig === null) {
-          lastSig = sig; // passive demo render — never counted
         }
       })
       .catch(function () { showError('Network error — could not reach the calculator.'); });
   }
 
   function render(r) {
-    var d = r.display, s = r.savings;
+    var d = r.display, s = r.savings, cta = r.cta || {};
+    var hasCur = !!r.current;
     var html = '';
+
+    // ---- verdict block
     html += '<div class="wedge-verdict is-' + esc(s.verdict) + '" id="wedgeVerdict">';
-    if (s.verdict === 'savings') {
-      html += '<span class="wedge-verdict-tag">Estimated savings</span>';
-      html += '<strong class="wedge-verdict-main">' + esc(d.saved_weight) + ' billable weight <small>(' + esc(d.saved_pct) + ' less per parcel)</small></strong>';
-      // T24: only show the monthly saving when a monthly volume was entered.
+    html += '<span class="wedge-verdict-tag">' + esc(d.verdict_text) + '</span>';
+    if (s.verdict === 'savings' && s.rate_provided) {
+      html += '<strong class="wedge-verdict-main">' + esc(d.savings_line) + '</strong>';
+      html += '<span class="wedge-verdict-money">';
       if (d.est_per_month) {
-        html += '<span class="wedge-verdict-money">≈ <b>' + esc(d.est_per_order) + '/order</b> · ≈ <b>' + esc(d.est_per_month) + '/month</b> at ' + esc(d.monthly_shipments) + ' orders</span>';
+        html += '≈ <b>' + esc(d.est_per_order) + '/order</b> · ≈ <b>' + esc(d.est_per_month) + '/month</b> at ' + esc(d.monthly_shipments) + ' shipments/month <em>(using your rate)</em>';
       } else {
-        html += '<span class="wedge-verdict-money">≈ <b>' + esc(d.est_per_order) + '/order</b> · enter monthly shipments to see a monthly estimate</span>';
+        html += '≈ <b>' + esc(d.est_per_order) + '/order</b> <em>(using your rate)</em> · enter monthly shipments to see a monthly estimate';
       }
-    } else if (s.verdict === 'larger') {
-      html += '<span class="wedge-verdict-tag">No estimated DIM savings</span>';
-      html += '<strong class="wedge-verdict-main">Your current box is already at or below the optimal size</strong>';
-      html += '<span class="wedge-verdict-money">Optimal inside size for your product is ' + esc(d.optimal_inside) + ' — nothing to shrink.</span>';
+      html += '</span>';
+    } else if (s.verdict === 'savings') {
+      html += '<strong class="wedge-verdict-main">' + esc(d.savings_line) + '</strong>';
+      html += '<span class="wedge-verdict-money">Enter your own rate per billable ' + esc(r.weight_unit_label) + ' to convert this into a dollar estimate (we never invent one).</span>';
+    } else if (s.verdict === 'no_current') {
+      html += '<strong class="wedge-verdict-main">' + esc(d.optimal_title) + '</strong>';
+      html += '<span class="wedge-verdict-money">' + esc(d.savings_line) + '</span>';
     } else {
-      html += '<span class="wedge-verdict-tag">No estimated DIM savings</span>';
-      html += '<strong class="wedge-verdict-main">Billable weight stays ' + esc(d.current_billable) + '</strong>';
-      html += '<span class="wedge-verdict-money">At ' + esc(d.actual_weight) + ' actual weight, DIM weight is not the driver — the billable weight does not change.</span>';
+      html += '<strong class="wedge-verdict-main">' + esc(d.savings_line) + '</strong>';
+      html += '<span class="wedge-verdict-money">' + (s.billable_weight_saved !== null
+        ? esc(d.saved_weight + ' difference; the right-sized box is ' + d.optimal_title)
+        : '') + '</span>';
     }
     html += '</div>';
 
+    // ---- always-visible basis line (divisor, rounding, monthly volume, rate source)
+    html += '<p class="wedge-basis wedge-basis-line" id="wedgeBasisLine"><strong>' + esc(d.basis_line) + '</strong></p>';
+
+    // ---- right-sized box line
+    html += '<p class="wedge-optimal-line" id="wedgeOptimalLine">' + esc(d.optimal_title) + '</p>';
+
+    // ---- comparison table (current optional)
     html += '<table class="wedge-cmp"><thead><tr><th>Box</th><th>Size</th><th class="num">DIM wt</th><th class="num">Billable</th></tr></thead><tbody>';
-    html += '<tr><td>Current</td><td><span class="wedge-size">' + esc(d.current_size) + '</span><small class="wedge-sub">' + esc(d.current_volume) + '</small></td>';
-    html += '<td class="num">' + esc(d.current_dim) + '</td><td class="num">' + esc(d.current_billable) + '</td></tr>';
-    html += '<tr class="is-opt"><td>Optimal</td><td><span class="wedge-size">' + esc(d.optimal_inside) + ' inside</span><small class="wedge-sub">' + esc(d.optimal_volume) + ' · outside ' + esc(d.optimal_outside) + '</small></td>';
+    if (hasCur) {
+      html += '<tr><td>Current</td><td><span class="wedge-size">' + esc(d.current_size) + '</span><small class="wedge-sub">' + esc(d.current_volume) + '</small></td>';
+      html += '<td class="num">' + esc(d.current_dim) + '</td><td class="num">' + esc(d.current_billable) + '</td></tr>';
+    }
+    html += '<tr class="is-opt"><td>Right-sized</td><td><span class="wedge-size">' + esc(d.optimal_inside) + ' inside</span><small class="wedge-sub">' + esc(d.optimal_volume) + ' · outside ' + esc(d.optimal_outside) + '</small></td>';
     html += '<td class="num">' + esc(d.optimal_dim) + '</td><td class="num">' + esc(d.optimal_billable) + '</td></tr>';
     html += '</tbody></table>';
 
-    html += '<a class="btn btn-kraft btn-lg wedge-cta" id="wedgeCta" href="' + esc(r.cta.href) + '" data-slug="' + esc(r.cta.slug) + '">' + esc(r.cta.label) + '</a>';
-    html += '<p class="wedge-cta-micro">Print-ready SVG / PDF / DXF / AI — <strong>$5 one-time</strong>, 14-day file-defect guarantee. No subscription.</p>';
-    if (r.current && r.current.fits_product === false) {
-      html += '<p class="wedge-warn">Heads up: your current box is smaller than the product on at least one side — check the numbers.</p>';
+    if (d.why_line) {
+      html += '<p class="wedge-why" id="wedgeWhy">' + esc(d.why_line) + '</p>';
     }
-    // T20: three separately labelled volumes — internal cavity / actual outer / carrier rounded
-    var vl = (r.display && r.display.volume_lines) || {};
+
+    // ---- paid CTA — only with a settled right-sized box; includes the computed outside size
+    if (cta.href && cta.label) {
+      html += '<a class="btn btn-kraft btn-lg wedge-cta" id="wedgeCta" href="' + esc(cta.href) + '" data-slug="' + esc(cta.slug) + '">' + esc(cta.label) + '</a>';
+      html += '<p class="wedge-cta-micro">' + esc(cta.formats || '') + ' · 14-day file-defect guarantee · ' + esc(cta.price_notice || '') + '</p>';
+      html += '<p class="wedge-cta-micro">' + esc(cta.fold_check || '') + ' ' + esc(cta.dummy_line || '') + '</p>';
+      html += '<p class="wedge-cta-micro">' + esc(cta.refund_line || '') + '</p>';
+    }
+
+    // ---- same-box carrier comparison (billable weight only — never a cross-carrier savings claim)
+    if (r.carrier_compare && r.carrier_compare.length) {
+      html += '<div class="wedge-carriers" id="wedgeCarriers"><strong>Same right-sized box across carriers — billable weight (no savings comparison across carriers)</strong><ul>';
+      r.carrier_compare.forEach(function (c) {
+        html += '<li' + (c.selected ? ' class="is-selected"' : '') + '><span>' + esc(c.name) + '</span> ' +
+          (c.dim_weight === null ? 'actual weight only (under 1 ft³)' : esc(String(c.dim_weight)) + ' ' + esc(c.unit_label) + ' DIM') +
+          ' → <b>' + esc(String(c.billable_weight)) + ' ' + esc(c.unit_label) + '</b></li>';
+      });
+      html += '</ul></div>';
+    }
+
+    // ---- three separately labelled volumes — internal cavity / actual outer / carrier rounded
+    var vl = (d && d.volume_lines) || {};
     if ((vl.current && vl.current.length) || (vl.optimal && vl.optimal.length)) {
       html += '<div class="wedge-volumes" id="wedgeVolumes"><strong>Volume breakdown</strong><ul>';
       (vl.current || []).forEach(function (ln) { html += '<li><span>Current box</span> ' + esc(ln) + '</li>'; });
-      (vl.optimal || []).forEach(function (ln) { html += '<li><span>Optimal box</span> ' + esc(ln) + '</li>'; });
+      (vl.optimal || []).forEach(function (ln) { html += '<li><span>Right-sized box</span> ' + esc(ln) + '</li>'; });
       html += '</ul></div>';
     }
+
     html += '<p class="wedge-basis"><strong>Rule applied:</strong> ' + esc(r.rule_line || d.rule_line || '') + '</p>';
-    html += '<p class="wedge-basis"><strong>How this is estimated:</strong> Current box ' + esc(d.formula_current) + '. Optimal box ' + esc(d.formula_optimal) + '. ' + esc(r.basis.dim_rule) + ' ' + esc(r.basis.actual) + '</p>';
+    html += '<p class="wedge-basis"><strong>How this is estimated:</strong> ' + (d.formula_current ? 'Current box ' + esc(d.formula_current) + '. ' : '') +
+      'Right-sized box ' + esc(d.formula_optimal) + '. ' + esc(r.basis.dim_rule) + ' ' + esc(r.basis.actual) + '</p>';
     html += '<p class="wedge-basis-detail">' + esc(r.basis.clearance) + ' ' + esc(r.basis.board) + ' ' + esc(r.basis.rate) + ' ' + esc(r.basis.tare || '') + ' ' + esc(r.basis.carrier_note) + ' <strong>' + esc(d.disclaimer) + '</strong></p>';
     if (r.box_tare) {
       var tO = r.box_tare.optimal, tC = r.box_tare.current;
       html += '<p class="wedge-basis-detail"><strong>Box tare:</strong> ' +
-        (tC ? ('current ' + esc(tC.grams) + ' g' + (tC.source === 'manual' ? ' (manual)' : ' (' + esc(tC.formula) + ')')) : 'current — no estimate (enter a measured tare)') + ' · ' +
-        (tO ? ('optimal ' + esc(tO.grams) + ' g' + (tO.source === 'manual' ? ' (manual)' : ' (' + esc(tO.formula) + ')')) : 'optimal — no estimate (enter a measured tare)') +
-        (r.actual_breakdown ? (' · actual weight incl. box tare: ' + esc(r.actual_breakdown.optimal_total_g) + ' g (optimal) / ' + esc(r.actual_breakdown.current_total_g) + ' g (current)') : '') + '</p>';
+        (hasCur ? (tC ? ('current ' + esc(tC.grams) + ' g' + (tC.source === 'manual' ? ' (manual)' : ' (' + esc(tC.formula) + ')')) : 'current — no estimate (enter a measured tare)') : 'no current box') + ' · ' +
+        (tO ? ('right-sized ' + esc(tO.grams) + ' g' + (tO.source === 'manual' ? ' (manual)' : ' (' + esc(tO.formula) + ')')) : 'right-sized — no estimate (enter a measured tare)') +
+        (r.actual_breakdown ? (' · actual weight incl. box tare: ' + esc(r.actual_breakdown.optimal_total_g) + ' g (right-sized)' + (hasCur ? ' / ' + esc(r.actual_breakdown.current_total_g) + ' g (current)' : '')) : '') + '</p>';
     }
 
     resultsEl.innerHTML = html;
@@ -221,10 +287,10 @@
 
   form.addEventListener('submit', function (e) { e.preventDefault(); run(true); });
   [els.prodL, els.prodW, els.prodH, els.weight, els.monthly, els.curL, els.curW, els.curH, els.rate, els.customDivisor,
-    els.tare, els.paddingW, els.tapeW]
-    .forEach(function (el) { if (el) el.addEventListener('input', schedule); });
-  [els.weightUnit, els.clearance, els.style, els.divisor].forEach(function (el) {
-    if (el) el.addEventListener('change', function () { syncDivisor(); syncUnitUi(); run(true); });
+    els.tare, els.paddingW, els.tapeW, els.customDivisor]
+    .forEach(function (el) { if (el) el.addEventListener('input', function () { if (el === els.customDivisor) syncDivisor(); schedule(); }); });
+  [els.weightUnit, els.clearance, els.style, els.divisor, els.noCurrent].forEach(function (el) {
+    if (el) el.addEventListener('change', function () { syncDivisor(); syncUnitUi(); syncCurrent(); run(true); });
   });
   document.querySelectorAll('#dim-calculator .seg-btn[data-wunit]').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -250,5 +316,7 @@
   } catch (e) { /* ignore storage errors */ }
   syncUnitUi();
   syncDivisor();
-  run(false);
+  syncCurrent();
+  // NO automatic calculation: the placeholder "Your estimate appears here…" stays until the
+  // visitor presses "Calculate my savings — free" or edits a field (wedge spec §1.2).
 })();

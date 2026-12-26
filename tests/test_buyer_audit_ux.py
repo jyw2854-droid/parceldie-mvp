@@ -31,9 +31,9 @@ import app as A  # noqa: E402
 
 APP = A.app
 APP.config["TESTING"] = True
-KO_PRICE = "$4 (약 5,500원)"
-KO_NOTE = "한국 자동 할인 적용 · 해외결제 수수료 별도 가능"
-EN_NOTE = "Regional pricing auto-applied at checkout"
+KO_PRICE = "$4 (VAT 포함)"
+KO_NOTE = "한국 자동 할인 적용(VAT 포함) · 결제창에서 최종 금액 확인"
+EN_NOTE = "Regional pricing is auto-applied at checkout"
 
 
 class _Dom(HTMLParser):
@@ -85,7 +85,7 @@ class FullKoreanLocalizationTests(unittest.TestCase):
             self.assertIn(s, self.ko, s)
 
     def test_korean_guarantee_pay_dialog_and_price(self):
-        self.assertIn("인쇄소가 이 파일의 결함으로 거절하면? 24시간 내 무료 수정본 1회 — 또는 100% 환불.", self.ko)
+        self.assertIn("파일 결함 또는 인쇄소 파일 결함 거부 시 14일 이내 수정 또는 환불합니다. 치수·보드 선택 실수는 제외 — 생산 전에 반드시 실제 보드로 더미를 떠 보세요.", self.ko)
         self.assertIn("깨끗한 1:1 파일 받기", self.ko)
         self.assertIn("단건 칼선 1회권", self.ko)
         self.assertIn("한국 자동 할인 적용", self.ko)
@@ -115,7 +115,7 @@ class FullKoreanLocalizationTests(unittest.TestCase):
         self.assertIn("'덮개 / 윗면'", self.js)
         # main.js must not overwrite Korean price labels with '$5 pass' in lang_ko mode
         self.assertIn("PD.payment && PD.payment.lang_ko", self.main)
-        self.assertIn("'$4 · 약 5,500원'", self.main)
+        self.assertIn("'$4 (VAT 포함)'", self.main)
         self.assertIn("'무료 미리보기'", self.main)
         self.assertIn('"lang_ko": false', APP.test_client().get("/dieline/mailer-box").data.decode())
         self.assertIn('"lang_ko": true', self.ko)
@@ -140,10 +140,13 @@ class PriceUnificationTests(unittest.TestCase):
         cls.gen_ko = cls.c.get("/dieline/mailer-box?lang=ko").data.decode()
 
     def test_english_views_single_price_and_one_muted_note(self):
+        full_note = "Regional pricing is auto-applied at checkout — your exact price and tax are shown before you pay."
         for name, html in (("home", self.home), ("pricing", self.pricing), ("generator", self.gen)):
             with self.subTest(view=name):
                 self.assertIn(EN_NOTE, html)
-                self.assertNotIn("$4", html)
+                # 2026-12-26: the honest one-line regional notice is the ONLY place "$4" may appear
+                self.assertIn(full_note, html)
+                self.assertNotIn("$4", html.replace(full_note, ""))
                 self.assertNotIn("₩7,000", html)
                 self.assertNotIn("₩5,500", html)
                 self.assertNotIn("7,000원", html)

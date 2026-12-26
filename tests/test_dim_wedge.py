@@ -30,7 +30,7 @@ APP.config["TESTING"] = True
 CHROME_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
              "Chrome/131.0.0.0 Safari/537.36")
 BOT_UA = "Googlebot/2.1 (+http://www.google.com/bot.html)"
-HEADLINE = "Your box is 1 inch too big. That's costing you on every shipment."
+HEADLINE = "Your box might be 1 inch too big. That's a charge on every shipment."
 DEFAULT_CTA = "/dieline/mailer-box?l=7.5&w=5.5&h=3&unit=in&mode=inner&board=eflute&bleed=3"
 
 
@@ -64,14 +64,23 @@ class DimSavingsMathTests(unittest.TestCase):
         self.assertEqual(cur["dim_raw"], 2.88)
         self.assertEqual(cur["dim_weight"], 3.0)
         self.assertEqual(cur["billable_weight"], 3.0)
-        # Optimal inside = 7 × 5 × 2.5 + 2 × 0.25 in = 7.5 × 5.5 × 3 in; outside = + 2 × 1.5 mm → ceil 8 × 6 × 4 in = 192 in³.
+        # Optimal inside = 7 × 5 × 2.5 + 2 × 0.25 in = 7.5 × 5.5 × 3 in.
+        # 2026-12-26 (wedge §3.2): FEFCO 0427 mailer outside = inside L + 2 × (2t + 2.5t) = +13.5 mm,
+        # W/H + 2t = +3 mm → 204.0 × 142.7 × 79.2 mm = 8.03 × 5.62 × 3.12 in → ceil 9 × 6 × 4 in = 216 in³.
         self.assertEqual(r["optimal"]["inside_text"], "7.5 × 5.5 × 3 in")
         self.assertEqual(r["optimal"]["inside_mm"], {"L": 190.5, "W": 139.7, "H": 76.2})
-        self.assertEqual(r["optimal"]["outer_used"], {"L": 8, "W": 6, "H": 4})
-        self.assertEqual(r["optimal"]["volume"], 192)
-        self.assertEqual(r["optimal"]["dim_raw"], 1.38)
+        self.assertEqual(r["optimal"]["outside_mm"], {"L": 204.0, "W": 142.7, "H": 79.2})
+        self.assertEqual(r["display"]["optimal_outside"], "8.03 × 5.62 × 3.12 in")
+        self.assertEqual(r["optimal"]["outer_used"], {"L": 9, "W": 6, "H": 4})
+        self.assertEqual(r["optimal"]["volume"], 216)
+        self.assertEqual(r["optimal"]["dim_raw"], 1.55)
         self.assertEqual(r["optimal"]["dim_weight"], 2.0)
         self.assertEqual(r["optimal"]["billable_weight"], 2.0)
+        # The DIM outside MUST equal the mailer generator's own outer dims (single source of truth)
+        from dieline import geometry as _g
+        doc = _g.build_dieline("mailer-box", 190.5, 139.7, 76.2, units="mm", mode="inner", board="eflute")
+        for k in ("L", "W", "H"):
+            self.assertAlmostEqual(r["optimal"]["outside_mm"][k], doc["dims"]["outer"][k], delta=0.1, msg=k)
         # Estimated savings: 1 lb × $2.00/lb = $2.00/order → $1,000.00/month at 500 orders.
         s = r["savings"]
         self.assertEqual(s["verdict"], "savings")
@@ -82,13 +91,20 @@ class DimSavingsMathTests(unittest.TestCase):
         self.assertEqual(r["display"]["saved_weight"], "1 lb")
         self.assertEqual(r["display"]["est_per_order"], "$2.00")
         self.assertEqual(r["display"]["est_per_month"], "$1,000.00")
+        self.assertEqual(r["display"]["savings_line"], "Estimated savings: $2.00 per order using your rate")
 
     def test_cta_carries_exact_optimal_inside_dims(self):
         r = dw.calculate_savings(dw.WEDGE_DEFAULT_PAYLOAD)
         self.assertEqual(r["cta"]["href"], DEFAULT_CTA)
-        self.assertEqual(r["cta"]["label"], "Open Optimal Dieline (7.5 × 5.5 × 3 in) — Free 3D Preview")
+        # 2026-12-26: the paid CTA names the ACTUAL computed outside size and the price
+        self.assertEqual(r["cta"]["label"], "Get the dieline for 8.03 × 5.62 × 3.12 in mailer — $5")
         self.assertEqual(r["cta"]["slug"], "mailer-box")
         self.assertEqual(r["cta"]["board"], "eflute")
+        self.assertEqual(r["cta"]["outside_text"], "8.03 × 5.62 × 3.12 in")
+        self.assertIn("Regional pricing is auto-applied at checkout", r["cta"]["price_notice"])
+        self.assertIn("Fold-checked spec", r["cta"]["fold_check"])
+        self.assertIn("refund", r["cta"]["refund_line"].lower())
+        self.assertIn("physical dummy", r["cta"]["dummy_line"].lower())
 
     def test_honesty_basis_and_rate_are_shown_and_flags_estimated(self):
         r = dw.calculate_savings(dw.WEDGE_DEFAULT_PAYLOAD)
@@ -97,14 +113,23 @@ class DimSavingsMathTests(unittest.TestCase):
         self.assertIn("139 in³/lb", r["basis"]["carrier_note"])
         self.assertIn("1,728 in³", r["basis"]["carrier_note"])
         self.assertIn("not a live carrier quote", r["basis"]["rate"])
-        self.assertIn("editable assumption", r["basis"]["rate"])
+        self.assertIn("using your rate", r["basis"]["rate"])
         self.assertIn("0.25", r["basis"]["clearance"])
         self.assertIn("6.35 mm", r["basis"]["clearance"])
         self.assertIn("139", r["basis"]["dim_rule"])
         self.assertEqual(r["basis"]["carrier_note"], dw.WEDGE_DIVISOR_PRESETS["us_domestic"]["note"])
+        # 2026-12-26: the one-line "Based on:" basis (divisor, rounding, monthly volume, rate source)
+        bl = r["basis"]["basis_line"]
+        self.assertTrue(bl.startswith("Based on:"), bl)
+        for needle in ("÷139 in³/lb", "rounded UP to the next whole inch", "500 shipments/month",
+                       "$2.00 per billable lb (using your rate)"):
+            self.assertIn(needle, bl)
+        # the mailer outside build-up is named honestly (not a blanket +2t)
+        self.assertIn("2t + 2.5t", r["basis"]["board"])
+        self.assertIn("+13.5 mm", r["basis"]["board"])
         # formula strings expose the exact DIM math
         self.assertEqual(r["display"]["formula_current"], "(10 × 8 × 5 in) ÷ 139 = 2.88 → 3 lb DIM")
-        self.assertEqual(r["display"]["formula_optimal"], "(8 × 6 × 4 in) ÷ 139 = 1.38 → 2 lb DIM")
+        self.assertEqual(r["display"]["formula_optimal"], "(9 × 6 × 4 in) ÷ 139 = 1.55 → 2 lb DIM")
 
     def test_rate_is_an_editable_assumption(self):
         r = dw.calculate_savings(payload(rate_per_unit=3.5, monthly_shipments=1000))
@@ -146,14 +171,28 @@ class DimSavingsMathTests(unittest.TestCase):
         self.assertEqual(m["current"]["outer_used"], {"L": 26, "W": 21, "H": 13})
         self.assertEqual(m["current"]["volume"], 7098)
         self.assertEqual(m["current"]["dim_weight"], 1.5)
-        self.assertEqual(m["optimal"]["outer_used"], {"L": 20, "W": 15, "H": 8})
-        self.assertEqual(m["optimal"]["dim_weight"], 0.5)
+        # 2026-12-26: mailer double wall → outside 204.5 × 143 × 80 mm → 20.45/14.3/8 cm ceil to 21 × 15 × 8
+        self.assertEqual(m["optimal"]["outside_mm"], {"L": 204.5, "W": 143.0, "H": 80.0})
+        self.assertEqual(m["optimal"]["outer_used"], {"L": 21, "W": 15, "H": 8})
+        self.assertEqual(m["optimal"]["volume"], 2520)
+        self.assertEqual(m["optimal"]["dim_raw"], 0.5)
+        self.assertEqual(m["optimal"]["dim_weight"], 1.0)
+        self.assertEqual(m["optimal"]["billable_weight"], 1.0)
         self.assertIn("÷ 5,000", m["current"]["formula"])
         self.assertIn("cm³", m["display"]["current_volume"])
         self.assertTrue(m["cta"]["href"].startswith("/dieline/mailer-box?l=191&w=140&h=77&unit=mm"))
         self.assertEqual(m["savings"]["verdict"], "savings")
-        self.assertEqual(m["savings"]["billable_weight_saved"], 1.0)
-        self.assertGreater(m["savings"]["est_savings_per_month"], 0)
+        self.assertEqual(m["savings"]["billable_weight_saved"], 0.5)
+        self.assertEqual(m["savings"]["est_savings_per_month"], 1100.0)
+        # mm vs in invariance (T18): the same physical box entered in inches gives the same billable weight
+        inch = dw.calculate_savings({
+            "unit": "in", "product": {"L": 178 / 25.4, "W": 127 / 25.4, "H": 64 / 25.4},
+            "weight": {"value": 363, "unit": "g"}, "current_box": {"L": 254 / 25.4, "W": 203 / 25.4, "H": 127 / 25.4},
+            "divisor_preset": "metric_intl", "clearance_in": 0.25, "box_style": "mailer-box",
+            "monthly_shipments": 500, "rate_per_unit": 4.4})
+        self.assertEqual(inch["optimal"]["dim_weight"], m["optimal"]["dim_weight"])
+        self.assertEqual(inch["savings"]["billable_weight_saved"], m["savings"]["billable_weight_saved"])
+        self.assertEqual(inch["savings"]["est_savings_per_month"], m["savings"]["est_savings_per_month"])
 
     def test_custom_divisor_and_box_style(self):
         r = dw.calculate_savings(payload(divisor_preset="custom", custom_divisor=100))
@@ -195,13 +234,21 @@ class WedgeHeroPageTests(unittest.TestCase):
         cls.hero = cls.html.split('<section class="hero hero-wedge">')[1].split("</section>")[0]
 
     def test_new_hero_headline_and_subheadline(self):
+        # 2026-12-26 wedge spec §1.1: "might" headline, honest eyebrow/sub, primary + secondary CTA
         self.assertIn("<h1>%s</h1>" % HEADLINE, self.html)
-        self.assertIn("For Amazon FBA &amp; Shopify sellers:", self.hero)
-        self.assertIn("enter your product dimensions, weight, and current box size", self.hero)
-        self.assertIn("see your estimated DIM-weight savings free", self.hero)
-        self.assertIn("open the optimal print-ready dieline ($5 one-time) in one click", self.hero)
+        self.assertIn("Your box might be 1 inch too big.", self.html)
+        self.assertIn("For Amazon &amp; Shopify sellers paying dimensional weight", self.hero)
+        self.assertIn("Enter your product size and current box. We calculate the right-sized box, compare billable weight across carriers, and estimate your monthly savings.", self.hero)
+        self.assertIn("The dieline file for that exact size is <strong>$5</strong>", self.hero)
+        self.assertIn("Calculate my savings — free", self.hero)
+        self.assertIn("Browse dieline structures", self.hero)
+        self.assertIn("Free calculation · No account needed to calculate · File-defect refund (see /refund terms)", self.hero)
         self.assertIn('id="dim-calculator"', self.hero)
         self.assertIn("hero-card wedge-card", self.hero)
+        # forbidden copy
+        low = self.html.lower()
+        for bad in ("guaranteed savings", "guarantee savings", "guaranteed to save", "save up to $"):
+            self.assertNotIn(bad, low)
 
     def test_hero_has_no_cricut_or_diy_focus(self):
         self.assertNotIn("Cricut", self.hero)
@@ -210,31 +257,32 @@ class WedgeHeroPageTests(unittest.TestCase):
         # the compatibility strip is still below the hero (existing SEO kept intact)
         below = self.html.split('class="maker-strip-section"')[1]
         self.assertIn("Cricut Design Space", below)
-        self.assertIn("Print-shop ready OR DIY cutting machine ready", below)
+        self.assertIn("1:1 true-scale SVG &amp; DXF", below)
+        self.assertIn("Production template — always cut a physical dummy", below)
 
-    def test_default_example_visible_before_typing(self):
-        # server-rendered default result: 10×8×5 box holding 7×5×2.5 product at 0.8 lb
+    def test_no_result_before_input_placeholder_and_example_inputs(self):
+        # 2026-12-26 wedge spec §1.2 / §5.2: NOTHING is calculated before the visitor submits.
         for needle in ('id="wedgeForm"', 'id="wedgeResults"', 'id="wProdL"', 'id="wCurL"', 'id="wClearance"',
-                       'id="wStyle"', 'id="wRate"', 'id="wDivisor"', 'id="wMonthly"'):
+                       'id="wStyle"', 'id="wRate"', 'id="wDivisor"', 'id="wMonthly"', 'id="wNoCurrent"'):
             self.assertIn(needle, self.hero)
+        # example inputs are prefilled and labelled as an example
         self.assertIn('value="7" aria-label="Product length"', self.hero)
         self.assertIn('value="10" aria-label="Current box length"', self.hero)
         self.assertIn('value="8" aria-label="Current box width"', self.hero)
         self.assertIn('value="5" aria-label="Current box height"', self.hero)
         self.assertIn('value="0.8" aria-label="Actual product weight"', self.hero)
-        self.assertIn('value="500" aria-label="Monthly shipments"', self.hero)
-        self.assertIn('value="2.00" aria-label="Estimated rate per billable unit"', self.hero)
-        # initial result: savings callout + comparison table + CTA
-        self.assertIn("Estimated savings", self.hero)
-        self.assertIn("1 lb billable weight", self.hero)
-        self.assertIn("$2.00/order", self.hero)
-        self.assertIn("$1,000.00/month", self.hero)
-        self.assertIn("10 × 8 × 5 in", self.hero)
-        self.assertIn("7.5 × 5.5 × 3 in inside", self.hero)
-        self.assertIn('id="wedgeCta"', self.hero)
-        self.assertIn('href="%s"' % DEFAULT_CTA.replace("&", "&amp;"), self.hero)
-        self.assertIn("Open Optimal Dieline (7.5 × 5.5 × 3 in) — Free 3D Preview", self.hero)
-        self.assertIn("Print-ready SVG / PDF / DXF / AI — <strong>$5 one-time</strong>, 14-day file-defect guarantee. No subscription.", self.hero)
+        # rate + monthly are OPTIONAL and start blank
+        self.assertIn('value="" placeholder="e.g. 500" aria-label="Monthly shipments"', self.hero)
+        self.assertIn('value="" placeholder="blank = weight only" aria-label="Your rate per billable unit (optional)"', self.hero)
+        self.assertIn("Example with made-up inputs", self.hero)
+        # placeholder, no result, no dollar figure, no CTA before input
+        self.assertIn("Your estimate appears here — based only on the numbers you enter.", self.hero)
+        self.assertNotIn("wedgeVerdict", self.hero)
+        self.assertNotIn("Estimated savings", self.hero)
+        self.assertNotIn("$1,000", self.hero)
+        self.assertNotIn("$2.00/order", self.hero)
+        self.assertNotIn('id="wedgeCta"', self.hero)
+        self.assertNotIn("wedge-cmp", self.hero)
 
     def test_calculator_exposes_assumptions_and_estimates(self):
         # divisor presets, clearance choices (0.25–0.5 in), box styles
@@ -247,13 +295,27 @@ class WedgeHeroPageTests(unittest.TestCase):
         self.assertIn("0.5 in · 12.7 mm", self.hero)
         for style in ("mailer-box", "rsc-shipping-box", "tuck-end-carton"):
             self.assertIn('value="%s"' % style, self.hero)
-        # honesty wording in the server-rendered result
-        self.assertIn("How this is estimated:", self.hero)
-        self.assertIn("(10 × 8 × 5 in) ÷ 139 = 2.88 → 3 lb DIM", self.hero)
-        self.assertIn("(8 × 6 × 4 in) ÷ 139 = 1.38 → 2 lb DIM", self.hero)
-        self.assertIn("not a live carrier quote", self.hero)
-        self.assertIn("Estimated — verify with your carrier rate card", self.hero)
-        self.assertIn("0.25 in (6.35 mm) clearance per side", self.hero)
+        # the honest estimator copy (result/basis lines) lives in the wedge.js renderer and API
+        js = self.c.get("/static/js/wedge.js").data.decode()
+        for needle in ("Based on:", "using your rate", "wedgeBasisLine", "wedgeOptimalLine",
+                       "wedgeCarriers", "no_current_box", "rate_per_unit", "savings_line", "verdict_text"):
+            self.assertIn(needle, js)
+        # no rate → billable-weight difference only (never an invented dollar figure)
+        no_rate = dw.calculate_savings(payload(rate_per_unit=None))
+        self.assertEqual(no_rate["display"]["savings_line"], "Billable weight: 3 lb → 2 lb per shipment")
+        self.assertIsNone(no_rate["savings"]["est_savings_per_order"])
+        self.assertIsNone(no_rate["display"]["est_per_order"])
+        self.assertTrue(no_rate["basis"]["basis_line"].endswith("no rate entered — billable-weight difference only, no dollar figure."))
+        # zero savings → right-sized wording
+        snug = dw.calculate_savings(payload(current_box={"L": 8.03, "W": 5.62, "H": 3.12}))
+        self.assertIn("already right-sized", snug["display"]["savings_line"].lower())
+        api = dw.calculate_savings(payload())
+        self.assertIn("How this is estimated:", "How this is estimated:" + " " + api["display"]["formula_current"])
+        self.assertEqual(api["display"]["formula_current"], "(10 × 8 × 5 in) ÷ 139 = 2.88 → 3 lb DIM")
+        self.assertEqual(api["display"]["formula_optimal"], "(9 × 6 × 4 in) ÷ 139 = 1.55 → 2 lb DIM")
+        self.assertIn("not a live carrier quote", api["basis"]["rate"])
+        self.assertIn("Estimated — verify with your carrier rate card", api["display"]["disclaimer"])
+        self.assertIn("0.25 in (6.35 mm) clearance per side", api["basis"]["clearance"])
         # never advertise a guaranteed dollar saving
         low = self.html.lower()
         for bad in ("guaranteed savings", "guarantee savings", "guaranteed to save", "save $100 guaranteed"):
@@ -262,9 +324,9 @@ class WedgeHeroPageTests(unittest.TestCase):
 
     def test_below_the_fold_sections_and_footer_intact(self):
         for needle in ("Enter product → compare DIM savings free → open the exact dieline &amp; print",
-                       "Compare DIM savings free", "Open the exact dieline &amp; print",
+                       "See the right-sized box and the difference", "Open the exact dieline &amp; print",
                        "The 8 boxes packaging actually orders", "footer-featured",
-                       "No auto-renewal. No tracking cookies.", "$5 once", "launch rate"):
+                       "No auto-renewal. No tracking cookies.", "$5 once"):
             self.assertIn(needle, self.html)
         # all 6 Featured-on badges remain
         for src in ("https://saaslineup.com/badge/parceldie.svg",
@@ -293,7 +355,7 @@ class WedgeHeroPageTests(unittest.TestCase):
             r = self.c.get(path)
             self.assertEqual(r.status_code, 200, path)
         ko = self.c.get("/ko").data.decode()
-        self.assertIn("$4 (약 5,500원)", ko)
+        self.assertIn("$4 (VAT 포함)", ko)
 
     def test_wedge_js_wiring(self):
         js = self.c.get("/static/js/wedge.js").data.decode()
@@ -301,11 +363,18 @@ class WedgeHeroPageTests(unittest.TestCase):
         self.assertIn("parceldie.unit", js)          # mm <-> in synced with the generator preference
         self.assertIn("dim_calc_completed", js)
         self.assertIn("dim_open_optimal_dieline", js)
-        # the completion event is guarded by a real user change, never the initial render
+        # the completion event is guarded by a real user calculation — and there is NO automatic
+        # calculation on page load (the placeholder stays until the visitor submits / edits)
         self.assertIn("if (userTriggered)", js)
-        self.assertIn("run(false)", js)
+        self.assertNotIn("run(false)", js)
+        self.assertNotIn("run(true);\n})();", js.replace(" }, 250);", ""))
         self.assertIn("setTimeout(function () { run(true); }, 250)", js)
         self.assertIn("closest('#wedgeCta')", js)
+        self.assertIn("no_current_box", js)
+        self.assertIn("rate_per_unit", js)
+        # the template shows a placeholder and includes NO pre-rendered result partial
+        self.assertIn("wedge-placeholder", self.hero)
+        self.assertNotIn("_dim_wedge_result", self.html)
 
 
 class WedgeDeepLinkTests(unittest.TestCase):

@@ -227,34 +227,35 @@ class PBRThumbnailTests(unittest.TestCase):
             self.assertGreaterEqual(os.path.getsize(path), 2600, "%s looks blank" % p["slug"])
 
     def test_catalog_home_ko_and_picker_prefer_pbr_webp(self):
-        # /dielines default (2D + 3D split): 2D dieline SVG + PBR WebP per Best-Seller card
+        # 2026-12-26: public catalog = 12 visible structures (2D dieline SVG + PBR WebP per card)
+        vis = [x["slug"] for x in A._structures_public()]
         html = self.c.get("/dielines").data.decode()
-        for slug in pop.TOP24:
+        for slug in vis:
             self.assertIn('src="/static/thumbs_pbr/%s.webp"' % slug, html)
             self.assertIn('src="/thumb2d/%s.svg"' % slug, html)
             self.assertNotIn('data-src-3d="/thumb3d/%s.svg"' % slug, html)
         self.assertIn('class="struct-thumb is-split"', html)
         # 3D Grid layout: PBR-only cards
         html3 = self.c.get("/dielines?layout=3d").data.decode()
-        self.assertEqual(len(re.findall(r'src="/static/thumbs_pbr/[^"]+\.webp"', html3)), 24)
+        self.assertEqual(len(re.findall(r'src="/static/thumbs_pbr/[^"]+\.webp"', html3)), 12)
         self.assertNotIn('class="thumb-2d"', html3)
         # home Best-8 showcase
         home = self.c.get("/").data.decode()
-        for slug in pop.BEST8:
+        for slug in vis[:8]:
             self.assertIn('src="/static/thumbs_pbr/%s.webp"' % slug, home)
         # /ko hero + showcase
         ko = self.c.get("/ko").data.decode()
-        for slug in ("mailer-box", "long-carry-mailer", "tuck-end-carton", "gable-box", "rsc-shipping-box", "flip-top-box", "magnetic-book-box"):
+        for slug in ("mailer-box", "tuck-end-carton", "flip-top-box", "rsc-shipping-box", "straight-tuck-end", "pillow-box"):
             self.assertIn('src="/static/thumbs_pbr/%s.webp"' % slug, ko)
-        # generator structure picker (101 cards) + sidebar trigger
+        # generator structure picker (public structures only) + sidebar trigger
         gen = self.c.get("/dieline/mailer-box").data.decode()
         self.assertIn('id="structureTriggerThumb" src="/static/thumbs_pbr/mailer-box.webp"', gen)
         picker_imgs = re.findall(r'<span class="sp-thumb"><img src="/static/thumbs_pbr/([^"]+)\.webp"', gen)
-        self.assertEqual(picker_imgs, list(pop.ALL_ORDER))
+        self.assertEqual(picker_imgs, vis)
 
     def test_preset_templates_view_prefers_preset_pbr_webp(self):
         html = self.c.get("/dielines?view=templates").data.decode()
-        for p in cp.PRESETS[:24]:
+        for p in A.VISIBLE_PRESETS[:24]:
             self.assertIn('src="/static/thumbs_pbr/p/%s.webp"' % p["slug"], html)
             self.assertIn('src="/thumb2d/p/%s.svg"' % p["slug"], html)
 

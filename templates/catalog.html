@@ -2,29 +2,22 @@
 {% block content %}
 {% set ko = lang_ko|default(false) %}
 {% set struct_n = structures|length %}
-{% set tab = catalog_tab or ('templates' if view == 'templates' else 'popular') %}
+{% set tab = catalog_tab or ('templates' if view == 'templates' else 'all') %}
+{% set tpl_n = template_count or presets|length %}
 {% if view == 'templates' %}
 <section class="page-head page-head-compact">
   <div class="wrap narrow-left">
-    <p class="eyebrow">{{ '도면 라이브러리 · 바로 쓰는 %d종 템플릿 · %d종 고유 구조'|format(presets|length, all_count or struct_n) if ko else 'Dieline library · %d ready-size templates · %d distinct parametric box structures'|format(presets|length, all_count or struct_n) }}</p>
-    <h1>{{ '바로 쓰는 박스 템플릿 — 100종 규격, 파라메트릭 & 3D 미리보기' if ko else 'Ready-to-customize box templates — 100 sizes, parametric & 3D preview' }}</h1>
-    <p class="lede">{{ '%d종 고유 구조를 기반으로 실제 업계 규격에 맞춘 템플릿입니다. 하나를 골라 3D로 고치고, 1:1 SVG / PDF / DXF / AI 파일을 %s 1회 결제로 받으세요.'|format(all_count or struct_n, ko_price_display) if ko else 'Best-selling structures first: every template is a real industry size built on one of our %d distinct parametric box structures. Pick one, tweak it in 3D, export 1:1 SVG / PDF / DXF / AI for $5 once (normally $7, through Jan 24, 2027).'|format(all_count or struct_n) }}</p>
+    <p class="eyebrow">{{ '도면 라이브러리 · 바로 쓰는 %d종 템플릿 · %d종 공개 구조'|format(tpl_n, all_count or struct_n) if ko else 'Dieline library · %d ready-size templates · %d public box structures'|format(tpl_n, all_count or struct_n) }}</p>
+    <h1>{{ '바로 쓰는 박스 템플릿 — %d종 규격, 파라메트릭 & 3D 미리보기'|format(tpl_n) if ko else 'Ready-to-customize box templates — %d sizes, parametric & 3D preview'|format(tpl_n) }}</h1>
+    <p class="lede">{{ '%d종 공개 구조를 기반으로 실제 업계 규격에 맞춘 템플릿 %d종입니다. 하나를 골라 3D로 고치고, 1:1 SVG / PDF / DXF / AI 파일을 %s 1회 결제로 받으세요. 생산용 템플릿 — 양산 전 실제 보드로 더미(가접기) 테스트가 필요합니다.'|format(all_count or struct_n, tpl_n, ko_price_display) if ko else 'Best-selling structures first: every template is a real industry size built on one of our %d public parametric box structures. Pick one, tweak it in 3D, export 1:1 SVG / PDF / DXF / AI for $5 once — no design software needed. Production template — cut a physical dummy with your own board before a press run.'|format(all_count or struct_n) }}</p>
   </div>
 </section>
 {% elif tab == 'popular' %}
 <section class="page-head page-head-compact">
   <div class="wrap narrow-left">
-    <p class="eyebrow">{{ '도면 라이브러리 · 인기 24 · 전체 %d종 구조'|format(all_count) if ko else 'Dieline library · Best Sellers 24 · of %d structures'|format(all_count) }}</p>
-    <h1>{{ '많이 찾는 박스 구조 24종' if ko else '24 best-selling box structures' }}</h1>
-    <p class="lede">{{ '실제 포장 업계가 주문하는 박스 — 메일러 박스, 리버스 텍 단상자, RSC 택배 박스, 게이블 박스, 피자 박스 등. 카드를 누르면 파라메트릭 3D 생성기가 열립니다.' if ko else 'The boxes commercial packaging actually orders — mailer box, reverse tuck end, RSC shipping box, gable box, pizza box and more. Tap any card to open the parametric 3D generator.' }}</p>
-  </div>
-</section>
-{% elif tab == 'practical' %}
-<section class="page-head page-head-compact">
-  <div class="wrap narrow-left">
-    <p class="eyebrow">{{ '도면 라이브러리 · 실용 전체 %d종'|format(struct_n) if ko else 'Dieline library · All Practical %d'|format(struct_n) }}</p>
-    <h1>{{ '실용 박스 구조 — %d종'|format(struct_n) if ko else 'Practical box structures — %d boxes'|format(struct_n) }}</h1>
-    <p class="lede">{{ '인기 24종과 전체 상용 라이브러리: 메일러, 단상자, 트레이, 튜브, 캐리어. 특별 모양은 별도 탭에 모아 두었습니다.' if ko else 'The 24 best sellers plus the full commercial library: mailers, cartons, trays, tubes and carriers. Specialty shapes are kept on their own tab.' }}</p>
+    <p class="eyebrow">{{ '도면 라이브러리 · 인기 %d · 공개 구조 %d종'|format(struct_n, all_count) if ko else 'Dieline library · Best Sellers %d · of %d public structures'|format(struct_n, all_count) }}</p>
+    <h1>{{ '많이 찾는 박스 구조 %d종'|format(struct_n) if ko else '%d best-selling box structures'|format(struct_n) }}</h1>
+    <p class="lede">{{ '실제 포장 업계가 주문하는 검증된 박스 — 메일러 박스, 리버스 텍 단상자, RSC 택배 박스, 스트레이트 텍 단상자, 오토락·스냅락 바닥, 플립탑 베이커리 박스, 필로우 박스. 카드를 누르면 파라메트릭 3D 생성기가 열립니다.' if ko else 'The verified boxes commercial packaging actually orders — mailer box, reverse tuck end, RSC shipping box, straight tuck end, auto-lock and snap-lock bottoms, flip-top bakery box and pillow box. Tap any card to open the parametric 3D generator.' }}</p>
   </div>
 </section>
 {% elif tab == 'specialty' %}
@@ -38,9 +31,9 @@
 {% else %}
 <section class="page-head page-head-compact">
   <div class="wrap narrow-left">
-    <p class="eyebrow">{{ '도면 라이브러리 · 전체 %d종 박스 구조'|format(struct_n) if ko else 'Dieline library · All %d box structures'|format(struct_n) }}</p>
-    <h1>{{ '전체 %d종 박스 구조'|format(struct_n) if ko else 'All %d box structures'|format(struct_n) }}</h1>
-    <p class="lede">{{ '인기 먼저, 그다음 상용 라이브러리, 맨 아래 특별 모양 순입니다. 모든 구조가 2D 전개도, 실시간 3D 접기 미리보기, 1:1 내보내기를 갖춘 파라메트릭 도면입니다.' if ko else 'Best sellers first, then the commercial library, then Specialty & Shapes at the bottom. Every structure is fully parametric with 2D dieline, live 3D fold preview and 1:1 export.' }}</p>
+    <p class="eyebrow">{{ '도면 라이브러리 · 공개 박스 구조 %d종'|format(struct_n) if ko else 'Dieline library · %d public box structures'|format(struct_n) }}</p>
+    <h1>{{ '공개 박스 구조 %d종'|format(struct_n) if ko else 'All %d public box structures'|format(struct_n) }}</h1>
+    <p class="lede">{{ '검증 통과한 실전 구조만 공개합니다 — 메일러 박스, 텍 단상자, RSC 택배 박스, 오토락·스냅락, 플립탑 베이커리 박스, 펄로우 박스, 5패널 폴더, 팝업 손잡이 케이크 박스. 모든 구조가 2D 전개도, 실시간 3D 접기 미리보기, 1:1 내보내기를 갖춘 파라메트릭 도면입니다.' if ko else 'Verified production structures only — mailer box, tuck cartons, RSC shipping box, auto-lock and snap-lock bottoms, flip-top bakery box, pillow box, five-panel folder and the pop-up handle cake box. Every structure is fully parametric with 2D dieline, live 3D fold preview and 1:1 export.' }}</p>
   </div>
 </section>
 {% endif %}
@@ -52,7 +45,7 @@
     <span class="maker-chip">Glowforge</span>
     <span class="maker-chip">Laser cutting</span>
     <span class="maker-chip">1:1 true-scale SVG &amp; DXF</span>
-    <span class="maker-strip-note">{{ '모든 구조가 인쇄소 발주용 또는 DIY 커팅기용 1:1 실척(25.4 mm = 1 in) 파일로 내보내집니다 — CUT / CREASE / GLUE 레이어 분리, 크리컷 디자인 스페이스 · 실루엣 스튜디오 · Glowforge · 레이저 커터 · 일러스트레이터 · CAD 호환.' if ko else 'Every structure exports print-shop ready OR DIY cutting machine ready files — exact 1:1 true-scale cut lines (25.4 mm = 1 in) with separate CUT / CREASE / GLUE layers for Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator and CAD.' }}</span>
+    <span class="maker-strip-note">{{ '모든 내보내기는 1:1 실척(25.4 mm = 1 in) — CUT / CREASE / GLUE 레이어 분리, 크리컷 디자인 스페이스 · 실루엣 스튜디오 · Glowforge · 레이저 커터 · 일러스트레이터 · CAD 호환. 생산용 템플릿 — 양산 전 실제 보드로 더미(가접기) 테스트가 필요합니다.' if ko else 'Every export is exact 1:1 true-scale (25.4 mm = 1 in) with separate CUT / CREASE / GLUE layers for Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator and CAD. Production template — cut a physical dummy with your own board before a press run.' }}</span>
   </div>
 </div>
 <section class="section catalog-section">
@@ -69,17 +62,15 @@
           {% if view == 'templates' %}
           <h3>Pick by product</h3>
           <p><strong>E-commerce mailers:</strong> roll-end mailers with windows, side handles, thumb notches and tear strips for D2C unboxing.</p>
-          <p><strong>Food &amp; bakery:</strong> pizza boxes, cake and pastry boxes, donut boxes, gable bakery carriers and burger clamshells.</p>
-          <p><strong>Cosmetics &amp; wellness:</strong> tuck cartons with hang tabs, auto-lock and 1-2-3 snap-lock jars, soap sleeves with cut-out windows.</p>
-          <p><strong>Apparel &amp; retail:</strong> shirt mailers, sleeves, pillow boxes and two-piece boxes.</p>
-          <p><strong>Gifting &amp; events:</strong> lid &amp; base boxes, hexagon and octagon gift boxes, rigid drawer boxes and suitcase carry boxes.</p>
-          <p><strong>Shipping &amp; heavy-duty:</strong> RSC cartons from small parcels to pallet-size master cases, plus half-slotted HSC trays.</p>
-          <p><strong>Display &amp; counter:</strong> open-top display trays, pegboard cartons with euro slots and shelf-ready flip-top displays.</p>
+          <p><strong>Food &amp; bakery:</strong> flip-top pizza and bakery boxes, tuck cartons and auto-lock / snap-lock cartons.</p>
+          <p><strong>Cosmetics &amp; wellness:</strong> tuck cartons and 1-2-3 snap-lock cartons for jars, droppers and balms.</p>
+          <p><strong>Gifting &amp; events:</strong> pillow boxes and tuck cartons for small gifts and sets.</p>
+          <p><strong>Shipping &amp; heavy-duty:</strong> RSC cartons from small parcels up to B/C-flute shipping cases, plus full-overlap RSC, half-slotted HSC trays and five-panel folders.</p>
           {% else %}
-          <h3>What is in the {{ all_count or struct_n }} structures</h3>
-          <p><strong>Best sellers:</strong> mailer box (FEFCO 0427), reverse tuck end, RSC shipping box (FEFCO 0201), straight tuck end, auto-lock and snap-lock bottoms, flip-top pizza box (FEFCO 0426), gable box, two-piece lid &amp; base, magnetic book box, drawer and sleeve boxes, display tray, PDQ display, gusseted paper bag, burger clamshell, pillow box, tall cake carrier, cookie window carton, full-overlap RSC, HSC, rigid document mailer, euro hang box and stand-up pouch.</p>
-          <p><strong>Commercial library:</strong> food, bakery &amp; takeout — fry scoop, cup sleeve, noodle pail, cake-slice box, bottle carriers, macaron sleeve tray, cupcake dome carrier, donut box, sandwich wedge, egg carrier, wine carrier, 4-can wrap, coffee bag; bags &amp; tapes — tapered carry tote, stand-up pouch; mailers &amp; media — vinyl LP mailer, CD pocket sleeve, cross-wrap book mailer, triangular poster tube; luxury &amp; retail — shoulder-neck box, diagonal-lid and trapezoid cartons, double-wall jar box, saddle header, tear-away SRP, garment shirt box, presentation folder pocket, business card box, shoe box, tie-belt sleeve; cartons &amp; industrial — five-panel folder, gravity dispenser, corner-crush mailer, pallet tray collar, shipping divider, tier-step display, parts bin tote, hang-tab sleeve, long-carry mailer.</p>
-          <p><strong>Specialty &amp; Shapes ({{ tab_counts.specialty }}):</strong> hexagon, octagon, pentagon, heart, star, pyramid, cone, bow-tie mailer, petal-top, treasure chest, lantern gable, hex tube, oval tube, tote box, CD sleeve, magazine file holder, counter easel stand, popcorn box, sushi boat, hot dog tray, pizza-slice tray, ice-cream cone holder and octagonal bulk bin.</p>
+          <h3>What is in the {{ all_count or struct_n }} public structures</h3>
+          <p><strong>Verified sellable (11, official FEFCO / ECMA code):</strong> mailer box (FEFCO 0427), reverse tuck end carton (ECMA A20.20.03.01), RSC shipping box (FEFCO 0201), straight tuck end (ECMA A20.20.03.03), auto-lock bottom (ECMA A60.20), snap-lock / 1-2-3 bottom (ECMA A55.20), flip-top bakery / pizza box (FEFCO 0426-style), pillow box (ECMA F10.10), full-overlap RSC (FEFCO 0203), half-slotted carton HSC (FEFCO 0200) and the five-panel folder (FEFCO 0410).</p>
+          <p><strong>Beta — preview only (1):</strong> the pop-up handle cake box (cake-popup-handle-box) — front/back opening, oval finger-hole carry handle and PET window film. Free 2D / 3D preview; the paid download stays locked until its spec is signed off.</p>
+          <p>More structures are being reworked one by one and will return to this catalog only after their fold, locks and spec sheet pass verification.</p>
           {% endif %}
         </div>
         <div>
@@ -92,16 +83,17 @@
             <li>1:1 true-scale SVG &amp; DXF for Cricut Design Space, Silhouette Studio, Glowforge and laser cutting</li>
             <li>Live 3D fold preview (0 % flat → 100 % closed)</li>
             <li>Windows, handles, hang tabs, thumb notches and tear strips that really cut the dieline</li>
+            <li>Production template — cut a physical dummy with your own board before a press run</li>
           </ul>
         </div>
         <div>
           <h3>Not sure which box?</h3>
           <p>Start with the <a href="/dim-weight-calculator">DIM weight calculator</a>: it recommends the inner size, then hands your numbers straight to the right generator.</p>
-          <p>Buying one box at a time is <a href="/pricing">$5 once</a> (launch rate, regular $7 — through Jan 24, 2027) — no subscription, no auto-renewal, commercial use included.</p>
+          <p>Buying one box at a time is <a href="/pricing">$5 once</a> ({{ kr_price_note_en }}) — no subscription, no auto-renewal, commercial use included.</p>
           {% if view == 'templates' %}
-          <p><a href="/dielines">Back to the best-selling structures ↑</a></p>
+          <p><a href="/dielines">Back to all public structures ↑</a></p>
           {% else %}
-          <p><a href="/dielines?view=templates">Browse all 100 ready-size templates →</a></p>
+          <p><a href="/dielines?view=templates">Browse all {{ tpl_n }} ready-size templates →</a></p>
           {% endif %}
         </div>
       </div>
@@ -124,7 +116,7 @@
     {% else %}
     <details>
       <summary>Can I cut these box dielines on a Cricut, Silhouette or Glowforge laser cutter?</summary>
-      <p>Yes. Every paid export includes a 1:1 true-scale SVG and DXF (25.4 mm = 1 in) with separate CUT, CREASE and GLUE layers — import it directly into Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator or CAD. It is also print-shop ready: send the vector PDF straight to your printer.</p>
+      <p>Yes. Every paid export includes a 1:1 true-scale SVG and DXF (25.4 mm = 1 in) with separate CUT, CREASE and GLUE layers — import it directly into Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator or CAD, or send the vector PDF to your printer. Production template — always cut a physical dummy with your own board before a press run.</p>
     </details>
     <details>
       <summary>Are the files really 1:1 true scale?</summary>
@@ -136,7 +128,7 @@
       "@context": "https://schema.org",
       "@type": "FAQPage",
       "mainEntity": [
-        {"@type": "Question", "name": "Can I cut these box dielines on a Cricut, Silhouette or Glowforge laser cutter?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Every paid export includes a 1:1 true-scale SVG and DXF (25.4 mm = 1 in) with separate CUT, CREASE and GLUE layers — import it directly into Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator or CAD. It is also print-shop ready: send the vector PDF straight to your printer."}},
+        {"@type": "Question", "name": "Can I cut these box dielines on a Cricut, Silhouette or Glowforge laser cutter?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Every paid export includes a 1:1 true-scale SVG and DXF (25.4 mm = 1 in) with separate CUT, CREASE and GLUE layers — import it directly into Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator or CAD, or send the vector PDF to your printer. Production template — always cut a physical dummy with your own board before a press run."}},
         {"@type": "Question", "name": "Are the files really 1:1 true scale?", "acceptedAnswer": {"@type": "Answer", "text": "Yes — every export is exact 1:1 true scale (25.4 mm = 1 in); entering inches only changes the on-screen display."}}
       ]
     }

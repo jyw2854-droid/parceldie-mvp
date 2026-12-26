@@ -345,6 +345,25 @@
     });
   }
 
+  // 2026-12-26: factory-confirmation / oversized sizes (aspect > 1:10, blank over the standard die
+  // sheet) lock the paid download — the server export API answers 400 and the Buy buttons go off.
+  function productionBlocked(d) {
+    var dd = d || doc;
+    return !!(dd && dd.production_block && dd.production_block.required);
+  }
+  function applyProductionBlockUI(d) {
+    var note = document.getElementById('productionBlockNote');
+    var pb = d && d.production_block;
+    if (!note) return;
+    if (pb && pb.required) {
+      note.textContent = (LANG_KO ? '공장 확인 필요 — 유료 다운로드 잠김: ' : 'Factory confirmation required — paid download locked: ') + (pb.message || '');
+      note.hidden = false;
+    } else {
+      note.hidden = true;
+      note.textContent = '';
+    }
+  }
+
   // Phase 2 T13 / T14: an error state invalidates the previous summary, formula table and 2D
   // preview so no stale specification can be read, copied or exported.
   function invalidateSummary(msg) {
@@ -353,6 +372,7 @@
     setExportsEnabled(false);
     setFreeExportsEnabled(false);
     setBuyEnabled(false);
+    applyProductionBlockUI(null);
     hideWarnings();
     if (els.stats) {
       els.stats.innerHTML = '<div class="stat is-invalid"><span>' +
@@ -530,9 +550,11 @@
         hideError();
         INVALID = false;
         doc = res.body;
-        setExportsEnabled(!BETA);
+        var blockedNow = productionBlocked(doc);
+        setExportsEnabled(!BETA && !blockedNow);
         setFreeExportsEnabled(true);
-        setBuyEnabled(true);
+        setBuyEnabled(!blockedNow);
+        applyProductionBlockUI(doc);
         renderAll();
         if (typeof after === 'function') after();
         else if (after && typeof after.after === 'function') after.after();
@@ -1743,6 +1765,10 @@
       if (window.PD) window.PD.toast(T('Beta / preview only — paid download is disabled for this structure.', 'Beta / 미리보기 전용 — 이 구조는 유료 다운로드가 비활성화되어 있습니다.'), true);
       return;
     }
+    if (productionBlocked()) {
+      if (window.PD) window.PD.toast(T('Factory confirmation required for this size — paid download is locked. Free preview stays free.', '이 치수는 공장 확인이 필요해 유료 다운로드가 잠겨 있습니다. 무료 미리보기는 계속 무료입니다.'), true);
+      return;
+    }
     if (fmt === 'pdf') { exportPrintPdf(isRetry); return; }
     var url = '/api/export/' + state.slug + '/' + fmt + '?' + qs();
     fetch(url, { credentials: 'same-origin' })
@@ -1774,6 +1800,10 @@
     if (!doc) return;
     if (BETA) {
       if (window.PD) window.PD.toast(T('Beta / preview only — paid download is disabled for this structure.', 'Beta / 미리보기 전용 — 이 구조는 유료 다운로드가 비활성화되어 있습니다.'), true);
+      return;
+    }
+    if (productionBlocked()) {
+      if (window.PD) window.PD.toast(T('Factory confirmation required for this size — paid download is locked. Free preview stays free.', '이 치수는 공장 확인이 필요해 유료 다운로드가 잠겨 있습니다. 무료 미리보기는 계속 무료입니다.'), true);
       return;
     }
     var o = override || state.print;
@@ -3500,7 +3530,18 @@
     });
     document.querySelectorAll('.seg-btn[data-mode]').forEach(function (b) {
       b.addEventListener('click', function () {
-        state.mode = b.dataset.mode;
+        var next = b.dataset.mode === 'outer' ? 'outer' : 'inner';
+        if (next === state.mode) return;
+        // Keep the SAME physical box when switching Inside ↔ Outside: take the doc's own inside / outer
+        // pair (server production_spec inner_to_outer / outer_to_inner — gable H includes roof + handle).
+        if (doc && doc.dims && doc.dims.inner && doc.dims.outer) {
+          var src = next === 'outer' ? doc.dims.outer : doc.dims.inner;
+          if (src && isFinite(src.L) && isFinite(src.W) && isFinite(src.H)) {
+            state.L = Number(src.L); state.W = Number(src.W); state.H = Number(src.H);
+            els.L.value = dispVal(state.L); els.W.value = dispVal(state.W); els.H.value = dispVal(state.H);
+          }
+        }
+        state.mode = next;
         document.querySelectorAll('.seg-btn[data-mode]').forEach(function (x) { x.classList.toggle('is-active', x.dataset.mode === state.mode); });
         fetchDoc();
       });
@@ -3686,8 +3727,11 @@
     if (PAGE.doc && PAGE.doc.sheet && PAGE.doc.layers) {
       doc = PAGE.doc;
       INVALID = false;
+      var pbInit = productionBlocked(doc);
       setFreeExportsEnabled(true);
-      setBuyEnabled(true);
+      setExportsEnabled(!pbInit);
+      setBuyEnabled(!pbInit);
+      applyProductionBlockUI(doc);
       renderAll();
       afterFirstPaint();
     } else {

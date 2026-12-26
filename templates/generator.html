@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% set uin = (pre.unit_disp == 'in') %}
+{% block head_extra %}{% if noindex %}<meta name="robots" content="noindex, nofollow">{% endif %}{% endblock %}
 {% block content %}
 <section class="gen-head">
   <div class="wrap gen-head-inner">
@@ -32,7 +33,7 @@
   <div class="ko-helper" id="koHelper" role="note" lang="ko">
     <div class="ko-helper-head">
       <strong>한국어 모드</strong>
-      <span>도구 화면과 버튼이 모두 한국어로 표시됩니다. 한국 자동 할인 <b>$4 (약 5,500원)</b> 1회 결제 · 해외결제 수수료 별도 가능.</span>
+      <span>도구 화면과 버튼이 모두 한국어로 표시됩니다. 한국 자동 할인 <b>{{ ko_price_display }}</b> 1회 결제 · {{ kr_price_note_ko }}.</span>
       <button type="button" class="ko-helper-close" id="koHelperClose" aria-label="한국어 안내 닫기">×</button>
     </div>
   </div>
@@ -443,7 +444,7 @@
         </div>
 
         <p class="ctrl-note">{% if lang_ko %}디자인은 브라우저 안에서만 처리됩니다: 미리보기를 위해 아트워크가 기기를 벗어나지 않습니다. 아트워크 PDF를 내보낼 때만 최종 로고 이미지(PNG/JPEG/WebP)가 PDF 렌더링을 위해 한 번 전송된 뒤 바로 삭제되고, 아무것도 저장되지 않습니다.{% else %}Design is processed locally in your browser: your artwork never leaves your device for previews. Only when you export the artwork PDF is the final logo image (PNG/JPEG/WebP) sent once to render the PDF, then immediately discarded; nothing is stored.{% endif %}</p>
-        <p class="ctrl-note">{% if lang_ko %}유료 인쇄 PDF($4 · 약 5,500원)는 깨끗한 도면만, 또는 패널 디자인(색·문구·로고)을 1:1 mm로 재단/접기/절취선 위에 얹어 출력합니다 — 아래 내보내기 영역에서 ‘도면만’ 또는 ‘아트워크 포함’을 고르세요.{% else %}The paid $5 print PDF (launch rate, regular $7) can output either the clean dieline only, or your panel design (colours, text, logo) in true 1:1 mm with the cut / crease / perf layers on top — pick Dieline only or With artwork in the export bar below.{% endif %}</p>
+        <p class="ctrl-note">{% if lang_ko %}유료 인쇄 PDF({{ ko_price_display }})는 깨끗한 도면만, 또는 패널 디자인(색·문구·로고)을 1:1 mm로 재단/접기/절취선 위에 얹어 출력합니다 — 아래 내보내기 영역에서 ‘도면만’ 또는 ‘아트워크 포함’을 고르세요.{% else %}The paid $5 print PDF can output either the clean dieline only, or your panel design (colours, text, logo) in true 1:1 mm with the cut / crease / perf layers on top — pick Dieline only or With artwork in the export bar below.{% endif %}</p>
       </div>
 
       <div class="ctrl-group">
@@ -657,8 +658,7 @@
       {% if meta.beta %}
       <p class="beta-export-note"><strong>{% if lang_ko %}Beta / 미리보기 전용{% else %}Beta / preview only{% endif %}</strong> — {% if lang_ko %}이 구조는 아직 공식 FEFCO/ECMA 코드·실물 목업 검증이 끝나지 않아 유료 파일(SVG·PDF·DXF·AI) 다운로드가 비활성화되어 있습니다. 무료 2D·3D 미리보기, 워터마크 PNG, A4 가접기 PDF는 계속 무료입니다.{% else %}this structure has no verified FEFCO/ECMA code or signed-off mockup record yet, so paid files (SVG, PDF, DXF, AI) are disabled. Free 2D/3D preview, the watermarked PNG and the A4 test-fold PDF stay free.{% endif %}</p>
       {% elif lang_ko %}
-      <p class="guarantee-line" id="genGuarantee"><strong>인쇄소가 이 파일의 결함으로 거절하면? 24시간 내 무료 수정본 1회 — 또는 100% 환불.</strong> <a href="/refund?lang=ko">환불 정책 전체 →</a></p>
-      <p class="refund-scope-line">환불 범위: 파일 자체의 결함(레이어 누락·1:1 축척 오류·선 끊김·열림 불가·입력 치수와 다른 패널)만 무료 수정 1회 또는 전액 환불 — 직접 입력한 치수·보드 선택 착오는 제외. <strong>생산용 템플릿 — 양산 전 실제 보드로 더미(가접기) 테스트 필수.</strong></p>
+      <p class="guarantee-line" id="genGuarantee"><strong>{{ guarantee_line_ko }}</strong> <a href="/refund?lang=ko">환불 정책 전체 →</a></p>
       <p><strong>무료 미리보기는 무제한입니다.</strong> 깨끗한 1:1 파일 — SVG + 벡터 PDF + DXF + <strong>일러스트레이터 호환 레이어드 PDF(.ai)</strong>(CUT / CREASE / GLUE 편집 가능, 레이어 분리) — 은 <strong>{{ ko_price_display }}</strong> 1회 결제입니다. 상업 이용 포함. 자동 갱신은 없습니다.</p>
       <p class="export-trust"><strong>결제 즉시 다운로드</strong> + <strong>{{ redownload_days }}일 재다운로드 링크</strong>(계정 불필요) — 감사 페이지에 표시되며, 요청 시 메일로도 다시 보내 드립니다. <a href="/redownload?lang=ko">안내 →</a> · <span class="kr-note">{{ kr_price_note_ko }}</span></p>
       <p class="export-pass" id="exportPass">
@@ -669,9 +669,8 @@
         {% endif %}
       </p>
       {% else %}
-      <p class="guarantee-line" id="genGuarantee"><strong>Print-shop rejects this file due to a file defect? 1 free fix within 24h — or 100% refund.</strong> <a href="/refund">Full refund policy →</a></p>
-      <p class="refund-scope-line">Refund scope: file defects only — 1 free fix or 100% refund; buyer-entered size / board mistakes excluded. <strong>Production template — physical dummy test required before a press run.</strong></p>
-      <p><strong>Free preview is unlimited.</strong> Clean 1:1 files — SVG + vector PDF + DXF + <strong>Illustrator-compatible layered PDF (.ai)</strong> (editable CUT / CREASE / GLUE) with separate layers — are <strong>$5 one-time</strong> <span class="launch-inline">· launch rate, regular $7 through Jan 24, 2027</span>. Commercial use included. No auto-renewal, ever.</p>
+      <p class="guarantee-line" id="genGuarantee"><strong>{{ guarantee_line }}</strong> <a href="/refund">Full refund policy →</a></p>
+      <p><strong>Free preview is unlimited.</strong> Clean 1:1 files — SVG + vector PDF + DXF + <strong>Illustrator-compatible layered PDF (.ai)</strong> (editable CUT / CREASE / GLUE) with separate layers — are <strong>$5 one-time</strong>. Commercial use included. No auto-renewal, ever.</p>
       <p class="export-trust"><strong>Instant download</strong> after payment + <strong>{{ redownload_days }}-day re-download link</strong> (no account required) — shown on the thank-you page, or re-sent by email on request. <a href="/redownload">How →</a> · <span class="price-locale-note">{{ kr_price_note_en }}</span></p>
       <p class="export-pass" id="exportPass">
         {% if pass_info.active %}
@@ -687,8 +686,10 @@
       {% if meta.beta %}
       <p class="buy-reassure" id="buyReassure">{% if lang_ko %}유료 다운로드 비활성화 · Beta / 미리보기 전용 · 무료 미리보기는 계속 무료{% else %}Paid download disabled · Beta / preview only · free preview stays free{% endif %}</p>
       {% else %}
-      <p class="buy-reassure" id="buyReassure">{% if lang_ko %}결제 즉시 다운로드 · 인쇄소 호환 · 14일 파일 보장{% else %}Instant download · Print-shop ready · 14-day file guarantee{% endif %}</p>
+      <p class="buy-reassure" id="buyReassure">{% if lang_ko %}결제 즉시 다운로드 · 생산용 템플릿 · 14일 파일 보장{% else %}Instant download · Production template · 14-day file guarantee{% endif %}</p>
+      <p class="buy-reassure price-locale-note" id="buyPriceNote">{% if lang_ko %}{{ ko_price_display }} 1회 결제 · {{ kr_price_note_ko }}{% else %}$5 one-time · {{ kr_price_note_en }}{% endif %}</p>
       {% endif %}
+      <p class="buy-reassure is-locked" id="productionBlockNote" role="alert" hidden></p>
       <button type="button" class="btn btn-ghost btn-export" id="btnPreviewPng"{% if pre_error %} disabled{% endif %} title="{% if lang_ko %}무료 워터마크 2D PNG 미리보기 — 구조 이름과 박스 L × W × H만 표시 (전개 원지·재단·도련 치수 없음){% else %}Free watermarked PNG preview — shows the structure name and box L × W × H only (no flat, cut or bleed dimensions){% endif %}">
         <span class="fmt-badge fmt-png" aria-hidden="true"><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2.5"/><circle cx="8.5" cy="10" r="1.4" fill="currentColor" stroke="none"/><path d="M4 17l5-4.5 3.5 3 2.5-2.2L20 17"/></svg></span>
           <span class="btn-txt"><span class="btn-name">{% if lang_ko %}무료 2D PNG{% else %}Watermarked PNG{% endif %}</span><small>{% if lang_ko %}무료{% else %}free{% endif %}</small></span>
@@ -701,21 +702,21 @@
         <span class="fmt-badge fmt-share" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/></svg></span>
         <span class="btn-txt"><span class="btn-name">{% if lang_ko %}3D 공유 링크{% else %}Copy 3D share link{% endif %}</span><small>{% if lang_ko %}무료{% else %}free{% endif %}</small></span>
       </button>
-      <button type="button" class="btn btn-kraft btn-export" data-export="svg"{% if meta.beta or pre_error %} disabled aria-disabled="true"{% endif %} title="{% if lang_ko %}SVG — CUT / CREASE / GLUE / BLEED / SAFE / DIMENSIONS / NOTES / GRAIN / PERF 레이어가 분리된 깨끗한 1:1 mm 벡터 도면 ({{ ko_price_display }} 1회 이용권){% else %}SVG — clean 1:1 mm vector dieline with separate CUT / CREASE / GLUE / BLEED / SAFE / DIMENSIONS / NOTES / GRAIN / PERF layers ($5 one-time pass · launch rate, regular $7){% endif %}">
+      <button type="button" class="btn btn-kraft btn-export" data-export="svg"{% if meta.beta or pre_error %} disabled aria-disabled="true"{% endif %} title="{% if lang_ko %}SVG — CUT / CREASE / GLUE / BLEED / SAFE / DIMENSIONS / NOTES / GRAIN / PERF 레이어가 분리된 깨끗한 1:1 mm 벡터 도면 ({{ ko_price_display }} 1회 이용권){% else %}SVG — clean 1:1 mm vector dieline with separate CUT / CREASE / GLUE / BLEED / SAFE / DIMENSIONS / NOTES / GRAIN / PERF layers ($5 one-time pass){% endif %}">
         <span class="fmt-badge fmt-svg" aria-hidden="true">SVG</span>
-        <span class="btn-txt"><span class="btn-name">SVG</span><small>{% if lang_ko %}$4 · 약 5,500원{% else %}$5 pass{% endif %}</small></span>
+        <span class="btn-txt"><span class="btn-name">SVG</span><small>{{ ko_price_display if lang_ko else "$5 pass" }}</small></span>
       </button>
-      <button type="button" class="btn btn-kraft btn-export" data-export="pdf"{% if meta.beta or pre_error %} disabled aria-disabled="true"{% endif %} title="{% if lang_ko %}인쇄용 PDF — 깨끗한 1:1 mm 벡터 도면 또는 아트워크 시안, 한 장 또는 A4 / US Letter 분할 ({{ ko_price_display }} 1회 이용권){% else %}Print PDF — clean 1:1 mm vector dieline or artwork proof, single sheet or tiled A4 / US Letter ($5 one-time pass · launch rate, regular $7){% endif %}">
+      <button type="button" class="btn btn-kraft btn-export" data-export="pdf"{% if meta.beta or pre_error %} disabled aria-disabled="true"{% endif %} title="{% if lang_ko %}인쇄용 PDF — 깨끗한 1:1 mm 벡터 도면 또는 아트워크 시안, 한 장 또는 A4 / US Letter 분할 ({{ ko_price_display }} 1회 이용권){% else %}Print PDF — clean 1:1 mm vector dieline or artwork proof, single sheet or tiled A4 / US Letter ($5 one-time pass){% endif %}">
         <span class="fmt-badge fmt-pdf" aria-hidden="true">PDF</span>
-        <span class="btn-txt"><span class="btn-name">{% if lang_ko %}인쇄용 PDF{% else %}Print PDF{% endif %}</span><small>{% if lang_ko %}$4 · 약 5,500원{% else %}$5 pass{% endif %}</small></span>
+        <span class="btn-txt"><span class="btn-name">{% if lang_ko %}인쇄용 PDF{% else %}Print PDF{% endif %}</span><small>{{ ko_price_display if lang_ko else "$5 pass" }}</small></span>
       </button>
-      <button type="button" class="btn btn-kraft btn-export" data-export="ai"{% if meta.beta or pre_error %} disabled aria-disabled="true"{% endif %} title="{% if lang_ko %}AI (.ai) — 일러스트레이터 호환 레이어드 PDF (1:1 mm, CUT / CREASE / GLUE / BLEED / SAFE / DIMENSIONS / NOTES / GRAIN); PDF 기반 .ai이며 네이티브 일러스트레이터 바이너리가 아닙니다 ({{ ko_price_display }} 1회 이용권){% else %}AI (.ai) — Illustrator-compatible layered PDF at 1:1 mm with editable vector CUT / CREASE / GLUE strokes; it is a PDF-based .ai, not a native Illustrator binary ($5 one-time pass · launch rate, regular $7){% endif %}">
+      <button type="button" class="btn btn-kraft btn-export" data-export="ai"{% if meta.beta or pre_error %} disabled aria-disabled="true"{% endif %} title="{% if lang_ko %}AI (.ai) — 일러스트레이터 호환 레이어드 PDF (1:1 mm, CUT / CREASE / GLUE / BLEED / SAFE / DIMENSIONS / NOTES / GRAIN); PDF 기반 .ai이며 네이티브 일러스트레이터 바이너리가 아닙니다 ({{ ko_price_display }} 1회 이용권){% else %}AI (.ai) — Illustrator-compatible layered PDF at 1:1 mm with editable vector CUT / CREASE / GLUE strokes; it is a PDF-based .ai, not a native Illustrator binary ($5 one-time pass){% endif %}">
         <span class="fmt-badge fmt-ai" aria-hidden="true">Ai</span>
-        <span class="btn-txt"><span class="btn-name">{% if lang_ko %}AI (.ai) 레이어드 PDF{% else %}AI (.ai) layered PDF{% endif %}</span><small>{% if lang_ko %}$4 · 약 5,500원{% else %}$5 pass{% endif %}</small></span>
+        <span class="btn-txt"><span class="btn-name">{% if lang_ko %}AI (.ai) 레이어드 PDF{% else %}AI (.ai) layered PDF{% endif %}</span><small>{{ ko_price_display if lang_ko else "$5 pass" }}</small></span>
       </button>
-      <button type="button" class="btn btn-kraft btn-export" data-export="dxf"{% if meta.beta or pre_error %} disabled aria-disabled="true"{% endif %} title="{% if lang_ko %}DXF — CUT / CREASE / GLUE / BLEED / SAFE / DIMENSIONS / NOTES / GRAIN / PERF 레이어가 있는 1:1 mm CAD 도면 파일 ({{ ko_price_display }} 1회 이용권){% else %}DXF — CAD drafting file at 1:1 mm with CUT / CREASE / GLUE / BLEED / SAFE / DIMENSIONS / NOTES / GRAIN / PERF layers ($5 one-time pass · launch rate, regular $7){% endif %}">
+      <button type="button" class="btn btn-kraft btn-export" data-export="dxf"{% if meta.beta or pre_error %} disabled aria-disabled="true"{% endif %} title="{% if lang_ko %}DXF — CUT / CREASE / GLUE / BLEED / SAFE / DIMENSIONS / NOTES / GRAIN / PERF 레이어가 있는 1:1 mm CAD 도면 파일 ({{ ko_price_display }} 1회 이용권){% else %}DXF — CAD drafting file at 1:1 mm with CUT / CREASE / GLUE / BLEED / SAFE / DIMENSIONS / NOTES / GRAIN / PERF layers ($5 one-time pass){% endif %}">
         <span class="fmt-badge fmt-dxf" aria-hidden="true">DXF</span>
-        <span class="btn-txt"><span class="btn-name">DXF</span><small>{% if lang_ko %}$4 · 약 5,500원{% else %}$5 pass{% endif %}</small></span>
+        <span class="btn-txt"><span class="btn-name">DXF</span><small>{{ ko_price_display if lang_ko else "$5 pass" }}</small></span>
       </button>
     </div>
     <p class="export-sample">{% if lang_ko %}먼저 무료 샘플로 확인: <a href="/api/sample/mailer-box-layered.svg" download>실제 레이어 샘플 (SVG)</a> · <a href="/api/sample/mailer-box-layered.pdf" download>PDF</a> · <a href="/api/sample/tuck-end-carton-layered.svg" download>GLUE 레이어 샘플</a> · <a href="/pricing?lang=ko#sample">무료 샘플 전체 →</a>{% else %}Sample first, free: <a href="/api/sample/mailer-box-layered.svg" download>real layered sample (SVG)</a> · <a href="/api/sample/mailer-box-layered.pdf" download>PDF</a> · <a href="/api/sample/tuck-end-carton-layered.svg" download>glued sample (GLUE layer)</a> · <a href="/pricing#sample">all free samples →</a>{% endif %}</p>
@@ -810,7 +811,7 @@
             <tr><td>CUT / CREASE / GLUE / BLEED 레이어 분리</td><td>—</td><td>✓</td></tr>
             <tr><td>치수 & 스펙 시트</td><td>—</td><td>✓</td></tr>
             <tr><td>결제 즉시 다운로드 + {{ redownload_days }}일 재다운로드 링크 (계정 불필요)</td><td>—</td><td>✓</td></tr>
-            <tr><td>파일 결함 보장: 24시간 내 무료 수정본 1회 또는 100% 환불 (14일 내 신청)</td><td>—</td><td>✓</td></tr>
+            <tr><td>파일 결함 보장: 14일 이내 수정 또는 환불</td><td>—</td><td>✓</td></tr>
             <tr><td>상업 이용</td><td>—</td><td>✓</td></tr>
             <tr><td>자동 갱신</td><td>—</td><td>없음</td></tr>
           </tbody>
@@ -890,7 +891,7 @@
             <tr><td>Separate CUT / CREASE / GLUE / BLEED layers</td><td>—</td><td>✓</td></tr>
             <tr><td>Dimensions &amp; spec sheet</td><td>—</td><td>✓</td></tr>
             <tr><td>Instant download + {{ redownload_days }}-day re-download link (no account)</td><td>—</td><td>✓</td></tr>
-            <tr><td>File-defect guarantee: 1 free fix within 24h or 100% refund (14-day claim)</td><td>—</td><td>✓</td></tr>
+            <tr><td>File-defect guarantee: fixed or refunded within 14 days</td><td>—</td><td>✓</td></tr>
             <tr><td>Commercial use</td><td>—</td><td>✓</td></tr>
             <tr><td>Auto-renewal</td><td>—</td><td>Never</td></tr>
           </tbody>

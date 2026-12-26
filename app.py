@@ -36,7 +36,18 @@ from dieline import thumbs as th
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 BRAND = "ParcelDie"
-TAGLINE = "Right-sized boxes, folded in your browser, owned for $5 once (Launch Event — normally $7)."
+TAGLINE = "Right-sized boxes, folded in your browser — one-time dieline files, regional pricing applied at checkout."
+
+# 2026-12-26 (#13070): ONE refund sentence everywhere (landing, pay dialog, generator, pricing, terms, refund).
+GUARANTEE_LINE_EN = ("File defective or your print shop rejects it for a file defect? We fix it or refund you "
+                     "within 14 days. Wrong size or board choices are not covered — always cut a physical dummy "
+                     "with your actual board first.")
+GUARANTEE_LINE_KO = ("파일 결함 또는 인쇄소 파일 결함 거부 시 14일 이내 수정 또는 환불합니다. 치수·보드 선택 실수는 제외 "
+                     "— 생산 전에 반드시 실제 보드로 더미를 떠 보세요.")
+# 2026-12-26 (#13070): single visible price per locale — no "$7 regular price", no won conversion, no e.g. price list.
+REGIONAL_NOTE_EN = "Regional pricing is auto-applied at checkout — your exact price and tax are shown before you pay."
+REGIONAL_NOTE_KO = "한국 자동 할인 적용(VAT 포함) · 결제창에서 최종 금액 확인"
+KO_PRICE_DISPLAY = "$4 (VAT 포함)"
 
 mimetypes.add_type("image/webp", ".webp")
 
@@ -107,22 +118,51 @@ def _resolve_site_url(env=None) -> str:
 SUPPORT_EMAIL = _resolve_support_email()
 SITE_URL = _resolve_site_url()
 
-# Honest studio-rendered design mockups (static/mockups/*.webp). Shown with the label
-# "Studio Render · Not a customer review" — never presented as customer photos or reviews.
-STUDIO_MOCKUPS = [
-    {"file": "mailer-box-kraft.webp", "slug": "mailer-box", "title": "Mailer Box · kraft botanical",
-     "title_ko": "메일러 박스 · 크라프트 보태니컬", "note": "Corrugated mailer, botanical line art",
-     "note_ko": "골판지 메일러 박스 · 보태니컬 라인 아트"},
-    {"file": "gable-box-bakery.webp", "slug": "gable-box", "title": "Gable Box · bakery",
-     "title_ko": "게이블 손잡이 박스 · 베이커리", "note": "Gable carry box with die-cut handle",
-     "note_ko": "손잡이 일체형 베이커리 박스"},
-    {"file": "magnetic-book-box-luxury.webp", "slug": "magnetic-book-box", "title": "Magnetic Book Box · luxury",
-     "title_ko": "자석 책형 선물 박스 · 럭셔리", "note": "Magnetic flap rigid gift box",
-     "note_ko": "자석 앞날개 선물 박스"},
-    {"file": "tuck-end-skincare.webp", "slug": "tuck-end-carton", "title": "Reverse Tuck End · skincare",
-     "title_ko": "리버스 텍 단상자 · 스킨케어", "note": "Skincare folding carton",
-     "note_ko": "화장품 단상자"},
+# --------------------------------------------------------------------------- public catalog gate
+# 2026-12-26 cleanup: the public catalog lists ONLY the signed-off structures — the 11 verified
+# (sellable) FEFCO/ECMA structures plus the reworked #102 cake-popup-handle-box (Beta notice kept).
+# Every other structure stays in the code (HIDDEN_SLUGS) but is hidden from /, /ko, /dielines and
+# sitemap.xml, reachable only by direct URL with noindex + Beta / preview only.
+_CATALOG = spec.catalog_partition(geo.STRUCTURES)
+CATALOG_VISIBLE = frozenset(_CATALOG["visible"])
+VISIBLE_SLUGS = tuple(s for s in geo.STRUCTURE_ORDER if s in CATALOG_VISIBLE)
+HIDDEN_SLUGS = tuple(s for s in geo.STRUCTURE_ORDER if s not in CATALOG_VISIBLE)
+VISIBLE_PRESETS = tuple(p for p in cp.PRESETS if p["structure"] in CATALOG_VISIBLE)
+
+# Real 3D-engine design preset cards (static/mockups/example-*.webp): each image is a screenshot of
+# the generator's own live 3D view at `?example=<id>` (fold-pbr.js PBR render, real screenshot of the
+# site), and the card links to that SAME structure with the SAME `example` preset — the picture is
+# the exact box that opens. No AI-generated images.
+MOCKUP_CARDS = [
+    {"file": "example-coffee-kraft.webp", "slug": "mailer-box", "example": "coffee_kraft",
+     "title": "E-commerce mailer · coffee kraft", "title_ko": "이커머스 메일러 · 커피 크라프트",
+     "note": "Mailer Box 220×160×70 mm · E-flute · uncoated kraft",
+     "note_ko": "메일러 박스 220×160×70 mm · E플루트 · 크라프트"},
+    {"file": "example-bakery-window.webp", "slug": "flip-top-box", "example": "bakery_window",
+     "title": "Bakery box · window", "title_ko": "베이커리 창 박스",
+     "note": "Flip-Top Box 260×220×70 mm · E-flute · cut window",
+     "note_ko": "플립탑 박스 260×220×70 mm · E플루트 · 사각 창"},
+    {"file": "example-pastel-skincare.webp", "slug": "tuck-end-carton", "example": "pastel_skincare",
+     "title": "Cosmetics tuck carton · pastel", "title_ko": "화장품 단상자 · 파스텔",
+     "note": "Reverse Tuck End 70×50×150 mm · 350 gsm folding carton",
+     "note_ko": "리버스 텍 단상자 70×50×150 mm · 350g 접지 박스지"},
+    {"file": "example-black-gold-candle.webp", "slug": "straight-tuck-end", "example": "black_gold_candle",
+     "title": "Gift candle carton · black & gold", "title_ko": "선물 캔들 단상자 · 블랙 & 골드",
+     "note": "Straight Tuck End 80×60×140 mm · 350 gsm · gold foil",
+     "note_ko": "스트레이트 텍 단상자 80×60×140 mm · 350g · 골드 포일"},
 ]
+
+
+def _mockup_cards(lang_ko=False):
+    out = []
+    for m in MOCKUP_CARDS:
+        if not os.path.exists(os.path.join(BASE_DIR, "static", "mockups", m["file"])):
+            continue
+        q = "?example=" + m["example"] + ("&lang=ko" if lang_ko else "")
+        out.append({**m, "href": "/dieline/%s%s" % (m["slug"], q),
+                    "title_show": m["title_ko"] if lang_ko else m["title"],
+                    "note_show": m["note_ko"] if lang_ko else m["note"]})
+    return out
 
 # Public layered sample downloads (/api/sample/<slug>-layered.svg|pdf). Genuine engine output.
 # mailer-box is a snap-lock structure (no glue seam by design); tuck-end-carton is the glued
@@ -275,9 +315,12 @@ def _rate_limit(bucket: str, limit: int, window_s: int) -> bool:
 
 
 def _structures_public():
+    """Public catalog structures only (CATALOG_VISIBLE: 11 verified + cake-popup-handle-box)."""
     cat_labels = {c["id"]: c["label"] for c in geo.CATEGORIES}
     out = []
     for slug in pop.ALL_ORDER:
+        if slug not in CATALOG_VISIBLE:
+            continue
         m = geo.STRUCTURES[slug]
         d0 = m["default"]
         board_label = geo.BOARD_BY_KEY[m["board"]]["short"] if m["board"] in geo.BOARD_BY_KEY else m["board"]
@@ -303,6 +346,15 @@ def _structures_public():
     return out
 
 
+def _visible_tab_counts():
+    """Catalog tab counts computed from the PUBLIC (visible) structures only."""
+    vis = _structures_public()
+    return {"popular": sum(1 for s in vis if s["tier"] == "top"),
+            "practical": sum(1 for s in vis if s["tier"] in ("top", "standard")),
+            "specialty": sum(1 for s in vis if s["tier"] == "specialty"),
+            "all": len(vis)}
+
+
 def _structure_meta(slug):
     m = geo.STRUCTURES[slug]
     gate = spec.gate_for(slug, geo.STRUCTURES)
@@ -314,6 +366,7 @@ def _structure_meta(slug):
         "cutouts": geo.cutout_options(slug),
         "verified": gate["verified"], "beta": gate["beta"], "sellable": gate["sellable"],
         "badge": gate["badge"], "badge_ko": gate["badge_ko"], "gate_reason": gate["reason"],
+        "catalog_visible": slug in CATALOG_VISIBLE,
     }
 
 
@@ -385,32 +438,35 @@ def inject_globals():
         "tiers": [st.TIERS[k] for k in st.TIER_ORDER],
         "categories": geo.CATEGORIES,
         "structures": _structures_public(),
-        "tab_counts": {"popular": pop.BEST_SELLER_COUNT, "practical": pop.PRACTICAL_COUNT,
-                        "specialty": pop.SPECIALTY_COUNT, "all": pop.ALL_COUNT},
+        "tab_counts": _visible_tab_counts(),
         "boards": geo.BOARDS,
         "year": datetime.now(timezone.utc).year,
         "pass_info": STORE.pass_info(tok),
         "canonical": _canonical_for_request(),
         "canonical_base": SITE_URL or "",
         "asset_v": ASSET_V,
-        "template_count": len(cp.PRESETS),
+        "template_count": len(VISIBLE_PRESETS),
+        "visible_count": len(VISIBLE_SLUGS),
+        "hidden_count": len(HIDDEN_SLUGS),
         "pbr_thumb": pbr_thumb,
         "pbr_thumb_preset": pbr_thumb_preset,
-        "studio_mockups": [m for m in STUDIO_MOCKUPS
-                           if os.path.exists(os.path.join(BASE_DIR, "static", "mockups", m["file"]))],
+        "studio_mockups": _mockup_cards(ko_now),
         "redownload_days": STORE.REDOWNLOAD_DAYS,
-        "guarantee_line": "Print-shop rejects this file due to a file defect? 1 free fix within 24h — or 100% refund.",
+        "wedge_divisor_rules": dw.wedge_divisor_rule_lines(),
+        "guarantee_line": GUARANTEE_LINE_EN,
+        "guarantee_line_ko": GUARANTEE_LINE_KO,
         "gate_summary": spec.gate_summary(geo.STRUCTURES),
         "beta_slugs": [sl for sl, mm in geo.STRUCTURES.items() if not spec.is_verified(mm.get("code"))],
         "beta_badge": spec.BETA_BADGE,
         "beta_badge_ko": spec.BETA_BADGE_KO,
         "verified_count": sum(1 for s in geo.STRUCTURES.values() if spec.is_verified(s.get("code"))),
         "beta_count": sum(1 for s in geo.STRUCTURES.values() if not spec.is_verified(s.get("code"))),
-        # One clean price per locale: English views show $5 one-time only; Korean views show the
-        # verified live KR Paddle override $4 (≈₩5,500) only. No competing numbers on one screen.
-        "kr_price_note_en": "Regional pricing auto-applied at checkout",
-        "kr_price_note_ko": "한국 자동 할인 적용 · 해외결제 수수료 별도 가능",
-        "ko_price_display": "$4 (약 5,500원)",
+        # One clean price per locale (2026-12-26 #13070): no $7 regular price, no won conversion,
+        # no second price list. English: $5 list + "regional pricing is auto-applied — exact price shown
+        # before you pay". Korean: the actual KR Paddle amount $4 (VAT included) only.
+        "kr_price_note_en": REGIONAL_NOTE_EN,
+        "kr_price_note_ko": REGIONAL_NOTE_KO,
+        "ko_price_display": KO_PRICE_DISPLAY,
     }
 
 
@@ -471,22 +527,27 @@ def home():
     if _lang_arg() == "ko":
         # The Korean home is /ko; flipping the language switch on / lands there.
         return redirect("/ko")
+    # 2026-12-26 (#13070): a visitor with the pd_lang=ko cookie must never get the English-only
+    # home body under a Korean header — send them to the full Korean landing (/ko). ?lang=en wins.
+    if _lang_arg() != "en" and (request.cookies.get(LANG_COOKIE) or "").strip().lower() == "ko":
+        return redirect("/ko")
     _track_landing()
-    best8 = [s for s in _structures_public() if s["rank"] <= len(pop.BEST8)]
-    # Server-rendered default example for the hero DIM savings calculator, so the savings are
-    # visible before the visitor types a single character (wedge.js recalculates live).
-    try:
-        dim_demo = dw.calculate_savings(dw.WEDGE_DEFAULT_PAYLOAD)
-    except Exception:
-        dim_demo = None
+    best8 = [s for s in _structures_public() if s["tier"] == "top"][:8]
+    # Wedge honesty (2026-12-26): NO server-rendered savings before the visitor enters numbers —
+    # the hero shows a placeholder plus the labelled example inputs (wedge.js calculates live).
     return render_template("index.html", page="home",
                            title="%s — DIM Weight Savings Calculator & Optimal Box Dieline (Free)" % BRAND,
-                           meta_desc="Your box is 1 inch too big. Free DIM weight calculator for Amazon FBA & Shopify sellers: enter your product dimensions, weight and current box — see the estimated DIM-weight savings free, then open the optimal print-ready dieline in one click ($5 one-time). No account. Paid exports include 1:1 true-scale SVG & DXF cut lines for Cricut Design Space, Silhouette, Glowforge and laser cutting, plus vector PDF and Illustrator-compatible layered PDF (.ai).",
+                           meta_desc="For Amazon & Shopify sellers paying dimensional weight: enter your product size and current box, see the right-sized box and the billable-weight difference free — then open the dieline for that exact size in one click ($5 one-time; regional pricing auto-applied at checkout). No account. Paid exports include 1:1 true-scale SVG & DXF cut lines for Cricut Design Space, Silhouette, Glowforge and laser cutting, plus vector PDF and Illustrator-compatible layered PDF (.ai).",
                            preselect_cat=request.args.get("category", "all"),
-                           featured_structures=best8, dim_demo=dim_demo)
+                           featured_structures=best8,
+                           dim_example=dw.WEDGE_DEFAULT_PAYLOAD,
+                           wedge_placeholder=dw.WEDGE_PLACEHOLDER,
+                           wedge_example_note=dw.WEDGE_EXAMPLE_NOTE,
+                           wedge_trust_line=dw.WEDGE_TRUST_LINE,
+                           wedge_price_notice=dw.WEDGE_PRICE_NOTICE)
 
 
-# Korean SEO landing (/ko): curated examples — Top-6 practical best sellers (v2 Phase 1).
+# Korean SEO landing (/ko): curated examples — verified public structures only (2026-12-26 cleanup).
 KO_FEATURED = [
     {"slug": "mailer-box", "code": "FEFCO 0427", "ko": "우체통형 메일러 박스",
      "desc": "앞면 텅크로 여닫는 쇼핑몰 택배·선물 포장용 박스. 접착 없이 조립됩니다."},
@@ -494,12 +555,12 @@ KO_FEATURED = [
      "desc": "가장 흔한 일반 슬롯형 택배 상자. 출고·FBA 발송용."},
     {"slug": "tuck-end-carton", "code": "ECMA A20.20.03.01", "ko": "리버스 텍 끝단 카톤 (단상자)",
      "desc": "위는 앞면, 아래는 뒷면으로 여닫는 화장품·영양제·차 단상자."},
+    {"slug": "straight-tuck-end", "code": "ECMA A20.20.03.03", "ko": "스트레이트 텍 단상자",
+     "desc": "위·아래 텅크가 같은 방향으로 열리는 보드게임·문구·캔들 단상자."},
     {"slug": "flip-top-box", "code": "FEFCO 0426", "ko": "플립탑 피자·베이커리 박스",
      "desc": "경첩 덮개로 한 번에 여는 피자·케이크·베이커리 박스."},
-    {"slug": "gable-box", "code": "Gable carry box", "ko": "게이블 손잡이 박스",
-     "desc": "손잡이가 일체로 접히는 베이커리·컵케이크·답례품 박스."},
-    {"slug": "magnetic-book-box", "code": "Book-style rigid box", "ko": "자석 여닫이 책형 선물 박스",
-     "desc": "자석 앞날개로 책처럼 여닫는 럭셔리 선물·기업 답례품 박스."},
+    {"slug": "pillow-box", "code": "ECMA F10.10", "ko": "필로우(둥근 선물) 박스",
+     "desc": "곡선 접힘으로 옆면이 둥근 액세서리·초콜릿·기프트카드 선물 박스."},
 ]
 
 
@@ -508,12 +569,20 @@ def home_ko():
     if _lang_arg() == "en":
         return redirect("/")
     _track_landing()
+    n_struct = len(VISIBLE_SLUGS)
+    n_tpl = len(VISIBLE_PRESETS)
+    ko_title = "ParcelDie — 무료 3D 박스 도면·패키지 전개도 생성기 (%d종 칼선)" % n_struct
+    ko_desc = ("박스 패키징·칼선 제작을 위한 무료 박스 도면·패키지 전개도 생성기. 택배 박스 도면부터 화장품 단상자까지 "
+               "검증 통과한 %d종 구조와 %d종 템플릿, 3D 박스 목업 접기 미리보기, E/B/C/BC 골판지 전개도 두께 반영, 부피무게 계산기까지. "
+               "커팅기(크리컷·실루엣)·레이저 커터 호환 1:1 SVG/DXF로 집에서 직접 재단하거나 인쇄소에 발주 — "
+               "1:1 SVG·PDF·DXF·AI 파일은 $4 (VAT 포함) 1회 결제 · 한국 자동 할인 적용.") % (n_struct, n_tpl)
     return render_template(
         "ko.html", page="ko",
-        title="ParcelDie — 무료 3D 박스 도면·패키지 전개도 생성기 (102종 칼선)",
-        meta_desc="박스 패키징·칼선 제작을 위한 무료 박스 도면·패키지 전개도 생성기. 택배 박스 도면부터 화장품 단상자까지 102종 고유 구조와 100종 템플릿, 3D 박스 목업 접기 미리보기, E/B/C/BC 골판지 전개도 두께 반영, 부피무게 계산기까지. 커팅기(크리컷·실루엣)·레이저 커터 호환 1:1 SVG/DXF로 집에서 직접 재단하거나 인쇄소에 발주 — 1:1 SVG·PDF·DXF·AI 파일은 $4 (약 5,500원) 1회 결제 · 한국 자동 할인 적용.",
+        title=ko_title,
+        meta_desc=ko_desc,
         meta_keywords="박스 도면, 패키지 전개도, 박스 패키징, 칼선 제작, 택배 박스 도면, 택배 박스 도면 생성기, 3D 박스 목업, 부피무게 계산기, 골판지 전개도, 박스 칼선, 패키징 박스, 인쇄소 1:1 PDF, SVG, DXF, AI, 커팅기 도면, 크리컷 도면, 실루엣 도면, 레이저 커터 도면, Glowforge",
         ko_featured=KO_FEATURED,
+        public_count=n_struct, template_count=n_tpl,
     )
 
 
@@ -549,97 +618,110 @@ def sheet_calculator_page():
                                      ("Free press-sheet nesting calculator: enter a box blank, pick SRA3 / A2 / A1 / B2 / B1 / 700×1000 mm sheets, gripper, gap and order quantity. Get max boxes per sheet (ups), utilisation %, waste %, sheets needed with makeready and a live nesting diagram."))
 
 
+def _preset_counts(presets):
+    out = {"all": len(presets)}
+    for c in geo.CATEGORIES:
+        if c["id"] != "all":
+            out[c["id"]] = sum(1 for p in presets if p["category"] == c["id"])
+    return out
+
+
 @app.route("/dielines")
 def catalog():
     cat = request.args.get("category", "all")
     if cat not in cp.CATEGORY_LABELS:
         cat = "all"
     raw_view = (request.args.get("view") or "").strip().lower()
-    if raw_view in ("", "popular", "best", "bestsellers", "best-sellers"):
+    if raw_view in ("", "all", "structures"):
+        tab = "all"
+    elif raw_view in ("popular", "best", "bestsellers", "best-sellers"):
         tab = "popular"
     elif raw_view in ("practical", "all-practical"):
         tab = "practical"
     elif raw_view in ("specialty", "special", "shapes"):
         tab = "specialty"
-    elif raw_view in ("all", "structures"):
-        tab = "all"
     elif raw_view == "templates":
         tab = "templates"
     else:
-        tab = "popular"
+        tab = "all"
     layout = "3d" if request.args.get("layout") == "3d" else "both"
     q = request.args.get("q", "")[:120]
-    # A search from the default view searches the whole 102 library (specialty shapes appear in search only)
-    if q and tab == "popular":
+    # A search from a tier tab searches the whole public library
+    if q and tab in ("popular", "practical", "specialty"):
         tab = "all"
     all_public = _structures_public()
     lang_ko = _want_ko()
+    tab_counts = _visible_tab_counts()
+    n_all = len(all_public)
+    n_tpl = len(VISIBLE_PRESETS)
     if tab == "templates":
+        presets = list(VISIBLE_PRESETS)
         if lang_ko:
-            t_title = "박스 도면 템플릿 — 바로 쓰는 100종 규격, 3D 미리보기 | %s" % BRAND
-            t_desc = ("7개 카테고리의 바로 쓰는 박스 템플릿 100종 — 각각 102종 서로 다른 파라메트릭 구조 기반. "
-                      "메일러 박스, 피자·케이크 박스, 텍 단상자, 서랍 박스, 다각형 선물 박스, 택배 상자, 진열대까지. "
-                      "모든 템플릿을 크리컷 디자인 스페이스·실루엣·Glowforge·레이저 커터용 1:1 실척 SVG·DXF나 인쇄소용 PDF로 내보냅니다.")
+            t_title = "박스 도면 템플릿 — 바로 쓰는 %d종 규격, 3D 미리보기 | %s" % (n_tpl, BRAND)
+            t_desc = ("%d종 바로 쓰는 박스 템플릿 — 각각 %d종 검증된 파라메트릭 구조 기반. "
+                      "메일러 박스, 텍 단상자, RSC 택배 박스, 베이커리 박스 등. 모든 템플릿을 크리컷 디자인 스페이스·실루엣·Glowforge·레이저 커터용 "
+                      "1:1 실척 SVG·DXF나 인쇄소용 PDF로 내보냅니다. 생산용 템플릿 — 양산 전 실제 보드로 더미(가접기) 테스트가 필요합니다." % (n_tpl, n_all))
         else:
-            t_title = "Box Dieline Templates — 100 Ready-to-Customize Boxes with 3D Preview | %s" % BRAND
-            t_desc = ("Browse 100 ready-to-customize box templates across 7 categories, each built on one of 102 distinct parametric structures — mailer boxes, pizza and cake boxes, tuck cartons, drawer boxes, polygon gift boxes, shipping cartons and counter displays. Every template exports 1:1 true-scale SVG & DXF for Cricut Design Space, Silhouette, Glowforge and laser cutting — or print-shop ready PDF.")
+            t_title = "Box Dieline Templates — %d Ready-to-Customize Boxes with 3D Preview | %s" % (n_tpl, BRAND)
+            t_desc = ("Browse %d ready-to-customize box templates, each built on one of %d verified parametric "
+                      "structures — mailer boxes, tuck cartons, RSC shipping boxes and bakery boxes. Every template "
+                      "exports 1:1 true-scale SVG & DXF for Cricut Design Space, Silhouette, Glowforge and laser cutting. "
+                      "Production template — cut a physical dummy with your own board before a press run." % (n_tpl, n_all))
         return render_template("catalog.html", page="dielines", view="templates", catalog_tab="templates",
-                               preselect_cat=cat, presets=cp.PRESETS,
-                               cat_counts=cp.category_counts(), q=q, layout=layout,
-                               all_count=len(all_public), lang_ko=lang_ko,
+                               preselect_cat=cat, presets=presets,
+                               cat_counts=_preset_counts(presets), q=q, layout=layout,
+                               all_count=n_all, template_count=n_tpl, lang_ko=lang_ko,
                                title=t_title, meta_desc=t_desc)
     if tab == "popular":
         shown = [s for s in all_public if s["tier"] == "top"]
-        title = "24 Best-Selling Box Structures — Parametric Dielines with 3D Fold Preview | %s" % BRAND
-        meta_desc = ("The 24 most-used commercial box structures first — mailer box, reverse tuck end, RSC shipping box, "
-                     "gable box, pizza box, magnetic gift box, paper bag and more — each a parametric dieline with live "
-                     "3D fold preview and print-shop ready OR DIY cutting-machine ready 1:1 SVG, vector PDF, DXF and AI export "
-                     "(Cricut Design Space, Silhouette, Glowforge, laser cutting).")
+        if lang_ko:
+            title = "인기 박스 도면 %d종 — 3D 접힘 미리보기 파라메트릭 칼선 | %s" % (len(shown), BRAND)
+            meta_desc = ("가장 많이 쓰는 검증 박스 구조 %d종 — 메일러 박스, 리버스 텍 단상자, RSC 택배 박스, 스트레이트 텍 단상자, "
+                         "오토락·스냅락 바닥, 플립탑 베이커리 박스, 필로우 박스 등. 모두 실시간 3D 접힘 미리보기와 인쇄소용 또는 "
+                         "크리컷·실루엣·Glowforge·레이저 커터용 1:1 SVG·PDF·DXF·AI 내보내기를 갖춘 파라메트릭 도면입니다." % len(shown))
+        else:
+            title = "%d Best-Selling Box Structures — Parametric Dielines with 3D Fold Preview | %s" % (len(shown), BRAND)
+            meta_desc = ("The %d most-used verified box structures — mailer box, reverse tuck end, RSC shipping box, "
+                         "straight tuck end, auto-lock and snap-lock bottoms, flip-top bakery box and pillow box — each a "
+                         "parametric dieline with live 3D fold preview and 1:1 SVG, vector PDF, DXF and AI export for print "
+                         "shops and Cricut Design Space, Silhouette, Glowforge or laser cutting." % len(shown))
     elif tab == "practical":
         shown = [s for s in all_public if s["tier"] in ("top", "standard")]
-        title = "%d Practical Box Structures — Best Sellers First | %s" % (len(shown), BRAND)
-        meta_desc = ("All %d practical box structures — the 24 best sellers plus the full commercial library of mailers, "
-                     "cartons, trays, tubes and carriers — each with 2D dieline, 3D fold preview and 1:1 true-scale SVG & DXF "
-                     "for Cricut Design Space, Silhouette, Glowforge, laser cutting or the print shop." % len(shown))
+        if lang_ko:
+            title = "실용 박스 구조 %d종 — 인기 먼저 | %s" % (len(shown), BRAND)
+            meta_desc = ("공개 박스 구조 %d종 전체 — 2D 전개도, 3D 접힘 미리보기, 1:1 실척 SVG·DXF를 제공합니다." % len(shown))
+        else:
+            title = "%d Practical Box Structures — Best Sellers First | %s" % (len(shown), BRAND)
+            meta_desc = ("All %d public box structures — 2D dieline, live 3D fold preview and 1:1 true-scale SVG & DXF "
+                         "export for print shops or Cricut Design Space, Silhouette, Glowforge and laser cutting." % len(shown))
     elif tab == "specialty":
         shown = [s for s in all_public if s["tier"] == "specialty"]
-        title = "%d Specialty &amp; Novelty Box Structures — Heart, Star, Polygon &amp; More | %s" % (len(shown), BRAND)
-        meta_desc = ("%d specialty and novelty box structures — hexagon, octagon, heart, star, pyramid, petal-top, "
-                     "treasure chest and more — parametric dielines with 3D preview and 1:1 true-scale SVG & DXF cut lines "
-                     "for Cricut Design Space, Silhouette, Glowforge and laser cutting." % len(shown))
+        if lang_ko:
+            title = "특별·노벨티 박스 구조 %d종 | %s" % (len(shown), BRAND)
+            meta_desc = "특별 모양 박스 구조 %d종 — 파라메트릭 전개도, 3D 미리보기, 1:1 SVG·DXF 내보내기." % len(shown)
+        else:
+            title = "%d Specialty & Novelty Box Structures | %s" % (len(shown), BRAND)
+            meta_desc = "%d specialty box structures — parametric dielines with 3D preview and 1:1 SVG & DXF export." % len(shown)
     else:
         shown = all_public
-        title = "%d Unique Box Structures — Parametric Dielines with 3D Fold Preview | %s" % (len(shown), BRAND)
-        meta_desc = ("Browse all %d box structures — best sellers first, then the commercial library, then specialty shapes — "
-                     "every card is a different silhouette with 2D dieline, live 3D fold preview and print-shop or DIY "
-                     "cutting-machine ready 1:1 true-scale SVG & DXF (Cricut Design Space, Silhouette, Glowforge, laser cutting)." % len(shown))
-    if lang_ko:
-        if tab == "popular":
-            title = "인기 박스 도면 24종 — 3D 접힘 미리보기 파라메트릭 칼선 | %s" % BRAND
-            meta_desc = ("가장 많이 쓰는 박스 구조 24종 — 메일러 박스, 리버스 텍 단상자, RSC 택배 박스, 게이블 박스, 피자 박스 등. "
-                         "모두 실시간 3D 접힘 미리보기와 인쇄소용 또는 크리컷·실루엣·Glowforge·레이저 커터용 1:1 SVG·PDF·DXF·AI 내보내기를 갖춘 파라메트릭 도면입니다.")
-        elif tab == "practical":
-            title = "실용 박스 구조 %d종 — 인기 먼저 | %s" % (len(shown), BRAND)
-            meta_desc = ("실용 박스 구조 %d종 전체 — 인기 24종과 메일러·단상자·트레이·튜브·캐리어 등 상용 라이브러리. "
-                         "2D 전개도, 3D 접힘 미리보기, 1:1 실척 SVG·DXF를 제공합니다." % len(shown))
-        elif tab == "specialty":
-            title = "특별·노벨티 박스 구조 %d종 — 하트·별·다각형 | %s" % (len(shown), BRAND)
-            meta_desc = ("특별·노벨티 박스 구조 %d종 — 육각형, 팔각형, 하트, 별, 피라미드, 꽃잎 덮개, 보물 상자 등. "
-                         "파라메트릭 전개도, 3D 미리보기, 1:1 SVG·DXF 내보내기를 제공합니다." % len(shown))
+        if lang_ko:
+            title = "공개 박스 구조 전체 %d종 — 3D 접힘 미리보기 파라메트릭 칼선 | %s" % (len(shown), BRAND)
+            meta_desc = ("공개 박스 구조 %d종 전체 — 검증 통과한 실전 구조만. 모든 구조가 2D 전개도, 실시간 3D 접힘 미리보기, "
+                         "1:1 실척 SVG·DXF·PDF·AI 내보내기를 갖춘 파라메트릭 도면입니다. 생산용 템플릿 — 양산 전 실제 보드로 더미(가접기) 테스트가 필요합니다." % len(shown))
         else:
-            title = "박스 구조 전체 %d종 — 3D 접힘 미리보기 파라메트릭 칼선 | %s" % (len(shown), BRAND)
-            meta_desc = ("박스 구조 %d종 전체 — 인기 먼저, 그다음 상용 라이브러리, 마지막에 특별 모양. "
-                         "모든 구조가 2D 전개도, 실시간 3D 접힘 미리보기, 1:1 실척 SVG·DXF·PDF·AI 내보내기를 갖춘 파라메트릭 도면입니다." % len(shown))
+            title = "%d Box Structures — Parametric Dielines with 3D Fold Preview | %s" % (len(shown), BRAND)
+            meta_desc = ("Browse all %d public box structures — verified structures only, best sellers first — every card is "
+                         "a different box with 2D dieline, live 3D fold preview and 1:1 true-scale SVG & DXF export for print "
+                         "shops or Cricut Design Space, Silhouette, Glowforge and laser cutting. Production template — cut a "
+                         "physical dummy with your own board before a press run." % len(shown))
     struct_counts = {"all": len(shown)}
     for c in geo.CATEGORIES:
         if c["id"] != "all":
             struct_counts[c["id"]] = sum(1 for s in shown if s["category"] == c["id"])
     return render_template("catalog.html", page="dielines", view="structures", catalog_tab=tab,
                            preselect_cat=cat, structures=shown, all_count=len(all_public),
-                           presets=cp.PRESETS, cat_counts=struct_counts, q=q, layout=layout,
-                           lang_ko=lang_ko,
-                           tab_counts={"popular": pop.BEST_SELLER_COUNT, "practical": pop.PRACTICAL_COUNT,
-                                       "specialty": pop.SPECIALTY_COUNT, "all": pop.ALL_COUNT},
+                           presets=list(VISIBLE_PRESETS), cat_counts=struct_counts, q=q, layout=layout,
+                           lang_ko=lang_ko, template_count=n_tpl,
                            title=title, meta_desc=meta_desc)
 
 
@@ -837,7 +919,7 @@ def _render_preset(slug, canonical_path=None):
         title = "%s — Free Dieline Generator & 3D Fold Preview | %s" % (p["title"], BRAND)
         meta_desc = ("%s Free parametric %s dieline preset at %d × %d × %d mm in %s, with %s. "
                      "Tweak the size (mm or inches), preview 2D and 3D for free, then export print-shop ready OR DIY "
-                     "cutting-machine ready 1:1 true-scale SVG, PDF, DXF and AI (PDF) for $5 once (Launch Event, normally $7) "
+                     "cutting-machine ready 1:1 true-scale SVG, PDF, DXF and AI (PDF) for $5 once "
                      "— Cricut Design Space, Silhouette, Glowforge and laser-cutting compatible.") % (
             p["use"], m["name"].lower(), p["L"], p["W"], p["H"], p["board_label"],
             (" / ".join(p["features"]) if p["features"] else "all panels recalculated live"))
@@ -852,7 +934,8 @@ def _render_preset(slug, canonical_path=None):
     return render_template("generator.html", page="generator", slug=structure, meta=m, pre=pre, preset=p,
                            meta_json=m, title=title, meta_desc=meta_desc,
                            canonical="%s%s" % (SITE_URL or "", canonical_path or ("/template/%s" % p["slug"])),
-                           initial_doc=doc, pre_error=pre_error, related=related, lang_ko=_want_ko())
+                           initial_doc=doc, pre_error=pre_error, related=related, lang_ko=_want_ko(),
+                           noindex=(structure not in CATALOG_VISIBLE))
 
 
 @app.route("/template/<slug>")
@@ -888,7 +971,7 @@ def dieline_page(slug):
             m["blurb"], m["name"].lower())
         if lang_ko:
             title = "%s 박스 도면 생성기 (%s) — 무료 3D 접힘 미리보기 & 1:1 내보내기 | %s" % (m["name"], m["code"], BRAND)
-            meta_desc = "%s 박스 내경 L×W×H(mm·인치)와 원지 두께를 반영한 파라메트릭 칼선, 재단/접기/도련 레이어, 무료 2D 전개도와 3D 접힘 미리보기. 인쇄소 발주용이거나 커팅기(크리컷·실루엣)·레이저 커터 호환 1:1 SVG/DXF로 직접 재단 — 1:1 SVG·PDF·DXF·AI 파일은 $4 (약 5,500원) 1회 결제 · 한국 자동 할인 적용." % m["blurb"]
+            meta_desc = "%s 박스 내경 L×W×H(mm·인치)와 원지 두께를 반영한 파라메트릭 칼선, 재단/접기/도련 레이어, 무료 2D 전개도와 3D 접힘 미리보기. 인쇄소 발주용이거나 커팅기(크리컷·실루엣)·레이저 커터 호환 1:1 SVG/DXF로 직접 재단 — 1:1 SVG·PDF·DXF·AI 파일은 $4 (VAT 포함) 1회 결제 · 한국 자동 할인 적용." % m["blurb"]
     related = [{"href": "/dieline/%s" % s["slug"], "thumb": "/thumb/%s.svg" % s["slug"], "code": s["code"],
                 "title": s["name"], "sub": s["sub"], "slug": s["slug"]}
                for s in _structures_public() if s["slug"] != slug and s["category"] == m["category"]]
@@ -904,7 +987,7 @@ def dieline_page(slug):
     return render_template("generator.html", page="generator", slug=slug, meta=m, pre=pre, preset=None,
                            meta_json=_structure_meta(slug), title=title, meta_desc=meta_desc, canonical=canonical,
                            initial_doc=initial_doc, pre_error=pre_error, related=related,
-                           lang_ko=lang_ko)
+                           lang_ko=lang_ko, noindex=(slug not in CATALOG_VISIBLE))
 
 
 _SIZE_RE = re.compile(r"^(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)x(\d+(?:\.\d+)?)(?:-?(mm|cm|in))?$", re.I)
@@ -941,7 +1024,7 @@ def _render_generator(slug, pre, canonical_path):
     else:
         title = "%s %s×%s×%s %s Dieline Template — Free Preview, Print-Ready SVG & PDF | %s" % (
             m["name"], orig["L"], orig["W"], orig["H"], ou, BRAND)
-        meta_desc = "Generate the %s dieline template for a %s × %s × %s %s box: parametric panels, board allowance, Cut/Fold/Bleed layers and 3D fold preview. Clean 1:1 true-scale SVG, PDF, DXF and Illustrator-compatible AI (PDF) — print-shop ready or Cricut Design Space, Silhouette, Glowforge and laser-cutting ready — with a $5 one-time pass (Launch Event — normally $7)." % (
+        meta_desc = "Generate the %s dieline template for a %s × %s × %s %s box: parametric panels, board allowance, Cut/Fold/Bleed layers and 3D fold preview. Clean 1:1 true-scale SVG, PDF, DXF and Illustrator-compatible AI (PDF) — for print shops or Cricut Design Space, Silhouette, Glowforge and laser cutting — with a $5 one-time pass." % (
             m["name"].lower(), orig["L"], orig["W"], orig["H"], ou)
     work = dict(orig)
     if ou != "mm":
@@ -957,17 +1040,17 @@ def _render_generator(slug, pre, canonical_path):
                            canonical="%s%s" % (SITE_URL or "", canonical_path),
                            initial_doc=initial_doc, pre_error=pre_error,
                            related=[s for s in _structures_public() if s["slug"] != slug and s["category"] == m["category"]],
-                           lang_ko=_want_ko())
+                           lang_ko=_want_ko(), noindex=(slug not in CATALOG_VISIBLE))
 
 
 @app.route("/pricing")
 def pricing_page():
     ko = _want_ko()
     return render_template("pricing.html", page="pricing", lang_ko=ko,
-                           title=("요금 — 1회 결제 %s, 구독 없음 | %s" % ("$4 (약 5,500원)", BRAND)) if ko else
-                                 ("Pricing — $5 One-Time Dieline Pass (Launch Rate, Regular $7), No Subscription | %s" % BRAND),
-                           meta_desc=("무료 미리보기, 무료 레이어 샘플 파일, 무료 워터마크 A4 가접기 PDF. 깨끗한 1:1 파일(SVG + 벡터 PDF + DXF + 일러스트레이터 호환 .ai PDF, 상업 이용)은 1회 결제 $4 (약 5,500원, 한국 자동 할인 적용). 14일 파일 결함 보장. 5건 팩 $19, 30일권 $29. 자동 갱신 없음.") if ko else
-                                     ("Free preview, a free layered sample file and a free watermarked A4 test-fold PDF. $5 one-time Launch rate (regular $7 after Jan 24, 2027) for clean 1:1 files (SVG + vector PDF + DXF + Illustrator-compatible .ai PDF, commercial use). 14-day file-defect guarantee. $19 five-pack, $29 30-day pass. No auto-renewal, ever."))
+                           title=("요금 — 1회 결제 %s, 구독 없음 | %s" % (KO_PRICE_DISPLAY, BRAND)) if ko else
+                                 ("Pricing — $5 One-Time Dieline Pass, No Subscription | %s" % BRAND),
+                           meta_desc=("무료 미리보기, 무료 레이어 샘플 파일, 무료 워터마크 A4 가접기 PDF. 깨끗한 1:1 파일(SVG + 벡터 PDF + DXF + 일러스트레이터 호환 .ai PDF, 상업 이용)은 1회 결제 $4 (VAT 포함, 한국 자동 할인 적용). 14일 파일 결함 보장. 5건 팩 $19, 30일권 $29. 자동 갱신 없음.") if ko else
+                                     ("Free preview, a free layered sample file and a free watermarked A4 test-fold PDF. $5 one-time for clean 1:1 files (SVG + vector PDF + DXF + Illustrator-compatible .ai PDF, commercial use). 14-day file-defect guarantee. $19 five-pack, $29 30-day pass. No auto-renewal, ever."))
 
 
 @app.route("/refund")
@@ -975,7 +1058,7 @@ def refund_page():
     ko = _want_ko()
     return render_template("refund.html", page="refund", lang_ko=ko,
                            title=("파일 결함 보장 & 환불 정책 | %s" % BRAND) if ko else ("File-Defect Guarantee & Refund Policy | %s" % BRAND),
-                           meta_desc="ParcelDie 14-day file-defect guarantee: if a print shop rejects our file because of a defect (missing layer, 1:1 scale error, broken lines, unopenable file, panel size mismatch), we fix it once free within 24h or refund 100%. Covered / excluded scope, procedure and licence terms.")
+                           meta_desc="ParcelDie 14-day file-defect guarantee: if a print shop rejects our file because of a defect (missing layer, 1:1 scale error, broken lines, unopenable file, panel size mismatch), we fix it or refund you within 14 days. Covered / excluded scope, procedure and licence terms.")
 
 
 @app.route("/redownload")
@@ -1191,11 +1274,11 @@ def sitemap():
     urls = [("/", "1.0"), ("/ko", "0.9"), ("/dim-weight-calculator", "0.9"), ("/sheet-calculator", "0.8"),
             ("/dielines", "0.9"), ("/pricing", "0.8"), ("/reviews", "0.6"),
             ("/terms", "0.3"), ("/privacy", "0.3"), ("/refund", "0.4")]
-    for slug in geo.STRUCTURE_ORDER:
+    for slug in VISIBLE_SLUGS:
         urls.append(("/dieline/%s" % slug, "0.9"))
         for (L, W, H) in geo.STRUCTURES[slug]["presets"][:3]:
             urls.append(("/dieline/%s/%sx%sx%smm" % (slug, L, W, H), "0.7"))
-    for p in cp.PRESETS:
+    for p in VISIBLE_PRESETS:
         urls.append(("/template/%s" % p["slug"], "0.8"))
     parts = ['<?xml version="1.0" encoding="UTF-8"?>',
              '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
@@ -1315,6 +1398,19 @@ def _beta_export_response(slug):
     }), 403
 
 
+def _production_block_response(doc):
+    """2026-12-26: factory-confirmation / oversized sizes (aspect > 1:10, blank over the standard
+    1600×1200 mm die sheet) are never sold — the paid export API answers HTTP 400."""
+    pb = doc.get("production_block") if isinstance(doc, dict) else None
+    if not pb:
+        return None
+    return jsonify({
+        "ok": False, "error": pb.get("code") or "factory_confirmation_required",
+        "message": pb.get("message") or "Factory confirmation required — the paid download is locked for this size. Free preview stays free.",
+        "production_block": pb,
+    }), 400
+
+
 _EXPORT_FORMATS = {
     "svg": ("image/svg+xml", "svg", ex.to_svg),
     "pdf": ("application/pdf", "pdf", ex.to_pdf),
@@ -1332,6 +1428,9 @@ def api_export(slug, fmt):
         return jsonify({"ok": False, "error": "bad_format", "message": "Format must be svg, pdf, ai or dxf."}), 400
     doc = _doc_from_query(slug)  # validation first; bad inputs -> 400
     blocked = _beta_export_response(slug)
+    if blocked is not None:
+        return blocked
+    blocked = _production_block_response(doc)
     if blocked is not None:
         return blocked
     token = _pass_token()
@@ -1400,6 +1499,9 @@ def api_export_print(slug):
         return jsonify({"ok": False, "error": "rate_limited", "message": "Too many PDF exports — try again in a minute."}), 429
     doc = _doc_from_query(slug)  # validation first: bad dimensions -> 400
     blocked = _beta_export_response(slug)
+    if blocked is not None:
+        return blocked
+    blocked = _production_block_response(doc)
     if blocked is not None:
         return blocked
     body = request.get_json(silent=True)

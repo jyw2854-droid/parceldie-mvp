@@ -56,10 +56,14 @@ class PageTests(unittest.TestCase):
         r = self.c.get("/sitemap.xml")
         xml = r.data.decode()
         self.assertIn("<urlset", xml)
-        for slug in g.STRUCTURE_ORDER:
+        import app as _A
+        for slug in _A.VISIBLE_SLUGS:   # 2026-12-26: public catalog only (hidden slugs are not indexed)
             self.assertIn("/dieline/%s<" % slug, xml)
             L, W, H = g.STRUCTURES[slug]["presets"][0]
             self.assertIn("/dieline/%s/%sx%sx%smm" % (slug, L, W, H), xml)
+        for slug in _A.HIDDEN_SLUGS:
+            self.assertNotIn("/dieline/%s<" % slug, xml)
+        self.assertNotIn("cake-carrier-tall", xml)
         self.assertIn("/dim-weight-calculator", xml)
         self.assertIn("/pricing", xml)
         rb = self.c.get("/robots.txt").data.decode()
@@ -68,11 +72,12 @@ class PageTests(unittest.TestCase):
 
     def test_home_has_structures_and_category_tabs(self):
         # v2 Phase 1: the home hero showcases the Best-8 best sellers (not all 101) with direct links.
-        from dieline import popularity as pop
+        import app as _A
+        visible_top8 = [s["slug"] for s in _A._structures_public() if s["tier"] == "top"][:8]
         html = self.c.get("/").data.decode()
         home_best = re.findall(r'class="struct-card" data-cat="[^"]+" data-slug="([^"]+)"', html)
-        self.assertEqual(home_best, list(pop.BEST8))
-        for slug in pop.BEST8:
+        self.assertEqual(home_best, visible_top8)
+        for slug in visible_top8:
             self.assertIn('href="/dieline/%s"' % slug, html)
         self.assertIn('href="/dielines"', html)
         self.assertNotIn('data-slug="octagon-box"', html)  # specialty shapes demoted from home
@@ -85,45 +90,41 @@ class PageTests(unittest.TestCase):
 
     def test_pricing_shows_tiers_and_no_auto_renewal(self):
         html = self.c.get("/pricing").data.decode()
-        for s in ("$5", "$7", "$19", "$29", "Single Dieline Pass", "5-Dieline Pack", "30-Day Unlimited Pass", "auto-renew"):
+        for s in ("$5", "$19", "$29", "Single Dieline Pass", "5-Dieline Pack", "30-Day Unlimited Pass", "auto-renew"):
             self.assertIn(s, html)
 
-    def test_single_launch_event_price_is_5_usd(self):
-        """Launch Event: Single Dieline Pass is $5 (500 cents) one-time through 2027-01-24, normally $7."""
+    def test_single_price_is_5_usd_one_visible_price(self):
+        """2026-12-26 (#13070): Single Dieline Pass is $5 (500 cents); no $7 regular-price strikethrough,
+        no won conversion — regional pricing is auto-applied at checkout and shown before payment."""
         from dieline import store as st
         single = st.TIERS["single"]
         self.assertEqual(single["price_cents"], 500)
         self.assertEqual(single["price"], "$5")
-        self.assertEqual(single["regular_price"], "$7")
-        self.assertEqual(single["regular_price_cents"], 700)
-        self.assertTrue(single["launch_event"])
-        self.assertEqual(single["launch_ends"], "2027-01-24")
+        self.assertEqual(single["regular_price"], "")
+        self.assertFalse(single["launch_event"])
         # the other two tiers are untouched
         self.assertEqual(st.TIERS["pack5"]["price_cents"], 1900)
         self.assertEqual(st.TIERS["day30"]["price_cents"], 2900)
-        # /api/pricing exposes the $5 launch event tier
         j = self.c.get("/api/pricing").get_json()
         by_id = {t["id"]: t for t in j["tiers"]}
         self.assertEqual(by_id["single"]["price_cents"], 500)
-        self.assertEqual(by_id["single"]["launch_badge"], "Launch rate · $5 one-time (regular $7)")
-        # pricing page displays struck-through $7 -> $5, the launch badge and the $5 CTA
-        # (in demo/test mode the button reads "Sandbox checkout · $5"; the live Paddle
-        # "Buy for $5" label is asserted in test_launch_readiness.py)
+        self.assertEqual(by_id["single"]["launch_badge"], "$5 one-time")
         html = self.c.get("/pricing").data.decode()
         self.assertIn("Sandbox checkout · $5", html)
         self.assertIn("Sandbox checkout · $19", html)
         self.assertIn("Sandbox checkout · $29", html)
-        self.assertIn("Launch rate · regular $7", html)
-        self.assertIn('<s class="was-price">$7</s> $5', html)
-        # home page hero + paywall dialog carry the same launch event price
+        for page in ("/pricing", "/", "/dieline/mailer-box"):
+            h = self.c.get(page).data.decode()
+            self.assertNotIn("$7", h, page)
+            self.assertNotIn("was-price", h, page)
+            self.assertNotIn("Launch rate", h, page)
+            self.assertNotIn("5,500", h, page)
+            self.assertIn("Regional pricing is auto-applied at checkout", h, page)
         home = self.c.get("/").data.decode()
         self.assertIn("$5 once", home)
-        self.assertIn("launch rate", home)
-        self.assertIn('<s class="was-price">$7</s> $5', home)
         gen = self.c.get("/dieline/mailer-box").data.decode()
         self.assertIn("$5 pass", gen)
         self.assertIn("$5 one-time", gen)
-        self.assertIn('<s class="was-price">$7</s> $5', gen)
 
     def test_terms_and_privacy_content(self):
         terms = self.c.get("/terms").data.decode()
@@ -369,7 +370,7 @@ class PaywallTests(unittest.TestCase):
             self.assertEqual(r.status_code, 200, i)
             self.assertEqual(r.headers.get("X-ParcelDie-Pass"), "credit_spent")
             sig_ok.append(L)
-        r = c.get("/api/export/mailer-box/svg?" + mailer_qs(L=999))
+        r = c.get("/api/export/mailer-box/svg?" + mailer_qs(L=400))
         self.assertEqual(r.status_code, 402)
         # re-download of an already purchased design still works
         r = c.get("/api/export/mailer-box/pdf?" + mailer_qs(L=150))

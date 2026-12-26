@@ -108,8 +108,8 @@ class ReviewsPageTests(unittest.TestCase, ReviewHelpers):
                        'name="photo"', 'name="photo_public"', 'name="display_name"', 'name="email"',
                        'name="website"', 'enctype="multipart/form-data"', 'accept="image/jpeg,image/png,image/webp"'):
             self.assertIn(needle, html, needle)
-        # 102 structures offered in the dropdown + an "other" free-text option
-        self.assertEqual(html.count('<option value="') >= 102, True)
+        # 2026-12-26: the public 12 structures are offered in the dropdown + an "other" free-text option
+        self.assertEqual(html.count('<option value="') >= 12, True)
         self.assertIn('value="other"', html)
         # honest empty state — never fake reviews
         self.assertIn('id="reviewEmpty"', html)
@@ -322,7 +322,7 @@ class KoreanPersistenceTests(unittest.TestCase):
             "/dim-weight-calculator": "부피무게(DIM) 계산기",
             "/sheet-calculator": "원지 수율",
             "/pricing": "구독은 없습니다",
-            "/refund": "인쇄소가 저희 파일을 거절하면",
+            "/refund": "14일 이내 수정 또는 환불",
             "/redownload": "재다운로드",
             "/terms": "한국어 핵심 요약",
             "/privacy": "한국어 핵심 요약",
@@ -393,8 +393,8 @@ class KoreanPersistenceTests(unittest.TestCase):
             self.assertIn(s, sheet, s)
 
         pricing = c.get("/pricing?lang=ko").data.decode()
-        for s in ("구독은 없습니다", "단건 칼선 1회권", "5건 팩", "30일 무제한 이용권", "$4 (약 5,500원)",
-                  "한국 자동 할인", "인쇄소가 이 파일의 결함으로 거절하면? 24시간 내 무료 수정본 1회 — 또는 100% 환불.",
+        for s in ("구독은 없습니다", "단건 칼선 1회권", "5건 팩", "30일 무제한 이용권", "$4 (VAT 포함)",
+                  "한국 자동 할인", "파일 결함 또는 인쇄소 파일 결함 거부 시 14일 이내 수정 또는 환불합니다. 치수·보드 선택 실수는 제외 — 생산 전에 반드시 실제 보드로 더미를 떠 보세요.",
                   "결제 관련 자주 묻는 질문"):
             self.assertIn(s, pricing, s)
         # one clean price per locale: Korean pricing never shows the USD launch/regular numbers
@@ -402,8 +402,8 @@ class KoreanPersistenceTests(unittest.TestCase):
         self.assertNotIn("$7", pricing)
 
         refund = c.get("/refund?lang=ko").data.decode()
-        for s in ("인쇄소가 저희 파일을 거절하면", "1. 보장 대상", "2. 보장 제외", "3. 신청 방법",
-                  "무료 수정본 1회", "100% 환불"):
+        for s in ("14일 이내 수정 또는 환불", "1. 보장 대상", "2. 보장 제외", "3. 신청 방법",
+                  "100% 환불"):
             self.assertIn(s, refund, s)
 
         redl = c.get("/redownload?lang=ko").data.decode()
@@ -431,7 +431,7 @@ class KoreanPersistenceTests(unittest.TestCase):
     def test_ko_home_and_english_home_still_unchanged(self):
         en = APP.test_client().get("/").data.decode()
         self.assertIn('<html lang="en">', en)
-        self.assertIn("Your box is 1 inch too big.", en)
+        self.assertIn("Your box might be 1 inch too big.", en)
         self.assertIn('<a href="/ko" hreflang="ko" lang="ko">한국어</a>', en)
         self.assertNotIn("박스 패키징", en)
         ko = APP.test_client().get("/ko").data.decode()

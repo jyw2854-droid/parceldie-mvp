@@ -76,12 +76,17 @@ class PopularityTests(unittest.TestCase):
             self.assertEqual(pop.tier(slug), "top")
 
     def test_structures_public_order_and_fields(self):
+        # 2026-12-26 cleanup: the public list is the 12 visible structures in popularity order
         pub = A._structures_public()
-        self.assertEqual([s["slug"] for s in pub], pop.ALL_ORDER)
+        self.assertEqual([s["slug"] for s in pub], [s for s in pop.ALL_ORDER if s in A.CATALOG_VISIBLE])
+        self.assertEqual(len(pub), 12)
         by = {s["slug"]: s for s in pub}
         self.assertEqual(by["mailer-box"]["rank"], 1)
         self.assertEqual(by["mailer-box"]["tier"], "top")
-        self.assertEqual(by["hexagon-box"]["tier"], "specialty")
+        self.assertIn("cake-popup-handle-box", by)
+        self.assertTrue(by["cake-popup-handle-box"]["beta"])
+        self.assertNotIn("hexagon-box", by)
+        self.assertNotIn("cake-carrier-tall", by)
 
 
 class CatalogPresetTests(unittest.TestCase):
@@ -291,47 +296,47 @@ class PageLayoutTests(unittest.TestCase):
 
     def test_home_has_best8_showcase_and_dim_calculator(self):
         html = self.c.get("/").data.decode()
+        visible_top8 = [x["slug"] for x in A._structures_public() if x["tier"] == "top"][:8]
         slugs = re.findall(r'class="struct-card" data-cat="[^"]+" data-slug="([^"]+)"', html)
-        self.assertEqual(slugs, pop.BEST8)
-        for slug in pop.BEST8:
+        self.assertEqual(slugs, visible_top8)
+        for slug in visible_top8:
             self.assertIn('href="/dieline/%s"' % slug, html)
         self.assertIn('id="dim-calculator"', html)
         self.assertIn("hero-card", html)
         self.assertIn('href="/dielines"', html)
         # the old 101-card grid is gone from the home page
-        self.assertLess(html.count('class="struct-card"'), 12)
+        self.assertEqual(html.count('class="struct-card"'), 8)
 
     def test_dielines_default_is_best_sellers_and_cards_precede_seo(self):
         html = self.c.get("/dielines").data.decode()
-        self.assertEqual(html.count('class="struct-card"'), 24)
-        self.assertIn('data-tab="popular"', html)
+        self.assertEqual(html.count('class="struct-card"'), 12)
+        self.assertIn('data-tab="all"', html)
+        self.assertIn("All structures", html)
         self.assertIn("Best Sellers", html)
-        self.assertIn("/dielines?view=practical", html)
-        self.assertIn("/dielines?view=specialty", html)
-        self.assertIn("/dielines?view=all", html)
+        self.assertIn("/dielines?view=templates", html)
         # cards (above the fold) must come before the verbose SEO prose block
         grid_at = html.index('id="structGrid"')
-        prose_at = html.index("About our 102 box structures")
+        prose_at = html.index("About our 12 box structures")
         self.assertLess(grid_at, prose_at)
-        # specialty shapes are not mixed into the default grid
-        for slug in pop.SPECIALTY:
+        # hidden / specialty shapes are not mixed into the public grid
+        for slug in ("hexagon-box", "heart-box", "gable-box", "cake-carrier-tall"):
             self.assertNotIn('data-slug="%s"' % slug, html)
 
     def test_dielines_tabs(self):
         prac = self.c.get("/dielines?view=practical").data.decode()
-        self.assertEqual(prac.count('class="struct-card"'), 79)
+        self.assertEqual(prac.count('class="struct-card"'), 12)
         spec = self.c.get("/dielines?view=specialty").data.decode()
-        self.assertEqual(spec.count('class="struct-card"'), 23)
-        self.assertEqual(re.findall(r'data-slug="([^"]+)"', spec)[:3], pop.SPECIALTY[:3])
+        self.assertEqual(spec.count('class="struct-card"'), 0)
         allv = self.c.get("/dielines?view=all").data.decode()
-        self.assertEqual(allv.count('class="struct-card"'), 102)
-        self.assertLess(allv.index("tier-divider"), allv.index('data-slug="hexagon-box"'))
-        self.assertLess(allv.rindex('data-slug="long-carry-mailer"'), allv.index("tier-divider"))
+        self.assertEqual(allv.count('class="struct-card"'), 12)
+        self.assertNotIn("tier-divider", allv)
 
     def test_ko_featured_is_top6_practical_best_sellers(self):
         html = self.c.get("/ko").data.decode()
-        expected = ["mailer-box", "rsc-shipping-box", "tuck-end-carton", "flip-top-box", "gable-box", "magnetic-book-box"]
+        expected = ["mailer-box", "rsc-shipping-box", "tuck-end-carton", "straight-tuck-end", "flip-top-box", "pillow-box"]
         self.assertEqual([f["slug"] for f in A.KO_FEATURED], expected)
+        for f in A.KO_FEATURED:
+            self.assertIn(f["slug"], A.CATALOG_VISIBLE)
         for slug in expected:
             self.assertIn('src="/static/thumbs_pbr/%s.webp"' % slug, html)
         for old in ("phone-box-telescope",):

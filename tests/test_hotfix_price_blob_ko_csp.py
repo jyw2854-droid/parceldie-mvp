@@ -142,11 +142,11 @@ class KoreanLocaleTests(unittest.TestCase):
             A.CFG = prev
 
     def test_ko_mode_price_strings_never_flip_back_to_english_pass(self):
-        self.assertIn("$4 · 약 5,500원", self.gen_ko)
+        self.assertIn("$4 (VAT 포함)", self.gen_ko)
         self.assertIn("무료 미리보기 · 이용권 없음", self.gen_ko)
         self.assertNotIn("아직 이용권 없음", self.gen_ko)
         self.assertIn("'무료 미리보기 · 이용권 없음'", self.js)
-        self.assertIn("'$4 · 약 5,500원'", self.js)
+        self.assertIn("'$4 (VAT 포함)'", self.js)
 
     def test_checkout_closed_localized_when_lang_ko(self):
         self.assertIn("결제 창이 닫혔어요 — 결제되지 않았습니다", self.js)

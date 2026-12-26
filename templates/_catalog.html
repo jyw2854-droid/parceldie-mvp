@@ -1,9 +1,9 @@
 {# Catalog with popularity tabs + category pills + instant search.
-   `view` is either 'structures' (base structures) or 'templates' (100 ready-size presets).
-   `catalog_tab` for structures: popular (Best Sellers 24, default) | practical (79) | specialty (23) | all (102).
+   `view` is either 'structures' (public base structures) or 'templates' (public ready-size presets).
+   `catalog_tab` for structures: all (default, public structures) | popular (visible best sellers) | templates.
    `layout` is 'both' (2D dieline + 3D folded, default) or '3d' (big clean 3D-only grid). #}
 {% set is3d = layout == '3d' %}
-{% set tab = catalog_tab or 'popular' %}
+{% set tab = catalog_tab or 'all' %}
 {% set lang_ko = lang_ko|default(false) %}
 {% set ko = lang_ko %}
 {% set catko = {'all':'전체','ecommerce':'이커머스 메일러','food':'식품·베이커리','beauty':'화장품·웰니스','apparel':'의류·리테일','gift':'선물·이벤트','shipping':'배송·고하중','display':'진열·카운터'} %}
@@ -12,36 +12,37 @@
 {% set lk = '?lang=ko' if lang_ko else '' %}
 <div class="catalog" id="catalog" data-view="{{ view }}" data-layout="{{ '3d' if is3d else 'both' }}" data-tab="{{ tab }}" data-lang="{{ 'ko' if ko else 'en' }}">
   <nav class="tier-tabs" aria-label="{{ '구조 모음' if ko else 'Structure collections' }}">
-    <a class="tier-tab{{ ' is-active' if tab == 'popular' }}" href="/dielines{{ lq }}"{% if tab == 'popular' %} aria-current="page"{% endif %}>{{ '인기 24' if ko else 'Best Sellers' }} <span class="cat-count">{{ tab_counts.popular }}</span></a>
-    <a class="tier-tab{{ ' is-active' if tab == 'practical' }}" href="/dielines?view=practical{{ amp }}"{% if tab == 'practical' %} aria-current="page"{% endif %}>{{ '실용 전체' if ko else 'All Practical' }} <span class="cat-count">{{ tab_counts.practical }}</span></a>
+    <a class="tier-tab{{ ' is-active' if tab in ('all', 'popular', 'practical', 'specialty') }}" href="/dielines{{ lq }}"{% if tab == 'all' %} aria-current="page"{% endif %}>{{ '전체 구조' if ko else 'All structures' }} <span class="cat-count">{{ tab_counts.all }}</span></a>
+    {% if tab_counts.popular and tab_counts.popular < tab_counts.all %}
+    <a class="tier-tab{{ ' is-active' if tab == 'popular' }}" href="/dielines?view=popular{{ amp }}"{% if tab == 'popular' %} aria-current="page"{% endif %}>{{ '인기 구조' if ko else 'Best Sellers' }} <span class="cat-count">{{ tab_counts.popular }}</span></a>
+    {% endif %}
+    {% if tab_counts.specialty %}
     <a class="tier-tab{{ ' is-active' if tab == 'specialty' }}" href="/dielines?view=specialty{{ amp }}"{% if tab == 'specialty' %} aria-current="page"{% endif %}>{{ '특별 모양' if ko else 'Specialty & Shapes' }} <span class="cat-count">{{ tab_counts.specialty }}</span></a>
-    <a class="tier-tab{{ ' is-active' if tab == 'all' }}" href="/dielines?view=all{{ amp }}"{% if tab == 'all' %} aria-current="page"{% endif %}>{{ '전체' if ko else 'All' }} {{ tab_counts.all }}</a>
-    <a class="tier-tab tier-tab-tpl{{ ' is-active' if tab == 'templates' }}" href="/dielines?view=templates{{ amp }}"{% if tab == 'templates' %} aria-current="page"{% endif %}>{{ '템플릿' if ko else 'Templates' }} <span class="cat-count">{{ presets|length }}</span></a>
+    {% endif %}
+    <a class="tier-tab tier-tab-tpl{{ ' is-active' if tab == 'templates' }}" href="/dielines?view=templates{{ amp }}"{% if tab == 'templates' %} aria-current="page"{% endif %}>{{ '템플릿' if ko else 'Templates' }} <span class="cat-count">{{ template_count or presets|length }}</span></a>
   </nav>
   <div class="catalog-toolbar">
     {% if view == 'templates' %}
     <div class="catalog-count" id="catalogCount" data-dynamic="0">
-      <strong>{{ presets|length }}</strong> {{ '종 바로 쓰는 규격 템플릿 · %d종 고유 구조 기반'|format(all_count or structures|length) if ko else 'ready-to-customize size templates · built on %d unique structures'|format(all_count or structures|length) }}
+      <strong>{{ presets|length }}</strong> {{ '종 바로 쓰는 규격 템플릿 · %d종 공개 구조 기반'|format(all_count or structures|length) if ko else 'ready-to-customize size templates · built on %d public structures'|format(all_count or structures|length) }}
     </div>
     <label class="catalog-search" for="catalogSearch">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-      <input id="catalogSearch" type="search" placeholder="{{ '%d종 구조 / 100종 템플릿 검색 — 피자, 창, 손잡이, FEFCO 0427…'|format(structures|length) if ko else 'Search %d structures / 100 templates — pizza, window, handle, FEFCO 0427…'|format(structures|length) }}" autocomplete="off" aria-label="{{ '박스 템플릿 검색' if ko else 'Search box templates' }}" value="{{ q }}">
+      <input id="catalogSearch" type="search" placeholder="{{ '%d종 구조 / %d종 템플릿 검색 — 메일러, 창, 손잡이, FEFCO 0427…'|format(structures|length, template_count or presets|length) if ko else 'Search %d structures / %d templates — mailer, window, handle, FEFCO 0427…'|format(structures|length, template_count or presets|length) }}" autocomplete="off" aria-label="{{ '박스 템플릿 검색' if ko else 'Search box templates' }}" value="{{ q }}">
     </label>
     {% else %}
     <div class="catalog-count" id="catalogCount">
       {% if tab == 'popular' %}
-      <strong>{{ structures|length }}</strong> {{ '종 인기 박스 구조 · 전체 %d종'|format(all_count) if ko else 'best-selling box structures · %d in the full library'|format(all_count) }}
-      {% elif tab == 'practical' %}
-      <strong>{{ structures|length }}</strong> {{ '종 실용 박스 구조 · 인기 + 상용 라이브러리' if ko else 'practical box structures · best sellers + commercial library' }}
+      <strong>{{ structures|length }}</strong> {{ '종 인기 박스 구조 · 전체 %d종'|format(all_count) if ko else 'best-selling box structures · %d in the public library'|format(all_count) }}
       {% elif tab == 'specialty' %}
       <strong>{{ structures|length }}</strong> {{ '종 특별·노벨티 모양' if ko else 'specialty & novelty shapes' }}
       {% else %}
-      <strong>{{ structures|length }}</strong> {{ '종 박스 구조 · 인기 먼저, 특별 모양은 마지막' if ko else 'box structures · best sellers first, specialty shapes last' }}
+      <strong>{{ structures|length }}</strong> {{ '종 공개 박스 구조 · 검증 통과 구조만' if ko else 'public box structures · verified structures only' }}
       {% endif %}
     </div>
     <label class="catalog-search" for="catalogSearch">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
-      <input id="catalogSearch" type="search" placeholder="{{ '%d종 박스 구조 검색 — 메일러, 클램셸, 창, FEFCO 0203…'|format(structures|length) if ko else 'Search %d box structures — mailer, clamshell, window, FEFCO 0203…'|format(structures|length) }}" autocomplete="off" aria-label="{{ '박스 구조 검색' if ko else 'Search box structures' }}" value="{{ q }}">
+      <input id="catalogSearch" type="search" placeholder="{{ '%d종 박스 구조 검색 — 메일러, 단상자, FEFCO 0427…'|format(structures|length) if ko else 'Search %d box structures — mailer, tuck carton, FEFCO 0427…'|format(structures|length) }}" autocomplete="off" aria-label="{{ '박스 구조 검색' if ko else 'Search box structures' }}" value="{{ q }}">
     </label>
     {% endif %}
     <div class="layout-toggle" id="layoutToggle" role="group" aria-label="{{ '갤러리 보기' if ko else 'Gallery view' }}">

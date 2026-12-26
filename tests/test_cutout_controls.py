@@ -549,9 +549,11 @@ class LongCarryMailerTests(unittest.TestCase):
         for path in ("/dieline/long-carry-mailer", "/api/dieline/long-carry-mailer?L=720&W=250&H=250&board=bflute",
                      "/thumb/long-carry-mailer.svg", "/thumb3d/long-carry-mailer.svg"):
             self.assertEqual(c.get(path).status_code, 200, path)
+        # 2026-12-26 cleanup: long-carry-mailer is hidden from the public catalog (code kept,
+        # direct URL still works); the catalog shows the 12 public structures.
         cat = c.get("/dielines?view=all").data.decode()
-        self.assertIn('href="/dieline/long-carry-mailer"', cat)
-        self.assertIn("102 box structures", cat)
+        self.assertNotIn('href="/dieline/long-carry-mailer"', cat)
+        self.assertIn("12 public box structures", cat)
         health = c.get("/api/health").get_json()
         self.assertEqual(health["structures"], 102)
 

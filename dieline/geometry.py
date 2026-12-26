@@ -2632,6 +2632,15 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
     Lv, Wv, Hv = L * f, W * f, H * f
     if mode == "outer":
         Lin, Win, Hin = _spec.outer_to_inner(structure, Lv, Wv, Hv, t)
+        if structure == "gable-box" and Hin < 6.0:
+            # The gable outer height is the wall + roof rise + handle height, not wall + 2t.
+            gm = _spec.gable_dims(1.0, max(1.0, Win), 100.0, t)
+            min_outer_h = (6.0 + t) + gm["roof_H"] + gm["handle_h"]
+            raise GeometryError(
+                "too_small",
+                "Gable box outer height %.1f mm is too small — the outer height includes the wall, "
+                "the roof rise and the handle, so it must be at least %.1f mm for a %.1f mm wide box."
+                % (Hv, min_outer_h, Win))
     else:
         Lin, Win, Hin = Lv, Wv, Hv
     hex_derived = None
@@ -3140,6 +3149,8 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
         warnings.append(board_warning)
     warnings.extend(_spec.blank_warnings(flat_w, flat_h))
     warnings.extend(_spec.dimension_warnings(structure, Lin, Win, Hin, t, board_key))
+    # 2026-12-26: factory-confirmation / oversized states lock the paid download (Buy + API).
+    production_block = _spec.production_block(structure, Lin, Win, Hin, t, board_key, flat_w, flat_h)
     formula_table = None
     if structure in _spec.PHASE1_CORE:
         rows, clamps, fwarn = _spec.formula_rows(structure, Lin, Win, Hin, t)
@@ -3221,6 +3232,8 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             **extra_dims,
         },
         "gate": gate,
+        "production_block": production_block,
+        "purchasable": bool(gate["sellable"] and production_block is None),
         "warnings": warnings,
         "board_check": {"level": bchk["level"], "message": bchk.get("message"),
                         "alternative": bchk.get("alternative")},

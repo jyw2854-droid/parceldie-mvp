@@ -407,18 +407,21 @@ class OptionApiTests(unittest.TestCase):
         self.assertGreater(gable.lower().count("#2563eb"), 0)  # blue fold lines present
         # /dielines?view=all embeds every unique structure thumbnail;
         # the +view=templates catalog embeds every preset thumbnail
+        import app as _A
         html = self.c.get("/dielines?view=all").data.decode()
-        for slug in g.STRUCTURE_ORDER:
+        for slug in _A.VISIBLE_SLUGS:
             self.assertIn('src="/thumb2d/%s.svg"' % slug, html)
+        # every structure keeps its 2D thumbnail route (hidden structures too)
+        for slug in g.STRUCTURE_ORDER:
             self.assertEqual(self.c.get("/thumb2d/%s.svg" % slug).status_code, 200, slug)
         cat = self.c.get("/dielines").data.decode()
-        from dieline import popularity as pop
-        for slug in pop.TOP24:
+        for slug in _A.VISIBLE_SLUGS:
             self.assertIn('src="/thumb2d/%s.svg"' % slug, cat)
         from dieline import catalog_presets as cp
         cat_t = self.c.get("/dielines?view=templates").data.decode()
-        for p in cp.PRESETS:
+        for p in _A.VISIBLE_PRESETS:
             self.assertIn('src="/thumb2d/p/%s.svg"' % p["slug"], cat_t)
+        for p in cp.PRESETS:
             r = self.c.get("/thumb/p/%s.svg" % p["slug"])
             self.assertEqual(r.status_code, 200, p["slug"])
             self.assertTrue(r.data.startswith(b"<svg"), p["slug"])

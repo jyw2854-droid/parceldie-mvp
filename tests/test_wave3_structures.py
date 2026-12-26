@@ -350,18 +350,20 @@ class Wave3WebTests(unittest.TestCase):
 
     def test_catalog_default_100_is_honest_final_view(self):
         # v2 Phase 1: default /dielines = Best Sellers 24; the full 101 lives in ?view=all
-        self.assertEqual(self.c.get("/dielines").data.decode().count('class="struct-card"'), 24)
+        # 2026-12-26 cleanup: default + all view = the 12 public structures; templates = 58
+        self.assertEqual(self.c.get("/dielines").data.decode().count('class="struct-card"'), 12)
         html = self.c.get("/dielines?view=all").data.decode()
-        self.assertEqual(html.count('class="struct-card"'), 102)
+        self.assertEqual(html.count('class="struct-card"'), 12)
         self.assertEqual(html.count('class="struct-card tpl-card"'), 0)
-        self.assertIn("<strong>102</strong>", html)
-        self.assertIn("box structures", html)
-        for slug in g.STRUCTURE_ORDER:
+        self.assertIn("<strong>12</strong>", html)
+        self.assertIn("public box structures", html)
+        import app as _A
+        for slug in _A.VISIBLE_SLUGS:
             self.assertIn('src="/thumb2d/%s.svg"' % slug, html)
-        # templates view still holds 100 presets and legacy template URLs still work
+        # templates view holds the public presets (58) and legacy template URLs still work
         html_t = self.c.get("/dielines?view=templates").data.decode()
-        self.assertEqual(html_t.count('class="struct-card tpl-card"'), 100)
-        for p in cp.PRESETS:
+        self.assertEqual(html_t.count('class="struct-card tpl-card"'), 58)
+        for p in _A.VISIBLE_PRESETS:
             self.assertIn('href="/template/%s"' % p["slug"], html_t)
         self.assertEqual(self.c.get("/template/mailer-classic-200").status_code, 200)
         self.assertEqual(self.c.get("/dieline/mailer-box").status_code, 200)
@@ -371,10 +373,12 @@ class Wave3WebTests(unittest.TestCase):
 
     def test_sitemap_covers_all_100_structures(self):
         xml = self.c.get("/sitemap.xml").data.decode()
-        for slug in g.STRUCTURE_ORDER:
+        import app as _A
+        for slug in _A.VISIBLE_SLUGS:
             self.assertIn("/dieline/%s<" % slug, xml, slug)
-        for p in cp.PRESETS:
+        for p in _A.VISIBLE_PRESETS:
             self.assertIn("/template/%s<" % p["slug"], xml, p["slug"])
+        self.assertNotIn("/dieline/cake-carrier-tall<", xml)
 
 
 if __name__ == "__main__":

@@ -214,69 +214,75 @@ class CatalogPageTests(unittest.TestCase):
     def setUp(self):
         self.c = APP.test_client()
 
-    def test_default_catalog_shows_best_sellers_24(self):
-        # v2 Phase 1: /dielines default = Best Sellers 24 (Top-24 popularity order); the full 101 lives in ?view=all.
-        from dieline import popularity as pop
+    def test_default_catalog_shows_public_structures(self):
+        # 2026-12-26 cleanup: /dielines default = ALL 12 public structures (11 verified + the
+        # cake-popup-handle-box Beta), income order — hidden Beta structures are gone.
+        import app as _A
         html = self.c.get("/dielines").data.decode()
-        self.assertEqual(html.count('class="struct-card"'), 24)
+        self.assertEqual(html.count('class="struct-card"'), 12)
         self.assertEqual(html.count('class="struct-card tpl-card"'), 0)
-        self.assertEqual([m for m in re.findall(r'data-slug="([^"]+)"', html)], list(pop.TOP24))
-        self.assertEqual(html.count('loading="lazy"'), 48)  # 2D dieline + PBR 3D per card
+        self.assertEqual([m for m in re.findall(r'data-slug="([^"]+)"', html)], [x["slug"] for x in _A._structures_public()])
         self.assertEqual(html.count('role="tab" class="cat-tab'), 8)  # All + 7 categories
-        for tab, label in (("Best Sellers", "24"), ("All Practical", "79"), ("Specialty &amp; Shapes", "23"), ("All 102", None)):
-            self.assertIn(tab, html, tab)
-        self.assertIn("/dielines?view=practical", html)
-        self.assertIn("/dielines?view=specialty", html)
-        self.assertIn("/dielines?view=all", html)
+        self.assertIn("All structures", html)
+        self.assertIn("Best Sellers", html)
+        self.assertIn("Templates", html)
+        self.assertIn(">12<", html)
+        self.assertIn(">58<", html)
         for cat in [c["id"] for c in g.CATEGORIES]:
             self.assertIn('data-cat="%s"' % cat, html)
-        for slug in pop.TOP24:
+        for slug in _A.VISIBLE_SLUGS:
             self.assertIn('href="/dieline/%s"' % slug, html)
             self.assertIn('src="/thumb2d/%s.svg"' % slug, html)
             self.assertIn('src="/static/thumbs_pbr/%s.webp"' % slug, html)
             self.assertIn(g.STRUCTURES[slug]["name"].replace("&", "&amp;"), html)
-        # specialty shapes are NOT mixed into the default view
-        for slug in pop.SPECIALTY:
-            self.assertNotIn('data-slug=%s' % (chr(34) + slug + chr(34)), html)
-        self.assertEqual(len(re.findall(r'src="(/thumb2d/[^"]+\.svg)"', html)), 24)
+        # hidden / unfinished Beta structures (Tall Cake Carrier, gable-box, ...) never show up
+        for slug in ("cake-carrier-tall", "gable-box", "magnetic-book-box", "drawer-box", "heart-box"):
+            self.assertNotIn('data-slug="%s"' % slug, html)
+        self.assertNotIn("cake-carrier-tall", html)
+        for bad in ("102", "100 templates", "100 ready"):
+            self.assertNotIn(bad, html)
 
-    def test_all_view_shows_all_101_with_specialty_at_bottom(self):
+    def test_all_view_matches_the_public_catalog(self):
         html = self.c.get("/dielines?view=all").data.decode()
-        self.assertEqual(html.count('class="struct-card"'), 102)
-        self.assertIn("<strong>102</strong>", html)
-        self.assertIn('class="tier-divider"', html)
-        self.assertIn("Specialty &amp; Shapes", html)
+        import app as _A
+        self.assertEqual(html.count('class="struct-card"'), 12)
+        self.assertIn("<strong>12</strong>", html)
         slugs = re.findall(r'data-slug="([^"]+)"', html)
-        from dieline import popularity as pop
-        self.assertEqual(slugs, list(pop.ALL_ORDER))
-        for slug in g.STRUCTURE_ORDER:
+        self.assertEqual(slugs, [x["slug"] for x in _A._structures_public()])
+        for slug in _A.VISIBLE_SLUGS:
             self.assertIn('href="/dieline/%s"' % slug, html)
             self.assertIn('src="/thumb2d/%s.svg"' % slug, html)
-        # specialty cards sit at the bottom of the grid (after the divider)
-        self.assertLess(html.index('data-tier-divider="specialty"'), html.index('data-slug="hexagon-box"'))
-        self.assertEqual(html.count('loading="lazy"'), 204)
-        self.assertEqual(len(re.findall(r'src="(/thumb2d/[^"]+\.svg)"', html)), 102)
-        # legacy ?view=structures alias still works and shows all 101
+        # legacy ?view=structures alias still works
         legacy = self.c.get("/dielines?view=structures").data.decode()
-        self.assertEqual(legacy.count('class="struct-card"'), 102)
+        self.assertEqual(legacy.count('class="struct-card"'), 12)
+        # best-sellers tab = visible top tier only (10)
+        pop_html = self.c.get("/dielines?view=popular").data.decode()
+        self.assertEqual(pop_html.count('class="struct-card"'), 10)
+        self.assertNotIn('data-slug="cake-popup-handle-box"', pop_html)
 
-    def test_templates_view_keeps_100_ready_size_templates(self):
+    def test_templates_view_keeps_public_ready_size_templates(self):
+        # 2026-12-26: only templates built on the 12 public (verified) structures are listed — 58.
+        import app as _A
         html = self.c.get("/dielines?view=templates").data.decode()
         self.assertIn("ready-to-customize size templates", html)
-        self.assertIn("<strong>100</strong>", html)
-        self.assertEqual(html.count('class="struct-card tpl-card"'), 100)
-        self.assertEqual(html.count('loading="lazy"'), 200)
-        for p in cp.PRESETS:
+        self.assertIn("<strong>58</strong>", html)
+        self.assertEqual(html.count('class="struct-card tpl-card"'), 58)
+        for p in _A.VISIBLE_PRESETS:
             self.assertIn('href="/template/%s"' % p["slug"], html)
             self.assertIn('src="/thumb2d/p/%s.svg"' % p["slug"], html)
             self.assertIn(p["title"].replace("&", "&amp;").replace('"', "&#34;"), html)
+        hidden_presets = [p["slug"] for p in cp.PRESETS if p["structure"] not in _A.CATALOG_VISIBLE]
+        self.assertTrue(hidden_presets)
+        for slug in hidden_presets[:10]:
+            self.assertNotIn('href="/template/%s"' % slug, html)
+        self.assertNotIn("100 sizes", html)
 
     def test_search_attributes_cover_name_code_use_feature(self):
         html = self.c.get("/dielines?view=all").data.decode()
-        m = re.search(r'data-slug="burger-clamshell"[^>]*data-search="([^"]+)"', html)
+        m = re.search(r'data-slug="mailer-box"[^>]*data-search="([^"]+)"', html)
         self.assertTrue(m)
         hay = m.group(1).lower()
-        for kw in ("clamshell", "burger", "food", "120 x 110 x 40"):
+        for kw in ("mailer", "roll-end", "ecommerce", "200 x 150 x 50", "fefco 0427"):
             self.assertIn(kw, hay)
         m1 = re.search(r'data-slug="full-overlap-rsc"[^>]*data-search="([^"]+)"', html)
         self.assertTrue(m1)
@@ -287,9 +293,9 @@ class CatalogPageTests(unittest.TestCase):
         self.assertTrue(m)
         for kw in ("pizza", "flip-top", "fefco", "food", "305 x 305 x 45"):
             self.assertIn(kw, m.group(1).lower())
-        m2 = re.search(r'data-slug="soap-sleeve-window-110"[^>]*data-search="([^"]+)"', html2)
+        m2 = re.search(r'data-slug="mailer-window-220"[^>]*data-search="([^"]+)"', html2)
         self.assertTrue(m2)
-        for kw in ("window", "thumb notch", "soap", "beauty"):
+        for kw in ("window", "mailer", "ecommerce"):
             self.assertIn(kw, m2.group(1).lower())
 
     def test_all_template_pages_open_preloaded(self):
@@ -322,11 +328,15 @@ class CatalogPageTests(unittest.TestCase):
         self.assertEqual(self.c.get("/dieline/unknown-box").status_code, 404)
 
     def test_sitemap_lists_all_templates(self):
+        import app as _A
         xml = self.c.get("/sitemap.xml").data.decode()
-        for p in cp.PRESETS:
+        for p in _A.VISIBLE_PRESETS:
             self.assertIn("/template/%s<" % p["slug"], xml, p["slug"])
-        for slug in g.STRUCTURE_ORDER:
+        for slug in _A.VISIBLE_SLUGS:
             self.assertIn("/dieline/%s<" % slug, xml)
+        hidden = [p["slug"] for p in cp.PRESETS if p["structure"] not in _A.CATALOG_VISIBLE]
+        for slug in hidden[:5]:
+            self.assertNotIn("/template/%s<" % slug, xml)
 
     def test_unpaid_exports_still_402_for_new_bases(self):
         from dieline import production_spec as _spec

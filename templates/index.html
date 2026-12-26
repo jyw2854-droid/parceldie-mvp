@@ -8,19 +8,19 @@
 <section class="hero hero-wedge">
   <div class="wrap hero-grid">
     <div class="hero-copy">
-      <p class="eyebrow">DIM weight savings for Amazon FBA &amp; Shopify sellers · no login</p>
-      <h1>Your box is 1 inch too big. That's costing you on every shipment.</h1>
-      <p class="lede">For Amazon FBA &amp; Shopify sellers: enter your product dimensions, weight, and current box size — see your estimated DIM-weight savings free, then open the optimal print-ready dieline ($5 one-time) in one click.</p>
+      <p class="eyebrow">For Amazon &amp; Shopify sellers paying dimensional weight</p>
+      <h1>Your box might be 1 inch too big. That's a charge on every shipment.</h1>
+      <p class="lede">Enter your product size and current box. We calculate the right-sized box, compare billable weight across carriers, and estimate your monthly savings. The dieline file for that exact size is <strong>$5</strong> — no design software needed. <span class="price-locale-note">{{ kr_price_note_en }}</span></p>
       <ul class="hero-points">
-        <li><strong>Free, no account:</strong> current box vs optimal box — DIM weight, billable weight and the estimated cost per order.</li>
-        <li><strong>Honest estimate:</strong> every result shows its DIM divisor (139 in³/lb or 5,000 cm³/kg), the 0.25–0.5 in clearance assumption and the exact formula.</li>
-        <li><strong>One click to the exact dieline:</strong> the optimal inside size opens pre-filled in the 3D fold preview.</li>
+        <li><strong>Free calculation, no account:</strong> enter product size + weight and the box you ship in today — see the right-sized box free.</li>
+        <li><strong>Honest result:</strong> the billable-weight difference comes first; a dollar estimate appears only when you enter your own rate. Every result shows the divisor, rounding rule and clearance assumption it used.</li>
+        <li><strong>One click to the exact dieline:</strong> the right-sized box opens pre-filled in the 3D fold preview.</li>
       </ul>
       <div class="hero-cta">
-        <a class="btn btn-ink btn-lg" href="#dim-calculator">See my estimated savings — free</a>
-        <a class="btn btn-ghost btn-lg" href="/dim-weight-calculator">Full DIM calculator</a>
+        <button type="submit" form="wedgeForm" class="btn btn-ink btn-lg" id="heroCalcBtn">Calculate my savings — free</button>
+        <a class="btn btn-ghost btn-lg" href="/dielines">Browse dieline structures</a>
       </div>
-      <p class="hero-proof"><span class="dot dot-cut"></span>Cut <span class="dot dot-fold"></span>Fold <span class="dot dot-bleed"></span>Bleed — the same engineering layers your die maker expects.</p>
+      <p class="hero-proof"><span class="dot dot-cut"></span>Cut <span class="dot dot-fold"></span>Fold <span class="dot dot-bleed"></span>Bleed — {{ wedge_trust_line }}. <a href="/refund">Refund terms →</a></p>
     </div>
 
     {% include "_dim_wedge.html" %}
@@ -36,7 +36,7 @@
       <span class="maker-chip">Glowforge</span>
       <span class="maker-chip">Laser cutting</span>
       <span class="maker-chip">1:1 true-scale SVG &amp; DXF</span>
-      <span class="maker-strip-note">Print-shop ready OR DIY cutting machine ready — every paid export carries exact 1:1 true-scale cut lines (25.4 mm = 1 in): 1:1 true-scale SVG &amp; DXF for Cricut Design Space, Silhouette Studio, Glowforge and laser cutters, plus vector PDF for the print shop. Enter sizes in mm or inches with the mm | in toggle (or ?unit=in).</span>
+      <span class="maker-strip-note">Every paid export carries exact 1:1 true-scale cut lines (25.4 mm = 1 in): 1:1 true-scale SVG &amp; DXF for Cricut Design Space, Silhouette Studio, Glowforge and laser cutters, plus vector PDF for the print shop. Enter sizes in mm or inches with the mm | in toggle (or ?unit=in). Production template — always cut a physical dummy with your own board before a press run.</span>
     </div>
   </div>
 </section>
@@ -49,17 +49,17 @@
       <div class="step">
         <span class="step-num">01</span>
         <h3>Enter your product</h3>
-        <p>Type product L×W×H, actual weight and the outside size of the box you ship in today. Pick your DIM divisor — US domestic 139 in³/lb, metric / international 5,000 cm³/kg, or a custom contract divisor.</p>
+        <p>Type product L×W×H, actual weight and the outside size of the box you ship in today (or tick “I don't have a current box”). Pick your DIM divisor — US domestic 139 in³/lb, metric / international 5,000 cm³/kg, or a custom contract divisor.</p>
       </div>
       <div class="step">
         <span class="step-num">02</span>
-        <h3>Compare DIM savings free</h3>
-        <p>We fit the smallest box that protects your product (plus 0.25–0.5 in clearance per side), then compare DIM weight, billable weight and the <strong>estimated</strong> cost per order and per month. No account, no email gate.</p>
+        <h3>See the right-sized box and the difference</h3>
+        <p>We fit the smallest box that protects your product (plus 0.25–0.5 in clearance per side) using the real structure build-up (the FEFCO 0427 mailer's rolled double side wall is included). You see the billable-weight difference first; a dollar estimate appears only if you enter your own rate, and a monthly figure only if you enter your monthly shipments.</p>
       </div>
       <div class="step">
         <span class="step-num">03</span>
         <h3>Open the exact dieline &amp; print</h3>
-        <p>One click opens that optimal inside size in the 3D fold preview. When the fit is right, a $5 one-time pass unlocks 1:1 SVG, vector PDF, DXF and an Illustrator-compatible layered PDF (.ai) — with the 14-day file-defect guarantee.</p>
+        <p>One click opens that exact inside size in the 3D fold preview. When the fit is right, a $5 one-time pass unlocks 1:1 SVG, vector PDF, DXF and an Illustrator-compatible layered PDF (.ai) — with the 14-day file-defect guarantee. <a href="/refund">Refund terms →</a> <span class="price-locale-note">{{ kr_price_note_en }}</span></p>
       </div>
     </div>
   </div>
@@ -71,9 +71,9 @@
       <div>
         <p class="eyebrow">Best-selling box structures</p>
         <h2 class="section-title">The 8 boxes packaging actually orders</h2>
-        <p class="section-sub">Mailer box, reverse tuck end, RSC shipping box, straight tuck end and the rest of the top 24 — ready to customize in 3D. <a href="/dielines">Browse all 102 structures →</a> or <a href="/dielines?view=templates">the 100 ready-size templates →</a></p>
+        <p class="section-sub">Mailer box, reverse tuck end, RSC shipping box, straight tuck end and the rest of our verified structures — ready to customize in 3D. <a href="/dielines">Browse all {{ visible_count }} structures →</a> or <a href="/dielines?view=templates">the {{ template_count }} ready-size templates →</a></p>
       </div>
-      <a class="btn btn-ghost" href="/dielines">All 102 structures →</a>
+      <a class="btn btn-ghost" href="/dielines">All {{ visible_count }} structures →</a>
     </div>
     {% include "_structures.html" %}
   </div>
@@ -85,7 +85,7 @@
     <div><strong>166 in³/lb</strong><span>UPS Retail (US domestic)</span></div>
     <div><strong>5,000 cm³/kg</strong><span>Metric divisor · DHL · FBA</span></div>
     <div><strong>$0</strong><span>Preview, sample file &amp; A4 test-fold</span></div>
-    <div><strong>$5 once</strong><span>Launch rate · regular $7</span></div>
+    <div><strong>$5 once</strong><span>No subscription · regional pricing at checkout</span></div>
   </div>
 </section>
 
@@ -127,17 +127,17 @@
   <div class="wrap">
     <div class="section-head">
       <div>
-        <p class="eyebrow">Studio design mockups · rendered examples</p>
-        <h2 class="section-title">Studio Design Mockups (rendered examples)</h2>
-        <p class="section-sub">Rendered examples of box types ParcelDie produces — <strong>Studio Render · Not a customer review</strong>. No fake reviews here: the first real customer photo will be published only with permission.</p>
+        <p class="eyebrow">Design presets · real 3D engine renders</p>
+        <h2 class="section-title">Real 3D renders — click a box and that exact box opens</h2>
+        <p class="section-sub">Every picture below is rendered by the ParcelDie 3D engine on this site. Click one and the generator opens that <strong>exact structure, size and colour preset</strong> — not a stock photo or an AI image.</p>
       </div>
       <a class="btn btn-ghost" href="/dielines">Try a structure in 3D →</a>
     </div>
     <div class="mockup-grid">
       {% for m in studio_mockups %}
       <figure class="mockup-card">
-        <a class="mockup-img" href="/dieline/{{ m.slug }}"><img src="{{ url_for('static', filename='mockups/' + m.file) }}" alt="{{ m.title }} — studio design mockup render (not a customer review)" width="960" height="{% if m.file == 'tuck-end-skincare.webp' %}1280{% else %}720{% endif %}" loading="lazy" decoding="async"></a>
-        <figcaption><strong>{{ m.title }}</strong><span>{{ m.note }}</span><em class="mockup-tag">Studio Render · Not a customer review</em></figcaption>
+        <a class="mockup-img" href="{{ m.href }}"><img src="{{ url_for('static', filename='mockups/' + m.file) }}" alt="{{ m.title_show }} — real 3D engine render ({{ m.note }})" width="960" height="720" loading="lazy" decoding="async"></a>
+        <figcaption><strong>{{ m.title_show }}</strong><span>{{ m.note_show }}</span><em class="mockup-tag">Real 3D engine render · opens this exact box</em></figcaption>
       </figure>
       {% endfor %}
     </div>
@@ -156,7 +156,7 @@
   <div class="wrap">
     <p class="eyebrow">Transparent pricing</p>
     <h2 class="section-title">Pay once. Never a subscription.</h2>
-    <p class="section-sub">We built ParcelDie because packaging tools love to lock a $29/month subscription behind a login. Here is the whole price list. <strong>Print-shop rejects this file due to a file defect? 1 free fix within 24h — or 100% refund.</strong> <a href="/refund">Full refund policy →</a></p>
+    <p class="section-sub">We built ParcelDie because packaging tools love to lock a $29/month subscription behind a login. Here is the whole price list. <strong>{{ guarantee_line }}</strong> <a href="/refund">Full refund policy →</a></p>
     <div class="tier-grid">
       <div class="tier-card">
         <h3>Free preview</h3>
@@ -175,8 +175,8 @@
       <div class="tier-card{{ ' is-featured' if t.id == 'single' }}">
         {% if t.id == 'single' %}<span class="tier-flag">Most popular</span>{% endif %}
         <h3>{{ t.name }}</h3>
-        {% if t.launch_event %}<span class="launch-badge launch-badge-quiet">Launch rate · regular {{ t.regular_price }}</span>{% endif %}
-        <p class="tier-price">{% if t.launch_event %}<s class="was-price">{{ t.regular_price }}</s> {% endif %}{{ t.price }} <small>one-time</small></p>
+        <p class="tier-price">{{ t.price }} <small>one-time</small></p>
+        {% if t.id == 'single' %}<p class="tier-fine kr-note">{{ kr_price_note_en }}</p>{% endif %}
         <ul>
           {% if t.id == 'single' %}
           <li>1 dieline · SVG + vector PDF + DXF + Illustrator-compatible layered PDF (.ai)</li>
@@ -191,12 +191,12 @@
           <li>Commercial use allowed</li>
           {% else %}
           <li>Unlimited dielines for 30 days</li>
-          <li>All 102 structures &amp; 100 templates + all formats</li>
+          <li>All {{ visible_count }} public structures &amp; {{ template_count }} templates + all formats</li>
           <li>One payment · does NOT auto-renew</li>
           <li>Commercial use allowed</li>
           {% endif %}
         </ul>
-        {% if t.id == 'single' %}<p class="tier-guarantee"><strong>Print-shop rejects this file due to a file defect? 1 free fix within 24h — or 100% refund.</strong> <a href="/refund">Details →</a></p>{% endif %}
+        {% if t.id == 'single' %}<p class="tier-guarantee"><strong>{{ guarantee_line }}</strong> <a href="/refund">Details →</a></p>{% endif %}
         <a class="btn {{ 'btn-kraft' if t.id == 'single' else 'btn-ghost' }}" href="/pricing#{{ t.id }}">{{ t.price }} · one-time</a>
       </div>
       {% endfor %}
@@ -215,7 +215,7 @@
     </details>
     <details>
       <summary>What does the optimal box assume?</summary>
-      <p>Optimal inside size = product size + clearance per side (0.25–0.5 in, default 0.25 in), snapped up to the next 0.25 in (imperial) or 1 mm (metric). Outside size adds 2 × board (1.5 mm E-flute mailer, 3 mm B-flute RSC, or 0.5 mm folding carton), because carriers measure the outside. If the saved billable weight is zero — for example a heavy, dense product where actual weight dominates — we say so instead of showing fake savings.</p>
+      <p>Optimal inside size = product size + clearance per side (0.25–0.5 in, default 0.25 in), snapped up to the next 0.25 in (imperial) or 1 mm (metric). The outside size uses the real structure build-up: the FEFCO 0427 mailer has a rolled double side wall, so outside length adds 2 × (2t + 2.5t) = 10.5 mm for 1.5 mm E-flute while width and height add 2t = 3 mm; RSC and tuck-end cartons add 2t on every axis. Carriers measure the outside. Without a rate you entered yourself we show the billable-weight difference only — never an invented dollar amount. If saved billable weight is zero, the right-sizing result says so.</p>
     </details>
     <details>
       <summary>Is the free preview really free?</summary>
@@ -223,11 +223,11 @@
     </details>
     <details>
       <summary>What do I get for $5?</summary>
-      <p>A one-time Single Dieline Pass unlocks the clean 1:1 files for one box design: true-scale SVG, vector PDF (with a specification sheet page), DXF and an Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE — in millimetres. Commercial use is included, with instant download and a 90-day re-download link (no account). It does not renew. The $5 price is our launch rate through Jan 24, 2027 (regular $7).</p>
+      <p>A one-time Single Dieline Pass unlocks the clean 1:1 files for one box design: true-scale SVG, vector PDF (with a specification sheet page), DXF and an Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE — in millimetres. Commercial use is included, with instant download and a 90-day re-download link (no account). It does not renew. Regional pricing is auto-applied at checkout and shown before you pay.</p>
     </details>
     <details>
       <summary>What if a print shop rejects the file?</summary>
-      <p>If a print shop rejects our file because of a file defect (missing layer, 1:1 scale error, broken lines, unopenable file, panel dimensions that differ from what you entered), we fix it once free within 24h — or refund 100%. Claim within 14 days with the print shop’s rejection screenshot or email. <a href="/refund">Full scope →</a></p>
+      <p>{{ guarantee_line }} Covered defects include a missing layer, 1:1 scale error, broken lines, an unopenable file, or panel dimensions that differ from what you entered — claim with the print shop’s rejection screenshot or email. <a href="/refund">Full scope →</a></p>
     </details>
     <details>
       <summary>Is the dieline accurate enough to order a die?</summary>
@@ -249,12 +249,12 @@
   "@context": "https://schema.org",
   "@type": "FAQPage",
   "mainEntity": [
-    {"@type": "Question", "name": "How is the DIM savings estimate calculated — and is it guaranteed?", "acceptedAnswer": {"@type": "Answer", "text": "It is an estimate, not a guarantee or carrier quote. DIM weight uses the published 2026 formula: each outside side rounded up to the next inch, volume ÷ 139 in³/lb (US domestic) or ÷ 5,000 cm³/kg (metric / international); billable weight is the greater of actual and DIM weight. The dollar figure multiplies the saved billable weight by the rate you enter yourself (editable assumption). Verify with your carrier rate card."}},
-    {"@type": "Question", "name": "What does the optimal box assume?", "acceptedAnswer": {"@type": "Answer", "text": "Optimal inside size = product size + clearance per side (0.25–0.5 in, default 0.25 in), snapped up to the next 0.25 in (imperial) or 1 mm (metric). Outside size adds 2 × board, because carriers measure the outside. If saved billable weight is zero, the calculator says so."}},
+    {"@type": "Question", "name": "How is the DIM savings estimate calculated — and is it guaranteed?", "acceptedAnswer": {"@type": "Answer", "text": "It is an estimate, not a guarantee or carrier quote. DIM weight uses the published 2026 formula: each outside side rounded up to the next inch, volume ÷ 139 in³/lb (US domestic) or ÷ 5,000 cm³/kg (metric / international); billable weight is the greater of actual and DIM weight. Without a rate you entered yourself, only the billable-weight difference is shown; with your own rate, the estimate multiplies the saved billable weight by that rate (editable assumption). Monthly savings appear only when you enter monthly shipments. Verify with your carrier rate card."}},
+    {"@type": "Question", "name": "What does the optimal box assume?", "acceptedAnswer": {"@type": "Answer", "text": "Optimal inside size = product size + clearance per side (0.25–0.5 in, default 0.25 in), snapped up to the next 0.25 in (imperial) or 1 mm (metric). The outside size uses the real structure build-up — FEFCO 0427 mailer outside length adds 2 × (2t + 2.5t), width and height add 2t; RSC and tuck cartons add 2t on every axis. Without a rate you enter, only the billable-weight difference is shown. If saved billable weight is zero, the calculator says so."}},
     {"@type": "Question", "name": "Is the free preview really free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. The DIM calculator, full 2D dieline view, 3D fold preview and a watermarked PNG preview need no account and no payment."}},
-    {"@type": "Question", "name": "What do I get for $5?", "acceptedAnswer": {"@type": "Answer", "text": "A one-time Single Dieline Pass unlocks clean 1:1 SVG, vector PDF, DXF and an Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE — in millimetres, plus a spec sheet, instant download, a 90-day re-download link and commercial use. It does not renew. The $5 price is the launch rate through Jan 24, 2027 (regular $7)."}},
+    {"@type": "Question", "name": "What do I get for $5?", "acceptedAnswer": {"@type": "Answer", "text": "A one-time Single Dieline Pass unlocks clean 1:1 SVG, vector PDF, DXF and an Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE — in millimetres, plus a spec sheet, instant download, a 90-day re-download link and commercial use. It does not renew. Regional pricing is auto-applied at checkout and shown before you pay."}},
     {"@type": "Question", "name": "What are the 2026 dimensional weight divisors?", "acceptedAnswer": {"@type": "Answer", "text": "UPS Daily Rates, FedEx and DHL Express use 139 in³/lb (5,000 cm³/kg). UPS Retail uses 166 in³/lb. USPS uses 139 in³/lb since 12 July 2026 only above 1,728 in³. Amazon FBA uses 139 with size-tier rules."}},
-    {"@type": "Question", "name": "Can I cut the dieline on a Cricut, Silhouette or Glowforge laser cutter?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Every paid export includes a 1:1 true-scale SVG and DXF (25.4 mm = 1 in) with separate CUT, CREASE and GLUE layers — ready for Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator and CAD. It is also print-shop ready: send the vector PDF straight to your printer. The dimension fields switch between mm and inches with the mm | in toggle."}}
+    {"@type": "Question", "name": "Can I cut the dieline on a Cricut, Silhouette or Glowforge laser cutter?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Every paid export includes a 1:1 true-scale SVG and DXF (25.4 mm = 1 in) with separate CUT, CREASE and GLUE layers — ready for Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator and CAD. It is also ready for the print shop: send the vector PDF straight to your printer (verified FEFCO / ECMA structures only — always cut a physical dummy first). The dimension fields switch between mm and inches with the mm | in toggle."}}
   ]
 }
 </script>

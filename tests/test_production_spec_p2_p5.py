@@ -369,8 +369,8 @@ class Phase3UnifiedDimCoreTests(unittest.TestCase):
     def test_t23_weight_input_event(self):
         wjs = _js("wedge.js")
         cjs = _js("calculator.js")
-        self.assertIn("[els.prodL, els.prodW, els.prodH, els.weight, els.monthly, els.curL, els.curW, els.curH, els.rate, els.customDivisor,\n    els.tare, els.paddingW, els.tapeW]", wjs)
-        self.assertIn(".forEach(function (el) { if (el) el.addEventListener('input', schedule); });", wjs)
+        self.assertIn("[els.prodL, els.prodW, els.prodH, els.weight, els.monthly, els.curL, els.curW, els.curH, els.rate, els.customDivisor,\n    els.tare, els.paddingW, els.tapeW, els.customDivisor]", wjs)
+        self.assertIn(".forEach(function (el) { if (el) el.addEventListener('input', function () { if (el === els.customDivisor) syncDivisor(); schedule(); }); });", wjs)
         self.assertIn("[els.L, els.W, els.H, els.weightValue, els.boxTare, els.padWeight, els.tapeAllow].forEach(function (el) {\n    if (el) el.addEventListener('input', schedule);", cjs)
         self.assertNotIn("weight.addEventListener('blur'", wjs)
         self.assertNotIn("weightValue.addEventListener('blur'", cjs)
@@ -396,8 +396,12 @@ class Phase3UnifiedDimCoreTests(unittest.TestCase):
         wjs = _js("wedge.js")
         self.assertIn("mraw === '' ? null", wjs)
         self.assertIn("if (d.est_per_month)", wjs)
-        tpl = open(os.path.join(ROOT, "templates", "_dim_wedge_result.html"), encoding="utf-8").read()
-        self.assertIn("{% if d.display.est_per_month %}", tpl)
+        # 2026-12-26: no server-rendered result before input — the hero template shows a placeholder
+        # and wedge.js renders the monthly line only when d.est_per_month exists.
+        tpl = open(os.path.join(ROOT, "templates", "_dim_wedge.html"), encoding="utf-8").read()
+        self.assertIn("{{ wedge_placeholder }}", tpl)
+        self.assertIn("Your estimate appears here", dw.WEDGE_PLACEHOLDER)
+        self.assertNotIn("est_per_month", tpl)
 
     # ---- T25: box tare estimate = blank area × board gsm (manual override allowed)
     def test_t25_box_tare_estimate_and_override(self):
@@ -678,7 +682,7 @@ class Phase5UxStateTests(unittest.TestCase):
         f = self.gen_js.index("function fetchDoc(after) {")
         fblock = self.gen_js[f:f + 2200]
         self.assertIn("doc = res.body;", fblock)
-        self.assertIn("setExportsEnabled(!BETA);", fblock)
+        self.assertIn("setExportsEnabled(!BETA && !blockedNow);", fblock)
         self.assertIn("renderAll();", fblock)
         r = self.gen_js.index("function renderAll() {")
         rblock = self.gen_js[r:r + 900]

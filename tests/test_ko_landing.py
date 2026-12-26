@@ -25,7 +25,7 @@ from dieline import geometry as g  # noqa: E402
 APP = A.app
 APP.config["TESTING"] = True
 SITE = "https://parceldie.com"
-FEATURED = ["mailer-box", "rsc-shipping-box", "tuck-end-carton", "flip-top-box", "gable-box", "magnetic-book-box"]
+FEATURED = ["mailer-box", "rsc-shipping-box", "tuck-end-carton", "straight-tuck-end", "flip-top-box", "pillow-box"]
 
 
 class KoLandingTests(unittest.TestCase):
@@ -40,7 +40,7 @@ class KoLandingTests(unittest.TestCase):
     def test_ko_returns_200_and_korean_seo_tags(self):
         html = self._ko()
         self.assertIn('<html lang="ko">', html)
-        self.assertIn("<title>ParcelDie — 무료 3D 박스 도면·패키지 전개도 생성기 (102종 칼선)</title>", html)
+        self.assertIn("<title>ParcelDie — 무료 3D 박스 도면·패키지 전개도 생성기 (12종 칼선)</title>", html)
         desc = html.split('<meta name="description" content="')[1].split('">')[0]
         for kw in ("박스 도면", "패키지 전개도", "박스 패키징", "칼선 제작", "택배 박스 도면",
                    "3D 박스 목업", "부피무게 계산기", "골판지 전개도", "1:1", "SVG", "PDF", "DXF", "AI"):
@@ -60,14 +60,15 @@ class KoLandingTests(unittest.TestCase):
         self.assertIn('<link rel="alternate" hreflang="en" href="%s/">' % SITE, html)
         self.assertIn('<link rel="alternate" hreflang="x-default" href="%s/">' % SITE, html)
         # The English home points back to /ko (reciprocal hreflang).
-        home = self.c.get("/").data.decode("utf-8")
+        # fresh client: self.c already has pd_lang=ko from the /ko call above → "/" redirects to /ko
+        home = APP.test_client().get("/").data.decode("utf-8")
         self.assertIn('<link rel="alternate" hreflang="ko" href="%s/ko">' % SITE, home)
         self.assertIn('<link rel="alternate" hreflang="en" href="%s/">' % SITE, home)
         self.assertIn('<link rel="alternate" hreflang="x-default" href="%s/">' % SITE, home)
 
     def test_hero_ctas_and_tool_links(self):
         html = self._ko()
-        for href in ("/dielines?layout=3d&lang=ko", "/dieline/mailer-box?lang=ko", "/dieline/long-carry-mailer?lang=ko",
+        for href in ("/dielines?layout=3d&lang=ko", "/dieline/mailer-box?lang=ko", "/dieline/flip-top-box?lang=ko",
                      "/dim-weight-calculator?lang=ko", "/sheet-calculator?lang=ko"):
             self.assertIn('href="%s"' % href, html, href)
 
@@ -82,14 +83,19 @@ class KoLandingTests(unittest.TestCase):
             rp = self.c.get("/static/thumbs_pbr/%s.webp" % slug)
             self.assertEqual(rp.status_code, 200, slug)
             self.assertEqual(rp.mimetype, "image/webp", slug)
-        for label in ("102종", "100종", "77종", "GLUE", "E/B/C/BC", "dual lock", "원지 수율", "A4"):
+        # 2026-12-26: counts match the public catalog exactly (12 structures · 58 templates)
+        for label in ("12종", "58종", "GLUE", "E/B/C/BC", "dual lock", "원지 수율", "A4"):
             self.assertIn(label, html, label)
+        for stale in ("102종", "100종", "77종"):
+            self.assertNotIn(stale, html, stale)
+        for slug in FEATURED:
+            self.assertIn(slug, A.CATALOG_VISIBLE)
 
     def test_pricing_facts_match_live_tiers(self):
         html = self._ko()
         # One price per locale (2026-12-25): the Korean view shows only the live KR $4 override.
         self.assertIn("$4", html)
-        self.assertIn("약 5,500원", html)
+        self.assertIn("VAT 포함", html)
         self.assertIn("한국 자동 할인", html)
         self.assertIn("$19", html)
         self.assertIn("$29", html)
@@ -142,8 +148,9 @@ class KoLandingTests(unittest.TestCase):
                 alts = {(l.get("hreflang"), l.get("href")) for l in url.findall("xhtml:link", ns)}
                 self.assertEqual(alts, {("en", "%s/" % SITE), ("ko", "%s/ko" % SITE), ("x-default", "%s/" % SITE)})
         # Existing entries keep working.
-        for slug in ("mailer-box", "long-carry-mailer"):
+        for slug in ("mailer-box", "cake-popup-handle-box"):
             self.assertIn("%s/dieline/%s" % (SITE, slug), locs)
+        self.assertNotIn("%s/dieline/long-carry-mailer" % SITE, locs)
 
     def test_english_home_unchanged_and_still_passes(self):
         r = self.c.get("/")
@@ -151,8 +158,9 @@ class KoLandingTests(unittest.TestCase):
         html = r.data.decode("utf-8")
         self.assertIn('<html lang="en">', html)
         # 2026-12-25 DIM savings wedge pivot: the English hero leads with the DIM cost headline.
-        self.assertIn("Your box is 1 inch too big.", html)
-        self.assertIn("For Amazon FBA &amp; Shopify sellers", html)
+        # 2026-12-26 wedge honesty: "might" headline + "paying dimensional weight" eyebrow
+        self.assertIn("Your box might be 1 inch too big. That's a charge on every shipment.", html)
+        self.assertIn("For Amazon &amp; Shopify sellers paying dimensional weight", html)
         # Only the subtle footer language link added to English pages.
         self.assertIn('<a href="/ko" hreflang="ko" lang="ko">한국어</a>', html)
         for kw in ("박스 도면", "패키지 전개도"):

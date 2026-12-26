@@ -119,6 +119,34 @@ DISCLAIMER = (
 )
 
 
+# 2026-12-26 (#13070 3단계): print-scale check square — 10 × 10 mm drawn at true 1:1 on every paid
+# dieline page (SVG / PDF / .ai). Print at 100% and measure it with a ruler: it must be 10 mm.
+SCALE_CHECK_MM = 10.0
+SCALE_CHECK_LABEL = "SCALE CHECK 10 x 10 mm — print at 100%"
+
+
+def scale_check_square(doc):
+    """10 × 10 mm scale-check square in the bottom-right margin of the page frame (1:1 mm).
+
+    Returns sheet/page-frame coordinates (same frame as the SVG/PDF drawing) or None when the
+    page is too small for the margin to hold it.
+    """
+    x, y, pw, ph = _tx(doc)
+    sh = export_page(doc)
+    m = float(sh.get("margin") or 0.0)
+    side = SCALE_CHECK_MM
+    if pw < side + m or ph < side + m:
+        return None
+    # bottom margin strip: page y in [ph - m, ph]; place the square in its right corner
+    x0 = pw - m + max(0.0, (m - side) / 2.0) if m >= side else pw - side - 0.5
+    y0 = ph - m + max(0.0, (m - side) / 2.0) if m >= side else ph - side - 0.5
+    return {
+        "x": x0, "y": y0, "side": side, "label": SCALE_CHECK_LABEL,
+        # caption sits to the left of the square inside the bottom margin strip (right-aligned)
+        "label_x": x0 - 1.6, "label_y": y0 + side - 0.6,
+    }
+
+
 def export_page(doc):
     """Page frame for paid exports: the main blank sheet, expanded to include the insert section."""
     sh = doc["sheet"]
@@ -245,7 +273,7 @@ def to_svg(doc) -> bytes:
         "ParcelDie dieline. Blank %.1f × %.1f mm. Sheet size (blank + 2 × bleed) %.1f × %.1f mm. "
         "Board %.2f mm. Bleed %.1f mm. "
         "Layers: CUT, CREASE, GLUE (adhesive area when the structure has a glued seam), BLEED, SAFE, "
-        "DIMENSIONS, NOTES, GRAIN, PERF (perforation)%s." % (
+        "DIMENSIONS, NOTES (incl. 10 × 10 mm print scale-check square, bottom right), GRAIN, PERF (perforation)%s." % (
             doc["sheet"]["w"], doc["sheet"]["h"], doc["sheet"].get("sheet_w", doc["sheet"]["w"]),
             doc["sheet"].get("sheet_h", doc["sheet"]["h"]), doc["params"]["t"], doc["params"]["bleed"],
             ", insert-cut, insert-slots, insert-fold, insert-annotations"
@@ -387,6 +415,14 @@ def to_svg(doc) -> bytes:
         out.append('    <text x="%s" y="%s" font-size="%s">%s</text>' % (
             _fmt(nx, 2), _fmt(ny0 + i * n_fs * 1.18, 2), _fmt(n_fs, 2), escape(ln)))
     out.append("  </g>")
+    sc = scale_check_square(doc)
+    if sc:
+        out.append('  <g id="scale-check" data-layer="NOTES" fill="none" stroke="%s" stroke-width="0.3">' % NOTES_COLOR)
+        out.append('    <rect id="scaleCheckSquare" x="%s" y="%s" width="%s" height="%s" />' % (
+            _fmt(sc["x"], 3), _fmt(sc["y"], 3), _fmt(sc["side"], 3), _fmt(sc["side"], 3)))
+        out.append('    <text id="scaleCheckLabel" x="%s" y="%s" font-size="2.2" text-anchor="end" fill="%s" stroke="none" font-family="Helvetica, Arial, sans-serif">%s</text>' % (
+            _fmt(sc["label_x"], 3), _fmt(sc["label_y"], 3), NOTES_COLOR, escape(sc["label"])))
+        out.append("  </g>")
     legend = glue_legend_text(doc)
     if legend:
         lx = x(doc["sheet"]["minx"])
@@ -712,6 +748,23 @@ def _pdf_draw_geometry(c, doc, labels=True):
             c.restoreState()
         except Exception:
             pass
+    # 2026-12-26 (#13070): 10 × 10 mm print-scale check square (bottom-right margin, true 1:1)
+    try:
+        sc = scale_check_square(doc)
+        if sc:
+            c.saveState()
+            r, g, b = _hex_rgb(NOTES_COLOR)
+            c.setStrokeColorRGB(r, g, b)
+            c.setFillColorRGB(r, g, b)
+            c.setLineWidth(0.6)
+            bx, by = P(sc["x"], sc["y"] + sc["side"])
+            c.rect(bx, by, sc["side"] * RL_MM, sc["side"] * RL_MM, stroke=1, fill=0)
+            c.setFont("Helvetica", 6.0)
+            lx, ly = P(sc["label_x"], sc["label_y"])
+            c.drawRightString(lx, ly, sc["label"].replace("x", "×", 1))
+            c.restoreState()
+    except Exception:
+        pass
 
     # ---- insert / divider section (cuts, interlocking slots, folds, labels)
     ins = doc.get("insert") or {}
@@ -934,7 +987,7 @@ def _pdf_spec_page(c, doc, extra_rows=None, extra_note=None):
     y -= 5.2 * RL_MM
     c.setFont("Helvetica", 7.8)
     lines = [
-        "1. Print / open at 100% scale. Check the FLAT dimension arrows on page 1 against a ruler.",
+        "1. Print / open at 100% scale. Measure the 10 × 10 mm SCALE CHECK square (bottom-right of page 1) with a ruler — it must be exactly 10 mm.",
         "2. Cut a physical white dummy on the production board and test-fold it with the real product.",
         "3. Flute compression, caliper and grain direction vary by mill — confirm with your printer.",
         "4. Mass production: ask the die maker to confirm knife height (cut) and crease rule height. Snap-lock / auto-lock bottoms: sample-fold first.",
@@ -1014,11 +1067,11 @@ def to_ai(doc) -> bytes:
         note = "Illustrator-compatible PDF (.ai) · 1:1 mm vector · unified layers"
         tw = pdfmetrics.stringWidth(title_txt, "Helvetica-Bold", 7.5) if title_txt else 0.0
         nw = pdfmetrics.stringWidth(note, "Helvetica", 6.0)
-        if tw + nw + 30 * RL_MM <= pw * RL_MM:
+        if tw + nw + 60 * RL_MM <= pw * RL_MM:
             c.saveState()
             c.setFillColorRGB(0.39, 0.45, 0.55)
             c.setFont("Helvetica", 6.0)
-            c.drawRightString(pw * RL_MM - 10 * RL_MM, 4 * RL_MM, note)
+            c.drawRightString(pw * RL_MM - 54 * RL_MM, 4 * RL_MM, note)
             c.restoreState()
     except Exception:
         pass

@@ -1165,3 +1165,25 @@ dialog.struct-picker[open] { display: flex; }
 .lang-switch { display: inline-flex; align-items: center; gap: 4px; font-size: .8rem; font-weight: 700; color: var(--ink-2); text-decoration: none; padding: 4px 8px; border-radius: 99px; border: 1px solid var(--line); background: var(--card); white-space: nowrap; }
 .lang-switch:hover { border-color: var(--kraft); color: var(--ink); background: var(--kraft-soft); }
 @media (max-width: 760px) { .lang-switch { padding: 3px 6px; font-size: .74rem; } }
+
+/* ---- 2026-12-26 wedge honesty: placeholder, basis line, carriers, no-current toggle, locked Buy ---- */
+.wedge-placeholder { padding: 14px 14px; border: 1px dashed var(--line-2); border-radius: 12px; background: var(--paper-2); }
+.wedge-placeholder p { margin: 0 0 6px; font-size: .9rem; color: var(--ink-2); }
+.wedge-placeholder p:last-child { margin-bottom: 0; }
+.wedge-check { display: flex; align-items: center; gap: 7px; font-size: .8rem; font-weight: 650; color: var(--ink-2); margin: 0 0 6px; cursor: pointer; }
+.wedge-check input { width: 15px; height: 15px; accent-color: var(--ink); }
+.wedge-submit-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-top: 4px; }
+.wedge-submit-row .btn { flex: 0 0 auto; }
+.wedge-example-note { font-size: .72rem; color: var(--muted); flex: 1 1 220px; line-height: 1.4; }
+.wedge-basis-line { background: #fff8e6; border: 1px solid #ecd59a; border-radius: 9px; padding: 6px 10px; color: #5a4205; }
+.wedge-optimal-line { font-size: .84rem; font-weight: 700; color: var(--ink); margin: 0 0 8px; line-height: 1.4; overflow-wrap: anywhere; }
+.wedge-why { font-size: .8rem; color: var(--ink-2); background: var(--paper-2); border-radius: 8px; padding: 6px 10px; margin: 0 0 8px; }
+.wedge-carriers { font-size: .74rem; color: var(--ink-2); margin: 0 0 8px; }
+.wedge-carriers ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 4px 10px; }
+.wedge-carriers li { padding: 3px 7px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.wedge-carriers li.is-selected { border-color: #bfe0d2; background: var(--green-soft); font-weight: 700; }
+.wedge-cta-micro { margin: 4px 0 6px; }
+.buy-reassure.is-locked { color: #86122b; background: #fde8ec; border-color: #f3b6c2; text-align: left; }
+
+/* 2026-12-26 #13070: carrier rule hint (divisor + rounding) shown under the divisor select */
+.wedge-rule-hint { margin: 6px 0 2px; font-size: 12.5px; line-height: 1.45; color: #4b5563; }

@@ -1,20 +1,22 @@
-{# Hero DIM savings calculator: product + current box → optimal box + ESTIMATED savings (wedge.js). #}
-{% set du = dim_demo.unit if dim_demo else 'in' %}
-{% set dd = dim_demo.display if dim_demo else None %}
+{# Hero DIM savings calculator: product + current box → right-sized box + honest savings (wedge.js).
+   Honesty (2026-12-26 wedge spec): NO result or dollar figure before the visitor calculates.
+   Inputs start with the labelled example values; #wedgeResults shows a placeholder until submit. #}
+{% set wx = dim_example or {} %}
+{% set du = 'in' %}
 <div class="hero-card wedge-card" id="dim-calculator">
   <div class="hero-card-head wedge-head">
     <div>
-      <h2>DIM savings calculator</h2>
-      <p>Current box vs optimal box — estimated live, free, no account.</p>
+      <h2>DIM weight calculator</h2>
+      <p>Product + current box → right-sized box and billable-weight difference. Free, no account.</p>
     </div>
     <span class="pill pill-green">No login</span>
   </div>
 
-  <form id="wedgeForm" class="wedge-form" novalidate aria-label="Free DIM weight savings calculator">
+  <form id="wedgeForm" class="wedge-form" novalidate aria-label="Free DIM weight calculator" data-divisor-rules='{{ wedge_divisor_rules|tojson }}'>
     <div class="wedge-topline">
       <div class="seg seg-unit" role="group" aria-label="Dimension unit">
-        <button type="button" class="seg-btn{{ ' is-active' if du == 'mm' }}" data-wunit="mm" aria-pressed="{{ 'true' if du == 'mm' else 'false' }}">mm</button>
-        <button type="button" class="seg-btn{{ ' is-active' if du == 'in' }}" data-wunit="in" aria-pressed="{{ 'true' if du == 'in' else 'false' }}">in</button>
+        <button type="button" class="seg-btn" data-wunit="mm" aria-pressed="false">mm</button>
+        <button type="button" class="seg-btn is-active" data-wunit="in" aria-pressed="true">in</button>
       </div>
       <label class="wedge-inline" for="wDivisor"><span>DIM divisor</span>
         <select id="wDivisor" aria-label="DIM divisor preset">
@@ -28,21 +30,22 @@
         <input id="wCustomDivisor" type="number" inputmode="decimal" min="1" step="1" value="166" aria-label="Custom DIM divisor">
       </label>
     </div>
+    <p class="wedge-rule-hint" id="wRuleHint">{{ wedge_divisor_rules.us_domestic }}</p>
 
     <fieldset class="wedge-group">
       <legend><b>1</b> Your product <small>(what you ship)</small></legend>
       <div class="wedge-3">
         <label class="mini-field"><span>L (<em class="wu">in</em>)</span>
-          <input id="wProdL" type="number" inputmode="decimal" min="0.01" step="any" value="{{ '%g'|format(dim_demo.product.L) if dim_demo else 7 }}" aria-label="Product length"></label>
+          <input id="wProdL" type="number" inputmode="decimal" min="0.01" step="any" value="{{ '%g'|format(wx.product.L) if wx.product else 7 }}" aria-label="Product length"></label>
         <label class="mini-field"><span>W (<em class="wu">in</em>)</span>
-          <input id="wProdW" type="number" inputmode="decimal" min="0.01" step="any" value="{{ '%g'|format(dim_demo.product.W) if dim_demo else 5 }}" aria-label="Product width"></label>
+          <input id="wProdW" type="number" inputmode="decimal" min="0.01" step="any" value="{{ '%g'|format(wx.product.W) if wx.product else 5 }}" aria-label="Product width"></label>
         <label class="mini-field"><span>H (<em class="wu">in</em>)</span>
-          <input id="wProdH" type="number" inputmode="decimal" min="0.01" step="any" value="{{ '%g'|format(dim_demo.product.H) if dim_demo else 2.5 }}" aria-label="Product height"></label>
+          <input id="wProdH" type="number" inputmode="decimal" min="0.01" step="any" value="{{ '%g'|format(wx.product.H) if wx.product else 2.5 }}" aria-label="Product height"></label>
       </div>
       <div class="wedge-3 wedge-3-pair">
         <label class="mini-field"><span>Actual weight</span>
           <span class="wedge-pair">
-            <input id="wWeight" type="number" inputmode="decimal" min="0.01" step="any" value="0.8" aria-label="Actual product weight">
+            <input id="wWeight" type="number" inputmode="decimal" min="0.01" step="any" value="{{ '%g'|format(wx.weight.value) if wx.weight else 0.8 }}" aria-label="Actual product weight">
             <select id="wWeightUnit" aria-label="Weight unit">
               <option value="lb" selected>lb</option>
               <option value="oz">oz</option>
@@ -51,25 +54,26 @@
             </select>
           </span>
         </label>
-        <label class="mini-field"><span>Monthly shipments</span>
-          <input id="wMonthly" type="number" inputmode="numeric" min="0" step="1" value="500" aria-label="Monthly shipments"></label>
+        <label class="mini-field"><span>Monthly shipments <small>optional</small></span>
+          <input id="wMonthly" type="number" inputmode="numeric" min="0" step="1" value="" placeholder="e.g. 500" aria-label="Monthly shipments"></label>
       </div>
     </fieldset>
 
     <fieldset class="wedge-group">
       <legend><b>2</b> Current box <small>(outside, as your carrier measures it)</small></legend>
-      <div class="wedge-3">
+      <label class="wedge-check"><input type="checkbox" id="wNoCurrent"> I don't have a current box — show the right-sized box only</label>
+      <div class="wedge-3" id="wCurRow">
         <label class="mini-field"><span>L (<em class="wu">in</em>)</span>
-          <input id="wCurL" type="number" inputmode="decimal" min="0.01" step="any" value="10" aria-label="Current box length"></label>
+          <input id="wCurL" type="number" inputmode="decimal" min="0.01" step="any" value="{{ '%g'|format(wx.current_box.L) if wx.current_box else 10 }}" aria-label="Current box length"></label>
         <label class="mini-field"><span>W (<em class="wu">in</em>)</span>
-          <input id="wCurW" type="number" inputmode="decimal" min="0.01" step="any" value="8" aria-label="Current box width"></label>
+          <input id="wCurW" type="number" inputmode="decimal" min="0.01" step="any" value="{{ '%g'|format(wx.current_box.W) if wx.current_box else 8 }}" aria-label="Current box width"></label>
         <label class="mini-field"><span>H (<em class="wu">in</em>)</span>
-          <input id="wCurH" type="number" inputmode="decimal" min="0.01" step="any" value="5" aria-label="Current box height"></label>
+          <input id="wCurH" type="number" inputmode="decimal" min="0.01" step="any" value="{{ '%g'|format(wx.current_box.H) if wx.current_box else 5 }}" aria-label="Current box height"></label>
       </div>
     </fieldset>
 
     <fieldset class="wedge-group">
-      <legend><b>3</b> Optimal box fit <small>(clearance + board + your rate)</small></legend>
+      <legend><b>3</b> Right-sized box fit <small>(clearance + board + optional rate)</small></legend>
       <div class="wedge-3 wedge-3-fit">
         <label class="mini-field"><span>Clearance per side</span>
           <select id="wClearance" aria-label="Clearance per side">
@@ -78,13 +82,13 @@
             <option value="0.5">0.5 in · 12.7 mm</option>
           </select></label>
         <label class="mini-field"><span>Box style</span>
-          <select id="wStyle" aria-label="Optimal box style">
-            <option value="mailer-box" selected>Mailer Box</option>
-            <option value="rsc-shipping-box">RSC Shipping Box</option>
+          <select id="wStyle" aria-label="Box style">
+            <option value="mailer-box" selected>Mailer Box · FEFCO 0427</option>
+            <option value="rsc-shipping-box">RSC Shipping Box · FEFCO 0201</option>
             <option value="tuck-end-carton">Tuck-End Carton</option>
           </select></label>
-        <label class="mini-field"><span>Est. rate / billable <em class="wu-rate">lb</em> ($)</span>
-          <input id="wRate" type="number" inputmode="decimal" min="0" step="0.1" value="2.00" aria-label="Estimated rate per billable unit"></label>
+        <label class="mini-field"><span>Your rate / billable <em class="wu-rate">lb</em> ($) <small>optional</small></span>
+          <input id="wRate" type="number" inputmode="decimal" min="0" step="0.1" value="" placeholder="blank = weight only" aria-label="Your rate per billable unit (optional)"></label>
       </div>
       <div class="wedge-3 wedge-3-tare">
         <label class="mini-field"><span>Box tare override (g) <small>blank = blank area × gsm</small></span>
@@ -95,9 +99,17 @@
           <input id="wTapeW" type="number" inputmode="decimal" min="0" step="1" placeholder="0" aria-label="Tape and label allowance in grams"></label>
       </div>
     </fieldset>
+
+    <div class="wedge-submit-row">
+      <button type="submit" class="btn btn-ink btn-lg" id="wedgeCalcBtn">Calculate my savings — free</button>
+      <span class="wedge-example-note">{{ wedge_example_note }}</span>
+    </div>
   </form>
 
   <div id="wedgeResults" class="wedge-results" aria-live="polite">
-    {% if dim_demo %}{% include "_dim_wedge_result.html" %}{% endif %}
+    <div class="wedge-placeholder" id="wedgePlaceholder">
+      <p><strong>{{ wedge_placeholder }}</strong></p>
+      <p class="wedge-basis-detail">{{ wedge_example_note }}</p>
+    </div>
   </div>
 </div>

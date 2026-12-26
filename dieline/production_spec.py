@@ -30,6 +30,53 @@ CUSTOM_T_MAX = 8.0
 LARGE_DIE_W = 1600.0
 LARGE_DIE_H = 1200.0
 
+# --------------------------------------------------------------------------- catalog gate (2026-12-26 cleanup)
+# Public catalog = structures whose spec is signed off (verified FEFCO/ECMA code) plus the
+# reworked #102 cake-popup-handle-box (Beta notice kept). Every other structure is hidden from
+# the default public catalog (home, /ko, /dielines, sitemap.xml); its builder code is kept
+# intact and the page stays reachable only by direct URL (noindex, Beta / preview only).
+CATALOG_EXTRA_VISIBLE = ("cake-popup-handle-box",)
+
+
+def catalog_visible(slug, code=None) -> bool:
+    return is_verified(code) or str(slug) in CATALOG_EXTRA_VISIBLE
+
+
+def catalog_partition(structures) -> dict:
+    """Split the registry (slug -> meta) into public-visible and hidden slug lists."""
+    keys = list(structures.keys())
+    visible = [s for s in keys if catalog_visible(s, structures[s].get("code"))]
+    vis = set(visible)
+    hidden = [s for s in keys if s not in vis]
+    return {"visible": visible, "hidden": hidden, "visible_set": vis, "hidden_set": set(hidden)}
+
+
+def production_block(structure, L, W, H, t, board_key, flat_w, flat_h):
+    """Paid-download lock for sizes that require factory confirmation or exceed the standard die.
+
+    Returns ``{"required": True, "code": ..., "message": ...}`` or ``None``. Used by the
+    generator (Buy / paid export buttons disabled) and the export API (HTTP 400).
+    """
+    mn = min(L, W, H)
+    mx = max(L, W, H)
+    ratio = (mx / mn) if mn > 0 else 0.0
+    if ratio > ASPECT_CONFIRM_RATIO + 1e-9:
+        return {
+            "required": True, "code": "factory_confirmation_required", "ratio": _r(ratio, 1),
+            "message": ("Aspect ratio 1:%.1f exceeds 1:10 — mandatory factory confirmation is required "
+                        "before ordering, so the paid download is locked for this size. Free preview stays free." % ratio),
+        }
+    if float(flat_w) > LARGE_DIE_W + 1e-9 or float(flat_h) > LARGE_DIE_H + 1e-9:
+        return {
+            "required": True, "code": "large_die",
+            "blank_w": _r(flat_w, 1), "blank_h": _r(flat_h, 1),
+            "message": ("Blank %s × %s mm exceeds the standard %d × %d mm die sheet — split production / "
+                        "factory confirmation is required, so the paid download is locked for this size. "
+                        "Free preview stays free.") % (
+                _fmt_mm(flat_w), _fmt_mm(flat_h), int(LARGE_DIE_W), int(LARGE_DIE_H)),
+        }
+    return None
+
 # Phase 2 (§4) dimension validation defaults: every axis 20–2500 mm unless a structure sets
 # a tighter floor / documented override below.
 DIM_MIN_MM = 20.0
@@ -457,6 +504,7 @@ def inner_to_outer(structure, L, W, H, t):
 def outer_to_inner(structure, Lv, Wv, Hv, t):
     """Cavity dimensions from outer dimensions (the inverse of inner_to_outer)."""
     if structure == "mailer-box":
+        # FEFCO 0427: the rolled double side wall is 2t + g (g = 2.5t) per side, not 2t.
         g = MAILER_ROLL_FACTOR * t
         s_side = 2.0 * t + g
         return Lv - 2.0 * s_side, Wv - 2.0 * t, Hv - 2.0 * t

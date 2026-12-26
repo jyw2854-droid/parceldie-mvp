@@ -8,8 +8,9 @@
 
   function isKo() { return !!(PD.payment && PD.payment.lang_ko); }
   function M(en, ko) { return isKo() ? ko : en; }
-  // One price per locale: KR views show the live KR Paddle override $4 (≈₩5,500); EN shows $5.
-  PD.priceSmall = function () { return isKo() ? '$4 · 약 5,500원' : '$5 pass'; };
+  // One price per locale (2026-12-26 #13070): KR views show the actual KR amount $4 (VAT included) only;
+  // EN shows $5 — no $7 regular price, no won conversion, no second price.
+  PD.priceSmall = function () { return isKo() ? '$4 (VAT 포함)' : '$5 pass'; };
 
   PD.onPassChange = function (fn) { PD.listeners.push(fn); };
   PD.emitPass = function (p) {
@@ -72,7 +73,7 @@
 
   PD.refreshPass = function () {
     // `/api/pass` returns the shared payment config (no locale fields). Merging it blindly used
-    // to wipe the page-rendered `lang_ko` flag, flipping the Korean UI ("$4 · 약 5,500원") back to
+    // to wipe the page-rendered `lang_ko` flag, flipping the Korean UI ("$4 (VAT 포함)") back to
     // the English "$5 pass" right after load. Keep the page's locale fields and pass lang=ko.
     var url = '/api/pass' + (isKo() ? '?lang=ko' : '');
     return fetch(url, { credentials: 'same-origin' })
@@ -254,12 +255,19 @@
     st.timer = setTimeout(tick, 1500);
   }
 
-  // Paddle Billing event names: checkout.closed | checkout.completed | checkout.payment.failed |
-  // checkout.payment.error | checkout.error | checkout.updated ...
+  // Paddle Billing event names: checkout.loaded | checkout.closed | checkout.completed |
+  // checkout.payment.failed | checkout.payment.error | checkout.error | checkout.updated …
   PD.handlePaddleEvent = function (evt) {
     var name = String((evt && (evt.name || evt.event || evt.type)) || '').toLowerCase();
     var data = (evt && evt.data) || {};
     try { window.dispatchEvent(new CustomEvent('pd:paddle-event', { detail: { name: name, data: data } })); } catch (e) { /* ignore */ }
+    // 2026-12-26: as soon as the Paddle overlay is up, our own top-layer <dialog> ("Waiting for
+    // checkout…") must get out of the way — a showModal() dialog paints above every z-index.
+    if (name === 'checkout.loaded' || name === 'checkout.opened' || name === 'checkout.open') {
+      PD._checkout.paddleOpen = true;
+      PD.hideDialogForPaddle();
+      return;
+    }
     if (name === 'checkout.completed' || name.indexOf('payment.success') >= 0) {
       // webhook may lag a moment; the poll picks it up. Ask for one quick confirm if watching.
       confirmOnce(PD._checkout.orderId, PD._checkout.claimCode);
@@ -275,7 +283,11 @@
       return;
     }
     if (name === 'checkout.payment.failed' || name === 'checkout.payment.error' || name === 'checkout.error') {
-      if (PD._checkout.active) resetCheckoutState(M('Payment did not go through — no charge was taken. You can try again.', '결제가 취소되었습니다 — 청구되지 않았습니다. 다시 시도해 주세요.'));
+      if (PD._checkout.active) {
+        resetCheckoutState(M('Payment did not go through — no charge was taken. You can try again.', '결제가 취소되었습니다 — 청구되지 않았습니다. 다시 시도해 주세요.'));
+        PD.hideDialogForPaddle();
+        PD.toast(M('Payment did not go through — no charge was taken.', '결제가 취소되었습니다 — 청구되지 않았습니다.'), true);
+      }
     }
   };
 
@@ -293,6 +305,7 @@
   function onCheckoutClosed() {
     var st = PD._checkout;
     var orderId = st.orderId, claimCode = st.claimCode;
+    st.paddleOpen = false;
     if (!st.active && !orderId) return;
     stopCheckoutWatch();
     // Phase 5 / T30: closing the Paddle window without paying keeps the visitor on the page
@@ -317,6 +330,16 @@
   // ---------------------------------------------------------------- dialog
 
   function dialogEl() { return document.getElementById('payDialog'); }
+
+  // Close OUR dialog without cancelling the Paddle wait (the overlay is on top and owns the flow).
+  // The waiting state stays active in the background so checkout.closed / checkout.completed
+  // still arrive; a swallowed close would leave nobody listening.
+  PD.hideDialogForPaddle = function () {
+    var d = dialogEl();
+    if (d && d.open) {
+      try { d.close(); } catch (e) { d.removeAttribute('open'); }
+    }
+  };
 
   PD.closeDialog = function () {
     // Closing our dialog while a Paddle overlay is still being waited on cancels the wait
@@ -398,8 +421,13 @@
                 PD._checkout.orderId = j.order_id;
                 PD._checkout.claimCode = j.claim_code;
                 PD._checkout.active = true;
+                PD._checkout.paddleOpen = false;
                 P.Checkout.open({ transactionId: txn });
                 setMsg(M('Waiting for payment confirmation in the Paddle window… Closing the window cancels with no charge.', 'Paddle 결제 창에서 결제를 확인하는 중… 창을 닫으면 청구 없이 취소됩니다.'));
+                // 2026-12-26: the Paddle overlay opens right away — hide our top-layer dialog at
+                // once so the checkout window is never covered by "Waiting for checkout…".
+                // (checkout.loaded also does this in case the overlay is still loading.)
+                PD.hideDialogForPaddle();
                 pollClaim(j.order_id, j.claim_code);
                 return;
               } catch (e) { resetCheckoutState(''); }
