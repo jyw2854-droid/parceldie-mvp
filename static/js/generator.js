@@ -353,6 +353,13 @@
     var dd = d || doc;
     return !!(dd && dd.production_block && dd.production_block.required);
   }
+  // 2026-12-27 P1 #3: a pillow box with H > W is not a closable shape — the server marks it
+  // production_block.code = 'pillow_geometry_invalid'. No weight or cost number may stay on
+  // screen for an invalid shape (the /api/costing endpoint refuses it with 400 too).
+  function invalidGeometry(d) {
+    var dd = d || doc;
+    return !!(dd && dd.production_block && dd.production_block.code === 'pillow_geometry_invalid');
+  }
   function applyProductionBlockUI(d) {
     var note = document.getElementById('productionBlockNote');
     var pb = d && d.production_block;
@@ -392,6 +399,7 @@
         escHtml(T('Invalid input — no dieline', '입력 오류 — 도면 없음')) + '</text>';
     }
     var ppb = $('printPlanBadge'); if (ppb) ppb.textContent = '';
+    clearCostReadout();
   }
   function hideWarnings() {
     var box = els.warnings || $('genWarnings');
@@ -592,7 +600,12 @@
     renderInsertInfo();
     fetchPrintPlan();
     scheduleYieldRefresh();
-    scheduleCostRefresh();
+    if (invalidGeometry(doc)) {
+      clearCostReadout(T('No weight or cost estimate for an invalid pillow-box shape (H > W) — fix the error above.',
+                         '성립하지 않는 필로우 박스 형상(H > W)이라 무게·원가 추정을 표시하지 않습니다 — 위 오류를 고치세요.'));
+    } else {
+      scheduleCostRefresh();
+    }
     // Refresh the panel editor for this structure/size
     var defs = panelsFor(doc);
     if (!state.design.selectedFace || !defs.some(function (x) { return x.faceId === state.design.selectedFace; })) {
@@ -2925,6 +2938,20 @@
 
   var costSeq = 0, costTimer = null, costArmed = false;
 
+  // 2026-12-27 P1 #3: invalid geometry (client validation error, server error, or an invalid
+  // pillow shape) clears every weight / cost number and cancels any pending fetch, so a stale
+  // or bogus dollar figure can never sit beside the error message.
+  function clearCostReadout(msg) {
+    costSeq += 1;
+    if (costTimer) { clearTimeout(costTimer); costTimer = null; }
+    if (els.costReadout) {
+      els.costReadout.innerHTML = '<p class="cost-empty">' + escHtml(msg || T(
+        'No weight or cost estimate for these dimensions — fix the error above.',
+        '이 치수로는 무게·원가 추정을 표시하지 않습니다 — 위 오류를 고치세요.')) + '</p>';
+    }
+    if (els.costShipReadout) els.costShipReadout.innerHTML = '';
+  }
+
   // The estimator panel sits below the preview: only fetch once it is actually on screen, so a page
   // that is left before scrolling never sends a request.
   function armCostObserver() {
@@ -2958,14 +2985,19 @@
     return payload;
   }
   function costRefresh() {
-    if (!doc || !els.costReadout) return;
+    if (!doc || INVALID || invalidGeometry(doc) || !els.costReadout) { clearCostReadout(); return; }
     var my = ++costSeq;
     var body = collectCost();
     fetch('/api/costing/' + state.slug + '?' + qs(), {
       method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body)
     }).then(function (r) { return r.ok ? r.json() : null; }).then(function (res) {
-      if (my !== costSeq || !res || !res.ok) return;
+      if (my !== costSeq) return;
+      if (!res || !res.ok) {
+        // Never keep an old estimate when the current dimensions have none.
+        if (!INVALID) clearCostReadout(res && res.message ? res.message : null);
+        return;
+      }
       var w = res.weight, cs = res.cost, sh = res.shipping;
       els.costReadout.innerHTML =
         '<div class="cost-kv"><span>' + T('Blank area', '전개 원지 면적') + '</span><strong>' + res.area.blank_m2 + ' m²</strong></div>' +
@@ -2986,6 +3018,7 @@
   }
   function scheduleCostRefresh() {
     if (!costArmed) return;
+    if (INVALID || !doc || invalidGeometry(doc)) { clearCostReadout(); return; }
     clearTimeout(costTimer); costTimer = setTimeout(costRefresh, 180);
   }
   function bindCost() {

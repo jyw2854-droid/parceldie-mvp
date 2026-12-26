@@ -35,7 +35,7 @@ from dieline import exporters as ex  # noqa: E402
 APP = A.app
 APP.config["TESTING"] = True
 
-PRICE_NOTE_EN = ("$5 list price — a regional discount is applied automatically at checkout by "
+PRICE_NOTE_EN = ("$5 Launch Event price — a regional discount is applied automatically at checkout by "
                  "billing country (e.g. Korea $4 incl. VAT); your exact price is shown before you pay.")
 
 

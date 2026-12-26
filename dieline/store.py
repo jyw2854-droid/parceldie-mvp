@@ -36,15 +36,16 @@ TIERS = {
     "single": {
         "id": "single", "name": "Single Dieline Pass", "price": "$5", "price_cents": 500,
         # 2026-12-26 (#13070): the "$7 regular price" strikethrough is no longer shown — one visible
-        # price per locale. The $5 list price stays; Paddle applies regional pricing at checkout and
-        # the exact amount is shown before payment. (Preserved $7 Paddle price object if ever needed:
+        # price per locale. The $5 Launch Event price stays (the same name Paddle's price
+        # carries); Paddle applies regional discounts at checkout and the exact amount is shown
+        # before payment. (Preserved $7 Paddle price object if ever needed:
         # pri_01mak925vys8r1ywvyvd4wng6x.)
         "regular_price": "", "regular_price_cents": 0,
         "launch_event": False, "launch_ends": "2027-01-24", "launch_ends_label": "Jan 24, 2027",
         "launch_badge": "$5 one-time",
         "credits": 1, "unlimited": False, "valid_days": None,
         "tagline": "SVG + PDF + DXF + AI (.ai) · 1 dieline", "per": "one box design, all formats (SVG, PDF, DXF, AI)",
-        "note": "One-time payment. No auto-renewal. $5 list price — a regional discount applies automatically at checkout by billing country.",
+        "note": "One-time payment. No auto-renewal. $5 Launch Event price — a regional discount applies automatically at checkout by billing country.",
     },
     "pack5": {
         "id": "pack5", "name": "5-Dieline Pack", "price": "$19", "price_cents": 1900,

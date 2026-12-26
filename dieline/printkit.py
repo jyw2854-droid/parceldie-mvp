@@ -1,4 +1,4 @@
-"""ParcelDie print kit — 1:1 print PDFs for the $5 pass (Launch Event, normally $7).
+"""ParcelDie print kit — 1:1 print PDFs for the $5 Launch Event pass.
 
 Two print products, both sharing the exact same millimetre geometry as the dieline exporters:
 

@@ -17,15 +17,37 @@
     PD.listeners.forEach(function (f) { try { f(p); } catch (e) { /* ignore */ } });
   };
 
-  var toastTimer = null;
+  // 2026-12-27 P1 #4: every toast auto-dismisses (4.5 s) and clears its text after the fade so
+  // repeated close / reopen never stacks timers or leaves an old "Checkout closed" message behind.
+  var TOAST_MS = 4500;
+  var toastTimer = null, toastClearTimer = null;
+  PD.hideToast = function () {
+    var el = document.getElementById('toast');
+    clearTimeout(toastTimer); toastTimer = null;
+    clearTimeout(toastClearTimer); toastClearTimer = null;
+    if (!el) return;
+    el.classList.remove('is-on');
+    toastClearTimer = setTimeout(function () {
+      if (!el.classList.contains('is-on')) el.textContent = '';
+      toastClearTimer = null;
+    }, 250);
+  };
   PD.toast = function (msg, isErr) {
     var el = document.getElementById('toast');
     if (!el) return;
+    clearTimeout(toastTimer); clearTimeout(toastClearTimer);
+    toastTimer = null; toastClearTimer = null;
     el.textContent = msg;
     el.classList.toggle('is-error', !!isErr);
     el.classList.add('is-on');
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { el.classList.remove('is-on'); }, 3600);
+    toastTimer = setTimeout(function () {
+      toastTimer = null;
+      el.classList.remove('is-on');
+      toastClearTimer = setTimeout(function () {
+        if (!el.classList.contains('is-on')) el.textContent = '';
+        toastClearTimer = null;
+      }, 250);
+    }, TOAST_MS);
   };
 
   PD.formatPass = function (p) {
@@ -385,6 +407,7 @@
       resetCheckoutState(M('Checkout window closed — no payment was taken. You can try again anytime.', '결제 창을 닫았습니다 — 결제가 이루어지지 않았습니다. 언제든 다시 시도할 수 있습니다.'));
       PD._after = null;
       PD.closeDialog();
+      PD.hideToast();
       PD.toast(M('Checkout closed — no payment was taken.', '결제 창이 닫혔어요 — 결제되지 않았습니다.'));
     };
     if (orderId && claimCode) {
@@ -424,6 +447,7 @@
     var d = dialogEl();
     if (!d) return;
     if (PD._checkout && (PD._checkout.active || PD._checkout.starting || PD._checkout.busy)) resetCheckoutState('');
+    PD.hideToast();
     PD._after = (opts && opts.onSuccess) || null;
     var panel = document.getElementById('sandboxPanel');
     var msg = document.getElementById('payMessage');
@@ -444,6 +468,7 @@
   PD.buy = function (tier) {
     var st = PD._checkout;
     if (st && (st.active || st.starting)) return;   // one checkout at a time
+    PD.hideToast();
     // Remember the locale + page this checkout started from: Paddle redirects back to
     // /thanks?order=… without the query, so /thanks reads these to stay in the Korean flow.
     try {

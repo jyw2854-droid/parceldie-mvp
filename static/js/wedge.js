@@ -62,8 +62,33 @@
     });
     var wl = state.unit === 'in' ? 'in' : 'mm';
     document.querySelectorAll('#dim-calculator .wu').forEach(function (e) { e.textContent = wl; });
-    var rl = state.unit === 'in' ? 'lb' : 'kg';
-    document.querySelectorAll('#dim-calculator .wu-rate').forEach(function (e) { e.textContent = rl; });
+    syncRateUnit(false);
+  }
+
+  // 2026-12-27 P1 #2: the rate is $ per billable unit of the SELECTED divisor profile (lb for
+  // US Domestic / US Retail, kg for Metric / Intl; a custom divisor follows the mm/in toggle) —
+  // exactly the unit the API prints in the result table and the "Based on:" line. The dimension
+  // toggle never relabels the rate field unless the billable unit itself changes.
+  function rateUnit() {
+    var map = {};
+    try { map = JSON.parse(form.getAttribute('data-rate-units') || '{}'); } catch (e0) { map = {}; }
+    var u = els.divisor ? map[els.divisor.value] : null;
+    if (u !== 'lb' && u !== 'kg') u = state.unit === 'in' ? 'lb' : 'kg';
+    return u;
+  }
+  var rateUnitNow = null;
+  function syncRateUnit(convert) {
+    var next = rateUnit();
+    if (convert && rateUnitNow && next !== rateUnitNow) {
+      var rv = numVal(els.rate);
+      if (isFinite(rv) && rv >= 0) {
+        var f = (rateUnitNow === 'lb' && next === 'kg') ? 2.2046226218
+          : (rateUnitNow === 'kg' && next === 'lb') ? (1 / 2.2046226218) : 1;
+        if (f !== 1) els.rate.value = String(r2(rv * f));
+      }
+    }
+    rateUnitNow = next;
+    document.querySelectorAll('#dim-calculator .wu-rate').forEach(function (e) { e.textContent = next; });
   }
 
   function syncDivisor() {
@@ -102,10 +127,10 @@
       if (isFinite(wval) && wval > 0) els.weight.value = String(r3(wval * w[1]));
       els.weightUnit.value = w[0];
     }
-    var rf = to === 'mm' ? 2.2046226218 : (1 / 2.2046226218);
-    var rv = numVal(els.rate);
-    if (isFinite(rv) && rv >= 0) els.rate.value = String(r2(rv * rf));
     state.unit = to;
+    // Only a custom divisor's billable unit follows the mm/in toggle; US/metric presets keep
+    // their own billable unit (lb/kg), so the rate value is converted only when that unit changes.
+    syncRateUnit(true);
     syncUnitUi();
   }
 
@@ -290,7 +315,10 @@
     els.tare, els.paddingW, els.tapeW, els.customDivisor]
     .forEach(function (el) { if (el) el.addEventListener('input', function () { if (el === els.customDivisor) syncDivisor(); schedule(); }); });
   [els.weightUnit, els.clearance, els.style, els.divisor, els.noCurrent].forEach(function (el) {
-    if (el) el.addEventListener('change', function () { syncDivisor(); syncUnitUi(); syncCurrent(); run(true); });
+    if (el) el.addEventListener('change', function () {
+      if (el === els.divisor) syncRateUnit(true);
+      syncDivisor(); syncUnitUi(); syncCurrent(); run(true);
+    });
   });
   document.querySelectorAll('#dim-calculator .seg-btn[data-wunit]').forEach(function (b) {
     b.addEventListener('click', function () {

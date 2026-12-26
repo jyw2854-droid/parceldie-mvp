@@ -763,7 +763,9 @@ WEDGE_BOX_STYLES = {
 # single KR price ($4) — the honest one-line notice explains the automatic regional discount
 # at checkout and its reason (billing country), with one example instead of a price list.
 # 2026-12-26 P0: the English $5 price vs the $4 actually charged in Korea was unexplained.
-PRICE_NOTE_EN = ("$5 list price — a regional discount is applied automatically at checkout by billing country "
+# 2026-12-27 P1 #5: name the price the way the Paddle checkout does — the Paddle price is
+# "Single Dieline Pass — Launch Event" (base $5, with 17 country overrides $4 / $3).
+PRICE_NOTE_EN = ("$5 Launch Event price — a regional discount is applied automatically at checkout by billing country "
                  "(e.g. Korea $4 incl. VAT); your exact price is shown before you pay.")
 WEDGE_CTA_PRICE = "$5"
 WEDGE_PRICE_NOTICE = PRICE_NOTE_EN + " No subscription."
@@ -798,6 +800,20 @@ WEDGE_DIVISOR_PRESETS = {
         "note": "Custom divisor — use the factor from your own carrier contract or rate card.",
     },
 }
+
+def wedge_rate_units():
+    """Billable weight unit of each wedge divisor preset ('lb' | 'kg' | None for custom).
+
+    The rate input is $ per billable unit of the SELECTED divisor profile (the same unit the
+    result table and basis line print) — not the mm/in dimension toggle. The client reads this
+    map so the input label can never disagree with the calculated result (2026-12-27 P1 #2).
+    """
+    out = {}
+    for key, pr in WEDGE_DIVISOR_PRESETS.items():
+        sysname = pr.get("system")
+        out[key] = ("kg" if sysname == "metric" else "lb") if sysname in ("metric", "imperial") else None
+    return out
+
 
 def wedge_divisor_rule_lines():
     """One-line carrier rule (divisor + rounding) for each wedge divisor preset — shown on screen

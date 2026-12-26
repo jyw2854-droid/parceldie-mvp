@@ -50,7 +50,9 @@ GUARANTEE_LINE_KO = ("파일 결함 또는 인쇄소 파일 결함 거부 시 14
 # difference: an automatic regional discount by billing country at checkout (one example, Korea
 # $4 incl. VAT). Korean views show the actual $4 (VAT 포함) only.
 REGIONAL_NOTE_EN = dw.PRICE_NOTE_EN
-REGIONAL_NOTE_KO = "한국 자동 할인 적용(VAT 포함) · 결제창에서 최종 금액 확인"
+# 2026-12-27 P1 #5: the Paddle checkout line item is "Single Dieline Pass — Launch Event" — the
+# Korean one-line notice names the same Launch Event price plus the Korean automatic discount.
+REGIONAL_NOTE_KO = "런치 이벤트 가격 · 한국 자동 할인 적용(VAT 포함) · 결제창에서 최종 금액 확인"
 KO_PRICE_DISPLAY = "$4 (VAT 포함)"
 
 mimetypes.add_type("image/webp", ".webp")
@@ -465,6 +467,7 @@ def inject_globals():
         "studio_mockups": _mockup_cards(ko_now),
         "redownload_days": STORE.REDOWNLOAD_DAYS,
         "wedge_divisor_rules": dw.wedge_divisor_rule_lines(),
+        "wedge_rate_units": dw.wedge_rate_units(),
         "guarantee_line": GUARANTEE_LINE_EN,
         "guarantee_line_ko": GUARANTEE_LINE_KO,
         "gate_summary": spec.gate_summary(geo.STRUCTURES),
@@ -549,7 +552,7 @@ def home():
     # the hero shows a placeholder plus the labelled example inputs (wedge.js calculates live).
     return render_template("index.html", page="home",
                            title="%s — DIM Weight Savings Calculator & Optimal Box Dieline (Free)" % BRAND,
-                           meta_desc="For Amazon & Shopify sellers paying dimensional weight: enter your product size and current box, see the right-sized box and the billable-weight difference free — then open the dieline for that exact size in one click ($5 list price; a regional discount is applied automatically at checkout by billing country and shown before you pay). No account. Paid exports include 1:1 true-scale SVG & DXF cut lines for Cricut Design Space, Silhouette, Glowforge and laser cutting, plus vector PDF and Illustrator-compatible layered PDF (.ai).",
+                           meta_desc="For Amazon & Shopify sellers paying dimensional weight: enter your product size and current box, see the right-sized box and the billable-weight difference free — then open the dieline for that exact size in one click ($5 Launch Event price; a regional discount is applied automatically at checkout by billing country and shown before you pay). No account. Paid exports include 1:1 true-scale SVG & DXF cut lines for Cricut Design Space, Silhouette, Glowforge and laser cutting, plus vector PDF and Illustrator-compatible layered PDF (.ai).",
                            preselect_cat=request.args.get("category", "all"),
                            featured_structures=best8,
                            dim_example=dw.WEDGE_DEFAULT_PAYLOAD,
@@ -1668,6 +1671,14 @@ def api_costing(slug):
     if slug not in geo.STRUCTURES:
         return jsonify({"ok": False, "error": "unknown_structure", "message": "Unknown box structure."}), 404
     doc = _doc_from_query(slug)
+    # 2026-12-27 P1 #3: a pillow box with H > W is not a closable shape — there is no geometry to
+    # weigh or cost, so never return a dollar number for it (the generator clears its readout too).
+    pb = doc.get("production_block") if isinstance(doc, dict) else None
+    if isinstance(pb, dict) and pb.get("code") == "pillow_geometry_invalid":
+        return jsonify({"ok": False, "error": "pillow_geometry_invalid",
+                        "message": (pb.get("message") or "Invalid pillow-box shape.") +
+                                   " No weight or cost estimate is available for this invalid shape.",
+                        "production_block": pb}), 400
     payload = request.get_json(silent=True) if request.method == "POST" else None
     if payload is None:
         payload = request.args.to_dict()
