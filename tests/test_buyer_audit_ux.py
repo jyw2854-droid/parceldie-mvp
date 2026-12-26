@@ -33,7 +33,7 @@ APP = A.app
 APP.config["TESTING"] = True
 KO_PRICE = "$4 (VAT 포함)"
 KO_NOTE = "한국 자동 할인 적용(VAT 포함) · 결제창에서 최종 금액 확인"
-EN_NOTE = "Regional pricing is auto-applied at checkout"
+EN_NOTE = "$5 list price — a regional discount is applied automatically at checkout by billing country"
 
 
 class _Dom(HTMLParser):
@@ -140,7 +140,7 @@ class PriceUnificationTests(unittest.TestCase):
         cls.gen_ko = cls.c.get("/dieline/mailer-box?lang=ko").data.decode()
 
     def test_english_views_single_price_and_one_muted_note(self):
-        full_note = "Regional pricing is auto-applied at checkout — your exact price and tax are shown before you pay."
+        full_note = "$5 list price — a regional discount is applied automatically at checkout by billing country (e.g. Korea $4 incl. VAT); your exact price is shown before you pay."
         for name, html in (("home", self.home), ("pricing", self.pricing), ("generator", self.gen)):
             with self.subTest(view=name):
                 self.assertIn(EN_NOTE, html)

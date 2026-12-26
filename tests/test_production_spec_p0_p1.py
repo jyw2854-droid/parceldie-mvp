@@ -507,7 +507,7 @@ class T32PriceDisplayTests(unittest.TestCase):
         self.assertIn("$5 one-time", c.get("/dieline/mailer-box").data.decode())
         self.assertIn("$5 once", c.get("/").data.decode())
         # the regional pricing notice sits next to the English buy surfaces
-        notice = "Regional pricing is auto-applied at checkout — your exact price and tax are shown before you pay."
+        notice = "$5 list price — a regional discount is applied automatically at checkout by billing country (e.g. Korea $4 incl. VAT); your exact price is shown before you pay."
         for page in ("/", "/pricing", "/dieline/mailer-box"):
             self.assertIn(notice, c.get(page).data.decode(), page)
 

@@ -44,7 +44,7 @@ TIERS = {
         "launch_badge": "$5 one-time",
         "credits": 1, "unlimited": False, "valid_days": None,
         "tagline": "SVG + PDF + DXF + AI (.ai) · 1 dieline", "per": "one box design, all formats (SVG, PDF, DXF, AI)",
-        "note": "One-time payment. No auto-renewal. Regional pricing is auto-applied at checkout.",
+        "note": "One-time payment. No auto-renewal. $5 list price — a regional discount applies automatically at checkout by billing country.",
     },
     "pack5": {
         "id": "pack5", "name": "5-Dieline Pack", "price": "$19", "price_cents": 1900,

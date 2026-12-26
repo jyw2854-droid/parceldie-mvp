@@ -356,7 +356,10 @@
     var pb = d && d.production_block;
     if (!note) return;
     if (pb && pb.required) {
-      note.textContent = (LANG_KO ? '공장 확인 필요 — 유료 다운로드 잠김: ' : 'Factory confirmation required — paid download locked: ') + (pb.message || '');
+      var head = (pb.code === 'pillow_geometry_invalid')
+        ? (LANG_KO ? '성립하지 않는 필로우 형상 — 유료 다운로드 잠김: ' : 'Invalid pillow-box shape — paid download locked: ')
+        : (LANG_KO ? '공장 확인 필요 — 유료 다운로드 잠김: ' : 'Factory confirmation required — paid download locked: ');
+      note.textContent = head + (pb.message || '');
       note.hidden = false;
     } else {
       note.hidden = true;
@@ -3759,6 +3762,17 @@
       fetchDoc(afterFirstPaint);
     }
   }
+
+  // 2026-12-26 P0: after any checkout ends (closed / failed / timeout) main.js releases its
+  // busy lock and fires this — re-apply the generator's OWN rules (invalid input, Beta, production
+  // block) so the paid export + Buy buttons are enabled only when they legitimately should be.
+  document.addEventListener('pd:checkout-end', function () {
+    if (INVALID || !doc) return;
+    var blockedNow = productionBlocked(doc);
+    setExportsEnabled(!BETA && !blockedNow);
+    setFreeExportsEnabled(true);
+    setBuyEnabled(!blockedNow);
+  });
 
   if (window.PD) window.PD.onPassChange(function () { /* badge updated in main.js */ });
   init();

@@ -9,7 +9,7 @@
   <div class="wrap narrow-left">
     <p class="eyebrow">{{ '도면 라이브러리 · 바로 쓰는 %d종 템플릿 · %d종 공개 구조'|format(tpl_n, all_count or struct_n) if ko else 'Dieline library · %d ready-size templates · %d public box structures'|format(tpl_n, all_count or struct_n) }}</p>
     <h1>{{ '바로 쓰는 박스 템플릿 — %d종 규격, 파라메트릭 & 3D 미리보기'|format(tpl_n) if ko else 'Ready-to-customize box templates — %d sizes, parametric & 3D preview'|format(tpl_n) }}</h1>
-    <p class="lede">{{ '%d종 공개 구조를 기반으로 실제 업계 규격에 맞춘 템플릿 %d종입니다. 하나를 골라 3D로 고치고, 1:1 SVG / PDF / DXF / AI 파일을 %s 1회 결제로 받으세요. 생산용 템플릿 — 양산 전 실제 보드로 더미(가접기) 테스트가 필요합니다.'|format(all_count or struct_n, tpl_n, ko_price_display) if ko else 'Best-selling structures first: every template is a real industry size built on one of our %d public parametric box structures. Pick one, tweak it in 3D, export 1:1 SVG / PDF / DXF / AI for $5 once — no design software needed. Production template — cut a physical dummy with your own board before a press run.'|format(all_count or struct_n) }}</p>
+    <p class="lede">{{ '%d종 검증 구조를 기반으로 실제 업계 규격에 맞춘 템플릿 %d종입니다. 하나를 골라 3D로 고치고, 1:1 SVG / PDF / DXF / AI 파일을 %s 1회 결제로 받으세요. 생산용 템플릿 — 양산 전 실제 보드로 더미(가접기) 테스트가 필요합니다.'|format(public_verified_count, tpl_n, ko_price_display) if ko else 'Best-selling structures first: every template is a real industry size built on one of our %d verified sellable structures (the %d Beta preview structure has no templates). Pick one, tweak it in 3D, export 1:1 SVG / PDF / DXF / AI for $5 once — no design software needed. Production template — cut a physical dummy with your own board before a press run.'|format(public_verified_count, public_beta_count) }}</p>
   </div>
 </section>
 {% elif tab == 'popular' %}
@@ -33,7 +33,7 @@
   <div class="wrap narrow-left">
     <p class="eyebrow">{{ '도면 라이브러리 · 공개 박스 구조 %d종'|format(struct_n) if ko else 'Dieline library · %d public box structures'|format(struct_n) }}</p>
     <h1>{{ '공개 박스 구조 %d종'|format(struct_n) if ko else 'All %d public box structures'|format(struct_n) }}</h1>
-    <p class="lede">{{ '검증 통과한 실전 구조만 공개합니다 — 메일러 박스, 텍 단상자, RSC 택배 박스, 오토락·스냅락, 플립탑 베이커리 박스, 펄로우 박스, 5패널 폴더, 팝업 손잡이 케이크 박스. 모든 구조가 2D 전개도, 실시간 3D 접기 미리보기, 1:1 내보내기를 갖춘 파라메트릭 도면입니다.' if ko else 'Verified production structures only — mailer box, tuck cartons, RSC shipping box, auto-lock and snap-lock bottoms, flip-top bakery box, pillow box, five-panel folder and the pop-up handle cake box. Every structure is fully parametric with 2D dieline, live 3D fold preview and 1:1 export.' }}</p>
+    <p class="lede">{{ '공개 박스 구조 %d종 = 검증 통과한 유료 판매 구조 %d종 + Beta 미리보기 %d종. 검증 구조는 메일러 박스, 텍 단상자, RSC 택배 박스, 오토락·스냅락, 플립탑 베이커리 박스, 필로우 박스, 풀오버랩 RSC·HSC, 5패널 폴더 — 모두 2D 전개도, 실시간 3D 접기 미리보기, 1:1 유료 내보내기를 갖췄습니다. Beta 구조(팝업 손잡이 케이크 박스)는 무료 2D·3D 미리보기만 열려 있고 검증 전까지 유료 다운로드가 잠깁니다.'|format(struct_n, public_verified_count, public_beta_count) if ko else 'All %d public box structures = %d verified sellable structures + %d Beta preview. Verified: mailer box, tuck cartons, RSC shipping box, auto-lock and snap-lock bottoms, flip-top bakery box, pillow box, full-overlap RSC / HSC and the five-panel folder — each fully parametric with 2D dieline, live 3D fold preview and paid 1:1 export. The Beta structure (pop-up handle cake box) is free 2D + 3D preview only: its paid download stays locked until its spec is verified.'|format(struct_n, public_verified_count, public_beta_count) }}</p>
   </div>
 </section>
 {% endif %}
@@ -68,8 +68,8 @@
           <p><strong>Shipping &amp; heavy-duty:</strong> RSC cartons from small parcels up to B/C-flute shipping cases, plus full-overlap RSC, half-slotted HSC trays and five-panel folders.</p>
           {% else %}
           <h3>What is in the {{ all_count or struct_n }} public structures</h3>
-          <p><strong>Verified sellable (11, official FEFCO / ECMA code):</strong> mailer box (FEFCO 0427), reverse tuck end carton (ECMA A20.20.03.01), RSC shipping box (FEFCO 0201), straight tuck end (ECMA A20.20.03.03), auto-lock bottom (ECMA A60.20), snap-lock / 1-2-3 bottom (ECMA A55.20), flip-top bakery / pizza box (FEFCO 0426-style), pillow box (ECMA F10.10), full-overlap RSC (FEFCO 0203), half-slotted carton HSC (FEFCO 0200) and the five-panel folder (FEFCO 0410).</p>
-          <p><strong>Beta — preview only (1):</strong> the pop-up handle cake box (cake-popup-handle-box) — front/back opening, oval finger-hole carry handle and PET window film. Free 2D / 3D preview; the paid download stays locked until its spec is signed off.</p>
+          <p><strong>Verified sellable ({{ public_verified_count }}, official FEFCO / ECMA code):</strong> mailer box (FEFCO 0427), reverse tuck end carton (ECMA A20.20.03.01), RSC shipping box (FEFCO 0201), straight tuck end (ECMA A20.20.03.03), auto-lock bottom (ECMA A60.20), snap-lock / 1-2-3 bottom (ECMA A55.20), flip-top bakery / pizza box (FEFCO 0426-style), pillow box (ECMA F10.10), full-overlap RSC (FEFCO 0203), half-slotted carton HSC (FEFCO 0200) and the five-panel folder (FEFCO 0410).</p>
+          <p><strong>Beta — preview only ({{ public_beta_count }}):</strong> the pop-up handle cake box (cake-popup-handle-box) — front/back opening, oval finger-hole carry handle and PET window film. Free 2D / 3D preview; the paid download stays locked until its spec is signed off.</p>
           <p>More structures are being reworked one by one and will return to this catalog only after their fold, locks and spec sheet pass verification.</p>
           {% endif %}
         </div>
@@ -80,7 +80,7 @@
             <li>Board-thickness allowance (0.4 – 4.0 mm presets or custom)</li>
             <li>Inner or outer dimension mode · mm / inch toggle (?unit=in)</li>
             <li>Separate Cut, Fold, Bleed, Perforation and annotation layers</li>
-            <li>1:1 true-scale SVG &amp; DXF for Cricut Design Space, Silhouette Studio, Glowforge and laser cutting</li>
+            <li>1:1 true-scale SVG &amp; DXF for Cricut Design Space, Silhouette Studio, Glowforge and laser cutting — paid download on the {{ public_verified_count }} verified sellable structures only ({{ public_beta_count }} Beta preview is free preview only)</li>
             <li>Live 3D fold preview (0 % flat → 100 % closed)</li>
             <li>Windows, handles, hang tabs, thumb notches and tear strips that really cut the dieline</li>
             <li>Production template — cut a physical dummy with your own board before a press run</li>

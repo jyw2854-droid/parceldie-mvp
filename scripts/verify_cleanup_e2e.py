@@ -26,7 +26,7 @@ sys.path.insert(0, ROOT)
 from playwright.sync_api import sync_playwright  # noqa: E402
 
 ARGS = ["--no-sandbox", "--use-gl=angle", "--use-angle=swiftshader", "--enable-webgl", "--ignore-gpu-blocklist"]
-NOTICE = "Regional pricing is auto-applied at checkout — your exact price and tax are shown before you pay."
+NOTICE = "$5 list price — a regional discount is applied automatically at checkout by billing country (e.g. Korea $4 incl. VAT); your exact price is shown before you pay."
 GUAR_EN = ("File defective or your print shop rejects it for a file defect? We fix it or refund you within 14 days. "
            "Wrong size or board choices are not covered — always cut a physical dummy with your actual board first.")
 GUAR_KO = ("파일 결함 또는 인쇄소 파일 결함 거부 시 14일 이내 수정 또는 환불합니다. 치수·보드 선택 실수는 제외 — "

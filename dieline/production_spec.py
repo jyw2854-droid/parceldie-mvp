@@ -60,6 +60,18 @@ def production_block(structure, L, W, H, t, board_key, flat_w, flat_h):
     mn = min(L, W, H)
     mx = max(L, W, H)
     ratio = (mx / mn) if mn > 0 else 0.0
+    # 2026-12-26 P0: a pillow box folds from two arcs of chord W and sagitta H/2. Once the
+    # centre thickness H passes the face width W the sagitta exceeds the half-chord, the arc
+    # stops being an arc (R < W/2) and no pillow closes — so H > W is not a sellable shape.
+    if structure == "pillow-box" and float(H) > float(W) + 1e-9:
+        return {
+            "required": True, "code": "pillow_geometry_invalid",
+            "H": _r(H), "W": _r(W),
+            "message": ("Pillow box thickness H = %s mm is larger than the face width W = %s mm — a pillow "
+                        "box needs H ≤ W (the two curved panels only close when the centre thickness is "
+                        "smaller than the face width). Paid download is locked for this shape; free preview "
+                        "stays free.") % (_fmt_mm(H), _fmt_mm(W)),
+        }
     if ratio > ASPECT_CONFIRM_RATIO + 1e-9:
         return {
             "required": True, "code": "factory_confirmation_required", "ratio": _r(ratio, 1),
@@ -190,6 +202,11 @@ def dimension_warnings(structure, L, W, H, t, board_key=None):
             "Paperboard Straight Tuck End stiffness warning: L %s mm / H %s mm — folding carton board "
             "over 150 mm length or 250 mm height can buckle; test-fit or use a thicker board." % (
                 _fmt_mm(L), _fmt_mm(H)))
+    if structure == "pillow-box" and H > W + 1e-9:
+        out.append(
+            "Pillow box thickness H = %s mm is larger than the face width W = %s mm — a pillow box requires "
+            "H ≤ W (the two curved panels cannot close into a pillow above the face width). "
+            "Paid download is locked for this shape." % (_fmt_mm(H), _fmt_mm(W)))
     for axis, val in (("L", L), ("W", W), ("H", H)):
         wmin = STRUCTURE_WARN_MIN.get(structure, {}).get(axis)
         if wmin is not None and val < wmin - 1e-9:
@@ -690,12 +707,15 @@ def score_dims(structure, L, W, H, t):
 
 
 def dimension_types(structure, cavity, outer, score, flat_w, flat_h, bleed):
-    return [
+    out = [
         {"key": "cavity", "label": "Cavity (inside usable)",
          "value": "%s × %s × %s mm" % (_fmt_mm(cavity["L"]), _fmt_mm(cavity["W"]), _fmt_mm(cavity["H"])),
          "dims": cavity},
-        {"key": "score", "label": "Score (crease-to-crease)",
-         "value": "%s × %s mm" % (_fmt_mm(score["L"]), _fmt_mm(score["W"])), "dims": score},
+    ]
+    if score is not None:
+        out.append({"key": "score", "label": "Score (crease-to-crease)",
+                    "value": "%s × %s mm" % (_fmt_mm(score["L"]), _fmt_mm(score["W"])), "dims": score})
+    out += [
         {"key": "blank", "label": "Blank (excl. bleed)",
          "value": "%s × %s mm" % (_fmt_mm(flat_w), _fmt_mm(flat_h)),
          "dims": {"L": _r(flat_w), "W": _r(flat_h)}},
@@ -706,6 +726,7 @@ def dimension_types(structure, cavity, outer, score, flat_w, flat_h, bleed):
          "value": "%s × %s × %s mm" % (_fmt_mm(outer["L"]), _fmt_mm(outer["W"]), _fmt_mm(outer["H"])),
          "dims": outer},
     ]
+    return out
 
 
 def blank_warnings(flat_w, flat_h):

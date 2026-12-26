@@ -760,10 +760,13 @@ WEDGE_BOX_STYLES = {
 }
 
 # Price shown on the wedge's paid call-to-action (English home). The Korean page shows its own
-# single KR price ($4) — the honest one-line notice explains regional pricing at checkout.
+# single KR price ($4) — the honest one-line notice explains the automatic regional discount
+# at checkout and its reason (billing country), with one example instead of a price list.
+# 2026-12-26 P0: the English $5 price vs the $4 actually charged in Korea was unexplained.
+PRICE_NOTE_EN = ("$5 list price — a regional discount is applied automatically at checkout by billing country "
+                 "(e.g. Korea $4 incl. VAT); your exact price is shown before you pay.")
 WEDGE_CTA_PRICE = "$5"
-WEDGE_PRICE_NOTICE = ("Regional pricing is auto-applied at checkout — your exact price and tax are shown "
-                      "before you pay. No subscription.")
+WEDGE_PRICE_NOTICE = PRICE_NOTE_EN + " No subscription."
 WEDGE_TRUST_LINE = ("Free calculation · No account needed to calculate · File-defect refund "
                     "(see /refund terms)")
 WEDGE_PLACEHOLDER = "Your estimate appears here — based only on the numbers you enter."

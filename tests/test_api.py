@@ -119,7 +119,7 @@ class PageTests(unittest.TestCase):
             self.assertNotIn("was-price", h, page)
             self.assertNotIn("Launch rate", h, page)
             self.assertNotIn("5,500", h, page)
-            self.assertIn("Regional pricing is auto-applied at checkout", h, page)
+            self.assertIn("$5 list price — a regional discount is applied automatically at checkout by billing country", h, page)
         home = self.c.get("/").data.decode()
         self.assertIn("$5 once", home)
         gen = self.c.get("/dieline/mailer-box").data.decode()

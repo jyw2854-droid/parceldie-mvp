@@ -71,9 +71,9 @@
       <div>
         <p class="eyebrow">Best-selling box structures</p>
         <h2 class="section-title">The 8 boxes packaging actually orders</h2>
-        <p class="section-sub">Mailer box, reverse tuck end, RSC shipping box, straight tuck end and the rest of our verified structures — ready to customize in 3D. <a href="/dielines">Browse all {{ visible_count }} structures →</a> or <a href="/dielines?view=templates">the {{ template_count }} ready-size templates →</a></p>
+        <p class="section-sub">Mailer box, reverse tuck end, RSC shipping box, straight tuck end and the rest of our {{ public_verified_count }} verified sellable structures — plus {{ public_beta_count }} Beta preview — ready to customize in 3D. <a href="/dielines">Browse all {{ visible_count }} structures ({{ public_verified_count }} verified sellable + {{ public_beta_count }} Beta preview) →</a> or <a href="/dielines?view=templates">the {{ template_count }} ready-size templates →</a></p>
       </div>
-      <a class="btn btn-ghost" href="/dielines">All {{ visible_count }} structures →</a>
+      <a class="btn btn-ghost" href="/dielines">All {{ visible_count }} public structures →</a>
     </div>
     {% include "_structures.html" %}
   </div>
@@ -85,7 +85,7 @@
     <div><strong>166 in³/lb</strong><span>UPS Retail (US domestic)</span></div>
     <div><strong>5,000 cm³/kg</strong><span>Metric divisor · DHL · FBA</span></div>
     <div><strong>$0</strong><span>Preview, sample file &amp; A4 test-fold</span></div>
-    <div><strong>$5 once</strong><span>No subscription · regional pricing at checkout</span></div>
+    <div><strong>$5 once</strong><span>No subscription · automatic regional discount at checkout</span></div>
   </div>
 </section>
 
@@ -191,7 +191,7 @@
           <li>Commercial use allowed</li>
           {% else %}
           <li>Unlimited dielines for 30 days</li>
-          <li>All {{ visible_count }} public structures &amp; {{ template_count }} templates + all formats</li>
+          <li>All {{ public_verified_count }} verified sellable structures &amp; {{ template_count }} templates + all formats ({{ public_beta_count }} Beta preview is free to preview only)</li>
           <li>One payment · does NOT auto-renew</li>
           <li>Commercial use allowed</li>
           {% endif %}
@@ -223,7 +223,7 @@
     </details>
     <details>
       <summary>What do I get for $5?</summary>
-      <p>A one-time Single Dieline Pass unlocks the clean 1:1 files for one box design: true-scale SVG, vector PDF (with a specification sheet page), DXF and an Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE — in millimetres. Commercial use is included, with instant download and a 90-day re-download link (no account). It does not renew. Regional pricing is auto-applied at checkout and shown before you pay.</p>
+      <p>A one-time Single Dieline Pass unlocks the clean 1:1 files for one box design: true-scale SVG, vector PDF (with a specification sheet page), DXF and an Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE — in millimetres. Commercial use is included, with instant download and a 90-day re-download link (no account). It does not renew. $5 list price — a regional discount is applied automatically at checkout by billing country (e.g. Korea $4 incl. VAT); your exact price is shown before you pay.</p>
     </details>
     <details>
       <summary>What if a print shop rejects the file?</summary>
@@ -252,7 +252,7 @@
     {"@type": "Question", "name": "How is the DIM savings estimate calculated — and is it guaranteed?", "acceptedAnswer": {"@type": "Answer", "text": "It is an estimate, not a guarantee or carrier quote. DIM weight uses the published 2026 formula: each outside side rounded up to the next inch, volume ÷ 139 in³/lb (US domestic) or ÷ 5,000 cm³/kg (metric / international); billable weight is the greater of actual and DIM weight. Without a rate you entered yourself, only the billable-weight difference is shown; with your own rate, the estimate multiplies the saved billable weight by that rate (editable assumption). Monthly savings appear only when you enter monthly shipments. Verify with your carrier rate card."}},
     {"@type": "Question", "name": "What does the optimal box assume?", "acceptedAnswer": {"@type": "Answer", "text": "Optimal inside size = product size + clearance per side (0.25–0.5 in, default 0.25 in), snapped up to the next 0.25 in (imperial) or 1 mm (metric). The outside size uses the real structure build-up — FEFCO 0427 mailer outside length adds 2 × (2t + 2.5t), width and height add 2t; RSC and tuck cartons add 2t on every axis. Without a rate you enter, only the billable-weight difference is shown. If saved billable weight is zero, the calculator says so."}},
     {"@type": "Question", "name": "Is the free preview really free?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. The DIM calculator, full 2D dieline view, 3D fold preview and a watermarked PNG preview need no account and no payment."}},
-    {"@type": "Question", "name": "What do I get for $5?", "acceptedAnswer": {"@type": "Answer", "text": "A one-time Single Dieline Pass unlocks clean 1:1 SVG, vector PDF, DXF and an Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE — in millimetres, plus a spec sheet, instant download, a 90-day re-download link and commercial use. It does not renew. Regional pricing is auto-applied at checkout and shown before you pay."}},
+    {"@type": "Question", "name": "What do I get for $5?", "acceptedAnswer": {"@type": "Answer", "text": "A one-time Single Dieline Pass unlocks clean 1:1 SVG, vector PDF, DXF and an Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE — in millimetres, plus a spec sheet, instant download, a 90-day re-download link and commercial use. It does not renew. $5 list price — a regional discount is applied automatically at checkout by billing country (e.g. Korea $4 incl. VAT); your exact price is shown before you pay."}},
     {"@type": "Question", "name": "What are the 2026 dimensional weight divisors?", "acceptedAnswer": {"@type": "Answer", "text": "UPS Daily Rates, FedEx and DHL Express use 139 in³/lb (5,000 cm³/kg). UPS Retail uses 166 in³/lb. USPS uses 139 in³/lb since 12 July 2026 only above 1,728 in³. Amazon FBA uses 139 with size-tier rules."}},
     {"@type": "Question", "name": "Can I cut the dieline on a Cricut, Silhouette or Glowforge laser cutter?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Every paid export includes a 1:1 true-scale SVG and DXF (25.4 mm = 1 in) with separate CUT, CREASE and GLUE layers — ready for Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator and CAD. It is also ready for the print shop: send the vector PDF straight to your printer (verified FEFCO / ECMA structures only — always cut a physical dummy first). The dimension fields switch between mm and inches with the mm | in toggle."}}
   ]

@@ -32,7 +32,7 @@
       <ul>
         <li>부피무게(DIM) 계산기 &amp; 최적 박스 크기</li>
         <li>2D 박스 도면 전체 레이어 (재단·접기·재단 여유·치수)</li>
-        <li>3D 접기 미리보기 · {{ structures|length }}종 고유 구조</li>
+        <li>3D 접기 미리보기 · 공개 {{ structures|length }}종 구조 (검증 {{ public_verified_count }}종 + Beta 미리보기 {{ public_beta_count }}종)</li>
         <li>면별 편집기: 재질 색 · 면별 문구 · 로고 (미리보기)</li>
         <li>3D 공유 링크 복사 · 보는 사람 로그인 불필요</li>
         <li>워터마크 PNG 미리보기 (장·폭·고 L×W×H만 표시)</li>
@@ -45,7 +45,7 @@
       <ul>
         <li>Full DIM weight &amp; box-size optimizer</li>
         <li>2D dieline preview — Cut, Fold, Bleed, dimensions</li>
-        <li>Interactive 3D fold preview · {{ structures|length }} unique structures</li>
+        <li>Interactive 3D fold preview · {{ structures|length }} public structures ({{ public_verified_count }} verified sellable + {{ public_beta_count }} Beta preview)</li>
         <li>Panel Editor: finish colours, per-panel text &amp; logos (preview)</li>
         <li>Copy 3D share link · no login for the viewer</li>
         <li>Watermarked PNG preview (box L×W×H only)</li>
@@ -81,7 +81,7 @@
         <li>상업 이용 허가 포함</li>
         {% else %}
         <li><strong>30일 동안 도면 무제한</strong></li>
-        <li>{{ structures|length }}종 구조 &amp; {{ template_count }}종 템플릿, 모든 형식</li>
+        <li>검증 {{ public_verified_count }}종 구조 전부 &amp; {{ template_count }}종 템플릿, 모든 형식 (Beta 미리보기 {{ public_beta_count }}종 제외)</li>
         <li>1회 결제 — <strong>자동 갱신 없음</strong></li>
         <li>결제 즉시 다운로드 + {{ redownload_days }}일 재다운로드 링크</li>
         <li>상업 이용 허가 포함</li>
@@ -113,7 +113,7 @@
         <li>Commercial use licence included</li>
         {% else %}
         <li><strong>Unlimited dielines for 30 days</strong></li>
-        <li>All {{ structures|length }} structures &amp; {{ template_count }} templates, all formats</li>
+        <li>All {{ public_verified_count }} verified sellable structures &amp; {{ template_count }} templates, all formats ({{ public_beta_count }} Beta preview is not purchasable)</li>
         <li>One payment — <strong>does NOT auto-renew</strong></li>
         <li>Instant download + {{ redownload_days }}-day re-download link</li>
         <li>Commercial use licence included</li>
@@ -297,7 +297,7 @@
     {% else %}
     <h2 class="section-title">Billing questions</h2>
     <details><summary>Will I be charged again next month?</summary><p>No. Every pass is a single payment. The 30-Day Unlimited Pass simply stops at the end of 30 days; nothing renews and no card is kept.</p></details>
-    <details><summary>What does the $5 price include? Is it a trial?</summary><p>No, it is a one-time payment for one dieline. Clean 1:1 SVG, vector PDF, DXF and the Illustrator-compatible layered PDF (.ai), the artwork print PDF, the tiled A4 / US Letter pages, the spec sheet and commercial use. The price is <strong>$5</strong> one-time; regional pricing is auto-applied at checkout and the exact amount is shown before you pay. It does not renew and nothing is charged again.</p></details>
+    <details><summary>What does the $5 price include? Is it a trial?</summary><p>No, it is a one-time payment for one dieline. Clean 1:1 SVG, vector PDF, DXF and the Illustrator-compatible layered PDF (.ai), the artwork print PDF, the tiled A4 / US Letter pages, the spec sheet and commercial use. One-time price: <strong>$5</strong>. $5 list price — a regional discount is applied automatically at checkout by billing country (e.g. Korea $4 incl. VAT); your exact price is shown before you pay. It does not renew and nothing is charged again.</p></details>
     <details><summary>What if a print shop rejects the file?</summary><p>If the print shop rejects the file because of a file defect on our side — a missing layer, 1:1 scale error, broken line, unopenable file, or panel dimensions that don’t match what you entered — email <strong>ParcelDie Support</strong> within <strong>14 days</strong> of purchase with the print shop’s rejection screenshot or email. We fix the file or refund you within 14 days. Not covered: wrong dimensions you entered, wrong board thickness choice, print-shop equipment limits and artwork/design issues. <a href="/refund">Full scope →</a></p></details>
     <details><summary>How do I get my files back on another device?</summary><p>Right after payment the thank-you page shows your <strong>{{ redownload_days }}-day re-download link</strong> (no account required). Save it and open it on any device — your pass comes back on the same credit. Lost the link? Email <a href="mailto:{{ support_email }}">ParcelDie Support</a> with your order ID within {{ redownload_days }} days. <a href="/redownload">More →</a></p></details>
     <details><summary>What counts as one dieline?</summary><p>One structure at one size and board setting. Changing the size creates a new design; downloading SVG, PDF, AI, DXF, the artwork print PDF and the tiled A4 / US Letter pages for the same design spends only one credit.</p></details>

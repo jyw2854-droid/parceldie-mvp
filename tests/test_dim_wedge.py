@@ -101,7 +101,7 @@ class DimSavingsMathTests(unittest.TestCase):
         self.assertEqual(r["cta"]["slug"], "mailer-box")
         self.assertEqual(r["cta"]["board"], "eflute")
         self.assertEqual(r["cta"]["outside_text"], "8.03 × 5.62 × 3.12 in")
-        self.assertIn("Regional pricing is auto-applied at checkout", r["cta"]["price_notice"])
+        self.assertIn("$5 list price — a regional discount is applied automatically at checkout by billing country", r["cta"]["price_notice"])
         self.assertIn("Fold-checked spec", r["cta"]["fold_check"])
         self.assertIn("refund", r["cta"]["refund_line"].lower())
         self.assertIn("physical dummy", r["cta"]["dummy_line"].lower())

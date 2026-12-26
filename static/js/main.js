@@ -142,40 +142,105 @@
   }
 
   // ---------------------------------------------------------------- checkout wait state
-  // One live overlay checkout at a time. 'checkout.closed' from Paddle.js (or closing our
-  // dialog) must ALWAYS clear the waiting state and re-enable the Buy buttons, so nobody is
-  // left staring at a "Checking payment…" message after closing the window without paying.
-  PD._checkout = { active: false, orderId: null, claimCode: null, gen: 0, timer: null, busy: false };
+  // One live overlay checkout at a time. EVERY way a checkout can end — Paddle's
+  // checkout.closed / payment.failed / checkout.error, our dialog closing, the claim poll timing
+  // out, the tab coming back from the background / bfcache, or the Paddle overlay iframe
+  // disappearing without an event — must go through resetCheckoutState, so the Buy and paid
+  // export buttons are never left disabled (2026-12-26 P0: buttons stayed locked after closing).
+  PD._checkout = { active: false, starting: false, orderId: null, claimCode: null, gen: 0, timer: null,
+                   busy: false, paddleOpen: false, completed: false, openedAt: 0,
+                   sawPaddle: false, watchdog: null };
+
+  var CHECKOUT_BUTTONS = '.pay-tier, .js-buy, [data-export]';
 
   function setBusy(busy) {
     PD._checkout.busy = !!busy;
-    document.querySelectorAll('.pay-tier, .js-buy').forEach(function (b) {
+    document.querySelectorAll(CHECKOUT_BUTTONS).forEach(function (b) {
       if (busy) {
-        if (!b.dataset.pdBusyWas) b.dataset.pdBusyWas = b.disabled ? '1' : '0';
+        if (b.dataset.pdBusyWas === undefined) b.dataset.pdBusyWas = b.disabled ? '1' : '0';
         b.disabled = true;
         b.setAttribute('aria-busy', 'true');
       } else {
-        b.disabled = (b.dataset.pdBusyWas === '1');
-        delete b.dataset.pdBusyWas;
+        if (b.dataset.pdBusyWas !== undefined) {
+          b.disabled = (b.dataset.pdBusyWas === '1');
+          delete b.dataset.pdBusyWas;
+        }
         b.removeAttribute('aria-busy');
       }
     });
+    if (!busy) {
+      // Pages that own the button rules (generator: invalid input / Beta / production block)
+      // re-assert their own enabled state after the checkout lock is released.
+      try { document.dispatchEvent(new CustomEvent('pd:checkout-end')); } catch (e) { /* ignore */ }
+    }
+  }
+
+  function stopOverlayWatch() {
+    var st = PD._checkout;
+    if (st.watchdog) { clearInterval(st.watchdog); st.watchdog = null; }
   }
 
   function stopCheckoutWatch() {
-    PD._checkout.gen += 1;
-    PD._checkout.active = false;
-    if (PD._checkout.timer) { clearTimeout(PD._checkout.timer); PD._checkout.timer = null; }
+    var st = PD._checkout;
+    st.gen += 1;
+    st.active = false;
+    st.starting = false;
+    st.completed = false;
+    if (st.timer) { clearTimeout(st.timer); st.timer = null; }
+    stopOverlayWatch();
   }
 
   function resetCheckoutState(msg) {
     stopCheckoutWatch();
     PD._checkout.orderId = null;
     PD._checkout.claimCode = null;
+    PD._checkout.paddleOpen = false;
+    PD._checkout.sawPaddle = false;
+    PD._checkout.openedAt = 0;
     setBusy(false);
     if (msg !== undefined) setMsg(msg || '');
   }
   PD.cancelCheckoutWait = function (msg) { resetCheckoutState(msg); };
+
+  // Is a live Paddle checkout iframe in the page right now? Paddle.js mounts its
+  // https://buy.paddle.com/... iframe while the overlay is shown and removes it on close. Used
+  // only as a recovery signal when Paddle's own close event never reaches us.
+  function paddleFramePresent() {
+    try {
+      return !!document.querySelector('iframe[src*="buy.paddle.com"], iframe[src*="checkout.paddle.com"]');
+    } catch (e) { return true; }
+  }
+  var OVERLAY_WAIT_MS = 12000;   // overlay never appeared (blocked script / lost event) → stop waiting
+
+  function checkOverlayGone() {
+    var st = PD._checkout;
+    if (!st || !st.active) return;
+    if (paddleFramePresent()) { st.sawPaddle = true; return; }
+    if (st.sawPaddle || (st.openedAt && Date.now() - st.openedAt > OVERLAY_WAIT_MS)) {
+      onCheckoutClosed();
+    }
+  }
+
+  function startOverlayWatch() {
+    stopOverlayWatch();
+    var st = PD._checkout;
+    st.sawPaddle = paddleFramePresent();
+    st.watchdog = setInterval(function () {
+      if (!st.active) { stopOverlayWatch(); return; }
+      if (paddleFramePresent()) { st.sawPaddle = true; return; }
+      if (st.sawPaddle) {
+        // The overlay we saw is gone → the visitor closed it. Give checkout.closed one beat to
+        // arrive on its own, then end the wait ourselves.
+        stopOverlayWatch();
+        setTimeout(function () { if (st.active && !paddleFramePresent()) onCheckoutClosed(); }, 400);
+        return;
+      }
+      if (st.openedAt && Date.now() - st.openedAt > OVERLAY_WAIT_MS) {
+        stopOverlayWatch();
+        onCheckoutClosed();
+      }
+    }, 1000);
+  }
   function absoluteUrl(u) {
     if (!u) return '';
     if (/^https?:\/\//i.test(u)) return u;
@@ -205,10 +270,7 @@
   };
 
   PD.finishPaid = function (j) {
-    stopCheckoutWatch();
-    PD._checkout.orderId = null;
-    PD._checkout.claimCode = null;
-    setBusy(false);
+    resetCheckoutState('');
     setMsg(M('Payment received — pass activated.', '결제가 완료되었습니다 — 이용권이 활성화되었습니다.'));
     if (j && j.redownload_url) {
       PD.showRedownloadLink(j.redownload_url);
@@ -270,12 +332,14 @@
     }
     if (name === 'checkout.completed' || name.indexOf('payment.success') >= 0) {
       // webhook may lag a moment; the poll picks it up. Ask for one quick confirm if watching.
+      PD._checkout.completed = true;
       confirmOnce(PD._checkout.orderId, PD._checkout.claimCode);
       return;
     }
     if (name === 'checkout.closed' || name === 'checkout.close' || name.indexOf('closed') >= 0) {
       var status = String(data.status || '').toLowerCase();
       if (status === 'completed' || status === 'paid' || status === 'billed') {
+        PD._checkout.completed = true;
         confirmOnce(PD._checkout.orderId, PD._checkout.claimCode);
         return;
       }
@@ -283,7 +347,7 @@
       return;
     }
     if (name === 'checkout.payment.failed' || name === 'checkout.payment.error' || name === 'checkout.error') {
-      if (PD._checkout.active) {
+      if (PD._checkout.active || PD._checkout.starting || PD._checkout.busy) {
         resetCheckoutState(M('Payment did not go through — no charge was taken. You can try again.', '결제가 취소되었습니다 — 청구되지 않았습니다. 다시 시도해 주세요.'));
         PD.hideDialogForPaddle();
         PD.toast(M('Payment did not go through — no charge was taken.', '결제가 취소되었습니다 — 청구되지 않았습니다.'), true);
@@ -306,7 +370,13 @@
     var st = PD._checkout;
     var orderId = st.orderId, claimCode = st.claimCode;
     st.paddleOpen = false;
-    if (!st.active && !orderId) return;
+    if (st.completed) {
+      // Paddle already confirmed the payment — keep polling for the webhook instead of telling
+      // the visitor "no payment was taken". The claim poll still ends the wait on its timeout.
+      if (orderId && claimCode) confirmOnce(orderId, claimCode);
+      return;
+    }
+    if (!st.active && !st.busy && !st.starting && !orderId) return;
     stopCheckoutWatch();
     // Phase 5 / T30: closing the Paddle window without paying keeps the visitor on the page
     // (no redirect), clears the "Starting checkout…" modal completely and leaves every
@@ -342,9 +412,10 @@
   };
 
   PD.closeDialog = function () {
-    // Closing our dialog while a Paddle overlay is still being waited on cancels the wait
-    // cleanly (no stuck “Checking payment…” state, Buy buttons re-enabled).
-    if (PD._checkout && PD._checkout.active) resetCheckoutState('');
+    // Closing our dialog while a checkout is still being started / waited on cancels it
+    // cleanly (no stuck “Checking payment…” state, every Buy button re-enabled, and an in-flight
+    // /api/checkout answer is ignored because the generation token moved on).
+    if (PD._checkout && (PD._checkout.active || PD._checkout.starting || PD._checkout.busy)) resetCheckoutState('');
     var d = dialogEl();
     if (d && d.open) d.close();
   };
@@ -352,7 +423,7 @@
   PD.openDialog = function (tier, opts) {
     var d = dialogEl();
     if (!d) return;
-    if (PD._checkout && PD._checkout.active) resetCheckoutState('');
+    if (PD._checkout && (PD._checkout.active || PD._checkout.starting || PD._checkout.busy)) resetCheckoutState('');
     PD._after = (opts && opts.onSuccess) || null;
     var panel = document.getElementById('sandboxPanel');
     var msg = document.getElementById('payMessage');
@@ -371,7 +442,8 @@
   }
 
   PD.buy = function (tier) {
-    if (PD._checkout && PD._checkout.active) return;   // one checkout at a time
+    var st = PD._checkout;
+    if (st && (st.active || st.starting)) return;   // one checkout at a time
     // Remember the locale + page this checkout started from: Paddle redirects back to
     // /thanks?order=… without the query, so /thanks reads these to stay in the Korean flow.
     try {
@@ -382,6 +454,11 @@
     var panel = document.getElementById('sandboxPanel');
     if (panel) panel.hidden = true;
     setMsg(M('Starting checkout…', '결제를 시작하는 중…'));
+    // Generation token: if the dialog is closed / openDialog resets the wait while
+    // /api/checkout is still in flight, the late answer is ignored and never re-locks the UI.
+    st.starting = true;
+    st.gen += 1;
+    var myGen = st.gen;
     setBusy(true);
     fetch('/api/checkout', {
       method: 'POST', credentials: 'same-origin',
@@ -389,7 +466,9 @@
       body: JSON.stringify({ tier: tier, sandbox: true })
     }).then(function (r) { return r.json().then(function (j) { return { status: r.status, body: j }; }); })
       .then(function (res) {
+        if (myGen !== st.gen) return;   // cancelled while in flight — the state was already reset
         var j = res.body || {};
+        st.starting = false;
         if (!res.status || res.status >= 400 || !j.ok) {
           setBusy(false);
           setMsg(j.message || 'Checkout is not available right now.');
@@ -417,20 +496,25 @@
             if (P && P.Checkout && P.Checkout.open) {
               try {
                 // Arm the waiter BEFORE opening the overlay so an instant close is caught too.
-                stopCheckoutWatch();
-                PD._checkout.orderId = j.order_id;
-                PD._checkout.claimCode = j.claim_code;
-                PD._checkout.active = true;
-                PD._checkout.paddleOpen = false;
+                st.orderId = j.order_id;
+                st.claimCode = j.claim_code;
+                st.active = true;
+                st.paddleOpen = false;
+                st.completed = false;
+                st.openedAt = Date.now();
                 P.Checkout.open({ transactionId: txn });
-                setMsg(M('Waiting for payment confirmation in the Paddle window… Closing the window cancels with no charge.', 'Paddle 결제 창에서 결제를 확인하는 중… 창을 닫으면 청구 없이 취소됩니다.'));
-                // 2026-12-26: the Paddle overlay opens right away — hide our top-layer dialog at
-                // once so the checkout window is never covered by "Waiting for checkout…".
-                // (checkout.loaded also does this in case the overlay is still loading.)
                 PD.hideDialogForPaddle();
-                pollClaim(j.order_id, j.claim_code);
+              } catch (e) {
+                resetCheckoutState(M('Checkout could not be opened — please try again.', '결제 창을 열지 못했습니다 — 다시 시도해 주세요.'));
                 return;
-              } catch (e) { resetCheckoutState(''); }
+              }
+              setMsg(M('Waiting for payment confirmation in the Paddle window… Closing the window cancels with no charge.', 'Paddle 결제 창에서 결제를 확인하는 중… 창을 닫으면 청구 없이 취소됩니다.'));
+              // 2026-12-26: the Paddle overlay opens right away — hide our top-layer dialog at
+              // once so the checkout window is never covered by "Waiting for checkout…".
+              // (checkout.loaded also does this in case the overlay is still loading.)
+              startOverlayWatch();
+              pollClaim(j.order_id, j.claim_code);
+              return;
             }
             setBusy(false);
             setMsg('Paddle checkout created (transaction ' + txn + '). Paddle.js overlay is not loaded on this deployment — open Paddle with this transaction id.');
@@ -442,7 +526,12 @@
         setBusy(false);
         setMsg('Unexpected checkout response.');
       })
-      .catch(function () { setBusy(false); setMsg('Network error — please try again.'); });
+      .catch(function () {
+        if (myGen !== st.gen) return;
+        st.starting = false;
+        setBusy(false);
+        setMsg('Network error — please try again.');
+      });
   };
 
   function completeSandbox() {
@@ -494,5 +583,21 @@
     } catch (e) { /* ignore */ }
     try { ensurePaddle(); } catch (e) { /* ignore */ }
     if (window.fetch) PD.refreshPass();
+
+    // 2026-12-26 P0 recovery: returning to this page must never leave the checkout lock on.
+    // - bfcache restore (mobile Paddle checkout opened as its own page) → reset immediately
+    // - tab switch / window focus back while the Paddle iframe is gone → end the wait
+    window.addEventListener('pageshow', function (e) {
+      if (e && e.persisted && PD._checkout && (PD._checkout.busy || PD._checkout.active || PD._checkout.starting)) {
+        resetCheckoutState('');
+      }
+    });
+    var recheckOverlay = function () {
+      setTimeout(checkOverlayGone, 500);
+    };
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') recheckOverlay();
+    });
+    window.addEventListener('focus', recheckOverlay);
   });
 })();

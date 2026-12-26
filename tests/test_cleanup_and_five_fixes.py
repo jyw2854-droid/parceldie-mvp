@@ -43,7 +43,7 @@ from dieline import production_spec as spec  # noqa: E402
 APP = A.app
 APP.config["TESTING"] = True
 
-NOTICE = "Regional pricing is auto-applied at checkout — your exact price and tax are shown before you pay."
+NOTICE = "$5 list price — a regional discount is applied automatically at checkout by billing country (e.g. Korea $4 incl. VAT); your exact price is shown before you pay."
 
 
 def payload(**over):
@@ -365,7 +365,7 @@ class PriceNoticeTests(unittest.TestCase):
         # the pay dialog itself (base.html) carries it too
         html = self.c.get("/pricing").data.decode()
         dlg = html[html.index('<dialog id="payDialog"'):]
-        self.assertIn("Regional pricing is auto-applied at checkout", dlg)
+        self.assertIn("$5 list price — a regional discount is applied automatically at checkout by billing country", dlg)
 
     def test_korean_pages_keep_one_price_only(self):
         for path in ("/ko", "/dieline/mailer-box?lang=ko"):
@@ -377,8 +377,7 @@ class PriceNoticeTests(unittest.TestCase):
     def test_terms_and_refund_explain_regional_pricing(self):
         for path in ("/terms", "/refund"):
             html = self.c.get(path).data.decode()
-            self.assertIn("Regional pricing", html, path)
-            self.assertIn("Regional pricing is auto-applied at checkout", html, path)
+            self.assertIn("regional discount is applied automatically at checkout", html, path)
 
 
 class ProductionBlockTests(unittest.TestCase):

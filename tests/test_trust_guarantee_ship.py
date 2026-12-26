@@ -39,7 +39,7 @@ APP.config["TESTING"] = True
 
 GUARANTEE = "File defective or your print shop rejects it for a file defect? We fix it or refund you within 14 days. Wrong size or board choices are not covered — always cut a physical dummy with your actual board first."
 KR_NOTE = "한국 자동 할인 적용(VAT 포함) · 결제창에서 최종 금액 확인"
-EN_PRICE_NOTE = "Regional pricing is auto-applied at checkout"
+EN_PRICE_NOTE = "$5 list price — a regional discount is applied automatically at checkout by billing country"
 KO_PRICE = "$4 (VAT 포함)"
 
 
@@ -76,7 +76,7 @@ class GuaranteeAndRefundTests(unittest.TestCase):
         self.assertIn("100% of the pass price", html)
         self.assertIn("ends the commercial-use licence", html)
         self.assertIn("Single ($5)", html)
-        self.assertIn("Regional pricing is auto-applied at checkout — your exact price and tax are shown before you pay.", html)
+        self.assertIn("$5 list price — a regional discount is applied automatically at checkout by billing country (e.g. Korea $4 incl. VAT); your exact price is shown before you pay.", html)
         self.assertIn("5-Pack ($19)", html)
         self.assertIn("30-Day ($29)", html)
         self.assertIn("ParcelDie Support", html)
@@ -119,7 +119,7 @@ class GuaranteeAndRefundTests(unittest.TestCase):
             self.assertNotIn("was-price", html)
         self.assertIn("$5 one-time", self.pricing)
         self.assertIn("$5 one-time", self.gen)
-        self.assertIn("Regional pricing is auto-applied at checkout", self.pricing)
+        self.assertIn("$5 list price — a regional discount is applied automatically at checkout by billing country", self.pricing)
 
     def test_instant_download_redownload_and_kr_note(self):
         for html in (self.pricing, self.gen):
@@ -129,7 +129,7 @@ class GuaranteeAndRefundTests(unittest.TestCase):
         # English views: one price only ($5 one-time) + a single muted regional note.
         self.assertIn(EN_PRICE_NOTE, self.pricing)
         self.assertIn(EN_PRICE_NOTE, self.gen)
-        notice = "Regional pricing is auto-applied at checkout — your exact price and tax are shown before you pay."
+        notice = "$5 list price — a regional discount is applied automatically at checkout by billing country (e.g. Korea $4 incl. VAT); your exact price is shown before you pay."
         for html in (self.pricing, self.gen, self.home):
             self.assertNotIn("₩7,000", html)
             self.assertNotIn("₩5,500", html)
@@ -176,8 +176,8 @@ class CheckoutClosedOverlayTests(unittest.TestCase):
         for needle in ("/api/checkout/claim", "P.Initialize", "Environment.set('sandbox')",
                        "Checkout.open", "try { ensurePaddle(); }"):
             self.assertIn(needle, self.js)
-        # closing our dialog while waiting also cancels the waiter
-        self.assertIn("if (PD._checkout && PD._checkout.active) resetCheckoutState('')", self.js)
+        # closing our dialog while waiting also cancels the waiter (2026-12-26 P0: active OR starting OR busy)
+        self.assertIn("if (PD._checkout && (PD._checkout.active || PD._checkout.starting || PD._checkout.busy)) resetCheckoutState('')", self.js)
 
     def test_thanks_page_handles_paddle_events(self):
         for needle in ("pd:paddle-event", "checkout.closed", "showClosedNoPay",
@@ -337,7 +337,7 @@ class KoreanHelperTests(unittest.TestCase):
         self.assertIn("3D Fold Preview", plain)
         self.assertIn("Free A4 test-fold PDF", plain)
         self.assertIn("$5 one-time", plain)
-        self.assertIn("Regional pricing is auto-applied at checkout — your exact price and tax are shown before you pay.", plain)
+        self.assertIn("$5 list price — a regional discount is applied automatically at checkout by billing country (e.g. Korea $4 incl. VAT); your exact price is shown before you pay.", plain)
         self.assertNotIn("₩5,500", plain)
         self.assertNotIn(KR_NOTE, plain)
 

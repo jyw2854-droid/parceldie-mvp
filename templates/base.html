@@ -62,10 +62,10 @@
     <div class="footer-brand">
       <div class="brand-name footer-logo">Parcel<em>Die</em></div>
       {% if is_ko %}
-      <p>제품에 딱 맞는 박스, 브라우저에서 접어 보고 1회 결제로 내 것으로. 무료 부피무게 계산기, {{ structures|length }}종 파라메트릭 박스 도면과 3D 접기 미리보기 — 구독이 아닌 1회권.</p>
+      <p>제품에 딱 맞는 박스, 브라우저에서 접어 보고 1회 결제로 내 것으로. 무료 부피무게 계산기, 검증 {{ public_verified_count }}종 유료 다운로드 + Beta 미리보기 {{ public_beta_count }}종 파라메트릭 박스 도면과 3D 접기 미리보기 — 구독이 아닌 1회권.</p>
       <p class="fine">문의: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}){% if demo_mode %} · 데모 모드: 체크아웃 시뮬레이션, 실제 결제 없음{% endif %}</p>
       {% else %}
-      <p>Fit the parcel. Get the die. Free DIM weight calculator, {{ structures|length }} parametric dielines and a live 3D fold preview — clean production templates for a one-time pass, never a subscription. Always cut a physical dummy test before a press run.</p>
+      <p>Fit the parcel. Get the die. Free DIM weight calculator, {{ public_verified_count }} verified sellable structures + {{ public_beta_count }} Beta preview parametric dielines and a live 3D fold preview — clean production templates for a one-time pass, never a subscription. Always cut a physical dummy test before a press run.</p>
       <p class="fine">Support: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}){% if demo_mode %} · Demo mode: simulated checkout, no live payments yet{% endif %}</p>
       {% endif %}
     </div>

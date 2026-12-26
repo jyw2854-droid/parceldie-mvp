@@ -235,9 +235,9 @@ STRUCTURES = {
         "labels": {"L": "Finished length (end to end)", "W": "Finished face width", "H": "Thickness at centre"},
         "presets": [(150, 80, 35), (200, 100, 50), (100, 50, 25), (250, 100, 50)],
         "formulas": [
-            ("Panel flat width P", "arc length of chord W, rise H/2, + t"),
-            ("End extension E (each side)", "H/2 + 2 mm (crease bow E/2, cut bow E/2)"),
-            ("Blank", "(L + 2E) × (2P + 10)"),
+            ("Panel flat width P", "arc length of chord W, sagitta H/2, + t: 2·R·asin((W/2)/R) + t, R = ((W/2)² + (H/2)²)/H"),
+            ("End flap depth E", "H/2 + 2 mm — crease bows E/2 into the panel, cut outline bows E/2 out"),
+            ("Blank", "(L + E) × (2P + 10) — E/2 extends past each panel end"),
             ("Glue seam", "10 mm strip on the back panel top ridge"),
         ],
         "uses": "Jewellery, scarves, socks, party favours, small gifts, samples.",
@@ -3220,6 +3220,34 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             "rows": rows,
             "clamps": clamps,
             "dims": dim_types,
+            "warnings": list(warnings),
+            "cores": [[r3(minx), r3(miny)], [r3(maxx), r3(maxy)]],
+        }
+    elif structure == "pillow-box" and res.get("pillow"):
+        # 2026-12-26 P0: the static formula list said "Blank (L + 2E)" while the real blank is
+        # L + E (the cut arc bows E/2 past each panel end) — a 19.5 mm mismatch at the default
+        # 150×80×35. The table now carries the live values computed from the same pillow dict
+        # the geometry uses, so the formula, the printed dims and the cut outline agree.
+        pv = res["pillow"]
+        cavity = {"L": r3(Lin), "W": r3(Win), "H": r3(Hin)}
+        outer_t = {"L": r3(outer_d["L"]), "W": r3(outer_d["W"]), "H": r3(outer_d["H"])}
+        p_rows = [
+            {"label": "Panel flat width P", "formula": "2·R·asin((W/2)/R) + t, R = ((W/2)² + (H/2)²)/H",
+             "value": "%s mm" % _spec._fmt_mm(pv["P"])},
+            {"label": "End flap depth E", "formula": "H/2 + 2 (crease bows E/2 into the panel, cut outline bows E/2 out)",
+             "value": "%s mm" % _spec._fmt_mm(pv["E"])},
+            {"label": "Blank width", "formula": "L + E (one E/2 bow past each panel end)",
+             "value": "%s mm" % _spec._fmt_mm(flat_w)},
+            {"label": "Blank height", "formula": "2P + 10 (front + back panel + glue seam)",
+             "value": "%s mm" % _spec._fmt_mm(flat_h)},
+            {"label": "Glue seam", "formula": "10 mm strip along the back-panel top ridge",
+             "value": "%s mm" % _spec._fmt_mm(pv["glue"])},
+        ]
+        formula_table = {
+            "single_source": "dieline/geometry.py::_build_pillow",
+            "rows": p_rows,
+            "clamps": [],
+            "dims": _spec.dimension_types(structure, cavity, outer_t, None, flat_w, flat_h, bleed),
             "warnings": list(warnings),
             "cores": [[r3(minx), r3(miny)], [r3(maxx), r3(maxy)]],
         }

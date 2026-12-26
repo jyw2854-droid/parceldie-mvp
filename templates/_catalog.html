@@ -24,7 +24,7 @@
   <div class="catalog-toolbar">
     {% if view == 'templates' %}
     <div class="catalog-count" id="catalogCount" data-dynamic="0">
-      <strong>{{ presets|length }}</strong> {{ '종 바로 쓰는 규격 템플릿 · %d종 공개 구조 기반'|format(all_count or structures|length) if ko else 'ready-to-customize size templates · built on %d public structures'|format(all_count or structures|length) }}
+      <strong>{{ presets|length }}</strong> {{ '종 바로 쓰는 규격 템플릿 · 검증 %d종 구조 기반'|format(public_verified_count) if ko else 'ready-to-customize size templates · built on %d verified sellable structures'|format(public_verified_count) }}
     </div>
     <label class="catalog-search" for="catalogSearch">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
@@ -37,7 +37,7 @@
       {% elif tab == 'specialty' %}
       <strong>{{ structures|length }}</strong> {{ '종 특별·노벨티 모양' if ko else 'specialty & novelty shapes' }}
       {% else %}
-      <strong>{{ structures|length }}</strong> {{ '종 공개 박스 구조 · 검증 통과 구조만' if ko else 'public box structures · verified structures only' }}
+      <strong>{{ structures|length }}</strong> {{ '종 공개 박스 구조 · 검증 %d종 유료 다운로드 + Beta 미리보기 %d종'|format(public_verified_count, public_beta_count) if ko else 'public box structures · %d verified sellable + %d Beta preview'|format(public_verified_count, public_beta_count) }}
       {% endif %}
     </div>
     <label class="catalog-search" for="catalogSearch">

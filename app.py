@@ -44,8 +44,11 @@ GUARANTEE_LINE_EN = ("File defective or your print shop rejects it for a file de
                      "with your actual board first.")
 GUARANTEE_LINE_KO = ("파일 결함 또는 인쇄소 파일 결함 거부 시 14일 이내 수정 또는 환불합니다. 치수·보드 선택 실수는 제외 "
                      "— 생산 전에 반드시 실제 보드로 더미를 떠 보세요.")
-# 2026-12-26 (#13070): single visible price per locale — no "$7 regular price", no won conversion, no e.g. price list.
-REGIONAL_NOTE_EN = "Regional pricing is auto-applied at checkout — your exact price and tax are shown before you pay."
+# 2026-12-26 (#13070 + P0 regional-discount fix): single visible price per locale — no "$7 regular
+# price", no won conversion, no price list. The English $5 line now names the reason for the
+# difference: an automatic regional discount by billing country at checkout (one example, Korea
+# $4 incl. VAT). Korean views show the actual $4 (VAT 포함) only.
+REGIONAL_NOTE_EN = dw.PRICE_NOTE_EN
 REGIONAL_NOTE_KO = "한국 자동 할인 적용(VAT 포함) · 결제창에서 최종 금액 확인"
 KO_PRICE_DISPLAY = "$4 (VAT 포함)"
 
@@ -447,6 +450,9 @@ def inject_globals():
         "asset_v": ASSET_V,
         "template_count": len(VISIBLE_PRESETS),
         "visible_count": len(VISIBLE_SLUGS),
+        # 2026-12-26 P0 honesty: 11 verified sellable structures + 1 Beta preview (not "all 12 sellable")
+        "public_verified_count": sum(1 for s in _structures_public() if s.get("sellable")),
+        "public_beta_count": sum(1 for s in _structures_public() if not s.get("sellable")),
         "hidden_count": len(HIDDEN_SLUGS),
         "pbr_thumb": pbr_thumb,
         "pbr_thumb_preset": pbr_thumb_preset,
@@ -537,7 +543,7 @@ def home():
     # the hero shows a placeholder plus the labelled example inputs (wedge.js calculates live).
     return render_template("index.html", page="home",
                            title="%s — DIM Weight Savings Calculator & Optimal Box Dieline (Free)" % BRAND,
-                           meta_desc="For Amazon & Shopify sellers paying dimensional weight: enter your product size and current box, see the right-sized box and the billable-weight difference free — then open the dieline for that exact size in one click ($5 one-time; regional pricing auto-applied at checkout). No account. Paid exports include 1:1 true-scale SVG & DXF cut lines for Cricut Design Space, Silhouette, Glowforge and laser cutting, plus vector PDF and Illustrator-compatible layered PDF (.ai).",
+                           meta_desc="For Amazon & Shopify sellers paying dimensional weight: enter your product size and current box, see the right-sized box and the billable-weight difference free — then open the dieline for that exact size in one click ($5 list price; a regional discount is applied automatically at checkout by billing country and shown before you pay). No account. Paid exports include 1:1 true-scale SVG & DXF cut lines for Cricut Design Space, Silhouette, Glowforge and laser cutting, plus vector PDF and Illustrator-compatible layered PDF (.ai).",
                            preselect_cat=request.args.get("category", "all"),
                            featured_structures=best8,
                            dim_example=dw.WEDGE_DEFAULT_PAYLOAD,
@@ -571,11 +577,14 @@ def home_ko():
     _track_landing()
     n_struct = len(VISIBLE_SLUGS)
     n_tpl = len(VISIBLE_PRESETS)
+    n_verified = sum(1 for s in _structures_public() if s.get("sellable"))
+    n_beta = sum(1 for s in _structures_public() if not s.get("sellable"))
     ko_title = "ParcelDie — 무료 3D 박스 도면·패키지 전개도 생성기 (%d종 칼선)" % n_struct
     ko_desc = ("박스 패키징·칼선 제작을 위한 무료 박스 도면·패키지 전개도 생성기. 택배 박스 도면부터 화장품 단상자까지 "
-               "검증 통과한 %d종 구조와 %d종 템플릿, 3D 박스 목업 접기 미리보기, E/B/C/BC 골판지 전개도 두께 반영, 부피무게 계산기까지. "
+               "공개 %d종 구조(검증 %d종 유료 다운로드 + Beta 미리보기 %d종)와 %d종 템플릿, 3D 박스 목업 접기 미리보기, "
+               "E/B/C/BC 골판지 전개도 두께 반영, 부피무게 계산기까지. "
                "커팅기(크리컷·실루엣)·레이저 커터 호환 1:1 SVG/DXF로 집에서 직접 재단하거나 인쇄소에 발주 — "
-               "1:1 SVG·PDF·DXF·AI 파일은 $4 (VAT 포함) 1회 결제 · 한국 자동 할인 적용.") % (n_struct, n_tpl)
+               "1:1 SVG·PDF·DXF·AI 파일은 $4 (VAT 포함) 1회 결제 · 한국 자동 할인 적용.") % (n_struct, n_verified, n_beta, n_tpl)
     return render_template(
         "ko.html", page="ko",
         title=ko_title,
@@ -653,20 +662,22 @@ def catalog():
     lang_ko = _want_ko()
     tab_counts = _visible_tab_counts()
     n_all = len(all_public)
+    n_verified = sum(1 for s in all_public if s.get("sellable"))
+    n_beta = n_all - n_verified
     n_tpl = len(VISIBLE_PRESETS)
     if tab == "templates":
         presets = list(VISIBLE_PRESETS)
         if lang_ko:
             t_title = "박스 도면 템플릿 — 바로 쓰는 %d종 규격, 3D 미리보기 | %s" % (n_tpl, BRAND)
-            t_desc = ("%d종 바로 쓰는 박스 템플릿 — 각각 %d종 검증된 파라메트릭 구조 기반. "
+            t_desc = ("%d종 바로 쓰는 박스 템플릿 — 각각 검증 %d종 파라메트릭 구조 기반(Beta 미리보기 %d종 제외). "
                       "메일러 박스, 텍 단상자, RSC 택배 박스, 베이커리 박스 등. 모든 템플릿을 크리컷 디자인 스페이스·실루엣·Glowforge·레이저 커터용 "
-                      "1:1 실척 SVG·DXF나 인쇄소용 PDF로 내보냅니다. 생산용 템플릿 — 양산 전 실제 보드로 더미(가접기) 테스트가 필요합니다." % (n_tpl, n_all))
+                      "1:1 실척 SVG·DXF나 인쇄소용 PDF로 내보냅니다. 생산용 템플릿 — 양산 전 실제 보드로 더미(가접기) 테스트가 필요합니다." % (n_tpl, n_verified, n_beta))
         else:
             t_title = "Box Dieline Templates — %d Ready-to-Customize Boxes with 3D Preview | %s" % (n_tpl, BRAND)
-            t_desc = ("Browse %d ready-to-customize box templates, each built on one of %d verified parametric "
-                      "structures — mailer boxes, tuck cartons, RSC shipping boxes and bakery boxes. Every template "
+            t_desc = ("Browse %d ready-to-customize box templates, each built on one of %d verified sellable parametric "
+                      "structures (%d Beta preview is not included) — mailer boxes, tuck cartons, RSC shipping boxes and bakery boxes. Every template "
                       "exports 1:1 true-scale SVG & DXF for Cricut Design Space, Silhouette, Glowforge and laser cutting. "
-                      "Production template — cut a physical dummy with your own board before a press run." % (n_tpl, n_all))
+                      "Production template — cut a physical dummy with your own board before a press run." % (n_tpl, n_verified, n_beta))
         return render_template("catalog.html", page="dielines", view="templates", catalog_tab="templates",
                                preselect_cat=cat, presets=presets,
                                cat_counts=_preset_counts(presets), q=q, layout=layout,
@@ -683,17 +694,18 @@ def catalog():
             title = "%d Best-Selling Box Structures — Parametric Dielines with 3D Fold Preview | %s" % (len(shown), BRAND)
             meta_desc = ("The %d most-used verified box structures — mailer box, reverse tuck end, RSC shipping box, "
                          "straight tuck end, auto-lock and snap-lock bottoms, flip-top bakery box and pillow box — each a "
-                         "parametric dieline with live 3D fold preview and 1:1 SVG, vector PDF, DXF and AI export for print "
+                         "parametric dieline with live 3D fold preview and paid 1:1 SVG, vector PDF, DXF and AI export for print "
                          "shops and Cricut Design Space, Silhouette, Glowforge or laser cutting." % len(shown))
     elif tab == "practical":
         shown = [s for s in all_public if s["tier"] in ("top", "standard")]
         if lang_ko:
             title = "실용 박스 구조 %d종 — 인기 먼저 | %s" % (len(shown), BRAND)
-            meta_desc = ("공개 박스 구조 %d종 전체 — 2D 전개도, 3D 접힘 미리보기, 1:1 실척 SVG·DXF를 제공합니다." % len(shown))
+            meta_desc = ("공개 박스 구조 %d종 중 실용 %d종 — 2D 전개도, 3D 접힘 미리보기, 검증 구조는 1:1 실척 SVG·DXF 내보내기까지 제공합니다." % (n_all, len(shown)))
         else:
             title = "%d Practical Box Structures — Best Sellers First | %s" % (len(shown), BRAND)
-            meta_desc = ("All %d public box structures — 2D dieline, live 3D fold preview and 1:1 true-scale SVG & DXF "
-                         "export for print shops or Cricut Design Space, Silhouette, Glowforge and laser cutting." % len(shown))
+            meta_desc = ("%d public box structures (verified sellable + Beta preview) — 2D dieline, live 3D fold preview and "
+                         "1:1 true-scale SVG & DXF export for print shops or Cricut Design Space, Silhouette, Glowforge and "
+                         "laser cutting on the verified structures." % len(shown))
     elif tab == "specialty":
         shown = [s for s in all_public if s["tier"] == "specialty"]
         if lang_ko:
@@ -706,14 +718,15 @@ def catalog():
         shown = all_public
         if lang_ko:
             title = "공개 박스 구조 전체 %d종 — 3D 접힘 미리보기 파라메트릭 칼선 | %s" % (len(shown), BRAND)
-            meta_desc = ("공개 박스 구조 %d종 전체 — 검증 통과한 실전 구조만. 모든 구조가 2D 전개도, 실시간 3D 접힘 미리보기, "
-                         "1:1 실척 SVG·DXF·PDF·AI 내보내기를 갖춘 파라메트릭 도면입니다. 생산용 템플릿 — 양산 전 실제 보드로 더미(가접기) 테스트가 필요합니다." % len(shown))
+            meta_desc = ("공개 박스 구조 %d종 전체 — 검증 %d종 유료 다운로드(2D 전개도, 실시간 3D 접힘 미리보기, "
+                         "1:1 실척 SVG·DXF·PDF·AI 내보내기) + Beta 미리보기 %d종(무료 2D·3D 미리보기 전용). "
+                         "생산용 템플릿 — 양산 전 실제 보드로 더미(가접기) 테스트가 필요합니다." % (len(shown), n_verified, n_beta))
         else:
             title = "%d Box Structures — Parametric Dielines with 3D Fold Preview | %s" % (len(shown), BRAND)
-            meta_desc = ("Browse all %d public box structures — verified structures only, best sellers first — every card is "
-                         "a different box with 2D dieline, live 3D fold preview and 1:1 true-scale SVG & DXF export for print "
-                         "shops or Cricut Design Space, Silhouette, Glowforge and laser cutting. Production template — cut a "
-                         "physical dummy with your own board before a press run." % len(shown))
+            meta_desc = ("Browse all %d public box structures — %d verified sellable structures (2D dieline, live 3D fold preview "
+                         "and paid 1:1 true-scale SVG, PDF, DXF and AI export for print shops or Cricut Design Space, Silhouette, "
+                         "Glowforge and laser cutting) + %d Beta preview (free 2D / 3D preview only). Production template — "
+                         "cut a physical dummy with your own board before a press run." % (len(shown), n_verified, n_beta))
     struct_counts = {"all": len(shown)}
     for c in geo.CATEGORIES:
         if c["id"] != "all":
