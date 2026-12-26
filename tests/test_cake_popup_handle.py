@@ -23,6 +23,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 
 from dieline import geometry as g  # noqa: E402
+from dieline import exporters as ex  # noqa: E402
 from dieline import glue_audit as ga  # noqa: E402
 from dieline import lock_slits as ls  # noqa: E402
 from dieline import popularity as pop  # noqa: E402
@@ -619,6 +620,242 @@ class CakePopupHandleGeometryTests(unittest.TestCase):
                     for x, y in h["points"]:
                         self.assertTrue(g.point_in_poly((x, y), poly) or
                                         g._min_edge_dist((x, y), poly) < 0.05, (h["face"], x, y))
+
+
+class CakePopupPetFilmTests(unittest.TestCase):
+    """2026-12-26 user feedback: "뚫린곳에 투명 비닐같은거 붙지 않냐" — clear PET window film patch
+    on the lid underside backing the opening left when the two handle wings lift up."""
+
+    def setUp(self):
+        self.doc = _doc()
+        self.fs = {f["id"]: f for f in self.doc["model"]["faces"]}
+        self.fp = self.doc["model"]["filmPatches"][0]
+        self.fl = self.doc["layers"]["film"][0]
+        self.Hm = self.doc["dims"]["mfg"]["H"]
+
+    @staticmethod
+    def _flat(fs, fid):
+        return [(p[0], -p[1]) for p in fs[fid]["poly"]]     # model poly y-up -> flat sheet y-down
+
+    def _lid_bounds(self, doc):
+        fs = {f["id"]: f for f in doc["model"]["faces"]}
+        lx0 = min(p[0] for p in self._flat(fs, "lid_left"))
+        lx1 = max(p[0] for p in self._flat(fs, "lid_right"))
+        ly1 = max(p[1] for p in self._flat(fs, "lid_bot"))
+        return lx0, 0.0, lx1, ly1
+
+    def _opening_bbox(self, doc):
+        fs = {f["id"]: f for f in doc["model"]["faces"]}
+        pts = self._flat(fs, "wing_l") + self._flat(fs, "wing_r")
+        return (min(p[0] for p in pts), min(p[1] for p in pts),
+                max(p[0] for p in pts), max(p[1] for p in pts))
+
+    # ---------------------------------------------------------------- 2D film dimensions
+    def test_film_patch_covers_wing_opening_with_9mm_glue_border(self):
+        self.assertEqual(self.fl["kind"], "pet_window_film")
+        self.assertEqual(self.fl["label"], "PET WINDOW FILM")
+        self.assertEqual(self.fl["face"], "lid_left")
+        self.assertTrue(self.fl["closed"])
+        ox0, oy0, ox1, oy1 = self._opening_bbox(self.doc)
+        xs = [p[0] for p in self.fl["points"]]
+        ys = [p[1] for p in self.fl["points"]]
+        self.assertEqual(len(self.fl["points"]), 4)
+        self.assertAlmostEqual(min(xs), ox0 - 9.0, delta=0.02)
+        self.assertAlmostEqual(max(xs), ox1 + 9.0, delta=0.02)
+        self.assertAlmostEqual(min(ys), oy0 - 9.0, delta=0.02)
+        self.assertAlmostEqual(max(ys), oy1 + 9.0, delta=0.02)
+        self.assertEqual(self.fl["margin"], 9.0)
+        self.assertAlmostEqual(self.fl["w"], round(max(xs) - min(xs), 2), delta=0.011)
+        self.assertAlmostEqual(self.fl["h"], round(max(ys) - min(ys), 2), delta=0.011)
+        self.assertAlmostEqual(self.fl["w"], 165.08, delta=0.05)
+        self.assertAlmostEqual(self.fl["h"], 177.38, delta=0.05)
+        # the film sits on the lid panel only (never over a crease / onto another panel)
+        lx0, ly0, lx1, ly1 = self._lid_bounds(self.doc)
+        self.assertGreaterEqual(min(xs), lx0 - 1e-6)
+        self.assertLessEqual(max(xs), lx1 + 1e-6)
+        self.assertGreaterEqual(min(ys), ly0 - 1e-6)
+        self.assertLessEqual(max(ys), ly1 + 1e-6)
+        # the formula table documents the film
+        self.assertTrue(any("PET window film" in k for k, _ in g.STRUCTURES[SLUG]["formulas"]))
+
+    def test_film_border_clamps_to_lid_and_never_leaves_the_panel(self):
+        cfgs = [(p, "eflute") for p in PRESETS] + [
+            ((240, 200, 120), "bflute"), ((240, 200, 120), "cflute"), ((240, 200, 120), "fc350"),
+            ((100, 80, 60), "eflute"), ((300, 300, 160), "eflute"), ((150, 150, 230), "eflute"),
+            ((400, 250, 120), "eflute"), ((120, 320, 80), "eflute"), ((40, 40, 40), "eflute")]
+        for (L, W, H), board in cfgs:
+            with self.subTest(size=(L, W, H), board=board):
+                doc = _doc(L, W, H, board=board)
+                fl = doc["layers"]["film"][0]
+                xs = [p[0] for p in fl["points"]]
+                ys = [p[1] for p in fl["points"]]
+                lx0, ly0, lx1, ly1 = self._lid_bounds(doc)
+                self.assertGreaterEqual(min(xs), lx0 - 1e-6)
+                self.assertLessEqual(max(xs), lx1 + 1e-6)
+                self.assertGreaterEqual(min(ys), ly0 - 1e-6)
+                self.assertLessEqual(max(ys), ly1 + 1e-6)
+                ox0, oy0, ox1, oy1 = self._opening_bbox(doc)
+                self.assertLessEqual(min(xs), ox0 - fl["margin"] + 0.02)
+                self.assertGreaterEqual(max(xs), ox1 + fl["margin"] - 0.02)
+                self.assertLessEqual(min(ys), oy0 - fl["margin"] + 0.02)
+                self.assertGreaterEqual(max(ys), oy1 + fl["margin"] - 0.02)
+                self.assertGreaterEqual(fl["margin"], 4.0)       # border never collapses to nothing
+                self.assertLessEqual(fl["margin"], 9.0)
+                self.assertAlmostEqual(fl["w"], round(max(xs) - min(xs), 2), delta=0.011)
+                self.assertAlmostEqual(fl["h"], round(max(ys) - min(ys), 2), delta=0.011)
+
+    def test_film_label_states_text_and_size_and_never_collides(self):
+        ann = [a for a in self.doc["layers"]["annotations"] if a["kind"] == "film_label"]
+        self.assertEqual(len(ann), 1)
+        a = ann[0]
+        self.assertEqual(a["text"], "PET WINDOW FILM")
+        self.assertIn("165.1 × 177.4 mm", a["sub"])
+        self.assertIn("glue 9.0 mm", a["sub"])
+        self.assertGreaterEqual(a["size"], 1.1)
+        # every size / board: the film label + its sub line stay clear of every other label box
+        # and never sit on a pierced finger hole
+        cfgs = [(p, "eflute") for p in PRESETS] + [
+            ((240, 200, 120), "bflute"), ((240, 200, 120), "fc350"), ((100, 80, 60), "eflute"),
+            ((300, 300, 160), "eflute"), ((170, 170, 90), "eflute"), ((40, 40, 40), "eflute")]
+        for (L, W, H), board in cfgs:
+            with self.subTest(size=(L, W, H), board=board):
+                doc = _doc(L, W, H, board=board)
+                boxes = []
+                for an in doc["layers"]["annotations"]:
+                    k = an["kind"]
+                    if k == "text":
+                        fs = an.get("size", 3.0) * 0.82
+                        w = 0.62 * fs * len(an["text"])
+                        boxes.append((an["text"], an["x"] - w / 2, an["y"] - fs * 0.74, an["x"] + w / 2, an["y"] + fs * 0.05))
+                        if an.get("sub"):
+                            fs2 = an.get("size", 3.0) * 0.6
+                            w2 = 0.55 * fs2 * len(an["sub"])
+                            boxes.append((an["sub"], an["x"] - w2 / 2, an["y"] + an.get("size", 3.0) * 0.9 - fs2 * 0.74,
+                                          an["x"] + w2 / 2, an["y"] + an.get("size", 3.0) * 0.9 + fs2 * 0.05))
+                    elif k == "glue_label":
+                        fs = max(1.2, an.get("size", 2.2) * 0.82)
+                        w = 0.62 * fs * len(an["text"])
+                        boxes.append((an["text"], an["x"] - w / 2, an["y"] - fs * 0.74, an["x"] + w / 2, an["y"] + fs * 0.05))
+                    elif k == "film_label":
+                        fs = an.get("size", 2.4) * 0.82
+                        w = 0.62 * fs * len(an["text"])
+                        boxes.append((an["text"], an["x"] - w / 2, an["y"] - fs * 0.74, an["x"] + w / 2, an["y"] + fs * 0.05))
+                        fs2 = an.get("size", 2.4) * 0.6
+                        w2 = 0.55 * fs2 * len(an["sub"])
+                        boxes.append((an["sub"], an["x"] - w2 / 2, an["y"] + an.get("size", 2.4) * 0.95 - fs2 * 0.74,
+                                      an["x"] + w2 / 2, an["y"] + an.get("size", 2.4) * 0.95 + fs2 * 0.05))
+                for i in range(len(boxes)):
+                    for j in range(i + 1, len(boxes)):
+                        x0, y0, x1, y1 = boxes[i][1:]
+                        u0, v0, u1, v1 = boxes[j][1:]
+                        self.assertTrue(x1 <= u0 or u1 <= x0 or y1 <= v0 or v1 <= y0,
+                                        (L, W, H, boxes[i][0], boxes[j][0]))
+                fl = doc["layers"]["film"][0]
+                fx = [p[0] for p in fl["points"]]
+                fy = [p[1] for p in fl["points"]]
+                for txt, x0, y0, x1, y1 in boxes:
+                    if txt == "PET WINDOW FILM" or "glue" in txt:
+                        self.assertGreaterEqual(x0, min(fx))
+                        self.assertLessEqual(x1, max(fx))
+                        self.assertGreaterEqual(y0, min(fy))
+                        self.assertLessEqual(y1, max(fy))
+                for h in [x for x in doc["layers"]["holes"] if x.get("kind") == "handle"]:
+                    hx0, hx1 = _rng(h["points"], 0)
+                    hy0, hy1 = _rng(h["points"], 1)
+                    for txt, x0, y0, x1, y1 in boxes:
+                        if txt == "PET WINDOW FILM" or "glue" in txt:
+                            self.assertTrue(x1 <= hx0 or hx1 <= x0 or y1 <= hy0 or hy1 <= y0, (L, W, H, txt))
+
+    # ---------------------------------------------------------------- 2D exports
+    def test_svg_pdf_dxf_show_dashed_film_guide_not_a_cut(self):
+        # film rect is an annotation layer — never a cut or hole
+        self.assertNotIn(self.fl["points"], [lp["points"] for lp in self.doc["layers"]["cut"]])
+        self.assertNotIn(self.fl["points"], [lp["points"] for lp in self.doc["layers"]["holes"]])
+        self.assertEqual(len([lp for lp in self.doc["layers"]["cut"] if lp.get("closed", True)]), 1)
+        self.assertEqual(len([lp for lp in self.doc["layers"]["cut"] if not lp.get("closed", True)]), 2)
+        self.assertEqual(len(self.doc["layers"]["holes"]), 4)
+        svg = ex.to_svg(self.doc)
+        self.assertIn(b'data-layer="FILM"', svg)
+        self.assertIn(b'stroke-dasharray="2.4 1.5"', svg)
+        self.assertIn(b"PET WINDOW FILM", svg)
+        self.assertIn("165.1 × 177.4 mm".encode("utf-8"), svg)
+        self.assertIn(b'id="film"', svg)
+        self.assertIn(b"PET WINDOW FILM", ex.to_pdf(self.doc))
+        self.assertIn(b"PET WINDOW FILM", ex.to_ai(self.doc))
+        dxf = ex.to_dxf(self.doc)
+        self.assertIn(b"PET WINDOW FILM", dxf)
+        self.assertIn(b"\nFILM\n", dxf)
+        # the free preview PNG keeps the tag but drops the w × h subtitle (dimension-clean free PNG)
+        pa = [a for a in ex.preview_annotations(self.doc) if a["kind"] == "film_label"]
+        self.assertEqual(len(pa), 1)
+        self.assertEqual(pa[0]["text"], "PET WINDOW FILM")
+        self.assertFalse(pa[0].get("sub"))
+        png = ex.to_preview_png(self.doc)
+        self.assertTrue(png.startswith(b"\x89PNG"))
+        # other structures carry no film layer / patch
+        mailer = g.build_dieline("mailer-box", 200, 150, 50, board="eflute")
+        self.assertEqual(mailer["layers"].get("film"), [])
+        self.assertNotIn("filmPatches", mailer["model"])
+
+    # ---------------------------------------------------------------- 3D film data
+    def test_3d_film_patch_data_rides_the_lid_and_covers_the_opening(self):
+        self.assertEqual(len(self.doc["model"]["filmPatches"]), 1)
+        fp = self.fp
+        self.assertEqual(fp["id"], "pet_window_film")
+        self.assertEqual(fp["kind"], "pet")
+        self.assertEqual(fp["face"], "lid_left")
+        self.assertEqual(len(fp["points"]), 4)
+        # same rectangle as the 2D guide (y flipped to the y-up model frame)
+        self.assertEqual([[p[0], -p[1]] for p in fp["points"]], self.fl["points"])
+        self.assertAlmostEqual(fp["w"], self.fl["w"], delta=0.011)
+        self.assertAlmostEqual(fp["h"], self.fl["h"], delta=0.011)
+        # the two wing cut-outs are the opening the film backs
+        self.assertEqual(len(fp["openings"]), 2)
+        for op, fid in zip(fp["openings"], ("wing_l", "wing_r")):
+            self.assertEqual(op, self.fs[fid]["poly"])
+        # hidden at the 0 % flat blank, fully in by 50 %, still on at 85 % / 100 %
+        self.assertGreater(fp["show_s"], 0.0)
+        self.assertLess(fp["show_s"], fp["full_s"])
+        self.assertLessEqual(fp["full_s"], 0.5)
+        self.assertGreaterEqual(fp["show_s"], 0.40 - 1e-9)     # wings start lifting at 0.40
+        # on the lid plane: z = Hm once the tube has closed (50 %, 85 %, 100 %), flat z = 0 at 0 %
+        for s in (0.5, 0.85, 1.0):
+            wp = _world_pts(self.doc, fp["face"], fp["points"], s)
+            for p in wp:
+                self.assertAlmostEqual(p[2], self.Hm, delta=0.02, msg=(s, p))
+        w0 = _world_pts(self.doc, fp["face"], fp["points"], 0.0)
+        for p in w0:
+            self.assertAlmostEqual(p[2], 0.0, delta=1e-6)
+        # at 100 % the patch stays inside the lid footprint (the whole lid panel Wm × Lm)
+        w1 = _world_pts(self.doc, fp["face"], fp["points"], 1.0)
+        wm = self.doc["dims"]["mfg"]["W"]
+        lm = self.doc["dims"]["mfg"]["L"]
+        self.assertGreaterEqual(min(p[0] for p in w1), -0.02)
+        self.assertLessEqual(max(p[0] for p in w1), wm + 0.02)
+        self.assertGreaterEqual(min(p[1] for p in w1), -lm - 0.02)
+        self.assertLessEqual(max(p[1] for p in w1), 0.02)
+        # every preset carries the 3D patch too
+        for (L, W, H) in PRESETS:
+            d = _doc(L, W, H)
+            self.assertEqual(len(d["model"]["filmPatches"]), 1)
+            self.assertEqual(d["layers"]["film"][0]["kind"], "pet_window_film")
+
+    def test_viewers_and_2d_renderer_handle_the_film(self):
+        root = ROOT
+        js = os.path.join(root, "static", "js")
+        def _read(name):
+            with open(os.path.join(js, name), encoding="utf-8") as fh:
+                return fh.read()
+        pbr = _read("fold-pbr.js")
+        lite = _read("three-lite.js")
+        gen = _read("generator.js")
+        self.assertIn("filmPatches", pbr)
+        self.assertIn("_petFilmMaterial", pbr)
+        self.assertIn("_buildFilms", pbr)
+        self.assertIn("filmPatches", lite)
+        self.assertIn("_drawFilmPatches", lite)
+        self.assertIn("film_label", gen)
+        self.assertIn("data-layer': 'film'", gen)
 
 
 if __name__ == "__main__":

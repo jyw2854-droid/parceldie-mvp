@@ -2807,6 +2807,24 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             cx, cy, size = _lock_slits.clear_label_position(fc["poly"], fc["label"], size, cx, cy, _fsl)
         ann.append({"kind": "text", "x": r3(cx), "y": r3(cy - size * 0.15), "text": fc["label"],
                     "sub": "%.1f × %.1f" % (w, h), "size": r3(size)})
+    # PET window film patch (cake-popup-handle-box): dashed FILM guide rectangle over the wing
+    # opening on the lid + a 'PET WINDOW FILM' w × h label — a non-cutting guide, never a cut line.
+    film_layer = []
+    _pf = res.get("pet_film")
+    if _pf:
+        _fx0, _fy0, _fx1, _fy1 = _pf["x0"], _pf["y0"], _pf["x1"], _pf["y1"]
+        film_layer.append({
+            "points": [[r3(_fx0), r3(_fy0)], [r3(_fx1), r3(_fy0)], [r3(_fx1), r3(_fy1)], [r3(_fx0), r3(_fy1)]],
+            "closed": True, "part": "main", "kind": "pet_window_film",
+            "label": _pf.get("label", "PET WINDOW FILM"), "face": _pf.get("face", "lid_left"),
+            "w": r3(_pf["w"]), "h": r3(_pf["h"]), "margin": r3(_pf["margin_min"]),
+            "margin_nominal": r3(_pf["margin_nominal"]),
+            "area_mm2": round(_pf["w"] * _pf["h"], 1),
+        })
+        ann.append({"kind": "film_label", "x": r3(_pf["label_x"]), "y": r3(_pf["label_y"]),
+                    "text": _pf.get("label", "PET WINDOW FILM"),
+                    "sub": "%.1f × %.1f mm · glue %.1f mm" % (_pf["w"], _pf["h"], _pf["margin_min"]),
+                    "size": r3(_pf["label_size"])})
     ann.append({"kind": "dim", "x1": r3(minx), "y1": r3(maxy + margin * 0.60), "x2": r3(maxx), "y2": r3(maxy + margin * 0.60),
                 "text": "FLAT %.1f mm" % flat_w})
     ann.append({"kind": "dim", "x1": r3(maxx + margin * 0.60), "y1": r3(miny), "x2": r3(maxx + margin * 0.60), "y2": r3(maxy),
@@ -2935,6 +2953,26 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             "upAxis": "y" if structure in _TUBE_STRUCTURES else "z",
             "sheet": {"minx": r3(minx), "miny": r3(miny), "maxx": r3(maxx), "maxy": r3(maxy)},
         }
+        # PET window film patch (cake-popup-handle-box): rectangle on the lid underside that backs
+        # the opening left when the wings lift.  It rides rigidly on the lid plane via face
+        # `lid_left` (all lid pieces are 0° children of it); the viewer fades it in as the wings
+        # rise (show_s -> full_s) and keeps it hidden on the 0 % flat blank.
+        _pfm = res.get("pet_film")
+        if _pfm:
+            _op = []
+            for _fid in ("wing_l", "wing_r"):
+                _mf = next((m for m in mfaces if m["id"] == _fid), None)
+                if _mf:
+                    _op.append([[r3(_px), r3(_py)] for _px, _py in _mf["poly"]])
+            model["filmPatches"] = [{
+                "id": "pet_window_film", "kind": "pet", "label": _pfm.get("label", "PET WINDOW FILM"),
+                "face": _pfm.get("face", "lid_left"),
+                "points": [[r3(_pfm["x0"]), r3(-_pfm["y0"])], [r3(_pfm["x1"]), r3(-_pfm["y0"])],
+                           [r3(_pfm["x1"]), r3(-_pfm["y1"])], [r3(_pfm["x0"]), r3(-_pfm["y1"])]],
+                "openings": _op,
+                "w": r3(_pfm["w"]), "h": r3(_pfm["h"]), "margin": r3(_pfm["margin_min"]),
+                "show_s": 0.40, "full_s": 0.50,
+            }]
         if res.get("tilt_x"):
             model["tiltX"] = r3(res["tilt_x"])
         # Snap-in plastic carry handle anchor: the first pierced top handle slot (face + hole box,
@@ -3208,6 +3246,7 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             "fold": fold_lines,
             "bleed": bleed_lines,
             "perf": perf_lines,
+            "film": film_layer,
             "glue": glue_layer,
             "safe": _safe,
             "annotations": ann,

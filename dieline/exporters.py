@@ -21,6 +21,8 @@ PERF_COLOR = "#7C3AED"
 ANN_COLOR = "#334155"
 SLOT_COLOR = "#B45309"
 GLUE_COLOR = "#B45309"
+FILM_COLOR = "#0891B2"
+FILM_FILL_RGB = (0.882, 0.957, 0.980)
 GLUE_HATCH_COLOR = "#D99A4E"
 GLUE_FILL_RGB = (0.988, 0.953, 0.886)
 GLUE_HATCH_RGB = (0.851, 0.604, 0.306)
@@ -94,6 +96,11 @@ def hatch_segments(poly, spacing=3.0, angle_deg=45.0):
     return out
 
 
+def film_patches(doc):
+    """PET window film guide patches on the lid underside (non-cutting annotation layer)."""
+    return (doc.get("layers") or {}).get("film") or []
+
+
 def glue_legend_text(doc):
     n = len(glue_faces(doc))
     if not n:
@@ -103,6 +110,7 @@ def glue_legend_text(doc):
 FOLD_DASH_MM = (3.0, 1.5)
 BLEED_DASH_MM = (1.2, 1.6)
 PERF_DASH_MM = (4.0, 1.5)
+FILM_DASH_MM = (2.4, 1.5)
 
 DISCLAIMER = (
     "Tolerance note: cut a physical sample (white dummy) before ordering dies or a production run. "
@@ -276,6 +284,16 @@ def to_svg(doc) -> bytes:
         out.append('    <path d="%s"/>' % d)
     out.append("  </g>")
 
+    # PET window film guide layer (non-cutting annotation: dashed sheet on the lid underside)
+    films = film_patches(doc)
+    if films:
+        out.append('  <g id="film" data-layer="FILM" inkscape:groupmode="layer" inkscape:label="FILM" fill="%s" fill-opacity="0.32" stroke="%s" stroke-width="0.28" stroke-dasharray="2.4 1.5" stroke-linejoin="round">' % (FILM_COLOR, FILM_COLOR))
+        for fp in films:
+            pts = fp["points"]
+            d = "M " + " L ".join("%s %s" % (_fmt(x(px), 3), _fmt(y(py), 3)) for px, py in pts) + " Z"
+            out.append('    <path d="%s"/>' % d)
+        out.append("  </g>")
+
     # perforation / tear strip layer
     perf_lines = doc["layers"].get("perf", [])
     if perf_lines:
@@ -350,6 +368,13 @@ def to_svg(doc) -> bytes:
         elif a["kind"] == "glue_label":
             out.append('    <text x="%s" y="%s" font-size="%s" text-anchor="middle" fill="%s" font-weight="bold" letter-spacing="0.2">%s</text>' % (
                 _fmt(x(a["x"]), 2), _fmt(y(a["y"]), 2), _fmt(max(1.2, a.get("size", 2.2) * 0.82), 2), GLUE_COLOR, escape(a["text"])))
+        elif a["kind"] == "film_label":
+            size = a.get("size", 2.4)
+            out.append('    <text x="%s" y="%s" font-size="%s" text-anchor="middle" fill="%s" font-weight="bold">%s</text>' % (
+                _fmt(x(a["x"]), 2), _fmt(y(a["y"]), 2), _fmt(max(1.1, size * 0.82), 2), FILM_COLOR, escape(a["text"])))
+            if a.get("sub"):
+                out.append('    <text x="%s" y="%s" font-size="%s" text-anchor="middle" fill="%s" fill-opacity="0.9">%s</text>' % (
+                    _fmt(x(a["x"]), 2), _fmt(y(a["y"] + size * 0.95), 2), _fmt(max(1.0, size * 0.6), 2), FILM_COLOR, escape(a["sub"])))
     out.append("  </g>")
 
     # NOTES layer: title + tolerance / view / grain / sheet size / version block
@@ -534,6 +559,28 @@ def _pdf_draw_geometry(c, doc, labels=True):
         c.drawPath(p, stroke=1, fill=0)
     c.restoreState()
 
+    # PET window film guide (non-cutting): soft cyan fill + dashed outline on the lid underside
+    films = film_patches(doc)
+    if films:
+        c.saveState()
+        r, g, b = _hex_rgb(FILM_COLOR)
+        c.setFillColorRGB(*FILM_FILL_RGB)
+        c.setStrokeColorRGB(r, g, b)
+        c.setLineWidth(0.6)
+        c.setLineJoin(1)
+        c.setDash([FILM_DASH_MM[0] * RL_MM, FILM_DASH_MM[1] * RL_MM])
+        for fp in films:
+            pts = fp["points"]
+            if len(pts) < 3:
+                continue
+            p = c.beginPath()
+            p.moveTo(*P(*pts[0]))
+            for q in pts[1:]:
+                p.lineTo(*P(*q))
+            p.close()
+            c.drawPath(p, stroke=1, fill=1)
+        c.restoreState()
+
     # annotations
     c.saveState()
     r, g, b = _hex_rgb(ANN_COLOR)
@@ -558,6 +605,20 @@ def _pdf_draw_geometry(c, doc, labels=True):
             c.setFont("Helvetica-Bold", max(4.2, a.get("size", 2.2) * 0.82 * RL_MM))
             px, py = P(a["x"], a["y"])
             c.drawCentredString(px, py, a["text"])
+            c.setFillColorRGB(r, g, b)
+        elif a["kind"] == "film_label":
+            if not labels:
+                continue
+            size = a.get("size", 2.4)
+            fr, fg, fb = _hex_rgb(FILM_COLOR)
+            c.setFillColorRGB(fr, fg, fb)
+            c.setFont("Helvetica-Bold", max(3.6, size * 0.82 * RL_MM))
+            px, py = P(a["x"], a["y"])
+            c.drawCentredString(px, py, a["text"])
+            if a.get("sub"):
+                c.setFont("Helvetica", max(3.0, size * 0.6 * RL_MM))
+                px2, py2 = P(a["x"], a["y"] + size * 0.95)
+                c.drawCentredString(px2, py2, a["sub"])
             c.setFillColorRGB(r, g, b)
         elif a["kind"] == "dim":
             c.setLineWidth(0.5)
@@ -1003,6 +1064,9 @@ def to_dxf(doc) -> bytes:
     if glue_faces(doc):
         # GLUE is an informative annotation layer: hatch reads as bond area, never a cut contour
         dxf_layers += [("GLUE", 30, "DASHED")]
+    if film_patches(doc):
+        # FILM is an informative annotation layer (PET window film guide), never a cut contour
+        dxf_layers += [("FILM", 4, "DASHED")]
     if ins_dxf.get("active"):
         dxf_layers += [("INSERT_CUT", 1, "CONTINUOUS"), ("INSERT_SLOT", 30, "CONTINUOUS"),
                        ("INSERT_FOLD", 5, "DASHED")]
@@ -1070,6 +1134,13 @@ def to_dxf(doc) -> bytes:
             seg("GLUE", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
         for (ax, ay), (bx, by) in hatch_segments(pts, 3.2, 45.0):
             seg("GLUE", dx(ax), dy(ay), dx(bx), dy(by))
+    for fp in film_patches(doc):
+        pts = fp["points"]
+        if len(pts) < 3:
+            continue
+        for i in range(len(pts)):
+            a = pts[i]; b = pts[(i + 1) % len(pts)]
+            seg("FILM", dx(a[0]), dy(a[1]), dx(b[0]), dy(b[1]))
     if ins_dxf.get("active"):
         for lp in ins_dxf.get("cut", []) + ins_dxf.get("holes", []):
             pts = lp["points"]
@@ -1111,6 +1182,10 @@ def to_dxf(doc) -> bytes:
                 text(dx(a["x"]) - 1.5, dy(a["y"] + a.get("size", 3.0) * 0.9), 1.6, a["sub"])
         elif a["kind"] == "glue_label":
             text(dx(a["x"]) - 2.5, dy(a["y"]), max(1.4, a.get("size", 2.2) * 0.75), "GLUE")
+        elif a["kind"] == "film_label":
+            text(dx(a["x"]) - 7.0, dy(a["y"]), max(1.4, a.get("size", 2.4) * 0.8), a["text"], layer="FILM")
+            if a.get("sub"):
+                text(dx(a["x"]) - 7.0, dy(a["y"] + a.get("size", 2.4) * 0.95), max(1.1, a.get("size", 2.4) * 0.6), a["sub"], layer="FILM")
         elif a["kind"] == "dim":
             seg("DIMENSIONS", dx(a["x1"]), dy(a["y1"]), dx(a["x2"]), dy(a["y2"]))
             text((dx(a["x1"]) + dx(a["x2"])) / 2.0 - 8, dy(a["y1"]) + 1.5, 2.2, a["text"])
@@ -1232,6 +1307,10 @@ def preview_annotations(doc):
             # crisp GLUE marker only — no numbers, so the free PNG stays dimension-clean
             out.append({"kind": "glue_label", "x": a["x"], "y": a["y"], "text": "GLUE",
                         "size": a.get("size", 2.0)})
+        elif a["kind"] == "film_label":
+            # PET window film tag only — its w × h subtitle is dropped so the free PNG stays dimension-clean
+            out.append({"kind": "film_label", "x": a["x"], "y": a["y"], "text": a["text"],
+                        "size": a.get("size", 2.4)})
         # "dim" annotations (FLAT width / height lines, arrows and labels) are intentionally skipped
     return out
 
@@ -1281,6 +1360,13 @@ def to_preview_png(doc, max_px=1400) -> bytes:
         if lp.get("closed", True):
             pts.append(pts[0])
         d.line(pts, fill=(225, 29, 72), width=2, joint="curve")
+    # PET window film guide: dashed cyan rectangle with a faint wash (non-cutting annotation)
+    for fp in film_patches(doc):
+        pts = [P(px, py) for px, py in fp["points"]]
+        if len(pts) < 3:
+            continue
+        d.polygon(pts, fill=(224, 242, 254))
+        _dash_line(d, pts + [pts[0]], (8, 145, 178), 1, dash=(4, 3))
 
     f_title = _font(max(10, min(18, W / 60)))
     f_small = _font(max(9, min(15, W / 80)))
@@ -1299,6 +1385,11 @@ def to_preview_png(doc, max_px=1400) -> bytes:
             px, py = P(a["x"], a["y"])
             tw = d.textlength(a["text"], font=f) if f else 0
             d.text((px - tw / 2, py - 6), a["text"], fill=(180, 83, 9), font=f)
+        elif a["kind"] == "film_label":
+            f = _font(max(7, a.get("size", 2.4) * scale * 0.82))
+            px, py = P(a["x"], a["y"])
+            tw = d.textlength(a["text"], font=f) if f else 0
+            d.text((px - tw / 2, py - 8), a["text"], fill=(8, 145, 178), font=f)
 
     # ---- watermark: subtle diagonal repeated "PARCELDIE PREVIEW" + bottom banner
     wm = Image.new("RGBA", (W, H), (0, 0, 0, 0))

@@ -655,6 +655,13 @@
     });
     root.appendChild(gGlue);
 
+    // PET window film guide (cake-popup-handle-box): dashed cyan sheet on the lid underside, non-cutting
+    var gFilm = svgEl('g', { 'data-layer': 'film', 'aria-label': 'PET window film guide', fill: 'none', stroke: '#0891B2', 'stroke-width': 0.5 * u, 'stroke-dasharray': (2.4 * u) + ' ' + (1.5 * u), 'stroke-linejoin': 'round' });
+    ((d.layers && d.layers.film) || []).forEach(function (lp) {
+      gFilm.appendChild(svgEl('path', { d: pathD(lp.points, true), fill: '#E0F2FE', 'fill-opacity': 0.38 }));
+    });
+    root.appendChild(gFilm);
+
     var gFold = svgEl('g', { 'data-layer': 'fold', fill: 'none', stroke: '#2563EB', 'stroke-width': 0.5 * u, 'stroke-dasharray': (2.6 * u) + ' ' + (1.3 * u), 'stroke-linecap': 'butt' });
     d.layers.fold.forEach(function (lp) {
       gFold.appendChild(svgEl('path', { d: pathD(lp.points, !!lp.closed) }));
@@ -687,6 +694,16 @@
         var tgl = svgEl('text', { x: a.x, y: a.y, 'font-size': Math.max(1.2, (a.size || 2.2) * ts * 0.82), 'text-anchor': 'middle', fill: '#B45309', 'font-weight': '700', 'letter-spacing': '0.2' });
         tgl.textContent = a.text;
         gAnn.appendChild(tgl);
+      } else if (a.kind === 'film_label') {
+        var fsz = (a.size || 2.4) * ts;
+        var tfl = svgEl('text', { x: a.x, y: a.y, 'font-size': Math.max(1.0, fsz * 0.82), 'text-anchor': 'middle', fill: '#0E7490', 'font-weight': '700' });
+        tfl.textContent = a.text;
+        gAnn.appendChild(tfl);
+        if (a.sub) {
+          var tfl2 = svgEl('text', { x: a.x, y: a.y + fsz * 0.95, 'font-size': Math.max(0.9, fsz * 0.6), 'text-anchor': 'middle', fill: '#0891B2', 'fill-opacity': '0.9' });
+          tfl2.textContent = a.sub;
+          gAnn.appendChild(tfl2);
+        }
       } else if (a.kind === 'dim') {
         gAnn.appendChild(svgEl('line', { x1: a.x1, y1: a.y1, x2: a.x2, y2: a.y2, stroke: '#475569', 'stroke-width': 0.4 * u }));
         if (a.vertical) {
@@ -771,7 +788,7 @@
     svg.appendChild(gWatermark);
 
     host.appendChild(svg);
-    layerEls = { defs: defsEl, bleed: gBleed, glue: gGlue, perf: gPerf, art: gArt, artImg: artImg, fold: gFold, cut: gCut, annotations: gAnn, panels: gPanels, panelSel: gPanelSel };
+    layerEls = { defs: defsEl, bleed: gBleed, glue: gGlue, film: gFilm, perf: gPerf, art: gArt, artImg: artImg, fold: gFold, cut: gCut, annotations: gAnn, panels: gPanels, panelSel: gPanelSel };
     var hasPerf = (d.layers.perf || []).length > 0;
     if (els.layerPerfToggle) els.layerPerfToggle.hidden = !hasPerf;
     if (els.legendPerf) els.legendPerf.hidden = !hasPerf;

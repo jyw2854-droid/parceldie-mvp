@@ -56,6 +56,10 @@
     foil_silver: { gloss: 0.6, foil: '#cfd6dd' }
   };
 
+  // Translucent PET window film patch (cake-popup-handle-box lid underside): glossy, slightly
+  // blue-white clear sheet — visible through the wing opening once the wings lift off the lid.
+  var PET_FILM_OPACITY = 0.30;
+
   var LIGHTING = {
     softbox: { dir: [-0.36, -0.47, 0.82], key: 1.25, fill: 0.28, rim: 0.48, env: 0.42, exposure: 0.93 },
     dramatic: { dir: [0.85, -0.30, 0.44], key: 1.95, fill: 0.14, rim: 0.8, env: 0.26, exposure: 0.9 },
@@ -408,6 +412,7 @@
       this._drawRaf = 0; this._dirty = false; this._motionRaf = 0; this._lastTick = 0;
       this._inertia = null; this._foldAnim = 0; this._anim = null;
       this._faces = [];          // per-face geometry records
+      this._films = [];          // PET window film patch meshes (model.filmPatches)
       this._matCache = {};       // material cache
       this._artGroup = null; this._arts = []; this._artTex = null; this._artKey = '';
       this._assetRoot = new THREE.Group();
@@ -722,6 +727,7 @@
       if (this._arts) { this._arts.forEach(function (m) { if (m) m.removeFromParent && m.removeFromParent(); }); this._arts = []; }
       if (this._artTex) { this._artTex.dispose(); this._artTex = null; }
       this._faces = [];
+      this._films = [];
     };
 
     PBRView.prototype._disposeObject = function (obj) {
@@ -918,6 +924,40 @@
           if (window.console) console.warn('[fold-pbr] face failed', f && f.id, e);
         }
       });
+      this._buildFilms(model);
+    };
+
+    // PET window film patch (model.filmPatches): a flat rectangle riding rigidly on the lid plane
+    // (`patch.face`, e.g. lid_left) just off the inner surface.  Hidden at fold 0 and faded in
+    // by draw() as the wings lift off the lid (show_s -> full_s), so it never covers the flat blank.
+    PBRView.prototype._buildFilms = function (model) {
+      this._films = [];
+      var films = (model && model.filmPatches) || [];
+      if (!films.length) return;
+      var tVis = this._tVis();
+      var self = this;
+      var recById = {};
+      this._faces.forEach(function (rec) { if (rec.face) recById[rec.face.id] = rec; });
+      films.forEach(function (fp) {
+        if (!fp || !fp.points || fp.points.length < 3) return;
+        var refRec = recById[fp.face];
+        if (!refRec || !refRec.group) return;
+        try {
+          var shape = new THREE.Shape();
+          fp.points.forEach(function (pt, pi) { if (pi === 0) shape.moveTo(pt[0], pt[1]); else shape.lineTo(pt[0], pt[1]); });
+          shape.closePath();
+          var geo = new THREE.ShapeGeometry(shape, 4);
+          geo.translate(0, 0, -refRec.outerDir * (tVis / 2 + 0.06));   // glued to the lid underside
+          var mesh = new THREE.Mesh(geo, self._petFilmMaterial());
+          mesh.renderOrder = 4;
+          mesh.visible = false;
+          mesh.castShadow = false; mesh.receiveShadow = false;
+          refRec.group.add(mesh);
+          self._films.push({ mesh: mesh, patch: fp });
+        } catch (eF) {
+          if (window.console) console.warn('[fold-pbr] film patch failed', fp && fp.id, eF);
+        }
+      });
     };
 
     function setDesignUV(arr, vi, px, py, basis) {
@@ -958,6 +998,18 @@
         clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 1.7, side: THREE.DoubleSide, depthWrite: false
       });
       this._matCache['acetate'] = m;
+      return m;
+    };
+
+    // Clear PET window film (thicker / glossier than the acetate window skin): soft blue-white
+    // tint, wet clearcoat sheen, opacity driven per fold state in draw().
+    PBRView.prototype._petFilmMaterial = function () {
+      if (this._matCache['petfilm']) return this._matCache['petfilm'];
+      var m = new THREE.MeshPhysicalMaterial({
+        color: 0xd9ecfa, transparent: true, opacity: PET_FILM_OPACITY, roughness: 0.05, metalness: 0,
+        clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 1.8, ior: 1.57, side: THREE.DoubleSide, depthWrite: false
+      });
+      this._matCache['petfilm'] = m;
       return m;
     };
 
@@ -2009,6 +2061,21 @@
               if (v3.z < bz0) bz0 = v3.z; if (v3.z > bz1) bz1 = v3.z;
             }
           }
+        }
+        // PET window film patch: fade in on the lid underside as the wings lift off the lid
+        if (this._films && this._films.length) {
+          var filmMat = this._petFilmMaterial();
+          var filmA = 0;
+          for (var fx = 0; fx < this._films.length; fx++) {
+            var flm = this._films[fx];
+            var fpch = flm.patch || {};
+            var fs0 = (fpch.show_s != null) ? fpch.show_s : 0.36;
+            var fs1 = (fpch.full_s != null) ? fpch.full_s : 0.50;
+            var fa = (fs1 > fs0) ? Math.max(0, Math.min(1, (this.fold - fs0) / (fs1 - fs0))) : (this.fold >= fs1 ? 1 : 0);
+            flm.mesh.visible = fa > 0.002;
+            if (fa > filmA) filmA = fa;
+          }
+          filmMat.opacity = PET_FILM_OPACITY * filmA;
         }
       } else if (this._pillow) {
         this._updatePillowGeometry();

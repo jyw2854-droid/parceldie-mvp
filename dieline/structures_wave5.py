@@ -46,6 +46,15 @@ Construction (z-up, single part "main", 1 blank, 1 seam glue tab) — unchanged 
     The arch is sized for a real adult hand: the wings stand hl ≈ 72.5 mm above the lid on the
     default 240 × 200 × 120 box, hole ≈ 98.8 × 26.1 mm, grip band ≈ 23.2 mm.
 
+PET WINDOW FILM PATCH (user feedback 2026-12-26: "뚫린곳에 투명 비닐같은거 붙지 않냐" — the two
+    wing cut-outs leave an opening in the lid centre, and real bakery pop-up-handle boxes glue a
+    clear PET / PVC film sheet over that opening on the lid underside so dust and chill air stay
+    out).  The patch is a plain rectangle: the wing cut-out bounding box plus an adhesive border
+    (nominal 9 mm on every side, clamped to the lid panel so it never crosses a crease).  2D shows
+    it as a dashed FILM guide + 'PET WINDOW FILM' dimension label (non-cutting); 3D lays it on the
+    lid underside as a translucent glossy film that fades in as the wings lift off the lid (hidden
+    on the 0 % flat blank).  See film_dims().
+
 Fold order (handcrafted fold windows, 0..1 slider):
     0.00–0.10  glue tab folds under onto the base
     0.04–0.22  side wall R stands up
@@ -165,6 +174,48 @@ def dust_dims(Wm, Hm):
     ins = _clamp(0.05 * Hm, 2.5, 6.0)               # clear of the side wall's top / bottom edge
     rc = min(0.30 * dd, 8.0, 0.25 * (Hm - 2.0 * ins))
     return {"dd": dd, "ins": ins, "rc": rc}
+
+
+FILM_MARGIN_MM = 9.0        # PET window film adhesive border past the wing cut-outs (each side)
+
+
+def film_dims(lid_x0, lid_x1, lid_y0, lid_y1, open_x0, open_y0, open_x1, open_y1,
+              band_bottom=None, nominal=FILM_MARGIN_MM):
+    """PET window-film patch over the lid opening left when the two handle wings lift up (mm,
+    flat sheet coordinates, y down — lid panel spans x lid_x0..lid_x1, y lid_y0..lid_y1).
+
+    A plain rectangle: the wing cut-out bounding box (open_x0, open_y0)-(open_x1, open_y1) grown
+    by an adhesive border of `nominal` mm on every side.  Each side is clamped to the lid panel
+    edge so the film never runs over a crease.  The 'PET WINDOW FILM' label sits centred on the
+    left wing face in the solid band above the finger holes (band_bottom = finger-hole top edge,
+    or the wing centre when the lid is too small for a pierced hole), clear of the hinge slit; its
+    size shrinks with the band and the opening so neighbouring panel labels never collide.
+    """
+    ml = round(min(nominal, max(0.0, open_x0 - lid_x0)), 2)
+    mr = round(min(nominal, max(0.0, lid_x1 - open_x1)), 2)
+    mt = round(min(nominal, max(0.0, open_y0 - lid_y0)), 2)
+    mb = round(min(nominal, max(0.0, lid_y1 - open_y1)), 2)
+    x0 = round(open_x0 - ml, 2); x1 = round(open_x1 + mr, 2)
+    y0 = round(open_y0 - mt, 2); y1 = round(open_y1 + mb, 2)
+    w = round(x1 - x0, 2); h = round(y1 - y0, 2)
+    open_w = open_x1 - open_x0
+    bb = band_bottom if (band_bottom is not None and band_bottom > open_y0 + 1.0) else open_y0 + 0.25 * (open_y1 - open_y0)
+    band = bb - open_y0
+    # two-line label block height ≈ 2.0 × size (cap 0.74 + line step 0.95 + sub 0.44 × 2)
+    size = min(2.4, max(1.1, 0.40 * band), max(1.1, 0.085 * open_w))
+    size = round(size, 2)
+    fs = size * 0.82
+    subfs = size * 0.6
+    block = fs * 0.74 + size * 0.95 + subfs * 0.74
+    centre = 0.5 * (open_y0 + bb)
+    label_y = round(centre - block / 2.0 + fs * 0.74, 2)     # main text baseline
+    label_x = round(open_x0 + 0.25 * open_w, 2)              # left wing centre — clear of the hinge slit
+    return {"x0": x0, "y0": y0, "x1": x1, "y1": y1, "w": w, "h": h,
+            "margin_nominal": nominal, "margin_min": min(ml, mr, mt, mb),
+            "margins": {"left": ml, "right": mr, "top": mt, "bottom": mb},
+            "opening": [open_x0, open_y0, open_x1, open_y1],
+            "label": "PET WINDOW FILM", "label_x": label_x, "label_y": label_y,
+            "label_size": size, "face": "lid_left"}
 
 
 def _end_flap_poly(x0, x1, y0, lf, tab_w, tab_h, rc, dirn):
@@ -387,6 +438,12 @@ def _build_cake_popup_handle_box(L, W, H, t):
         extra_folds.append({"points": [(xb, 0.0), (fx1, 0.0)], "kind": "crease"})
         extra_folds.append({"points": [(xb, Lm), (fx1, Lm)], "kind": "crease"})
 
+    # ---------------------------------------------------------------- PET window film patch
+    # clear film glued to the lid underside over the wing opening: bounding box of both wing
+    # cut-outs + 9 mm (clamped) adhesive border; label centred in the solid band above the holes
+    _band_bottom = (cy - ew / 2.0) if d["hole"] else cy
+    film = film_dims(LX0, LX1, 0.0, Lm, xa, ya, xb, yb, band_bottom=_band_bottom)
+
     # snap every coordinate to 0.01 mm so faces that share an edge (lid pieces <-> wing outlines)
     # carry bit-identical vertices and the union outline never leaves a hairline chain artifact
     for fc in faces:
@@ -400,9 +457,15 @@ def _build_cake_popup_handle_box(L, W, H, t):
     for ef in extra_folds:
         ef["points"] = _dedupe(_r4(ef["points"]), closed=False)
 
+    # wing cut-out outlines (rounded faces = the real opening left in the lid once the wings
+    # stand up) — the 3D film patch is clipped / laid over exactly these two openings
+    _fby = {fc["id"]: fc for fc in faces}
+    film["openings"] = [list(_fby["wing_l"]["poly"]), list(_fby["wing_r"]["poly"])]
+
     # the receiving lock slits on the front / back walls are added by dieline/lock_slits.py
     # (_slits_cake_popup_handle_box -> kind='lock_slit'), sharing lip_dims() with this builder.
-    return {"faces": faces, "holes": holes, "extra_folds": extra_folds, "cut_extra": cut_extra}
+    return {"faces": faces, "holes": holes, "extra_folds": extra_folds, "cut_extra": cut_extra,
+            "pet_film": film}
 
 
 SPECS = {
@@ -414,11 +477,16 @@ SPECS = {
         "fold flat open to slide the cake in and out. The lid's end lock flaps drop down outside those "
         "walls and their lock tongues catch in die-cut slits. Two identical arch wings cut from the lid "
         "centre pop up 90° and stand side by side as the carry handle; each wing has a pierced pill "
-        "finger hole and the two holes line up 1:1 when the handle stands (no separate handle piece).",
+        "finger hole and the two holes line up 1:1 when the handle stands (no separate handle piece). "
+        "The lid opening left by the lifted wings is backed by a clear PET window film patch glued to "
+        "the lid underside (dashed FILM guide in 2D, translucent film in 3D).",
         L3(240, 200, 120), "eflute",
         {"L": "Length", "W": "Width", "H": "Height"},
         [(240, 200, 120), (220, 220, 130), (280, 240, 140), (200, 170, 100)],
-        [("Tube wrap (flat x)", "(W+t) base + (H+t) side + (W+t) lid + (H+t) side + seam glue tab"),
+        [("PET window film", "clear PET film patch glued to the lid underside: wing cut-out opening + "
+                              "9 mm adhesive border all round (clamped to the lid panel); w × h shown in 2D, "
+                              "translucent film in 3D once the wings lift"),
+         ("Tube wrap (flat x)", "(W+t) base + (H+t) side + (W+t) lid + (H+t) side + seam glue tab"),
          ("Drop-down front / back walls", "(W+t) × (H+t), hinged on the base's short edges — no glue, fold flat open"),
          ("Lid end lock flaps ×2", "depth lf = clamp(0.42·H, 26, 62) mm + centred lock tongue tab_w = 0.42·W × tab_h = clamp(0.075·W, 8, 14) mm"),
          ("Handle hinge slit", "g = t + 0.5 mm (≥ 2 mm) = narrow gap between the two standing wings"),

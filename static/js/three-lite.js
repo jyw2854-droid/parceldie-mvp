@@ -2703,6 +2703,60 @@
         ctx.restore();
       } catch (err) { /* ignore */ }
     }
+
+    // PET window film patch on the lid underside (model.filmPatches): translucent glossy sheet
+    // clipped to the lid openings left by the lifted handle wings; hidden on the 0 % flat blank.
+    try { this._drawFilmPatches(ctx, cam); } catch (eFilm) { /* ignore */ }
+  };
+
+  FoldView.prototype._drawFilmPatches = function (ctx, cam) {
+    var m = this.model, films = (m && m.filmPatches) || [];
+    if (!films.length) return;
+    var s = this.fold;
+    var byId = {};
+    m.faces.forEach(function (f, fi) { byId[f.id] = fi; });
+    for (var k = 0; k < films.length; k++) {
+      var fp = films[k];
+      var fi = byId[fp.face];
+      if (fi == null) continue;
+      var a0 = (fp.show_s != null) ? fp.show_s : 0.40;
+      var a1 = (fp.full_s != null) ? fp.full_s : 0.50;
+      var alpha = (a1 > a0) ? Math.max(0, Math.min(1, (s - a0) / (a1 - a0))) : (s >= a1 ? 1 : 0);
+      if (alpha <= 0.002) continue;
+      var proj = this._faceProjector(fi);
+      var rectP = (fp.points || []).map(function (p) { var q = cam.project(proj(p)); return [q[0], q[1]]; });
+      if (rectP.length < 3) continue;
+      var bx0 = Infinity, by0 = Infinity, bx1 = -Infinity, by1 = -Infinity;
+      rectP.forEach(function (q) {
+        if (q[0] < bx0) bx0 = q[0]; if (q[0] > bx1) bx1 = q[0];
+        if (q[1] < by0) by0 = q[1]; if (q[1] > by1) by1 = q[1];
+      });
+      var ops = fp.openings || [];
+      for (var oi = 0; oi < ops.length; oi++) {
+        var op = ops[oi].map(function (p) { var q = cam.project(proj(p)); return [q[0], q[1]]; });
+        if (op.length < 3) continue;
+        ctx.save();
+        ctx.beginPath(); tracePoly(ctx, op); ctx.clip();
+        ctx.fillStyle = 'rgba(214,236,250,' + (0.20 * alpha).toFixed(3) + ')';
+        ctx.fillRect(bx0, by0, bx1 - bx0, by1 - by0);
+        try {
+          var lg = ctx.createLinearGradient(bx0, by0, bx1, by1);
+          lg.addColorStop(0.00, 'rgba(255,255,255,0)');
+          lg.addColorStop(0.32, 'rgba(255,255,255,0)');
+          lg.addColorStop(0.44, 'rgba(255,255,255,' + (0.30 * alpha).toFixed(3) + ')');
+          lg.addColorStop(0.52, 'rgba(255,255,255,' + (0.06 * alpha).toFixed(3) + ')');
+          lg.addColorStop(0.62, 'rgba(255,255,255,' + (0.20 * alpha).toFixed(3) + ')');
+          lg.addColorStop(0.76, 'rgba(255,255,255,0)');
+          lg.addColorStop(1.00, 'rgba(255,255,255,0)');
+          ctx.fillStyle = lg; ctx.fillRect(bx0, by0, bx1 - bx0, by1 - by0);
+        } catch (eG) { /* ignore */ }
+        ctx.restore();
+        ctx.beginPath(); tracePoly(ctx, op);
+        ctx.lineWidth = 1.1;
+        ctx.strokeStyle = 'rgba(232,248,255,' + (0.55 * alpha).toFixed(3) + ')';
+        ctx.stroke();
+      }
+    }
   };
 
   FoldView.prototype._pillowPolys = function (out) {
