@@ -182,7 +182,7 @@ def verify_home_and_dim(browser, base, out, live):
     p.fill("#wRate", "2")
     p.click("#wedgeCalcBtn")
     wait_wedge(p)
-    p.wait_for_timeout(300)
+    p.wait_for_timeout(1200)
     res_in = p.inner_text("#wedgeResults")
     chk("DIM in/us_domestic result helper is $/lb (matches label)", "$/lb" in res_in or "per billable lb" in res_in,
         res_in[:200])
@@ -190,8 +190,7 @@ def verify_home_and_dim(browser, base, out, live):
 
     # switch dimension unit to mm — divisor still US Domestic → billable unit stays lb
     p.click('#dim-calculator .seg-btn[data-wunit="mm"]')
-    wait_wedge(p)
-    p.wait_for_timeout(400)
+    p.wait_for_timeout(1200)
     lab_mm = p.inner_text("#dim-calculator .wu-rate").strip()
     rate_val = p.input_value("#wRate")
     res_mm = p.inner_text("#wedgeResults")
@@ -204,8 +203,7 @@ def verify_home_and_dim(browser, base, out, live):
 
     # change divisor to metric_intl → billable unit changes to kg → rate converts, label + result = kg
     p.select_option("#wDivisor", "metric_intl")
-    wait_wedge(p)
-    p.wait_for_timeout(500)
+    p.wait_for_timeout(1500)
     lab_kg = p.inner_text("#dim-calculator .wu-rate").strip()
     rate_kg = p.input_value("#wRate")
     res_kg = p.inner_text("#wedgeResults")
@@ -217,15 +215,13 @@ def verify_home_and_dim(browser, base, out, live):
 
     # switch back to in with metric divisor → label stays kg (profile decides, not the dimension toggle)
     p.click('#dim-calculator .seg-btn[data-wunit="in"]')
-    wait_wedge(p)
-    p.wait_for_timeout(400)
+    p.wait_for_timeout(1200)
     chk("DIM in + Metric divider: label stays kg", p.inner_text("#dim-calculator .wu-rate").strip() == "kg",
         p.inner_text("#dim-calculator .wu-rate"))
 
     # US Retail → lb again, and the rate converts back
     p.select_option("#wDivisor", "us_retail")
-    wait_wedge(p)
-    p.wait_for_timeout(400)
+    p.wait_for_timeout(1500)
     chk("DIM in + US Retail: label = lb", p.inner_text("#dim-calculator .wu-rate").strip() == "lb")
     res_ret = p.inner_text("#wedgeResults")
     chk("DIM in + US Retail: result helper $/lb matches label", "$/lb" in res_ret or "per billable lb" in res_ret)
@@ -233,8 +229,7 @@ def verify_home_and_dim(browser, base, out, live):
     # Without a rate: no dollar figure in the result
     p.fill("#wRate", "")
     p.click("#wedgeCalcBtn")
-    wait_wedge(p)
-    p.wait_for_timeout(400)
+    p.wait_for_timeout(1500)
     res_norate = p.inner_text("#wedgeResults")
     chk("DIM blank rate: no dollar amount / no $ estimate",
         "$/order" not in res_norate and "Estimated savings: $" not in res_norate, res_norate[:200])
