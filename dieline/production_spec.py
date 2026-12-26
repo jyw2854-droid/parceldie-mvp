@@ -358,7 +358,11 @@ def mailer_dims(L, W, H, t):
     wall_H = H + t
     back_wall_H = H + t
     front_wall_H = H + t
-    lid_d = W + t
+    # FEFCO 0427: the lid lands on the front wall and its tuck flap slides down INSIDE it.
+    # The front wall plane sits W from the back wall hinge, so the lid must stop one board
+    # thickness short of it (W − t) — with W + t the tuck folded down on the OUTSIDE of the
+    # front wall (audit 2026-12-26: tuck plane 1.5 mm outside the wall).
+    lid_d = W - t
     tuck_w = max(20.0, L - 2.0 * t - 3.0)
     tuck_raw = H - 2.0 * t - MAILER_TUCK_BACK
     tuck_hi = max(MAILER_TUCK_MIN, H)
@@ -396,7 +400,11 @@ RSC_GLUE_MAX = 50.0
 
 def rsc_dims(L, W, H, t):
     slot_gap = max(RSC_SLOT_GAP_MIN, 1.0 * t)
-    flap_depth = (W - slot_gap) / 2.0
+    # Flaps hinge on the OUTER panels (score-to-score width W + t), so their depth is measured
+    # against the outer width: (W + t) / 2 → the opposing major flaps MEET on the top/bottom
+    # centreline.  (W − slot_gap)/2 left a 6 mm open slot; (W + t − slot_gap)/2 still left a
+    # 3 mm slit.  slot_gap trims the flap WIDTH (the corner slot), not the depth.
+    flap_depth = (W + t) / 2.0
     glue_raw = 8.0 * t
     glue_tab = _clamp(glue_raw, RSC_GLUE_MIN, RSC_GLUE_MAX)
     long_panel = L + t
@@ -553,7 +561,7 @@ def mailer_rows(L, W, H, t):
              "s_side %s mm · g %s mm" % (_fmt_mm(d["s_side"]), _fmt_mm(d["g"]))),
         _dims_row("Base panel", "L + 2(t + g) × W", d["base_L"], d["base_W"], "base"),
         _dims_row("Back wall", "base_L × (H + t)", d["base_L"], d["back_wall_H"], "back"),
-        _dims_row("Lid", "base_L × (W + t)", d["base_L"], d["lid_d"], "lid"),
+        _dims_row("Lid", "base_L × (W − t)", d["base_L"], d["lid_d"], "lid"),
         _dims_row("Front tuck flap", "max(20, L − 2t − 3) × clamp(H − 2t − 2, 8.0, max(8, H))",
                   d["tuck_w"], d["tuck_d"], "tuck"),
         _dims_row("Front wall", "base_L × (H + t)", d["base_L"], d["front_wall_H"], "front"),
@@ -562,7 +570,7 @@ def mailer_rows(L, W, H, t):
         _dims_row("Inner wall ×2 (incl. lock tabs)", "(H + t) × W", d["wall_H"], d["base_W"], "wl_inner"),
         _row("Lock tab ×4", "tab_l = clamp(0.4(H − t), 1, 5) × tab_w = clamp(0.16W, 8, 22)",
              "tab_l %s mm · tab_w %s mm" % (_fmt_mm(d["tab_l"]), _fmt_mm(d["tab_w"]))),
-        _dims_row("Lid ear ×2 (outside the roll wall)", "H × (W + t − 3t)",
+        _dims_row("Lid ear ×2 (outside the roll wall)", "H × (W − t − 3t)",
                   d["lid_ear_drop"], d["lid_ear_len"], "lid_ear_l"),
         _dims_row("Corner ear ×4", "H outward × (H − 2t)",
                   d["ear_out"], d["ear_len"], "front_ear_l"),
@@ -585,10 +593,10 @@ def rsc_rows(L, W, H, t):
     d = rsc_dims(L, W, H, t)
     rows = [
         _row("Slot gap (all flaps)", "max(3.0, 1.0t)", "%s mm" % _fmt_mm(d["slot_gap"])),
-        _row("Flap depth (major = minor)", "(W − slot_gap) / 2", "%s mm" % _fmt_mm(d["flap_depth"])),
-        _dims_row("Major flap (front) — top", "(L + t − slot_gap) × (W − slot_gap)/2",
+        _row("Flap depth (major = minor)", "(W + t) / 2", "%s mm" % _fmt_mm(d["flap_depth"])),
+        _dims_row("Major flap (front) — top", "(L + t − slot_gap) × (W + t)/2",
                   d["major_w"], d["flap_depth"], "tf1"),
-        _dims_row("Minor flap (side) — top", "(W + t − slot_gap) × (W − slot_gap)/2",
+        _dims_row("Minor flap (side) — top", "(W + t − slot_gap) × (W + t)/2",
                   d["minor_w"], d["flap_depth"], "tf2"),
         _dims_row("Body panel — front", "(L + t) × H", d["long_panel"], d["body_H"], "p1"),
         _dims_row("Body panel — side", "(W + t) × H", d["short_panel"], d["body_H"], "p2"),

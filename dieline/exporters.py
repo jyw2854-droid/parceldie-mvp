@@ -395,8 +395,9 @@ def to_svg(doc) -> bytes:
                 out.append('    <text x="%s" y="%s" font-size="%s" text-anchor="middle" fill-opacity="0.8">%s</text>' % (
                     _fmt(x(a["x"]), 2), _fmt(y(a["y"] + size * 0.9), 2), _fmt(size * 0.6, 2), escape(a["sub"])))
         elif a["kind"] == "glue_label":
-            out.append('    <text x="%s" y="%s" font-size="%s" text-anchor="middle" fill="%s" font-weight="bold" letter-spacing="0.2">%s</text>' % (
-                _fmt(x(a["x"]), 2), _fmt(y(a["y"]), 2), _fmt(max(1.2, a.get("size", 2.2) * 0.82), 2), GLUE_COLOR, escape(a["text"])))
+            _gr = ' transform="rotate(%s %s %s)"' % (a["rotate"], _fmt(x(a["x"]), 2), _fmt(y(a["y"]), 2)) if a.get("rotate") else ""
+            out.append('    <text x="%s" y="%s" font-size="%s" text-anchor="middle" fill="%s" font-weight="bold" letter-spacing="0.2"%s>%s</text>' % (
+                _fmt(x(a["x"]), 2), _fmt(y(a["y"]), 2), _fmt(max(1.2, a.get("size", 2.2) * 0.82), 2), GLUE_COLOR, _gr, escape(a["text"])))
         elif a["kind"] == "film_label":
             size = a.get("size", 2.4)
             out.append('    <text x="%s" y="%s" font-size="%s" text-anchor="middle" fill="%s" font-weight="bold">%s</text>' % (
@@ -642,7 +643,14 @@ def _pdf_draw_geometry(c, doc, labels=True):
             c.setFillColorRGB(0.71, 0.33, 0.04)
             c.setFont("Helvetica-Bold", max(4.2, a.get("size", 2.2) * 0.82 * RL_MM))
             px, py = P(a["x"], a["y"])
-            c.drawCentredString(px, py, a["text"])
+            if a.get("rotate"):
+                c.saveState()
+                c.translate(px, py)
+                c.rotate(-90)
+                c.drawCentredString(0, 0, a["text"])
+                c.restoreState()
+            else:
+                c.drawCentredString(px, py, a["text"])
             c.setFillColorRGB(r, g, b)
         elif a["kind"] == "film_label":
             if not labels:
@@ -1236,7 +1244,8 @@ def to_dxf(doc) -> bytes:
             if a.get("sub"):
                 text(dx(a["x"]) - 1.5, dy(a["y"] + a.get("size", 3.0) * 0.9), 1.6, a["sub"])
         elif a["kind"] == "glue_label":
-            text(dx(a["x"]) - 2.5, dy(a["y"]), max(1.4, a.get("size", 2.2) * 0.75), "GLUE")
+            text(dx(a["x"]) - (0.0 if a.get("rotate") else 2.5), dy(a["y"]), max(1.4, a.get("size", 2.2) * 0.75), "GLUE",
+                 rot=(90 if a.get("rotate") else 0))
         elif a["kind"] == "film_label":
             text(dx(a["x"]) - 7.0, dy(a["y"]), max(1.4, a.get("size", 2.4) * 0.8), a["text"], layer="FILM")
             if a.get("sub"):
@@ -1361,7 +1370,8 @@ def preview_annotations(doc):
         elif a["kind"] == "glue_label":
             # crisp GLUE marker only — no numbers, so the free PNG stays dimension-clean
             out.append({"kind": "glue_label", "x": a["x"], "y": a["y"], "text": "GLUE",
-                        "size": a.get("size", 2.0)})
+                        "size": a.get("size", 2.0), "rotate": a.get("rotate", 0)} if a.get("rotate") else
+                       {"kind": "glue_label", "x": a["x"], "y": a["y"], "text": "GLUE", "size": a.get("size", 2.0)})
         elif a["kind"] == "film_label":
             # PET window film tag only — its w × h subtitle is dropped so the free PNG stays dimension-clean
             out.append({"kind": "film_label", "x": a["x"], "y": a["y"], "text": a["text"],
@@ -1445,7 +1455,16 @@ def to_preview_png(doc, max_px=1400) -> bytes:
             f = _font(max(7, a.get("size", 1.8) * scale * 0.85))
             px, py = P(a["x"], a["y"])
             tw = d.textlength(a["text"], font=f) if f else 0
-            d.text((px - tw / 2, py - 6), a["text"], fill=(180, 83, 9), font=f)
+            if a.get("rotate") and f:
+                # turned 90° down a narrow glue tab
+                _tb = f.getbbox(a["text"])
+                _tw, _th = max(1, _tb[2] - _tb[0] + 4), max(1, _tb[3] - _tb[1] + 4)
+                _ti = Image.new("RGBA", (_tw, _th), (0, 0, 0, 0))
+                ImageDraw.Draw(_ti).text((2 - _tb[0], 2 - _tb[1]), a["text"], fill=(180, 83, 9), font=f)
+                _ti = _ti.rotate(90, expand=True)
+                img.paste(_ti, (int(px - _ti.size[0] / 2), int(py - _ti.size[1] / 2)), _ti)
+            else:
+                d.text((px - tw / 2, py - 6), a["text"], fill=(180, 83, 9), font=f)
         elif a["kind"] == "film_label":
             f = _font(max(7, a.get("size", 2.4) * scale * 0.82))
             px, py = P(a["x"], a["y"])

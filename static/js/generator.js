@@ -696,6 +696,25 @@
     });
     root.appendChild(gCut);
 
+    // GRAIN / FLUTE direction arrow — same convention as the paid SVG / PDF (vertical, double-headed,
+    // drawn in the left margin beside the blank).  2026-12-26 audit: the live 2D preview had no
+    // GRAIN layer while the paid sample did.
+    var gGrain = svgEl('g', { 'data-layer': 'grain', fill: 'none', stroke: '#B45309', 'stroke-width': 0.45 * u, 'stroke-linecap': 'round' });
+    if (d.grain && d.grain.x != null) {
+      var gr = d.grain;
+      var gx = gr.x, gy1 = gr.y1, gy2 = gr.y2, gh = 1.7 * ts;
+      [[gx, gy1, gx, gy2], [gx, gy1, gx - gh * 0.55, gy1 + gh], [gx, gy1, gx + gh * 0.55, gy1 + gh],
+        [gx, gy2, gx - gh * 0.55, gy2 - gh], [gx, gy2, gx + gh * 0.55, gy2 - gh]].forEach(function (sg) {
+        gGrain.appendChild(svgEl('line', { x1: sg[0], y1: sg[1], x2: sg[2], y2: sg[3] }));
+      });
+      var gmid = (gy1 + gy2) / 2;
+      var gtx = svgEl('text', { x: gx, y: gmid, 'font-size': 2.0 * ts, 'text-anchor': 'middle', fill: '#B45309', stroke: 'none', 'font-weight': '700',
+        transform: 'rotate(-90 ' + gx + ' ' + gmid + ')' });
+      gtx.textContent = gr.label || 'GRAIN / FLUTE ↕';
+      gGrain.appendChild(gtx);
+    }
+    root.appendChild(gGrain);
+
     var gAnn = svgEl('g', { 'data-layer': 'annotations', fill: '#334155', stroke: 'none', 'font-family': 'Helvetica, Arial, sans-serif' });
     d.layers.annotations.forEach(function (a) {
       if (a.kind === 'title') {
@@ -713,7 +732,9 @@
           gAnn.appendChild(t2);
         }
       } else if (a.kind === 'glue_label') {
-        var tgl = svgEl('text', { x: a.x, y: a.y, 'font-size': Math.max(1.2, (a.size || 2.2) * ts * 0.82), 'text-anchor': 'middle', fill: '#B45309', 'font-weight': '700', 'letter-spacing': '0.2' });
+        var tglAttr = { x: a.x, y: a.y, 'font-size': Math.max(1.2, (a.size || 2.2) * ts * 0.82), 'text-anchor': 'middle', fill: '#B45309', 'font-weight': '700', 'letter-spacing': '0.2' };
+        if (a.rotate) tglAttr.transform = 'rotate(' + a.rotate + ' ' + a.x + ' ' + a.y + ')';
+        var tgl = svgEl('text', tglAttr);
         tgl.textContent = a.text;
         gAnn.appendChild(tgl);
       } else if (a.kind === 'film_label') {

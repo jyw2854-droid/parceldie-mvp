@@ -298,12 +298,39 @@ def _folded_svg(doc, box, style=None, shadow=False):
         perf = []
         for ln in f.get("perf") or []:
             perf.append(_fold_face_points(model, f, [(pt[0], pt[1]) for pt in ln], by_id, offs))
-        faces.append({"wp": wp, "n": n, "holes": holes, "perf": perf})
+        faces.append({"wp": wp, "n": n, "holes": holes, "perf": perf, "face": f})
         all_xy.extend(wp)
     if not faces:
         return ""
 
-    d, proj = _projector(all_xy, box)
+    # opening side (same rule as fold-pbr.js _computeOpenYaw): a TUCK flap lying against a wall
+    # marks the side the box opens from; else the printed wall; else the front panel (-90°).
+    _cx = (min(p[0] for p in all_xy) + max(p[0] for p in all_xy)) / 2.0
+    _cyy = (min(p[1] for p in all_xy) + max(p[1] for p in all_xy)) / 2.0
+    _cz = (min(p[2] for p in all_xy) + max(p[2] for p in all_xy)) / 2.0
+    _tucks, _printed = [], []
+    for f in faces:
+        fc = f["face"]
+        n = f["n"]
+        c = [sum(p[k] for p in f["wp"]) / max(1, len(f["wp"])) for k in range(3)]
+        dot = n[0] * (c[0] - _cx) + n[1] * (c[1] - _cyy) + n[2] * (c[2] - _cz)
+        sgn = 1.0 if dot >= 0 else -1.0
+        on = (n[0] * sgn, n[1] * sgn, n[2] * sgn)
+        if math.hypot(on[0], on[1]) <= 0.5:
+            continue
+        fid = str(fc.get("id") or "").lower()
+        lab = str(fc.get("label") or "").lower()
+        if "tuck" in fid or "tuck" in lab:
+            _tucks.append((c[2], on))
+        if fc.get("print"):
+            _printed.append(on)
+    open_yaw = -math.pi / 2.0
+    if _tucks:
+        _tucks.sort(key=lambda t: -t[0])
+        open_yaw = math.atan2(_tucks[0][1][1], _tucks[0][1][0])
+    elif _printed:
+        open_yaw = math.atan2(_printed[0][1], _printed[0][0])
+    d, proj = _projector(all_xy, box, yaw=open_yaw + 0.62)
     for f in faces:
         f["depth"] = sum(p[0] * d[0] + p[1] * d[1] + p[2] * d[2] for p in f["wp"]) / max(1, len(f["wp"]))
     order = _plane_order(faces, d, proj)

@@ -158,26 +158,29 @@ class FoldChoreographyTests(unittest.TestCase):
         m = _doc("mailer-box")["model"]
         by = {f["id"]: f for f in m["faces"]}
         # dust / corner ears fold first, walls next, the lid's side lock ears turn inward 90°
-        # FIRST, then the lid closes down, tuck last (screen recording #12158 fix)
+        # FIRST, the tuck crease is pre-broken (tuck folds 90° relative to the lid), then the lid
+        # closes down with the tuck already square — it slides inside the front wall
+        # (2026-12-26: lid_d = W − t; a tuck folded after the lid landed swept through the wall)
         self.assertLess(by["front_ear_l"]["fold_e"], by["back"]["fold_e"])
         self.assertLessEqual(by["lid_ear_l"]["fold_e"], by["lid"]["fold_s"])
         self.assertLessEqual(by["lid_ear_r"]["fold_e"], by["lid"]["fold_s"])
-        self.assertLess(by["back"]["fold_e"], by["tuck"]["fold_e"])
+        self.assertLess(by["back"]["fold_e"], by["lid"]["fold_e"])
         self.assertLessEqual(by["back"]["fold_s"], by["lid"]["fold_s"])
-        self.assertLess(by["lid"]["fold_s"], by["tuck"]["fold_s"])
+        self.assertLessEqual(by["tuck"]["fold_e"], by["lid"]["fold_s"])
         self.assertEqual(by["lid"]["fold_s"], 0.54)
         self.assertEqual(by["lid"]["fold_e"], 0.8)
         self.assertEqual((by["lid_ear_l"]["fold_s"], by["lid_ear_l"]["fold_e"]), (0.4, 0.52))
-        self.assertEqual(by["tuck"]["fold_e"], 0.94)
+        self.assertEqual((by["tuck"]["fold_s"], by["tuck"]["fold_e"]), (0.44, 0.54))
         # at 50% the box is caught mid-assembly: walls are up, the ears are turning in,
-        # the lid has not started and the tuck has not started
+        # the tuck crease is folding, the lid has not started
         self.assertEqual(fc.local_progress(by["back"], 0.5), 1.0)
-        self.assertEqual(fc.local_progress(by["tuck"], 0.5), 0.0)
+        self.assertGreater(fc.local_progress(by["tuck"], 0.5), 0.0)
         self.assertEqual(fc.local_progress(by["lid"], 0.5), 0.0)
         self.assertGreater(fc.local_progress(by["lid_ear_l"], 0.5), 0.0)
         self.assertLessEqual(fc.local_progress(by["lid_ear_l"], 0.5), 1.0)
-        # the ears have finished folding before the lid starts closing
+        # the ears and the tuck have finished folding before the lid starts closing
         self.assertEqual(fc.local_progress(by["lid_ear_l"], by["lid"]["fold_s"]), 1.0)
+        self.assertEqual(fc.local_progress(by["tuck"], by["lid"]["fold_s"]), 1.0)
         # at 0.5 the back wall is already upright (z spans the wall height) while the lid is still open
         f05 = g.fold_transforms(m["faces"], 0.5)
         wall_h = max(p[2] for p in f05["back"]) - min(p[2] for p in f05["back"])
@@ -189,7 +192,8 @@ class FoldChoreographyTests(unittest.TestCase):
         ys = [p[1] for pts in f1.values() for p in pts]
         zs = [p[2] for pts in f1.values() for p in pts]
         self.assertLess(abs((max(xs) - min(xs)) - 210.5), 1.5)
-        self.assertLess(abs((max(ys) - min(ys)) - 151.5), 1.5)
+        # lid_d = W − t = 148.5 → closed planes span exactly W = 150 (the tuck sits inside the front wall)
+        self.assertLess(abs((max(ys) - min(ys)) - 150.0), 1.5)
         self.assertLess(abs((max(zs) - min(zs)) - 51.5), 1.5)
 
     def test_fold_zero_lies_flat_for_every_rig_structure(self):

@@ -138,8 +138,13 @@ class T1T2MailerBuildUpTests(unittest.TestCase):
         by = {f["id"]: f for f in doc["model"]["faces"]}
         self.assertLessEqual(by["lid_ear_l"]["fold_e"], by["lid"]["fold_s"])
         self.assertLessEqual(by["lid_ear_r"]["fold_e"], by["lid"]["fold_s"])
-        self.assertGreaterEqual(by["tuck"]["fold_s"], by["lid"]["fold_e"] - 0.05)
-        self.assertGreater(by["tuck"]["fold_e"], by["lid"]["fold_e"])
+        # tuck crease is pre-broken before the lid lands (lid_d = W − t puts the tuck crease
+        # 1.5 mm inside the front wall, so a tuck folded after the lid swept through the wall)
+        self.assertLessEqual(by["tuck"]["fold_e"], by["lid"]["fold_s"])
+        self.assertLess(by["tuck"]["fold_s"], by["tuck"]["fold_e"])
+        # FEFCO 0427 lid depth is W − t (tuck flap folds down inside the front wall)
+        md = spec.mailer_dims(200, 150, 50, 1.5)
+        self.assertAlmostEqual(md["lid_d"], 148.5, delta=0.01)
 
 
 class T4T5T6RscFormulaTests(unittest.TestCase):
@@ -148,12 +153,12 @@ class T4T5T6RscFormulaTests(unittest.TestCase):
         rows = {r["label"]: r for r in doc["formula_table"]["rows"]}
         self.assertAlmostEqual(spec.rsc_dims(300, 200, 150, 3)["slot_gap"], 3.0)
         self.assertIn("3 mm", rows["Slot gap (all flaps)"]["value"])
-        self.assertAlmostEqual(float(rows["Flap depth (major = minor)"]["value"].split()[0]), 98.5, delta=0.01)
-        # major and minor flaps share the W-based depth
-        self.assertAlmostEqual(rows["Major flap (front) — top"]["h"], 98.5, delta=0.1)
-        self.assertAlmostEqual(rows["Minor flap (side) — top"]["h"], 98.5, delta=0.1)
-        self.assertIn("347 mm", rows["Blank height"]["value"])
-        self.assertAlmostEqual(doc["stats"]["flat_h"], 347.0, delta=0.1)
+        self.assertAlmostEqual(float(rows["Flap depth (major = minor)"]["value"].split()[0]), 101.5, delta=0.01)
+        # major and minor flaps share the outer-width depth (W + t) / 2 → they meet on top
+        self.assertAlmostEqual(rows["Major flap (front) — top"]["h"], 101.5, delta=0.1)
+        self.assertAlmostEqual(rows["Minor flap (side) — top"]["h"], 101.5, delta=0.1)
+        self.assertIn("353 mm", rows["Blank height"]["value"])
+        self.assertAlmostEqual(doc["stats"]["flat_h"], 353.0, delta=0.1)
         self.assertNotAlmostEqual(doc["stats"]["flat_h"], 450.0, delta=5.0)
         self.assertIn("1042 mm", rows["Blank width"]["value"])
         self.assertAlmostEqual(doc["stats"]["flat_w"], 1042.0, delta=0.1)
@@ -168,9 +173,9 @@ class T4T5T6RscFormulaTests(unittest.TestCase):
         doc = g.build_dieline("rsc-shipping-box", 1200, 900, 600, units="mm", mode="inner", board="bcflute")
         d = spec.rsc_dims(1200, 900, 600, 6.0)
         self.assertAlmostEqual(d["slot_gap"], 6.0, delta=0.01)
-        self.assertAlmostEqual(d["flap_depth"], 447.0, delta=0.01)
+        self.assertAlmostEqual(d["flap_depth"], 453.0, delta=0.01)
         self.assertAlmostEqual(d["glue_tab"], 48.0, delta=0.01)
-        self.assertAlmostEqual(doc["stats"]["flat_h"], 1494.0, delta=0.1)
+        self.assertAlmostEqual(doc["stats"]["flat_h"], 1506.0, delta=0.1)
         self.assertTrue(any("Large die" in w or "대형" in w for w in doc["warnings"]), doc["warnings"])
         self.assertEqual(doc["dims"]["outer"], {"L": 1212.0, "W": 912.0, "H": 612.0})
 

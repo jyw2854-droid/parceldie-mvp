@@ -154,7 +154,7 @@ class FoldPBRParityTests(unittest.TestCase):
     def test_opening_side_camera_orientation(self):
         # opening / front face detection + Front/Iso presets anchored to it
         for marker in ("_computeOpenYaw", "_presetAngles", "openYaw", "this.yaw += (this.openYaw - prevOpen)",
-                       "priOf", "base + 0.85", "return { yaw: base, pitch: 0.10 }", "base + Math.PI"):
+                       "priOf", "base + 0.62", "return { yaw: base, pitch: 0.10 }", "base + Math.PI"):
             self.assertIn(marker, self.src, "missing opening-side orientation marker: %s" % marker)
 
     def test_subtle_3d_proof_mark_only_on_blank_stock(self):

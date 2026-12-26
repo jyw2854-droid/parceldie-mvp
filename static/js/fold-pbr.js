@@ -30,12 +30,12 @@
   var MAX_YAW_V = 3.2, MAX_PITCH_V = 1.6, INERTIA_TAU = 0.30, AUTOSPIN_SPEED = 0.62;
 
   var CAM_PRESETS = {
-    iso: { yaw: -0.72, pitch: 0.52 },
+    iso: { yaw: -0.95, pitch: 0.52 },
     front: { yaw: -Math.PI / 2, pitch: 0.10 },
     back: { yaw: Math.PI / 2, pitch: 0.10 },
     top: { yaw: -Math.PI / 2, pitch: 1.45 },
     side: { yaw: 0.0, pitch: 0.10 },
-    reset: { yaw: -0.72, pitch: 0.52, zoom: 1 }
+    reset: { yaw: -0.95, pitch: 0.52, zoom: 1 }
   };
 
   var MATERIALS = { kraft: [186, 140, 98], white: [243, 239, 228], charcoal: [47, 53, 59] };
@@ -773,6 +773,28 @@
       }
       var cands = list.filter(function (e) { return priOf(e.face) >= 0; })
         .sort(function (a, b) { return priOf(a.face) - priOf(b.face); });
+      // 0) OPENING SIDE (2026-12-26): a TUCK flap that hangs against a wall when closed marks the
+      // side the box OPENS from.  Tuck-end / straight-tuck / snap-lock / auto-lock cartons hinge
+      // their lid on the FRONT panel and the tuck lands inside the BACK wall — the camera must see
+      // the tuck / opening side, not the hinge side (highest tuck = the top closure the user opens).
+      var tucks = list.filter(function (e) {
+        var fid = String(e.face.id || '').toLowerCase(), lab = String(e.face.label || '').toLowerCase();
+        if (fid.indexOf('tuck') < 0 && lab.indexOf('tuck') < 0) return false;
+        var n = outN(e);
+        return Math.sqrt(n[0] * n[0] + n[1] * n[1]) > 0.5;
+      });
+      if (tucks.length) {
+        tucks.sort(function (a, b) { return centroid(b.pts)[2] - centroid(a.pts)[2]; });
+        var tn = outN(tucks[0]);
+        return Math.atan2(tn[1], tn[0]);
+      }
+      // 0b) PRINTED outer face on a wall: show the design face first (e.g. five-panel folder
+      // prints on its TOP cover panel, which is a broad face, not the FRONT spine).
+      for (var pi = 0; pi < list.length; pi++) {
+        if (!list[pi].face.print) continue;
+        var pn = outN(list[pi]);
+        if (Math.sqrt(pn[0] * pn[0] + pn[1] * pn[1]) > 0.5) return Math.atan2(pn[1], pn[0]);
+      }
       // 1) wall-like candidate face: its outward normal is the opening direction
       for (var i = 0; i < cands.length; i++) {
         var n = outN(cands[i]);
@@ -1812,8 +1834,8 @@
       if (name === 'back') return { yaw: base + Math.PI, pitch: 0.10 };
       if (name === 'side') return { yaw: base + Math.PI / 2, pitch: 0.10 };
       if (name === 'top') return { yaw: base, pitch: 1.45 };
-      if (name === 'reset') return { yaw: base + 0.85, pitch: 0.52, zoom: 1 };
-      return { yaw: base + 0.85, pitch: 0.52 };  // iso
+      if (name === 'reset') return { yaw: base + 0.62, pitch: 0.52, zoom: 1 };
+      return { yaw: base + 0.62, pitch: 0.52 };  // iso — opening side dominant, side swung 35°
     };
     PBRView.prototype.setPreset = function (name, animate) {
       var p = this._presetAngles(name) || CAM_PRESETS.iso;
@@ -2125,6 +2147,10 @@
       key.shadow.camera.top = R * 1.7; key.shadow.camera.bottom = -R * 1.7;
       key.shadow.camera.near = Math.max(1, R * 0.4); key.shadow.camera.far = R * 8;
       key.shadow.camera.updateProjectionMatrix();
+      // normalBias scaled to the board caliper (was a fixed 1.4 mm): a fixed 1.4 mm let thin
+      // card (350 gsm) layering — lid closure over its dust flaps 0.25 mm apart — cast a dark
+      // inset rectangle on the top face (2026-12-26 audit: tuck-top 4 cartons).
+      key.shadow.normalBias = Math.min(1.4, Math.max(0.05, 0.5 * tVis));
       fill.intensity = LP.fill;
       fill.position.set(ccx - lx * R * 2.6 + 0.4 * R, ccy - ly * R * 2.6 + 0.2 * R, ccz + R * 0.9);
       fill.target.position.set(ccx, ccy, ccz); fill.target.updateMatrixWorld();

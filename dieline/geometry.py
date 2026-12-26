@@ -78,12 +78,12 @@ STRUCTURES = {
             ("Outer width / height", "outer_W = W + 2t · outer_H = H + 2t"),
             ("Base panel", "(L + 2(t + g)) × W"),
             ("Back wall / front wall", "(L + 2(t + g)) × (H + t)"),
-            ("Lid", "(L + 2(t + g)) × (W + t)"),
+            ("Lid", "(L + 2(t + g)) × (W − t) — lands on the front wall, tuck slides inside"),
             ("Front tuck flap", "max(20, L − 2t − 3) × clamp(H − 2t − 2, 8.0, max(8, H))"),
             ("Outer wall ×2", "(H + t) × W"),
             ("Roll ×2", "g = 2.5t × W"),
             ("Inner wall ×2", "(H + t) × W, lock tabs tab_l = clamp(0.4(H − t), 1, 5)"),
-            ("Lid ear ×2", "H × (W + t − 3t), folds outside the rolled side wall"),
+            ("Lid ear ×2", "H × (W − t − 3t), folds outside the rolled side wall"),
             ("Corner ear ×4", "(H − 2t) × H"),
         ],
         "uses": "D2C brands, subscription kits, candles, apparel, corporate gifting.",
@@ -102,7 +102,7 @@ STRUCTURES = {
             ("Panels ×4", "(L + t), (W + t), (L + t), (W + t)"),
             ("Body height", "H (score panel)"),
             ("Slot gap", "max(3.0, 1.0t)"),
-            ("Flap depth (major = minor)", "(W − slot_gap) / 2"),
+            ("Flap depth (major = minor)", "(W + t) / 2 — hinge lines one outer width apart, flaps meet"),
             ("Glue tab", "clamp(8t, 30.0, 50.0)"),
             ("Blank height", "2 × flap_depth + H"),
             ("Blank width", "glue_tab + 2 × ((L + t) + (W + t))"),
@@ -376,8 +376,8 @@ STRUCTURES = {
         "formulas": [
             ("Panels ×4", "(L + t), (W + t), (L + t), (W + t)"),
             ("Body height", "H + t"),
-            ("Major top flaps (on length panels)", "(W − 3) / 2 each"),
-            ("Minor flaps (on width panels)", "(L − 3) / 2 each"),
+            ("Major top flaps (on length panels)", "(W + t) / 2 each — meet across the top"),
+            ("Minor flaps (on width panels)", "(W + t) / 2 each — same depth, covered by the majors"),
             ("Bottom", "open — no bottom flaps"),
             ("Glue tab", "clamp(0.35·(W + t), 18, 35)"),
         ],
@@ -1762,7 +1762,7 @@ def _build_rsc(L, W, H, t, bottom=True):
     tr = max(1.2, gap * 2.0)
     faces.append(_f("glue", "GLUE", [(x[4], tr), (x5, tr + ch), (x5, Hm - ch - tr), (x[4], Hm - tr)],
                     parent="p4", hinge=((x[4], tr), (x[4], Hm - tr)), angle=90.0, small=True,
-                    nudge=(0.0, 0.0, gap)))
+                    nudge=(0.0, 0.0, t + 0.1)))   # one board thickness inside the front wall
     for i in range(4):
         # FEFCO 0201: every flap is based on W (major = minor = (W − slot_gap) / 2) and real
         # slot gaps (width slot_gap, depth flap_depth) are drawn between neighbouring flaps.
@@ -1963,11 +1963,12 @@ def _add_snap_bottom(faces, x, Hm, Lm, Wm, t, lift_base=0.0):
     chm = min(4.0, 0.1 * Wm)
     cx_f = (x[0] + x[1]) / 2.0
     cx_b = (x[2] + x[3]) / 2.0
-    # side flaps (step 1)
+    # side flaps (step 1) — labelled "1" like steps 2 and 3 (2026-12-26 audit: the "1" label
+    # was suppressed by small=True while "2" and "3" were printed)
     for pid, xa, xb in (("side_l", x[1], x[2]), ("side_r", x[3], x[4])):
         poly = [(xa, Hm), (xa + taper, Hm + ds), (xb - taper, Hm + ds), (xb, Hm)]
         faces.append(_f("bot_side_" + pid, "1", poly, parent=pid, hinge=((xa, Hm), (xb, Hm)), angle=90.0,
-                        small=True, lift=lift_base + 0.3))
+                        lift=lift_base + 0.3))
     # back flap (step 2)
     bpoly = _notch_poly(x[2], x[3], Hm, d2, rn, chm, Hm + d2)
     faces.append(_f("bot_back", "2", bpoly, parent="back", hinge=((x[2], Hm), (x[3], Hm)), angle=90.0, lift=lift_base + 0.6))
@@ -1996,15 +1997,26 @@ def _build_auto_lock(L, W, H, t):
     chm = min(4.0, dm * 0.12)
     rn = min(12.0, max(5.0, 0.14 * Lm))
     rt = rn + 2.0
-    extra_folds = []
-    # side lock flaps with 45-degree glue-web crease
+    gap = _layer_gap(t)
+    # ECMA A60.20 crash-lock (auto-lock) bottom.  Each side flap is split by the 45° diagonal
+    # crease into two hinged faces (2026-12-26 audit: the crease used to be a 2D-only line, so
+    # 2D and 3D disagreed):
+    #   * SIDE LOCK — the lock panel (trapezoid hinged on the panel's bottom edge, folds 90°),
+    #   * WEB — the corner triangle beyond the diagonal, hinged on the diagonal crease and
+    #     folded 180° back onto the lock panel (the crash-lock glue web that is bonded under
+    #     the adjacent major flap at the factory).
     for pid, xa, xb, corner in (("side_l", x[1], x[2], x[1]), ("side_r", x[3], x[4], x[3])):
-        faces.append(_f("bot_side_" + pid, "SIDE LOCK", rect(xa, Hm, xb, Hm + ds), parent=pid,
-                        hinge=((xa, Hm), (xb, Hm)), angle=90.0, small=True, lift=0.3))
-        extra_folds.append({"points": [[corner, Hm], [corner + ds, Hm + ds]], "kind": "diagonal"})
+        main_poly = [(corner, Hm), (xb, Hm), (xb, Hm + ds), (corner + ds, Hm + ds)]
+        faces.append(_f("bot_side_" + pid, "SIDE LOCK", main_poly, parent=pid,
+                        hinge=((corner, Hm), (xb, Hm)), angle=90.0, small=True,
+                        nudge=(0.0, 2.0 * gap, 0.0)))
+        web_poly = [(corner, Hm), (corner, Hm + ds), (corner + ds, Hm + ds)]
+        faces.append(_f("bot_side_" + pid + "_web", "WEB", web_poly, parent="bot_side_" + pid,
+                        hinge=((corner, Hm), (corner + ds, Hm + ds)), angle=180.0, small=True,
+                        lift=0.0, nudge=(0.0, 3.0 * gap, 0.0)))
     # back major lock flap with half-moon notch
     bpoly = _notch_poly(x[2], x[3], Hm, dm, rn, chm, Hm + dm)
-    faces.append(_f("bot_back", "LOCK (BACK)", bpoly, parent="back", hinge=((x[2], Hm), (x[3], Hm)), angle=90.0, lift=0.6))
+    faces.append(_f("bot_back", "LOCK (BACK)", bpoly, parent="back", hinge=((x[2], Hm), (x[3], Hm)), angle=90.0))
     # front major lock flap with semicircular tongue
     cx = (x[0] + x[1]) / 2.0
     yedge = Hm + dm
@@ -2013,8 +2025,9 @@ def _build_auto_lock(L, W, H, t):
         a = math.pi - math.pi * k / 12.0
         fpoly.append((cx + rt * math.cos(a), yedge + rt * math.sin(a)))
     fpoly += [(x[1] - chm, yedge), (x[1], yedge - chm), (x[1], Hm)]
-    faces.append(_f("bot_front", "LOCK (FRONT)", fpoly, parent="front", hinge=((x[0], Hm), (x[1], Hm)), angle=90.0, lift=0.9))
-    return {"faces": faces, "holes": [], "extra_folds": extra_folds}
+    faces.append(_f("bot_front", "LOCK (FRONT)", fpoly, parent="front", hinge=((x[0], Hm), (x[1], Hm)), angle=90.0,
+                    nudge=(0.0, gap, 0.0)))
+    return {"faces": faces, "holes": [], "extra_folds": []}
 
 
 def _build_flip_top(L, W, H, t):
@@ -2029,8 +2042,20 @@ def _build_flip_top(L, W, H, t):
     tuck_d = max(10.0, min(60.0, 0.55 * Hm))
     gap = _layer_gap(t)
     # front skirt folds down just OUTSIDE the front wall (nudged forward so they never z-fight)
-    faces.append(_f("tuck", "FRONT SKIRT", rect(0, -Hm - Wm - tuck_d, Lm, -Hm - Wm), parent="lid",
-                    hinge=((0, -Hm - Wm), (Lm, -Hm - Wm)), angle=90.0, nudge=(0.0, -gap, 0.0)))
+    y_sk = -Hm - Wm                 # skirt hinge on the lid's front edge
+    y_sb = y_sk - tuck_d            # skirt bottom edge (lands on the front wall at tuck_d)
+    faces.append(_f("tuck", "FRONT SKIRT", rect(0, y_sb, Lm, y_sk), parent="lid",
+                    hinge=((0, y_sk), (Lm, y_sk)), angle=90.0, nudge=(0.0, -gap, 0.0)))
+    # corner lock tabs on the skirt bottom edge: they fold 90° inward and drop through the two
+    # front-wall catch slits (dieline/lock_slits.py _slits_flip_top_box, same centre / length).
+    # 2026-12-26 audit: the slits existed with no tab to catch — a dead cut in the paid file.
+    _slit_len = max(12.0, min(0.16 * Lm, 46.0))
+    tab_w = max(10.0, _slit_len - 2.0)
+    tab_h = max(4.0, min(9.0, 0.25 * tuck_d))
+    for _nm, _xc in (("l", 0.14 * Lm), ("r", 0.86 * Lm)):
+        _tx0, _tx1 = _xc - tab_w / 2.0, _xc + tab_w / 2.0
+        faces.append(_f("tab_skirt_" + _nm, "LOCK TAB", rect(_tx0, y_sb - tab_h, _tx1, y_sb), parent="tuck",
+                        hinge=((_tx0, y_sb), (_tx1, y_sb)), angle=90.0, small=True))
     faces.append(_f("front", "FRONT WALL", rect(0, Wm, Lm, Wm + Hm), parent="base",
                     hinge=((0, Wm), (Lm, Wm)), angle=90.0))
     faces.append(_f("left", "SIDE WALL", rect(-Hm, 0, 0, Wm), parent="base",
@@ -2260,15 +2285,18 @@ def _build_pillow(L, W, H, t):
     xL, xR = E, E + L
     n = 16
     # front panel: top edge y=0, bottom ridge y=P
+    # Outer end cuts bow OUTWARD on both sides (mirror image): right to +x, left to -x.
+    # (2026-12-26 audit: the left cut arc used side=+1 and bowed INWARD, landing on the same
+    # curve as the left crease arc so the left end flap vanished from the 2D dieline.)
     right_arc_f = ridge_arc((xR, 0), (xR, P), s, side=-1, n=n)      # bulge to +x
-    left_arc_f = ridge_arc((xL, P), (xL, 0), s, side=+1, n=n)        # bulge to -x (right side of P->top direction)
+    left_arc_f = ridge_arc((xL, P), (xL, 0), s, side=-1, n=n)        # bulge to -x (mirror of the right end)
     # Keep every arc endpoint: the old polygon dropped the last point of each bowed side, so the
     # straight ridge edge jumped to the bow's inner point and a V-shaped slit opened between the
     # front and back panels (and the glue seam looked detached).
     front_poly = ([(xL, 0), (xR, 0)] + right_arc_f[1:] + [(xL, P)] + left_arc_f[1:-1])
     # back panel shifted by P
     right_arc_b = ridge_arc((xR, P), (xR, 2 * P), s, side=-1, n=n)
-    left_arc_b = ridge_arc((xL, 2 * P), (xL, P), s, side=+1, n=n)
+    left_arc_b = ridge_arc((xL, 2 * P), (xL, P), s, side=-1, n=n)
     back_poly = ([(xL, P), (xR, P)] + right_arc_b[1:] + [(xL, 2 * P)] + left_arc_b[1:-1])
     faces = []
     faces.append(_f("front", "FRONT PANEL", front_poly, angle=0))
@@ -2798,8 +2826,26 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             if min(w, h) >= 4.0:
                 cx, cy = poly_centroid(fc["poly"])
                 gsize = max(1.5, min(4.0, min(w, h) * 0.26))
-                ann.append({"kind": "glue_label", "x": r3(cx), "y": r3(cy - gsize * 0.15), "text": "GLUE",
-                            "size": r3(gsize), "w": r3(w), "h": r3(h), "glue": True})
+                # 2026-12-26 audit: on narrow glue tabs the word broke out of the face and was
+                # cut off (the live 2D preview draws annotations scaled by ts = page_w / 300,
+                # so the marker must be fitted against that scale).  Shrink the word to fit the
+                # tab width; if it would get too small, turn it 90° and run it down the tab.
+                _gts = max(1.5, page_w / 300.0)
+                _twi = 4.0 * 0.74 * 0.82 * _gts          # label width per mm of size
+                _fit = (w - 1.6) / _twi
+                _rot = False
+                if _fit < 1.5:
+                    _fith = (h - 1.6) / _twi
+                    _gcap = (w - 0.9) / (0.82 * _gts * 0.78)   # glyph height across the tab
+                    gsize = max(1.0, min(4.0, min(_fith, _gcap)))
+                    _rot = True
+                else:
+                    gsize = min(gsize, _fit)
+                _rec = {"kind": "glue_label", "x": r3(cx), "y": r3(cy - gsize * 0.15), "text": "GLUE",
+                        "size": r3(gsize), "w": r3(w), "h": r3(h), "glue": True}
+                if _rot:
+                    _rec["rotate"] = -90
+                ann.append(_rec)
             continue
         if fc.get("small"):
             continue
@@ -2809,6 +2855,17 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             continue
         cx, cy = poly_centroid(fc["poly"])
         size = max(2.0, min(4.2, min(w, h) * 0.12))
+        if fc.get("label_band_w"):
+            # the label sits in a narrow solid band of its face (e.g. cake-box handle WING above
+            # the finger hole): shrink it so the word + dim sub stay inside the band
+            # (2026-12-26 audit: the sub text ran across the hole).
+            _av = max(4.0, float(fc["label_band_w"]) - 2.0)
+            _lts = max(1.5, page_w / 300.0)
+            _lw = len(fc["label"]) * 0.68 * 0.92 * _lts
+            _sw = len("%.1f × %.1f" % (w, h)) * 0.45 * 0.62 * _lts
+            _per = max(_lw, _sw)
+            if _per * size > _av:
+                size = max(1.8, _av / _per)
         if fc.get("label_pos"):
             cx, cy = fc["label_pos"]
         _fsl = _slits_by_face.get(fc["id"])

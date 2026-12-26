@@ -1661,7 +1661,7 @@ def _build_five_panel_folder(L, W, H, t):
     tp = min(4.0, Hm * 0.06)
     faces.append(_f("glue", "GLUE", [(x[4], 0), (x5, tp), (x5 - 3.0, Hm - tp), (x[4], Hm)],
                     parent="front", hinge=((x[4], 0), (x[4], Hm)), angle=90.0, small=True,
-                    nudge=(0.0, 0.0, gap)))
+                    nudge=(0.0, 0.0, t + 0.1)))   # one board thickness inside the front panel
     # partial end flaps on the bottom and top panels (meet in the middle of each end)
     de = 0.48 * Lm
     for pid, xa, xb in (("bottom", x[0], x[1]), ("top", x[2], x[3])):
@@ -1692,7 +1692,7 @@ def _build_full_overlap_rsc(L, W, H, t):
     tr = max(1.2, gap * 2.0)
     faces.append(_f("glue", "GLUE", [(x[4], tr), (x5, tr + ch), (x5, Hm - ch - tr), (x[4], Hm - tr)],
                     parent="p4", hinge=((x[4], tr), (x[4], Hm - tr)), angle=90.0, small=True,
-                    nudge=(0.0, 0.0, gap)))
+                    nudge=(0.0, 0.0, t + 0.1)))   # one board thickness inside the front panel
     tl = max(3.0, Wm - 1.0)     # outer flaps: full depth, both overlap each other
     tw = max(3.0, L / 2.0 - 1.5)  # inner side flaps: standard half
     for i in range(4):

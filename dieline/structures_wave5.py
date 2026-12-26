@@ -307,7 +307,8 @@ def _build_cake_popup_handle_box(L, W, H, t):
     tp = min(4.0, Lm * 0.06)
     faces.append(_f("glue", "GLUE", [(x4, 0.0), (x5, tp), (round(x5 - min(3.0, g_tab * 0.25), 2), round(Lm - tp, 2)), (x4, Lm)],
                     parent="side_l", hinge=((x4, 0.0), (x4, Lm)), angle=90.0, small=True, is_glue=True,
-                    nudge=(0.0, 0.0, t)))
+                    lift=-t))   # lies on the base's inner face: one board thickness up, along the
+    # face normal (a fixed z nudge let the tab cross side_l while the tube wraps at ~40 %) 
 
     # ---------------------------------------------------------------- handle layout on the lid (flat y down)
     LX0, LX1 = x2, x3
@@ -367,9 +368,11 @@ def _build_cake_popup_handle_box(L, W, H, t):
     lx_l = round(xa + 0.5 * h_top, 2) if d["hole"] else round(xa + 0.5 * hl, 2)
     lx_r = round(xb - 0.5 * h_top, 2) if d["hole"] else round(xb - 0.5 * hl, 2)
     faces.append(_f("wing_l", "WING", _p(wing_l), parent="lid_mid",
-                    hinge=((xL, ya), (xL, yb)), angle=-90.0, label_pos=(lx_l, cy)))
+                    hinge=((xL, ya), (xL, yb)), angle=-90.0, label_pos=(lx_l, cy),
+                    label_band_w=round(h_top, 2)))
     faces.append(_f("wing_r", "WING", _p(wing_r), parent="lid_mid",
-                    hinge=((xR, ya), (xR, yb)), angle=-90.0, label_pos=(lx_r, cy)))
+                    hinge=((xR, ya), (xR, yb)), angle=-90.0, label_pos=(lx_r, cy),
+                    label_band_w=round(h_top, 2)))
 
     # ---------------------------------------------------------------- finger holes (real pierced cut-outs)
     holes = []

@@ -55,7 +55,6 @@ def _clamp_window(s: float, e: float) -> tuple:
     e = max(s + 0.03, min(1.0, float(e)))
     return (round(s, 3), round(e, 3))
 
-
 def _centroid(poly):
     xs = [p[0] for p in poly]
     ys = [p[1] for p in poly]
@@ -185,21 +184,28 @@ def _tube_windows(faces, by_id, children, roots, depth, order, part_of_root, par
         cy = _centroid(f["poly"])[1]
         py = _centroid(parent["poly"])[1]
         top = cy < py
-        role = _tube_flap_role(lab, f, parent)
+        role = _tube_flap_role(lab, f, parent, top)
         if role == "glue":
             s, e = max(0.06, pe - 0.14), pe + 0.06
         elif role == "bottom_minor":
-            s, e = ce + 0.02, ce + 0.18
+            # minor (side / dust) flaps close 90° FIRST, then the major / closure flaps land
+            # on top of them — 2026-12-26 audit: simultaneous minor+major folding made the
+            # flaps X-cross at 70–85% (02, 09, 11) and the closure swept through the dust
+            # flaps (03, 04).  Windows are now strictly sequential: minor -> closure -> tuck.
+            s, e = ce + 0.00, ce + 0.14
         elif role == "bottom_closure":
             s, e = ce + 0.14, ce + 0.32
         elif role == "bottom_tuck":
-            s, e = ce + 0.28, ce + 0.42
+            s, e = ce + 0.32, ce + 0.46
         elif role == "top_minor":
-            s, e = ce + 0.12, ce + 0.28
+            s, e = ce + 0.06, ce + 0.20
         elif role == "top_closure":
-            s, e = ce + 0.24, ce + 0.42
+            s, e = ce + 0.20, ce + 0.38
         elif role == "top_tuck":
-            s, e = ce + 0.38, ce + 0.52
+            # A tuck on a closure lid folds WITH the lid (crease pre-broken): it stays vertical
+            # and slides down inside the far wall.  Started after the lid had landed, it swept
+            # through the back wall at 92–99 % (2026-12-26 audit: 06 + common E on 03–06).
+            s, e = ce + 0.20, ce + 0.38
         elif role == "num":
             try:
                 n = int(lab.strip())
@@ -212,31 +218,43 @@ def _tube_windows(faces, by_id, children, roots, depth, order, part_of_root, par
                 s, e = ce + 0.16, ce + 0.34
             else:
                 s, e = ce + 0.02, ce + 0.20
-        # a tuck/lock on top of a closure must start near the closure's end
-        if role in ("top_tuck", "bottom_tuck") and pw:
+        # a bottom tuck on top of a closure must start near the closure's end
+        if role == "bottom_tuck" and pw:
             s = max(s, pw[1] - 0.06)
             e = min(1.0, max(s + 0.10, e))
         chain_win[fid] = _clamp_window(s, e)
     return chain_win
 
 
-def _tube_flap_role(lab, f, parent):
+def _tube_flap_role(lab, f, parent, top):
+    """Role of a tube-structure flap.  `top` = the flap sits on the top edge (smaller flat y).
+
+    Minor flaps hang on the SIDE (width) panels; major / closure flaps hang on the FRONT / BACK
+    (length) panels.  The role decides whether the flap closes early (minor) or after the
+    minor flaps are down (closure), and whether a tuck / lock tongue folds last.
+    """
+    side = "top" if top else "bottom"
     if _has(lab, ("GLUE", "SEAL FIN")):
         return "glue"
     if lab.strip().isdigit():
         return "num"
-    if _has(lab, ("TUCK", "LOCK", "MAGNET", "HANDLE", "CARRY FLAP", "CLASP", "EAR", "HOOK")):
-        return "top_tuck"
+    # auto-lock bottom (ECMA A60.20): SIDE LOCK wings -> back lock flap -> front lock flap
+    if "SIDE LOCK" in lab:
+        return side + "_minor"
+    if "LOCK (BACK)" in lab:
+        return side + "_closure"
+    if "LOCK (FRONT)" in lab:
+        return side + "_tuck"
     if _has(lab, ("DUST", "MINOR", "TURN-IN", "TUCK-IN", "GUSSET")):
-        return "top_minor"
-    # which side?
-    cy = _centroid(f["poly"])[1]
-    py = _centroid(parent["poly"])[1] if parent else cy
-    top = cy <= py
-    if _has(lab, ("MAJOR", "TOP FLAP", "BOTTOM FLAP", "TOP", "BOTTOM", "LID", "BASE", "ROOF",
-                  "CAN TOP", "END CAP", "CLOSURE", "DISC", "TURN-IN")):
-        return "top_closure" if top else "bottom_closure"
-    return "top_closure" if top else "bottom_closure"
+        return side + "_minor"
+    if _has(lab, ("TUCK", "MAGNET", "HANDLE", "CARRY FLAP", "CLASP", "EAR", "HOOK")):
+        return side + "_tuck"
+    if _has(lab, ("MAJOR", "CLOSURE")):
+        return side + "_closure"
+    # generic TOP FLAP / BOTTOM FLAP: the flap hinged on a SIDE panel is the minor flap
+    if parent is not None and "SIDE" in _lab(parent):
+        return side + "_minor"
+    return side + "_closure"
 
 
 # --------------------------------------------------------------------------- z-up (base-rooted)
@@ -376,7 +394,27 @@ def windows_for(faces, up_axis="z", structure=None):
         wins = _z_windows(faces, by_id, children, depth, order, part_kinds)
     if structure == "mailer-box":
         wins = _mailer_overrides(by_id, wins)
+    if structure == "full-overlap-rsc":
+        wins = _full_overlap_overrides(by_id, wins)
     return wins
+
+
+def _full_overlap_overrides(by_id, wins):
+    """FEFCO 0203: the two full-depth major flaps (tf1/bf1 on the front panel, tf3/bf3 on the
+    back panel) both cover the whole opening, so folding them together made them cross in
+    mid-air (2026-12-26 audit: bf1↔bf3 226.8 mm at 70 %, tf1↔tf3 at 85 %).  Order:
+    minor side flaps -> major on the front panel -> major on the back panel (on top of it).
+    """
+    out = dict(wins)
+    plan = {
+        "bf2": (0.49, 0.63), "bf4": (0.49, 0.63), "tf2": (0.55, 0.69), "tf4": (0.55, 0.69),
+        "bf1": (0.63, 0.79), "bf3": (0.79, 0.95),
+        "tf1": (0.69, 0.83), "tf3": (0.83, 0.97),
+    }
+    for fid, w in plan.items():
+        if fid in out or fid in by_id:
+            out[fid] = _clamp_window(*w)
+    return out
 
 
 def _mailer_overrides(by_id, wins):
@@ -397,10 +435,14 @@ def _mailer_overrides(by_id, wins):
         out[fid] = ear_win
     for fid in lid_ids:
         out[fid] = lid_win
-    # the tuck flap only turns after the lid has landed
+    # The tuck flap crease is pre-broken BEFORE the lid comes down (tuck turns 90° relative to
+    # the lid, then lid + tuck close as one piece and the tuck drops inside the front wall).
+    # 2026-12-26 audit: with lid_d = W − t the tuck crease sits 1.5 mm inside the front wall,
+    # so turning the tuck AFTER the lid has landed swept it through the wall (85–90% clip).
+    # Pre-folded tuck: 0 penetrations on a 0.01 slider grid.
     for fid, f in by_id.items():
         if (f.get("label") or "").upper() == "TUCK FLAP":
-            out[fid] = _clamp_window(0.78, 0.94)
+            out[fid] = _clamp_window(0.44, 0.54)
     return out
 
 

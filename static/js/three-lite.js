@@ -13,12 +13,12 @@
   };
 
   var CAM_PRESETS = {
-    iso: { yaw: -0.72, pitch: 0.52 },
+    iso: { yaw: -0.95, pitch: 0.52 },
     front: { yaw: -Math.PI / 2, pitch: 0.10 },
     back: { yaw: Math.PI / 2, pitch: 0.10 },
     top: { yaw: -Math.PI / 2, pitch: 1.45 },
     side: { yaw: 0.0, pitch: 0.10 },
-    reset: { yaw: -0.72, pitch: 0.52, zoom: 1 }
+    reset: { yaw: -0.95, pitch: 0.52, zoom: 1 }
   };
 
   // Studio lighting presets: light direction, ambient base, diffuse gain and clamp range.
@@ -158,6 +158,7 @@
     this.yaw = CAM_PRESETS.iso.yaw;
     this.pitch = CAM_PRESETS.iso.pitch;
     this.zoom = 1;
+    this.openYaw = -Math.PI / 2;   // world yaw of the box's opening (front) side; set per model
     this.material = 'kraft';
     this.accent = null;
     this.labelImg = null;
@@ -537,6 +538,7 @@
       var prevFold = this.fold;
       var signs = {};
       var basis = {};
+      var openYaw = null;
       try {
         this.fold = 1;
         var closed = this._buildPolys();
@@ -559,10 +561,35 @@
           var b = self._buildPanelBasis(pl, c, signs[pl.fi]);
           if (b) basis[pl.face.id] = b;
         });
+        // opening-side detection (same rule as fold-pbr.js _computeOpenYaw)
+        try {
+          var tucks = [], printed = [];
+          closed.forEach(function (pl) {
+            if (!pl.face) return;
+            var sgn = signs[pl.fi] || 1;
+            var n = [pl.normal[0] * sgn, pl.normal[1] * sgn, pl.normal[2] * sgn];
+            if (Math.sqrt(n[0] * n[0] + n[1] * n[1]) <= 0.5) return;
+            var fid = String(pl.face.id || '').toLowerCase(), lab = String(pl.face.label || '').toLowerCase();
+            if (fid.indexOf('tuck') >= 0 || lab.indexOf('tuck') >= 0) {
+              var cz = 0; pl.pts.forEach(function (q) { cz += q[2]; }); cz /= (pl.pts.length || 1);
+              tucks.push({ n: n, z: cz });
+            }
+            if (pl.face.print) printed.push(n);
+          });
+          if (tucks.length) {
+            tucks.sort(function (a, b) { return b.z - a.z; });
+            openYaw = Math.atan2(tucks[0].n[1], tucks[0].n[0]);
+          } else if (printed.length) {
+            openYaw = Math.atan2(printed[0][1], printed[0][0]);
+          }
+        } catch (e0) { openYaw = null; }
       } catch (e) { /* keep empty signs */ }
       this.fold = prevFold;
       this.faceOuterSign = signs;
       this.panelBasis = basis;
+      var prevOpen = (this.openYaw == null) ? -Math.PI / 2 : this.openYaw;
+      this.openYaw = (openYaw == null) ? -Math.PI / 2 : openYaw;
+      this.yaw += (this.openYaw - prevOpen);
     }
     this.draw();
   };
@@ -850,9 +877,22 @@
     this._anim = null;
   };
 
+  // Camera presets are anchored to the model's opening side (openYaw): Front = opening side,
+  // Iso = opening side swung 35° for a three-quarter view, Back/Side/Top follow the same frame.
+  FoldView.prototype._presetAngles = function (name) {
+    var base = (this.openYaw == null) ? -Math.PI / 2 : this.openYaw;
+    if (name === 'front') return { yaw: base, pitch: 0.10 };
+    if (name === 'back') return { yaw: base + Math.PI, pitch: 0.10 };
+    if (name === 'side') return { yaw: base + Math.PI / 2, pitch: 0.10 };
+    if (name === 'top') return { yaw: base, pitch: 1.45 };
+    if (name === 'reset') return { yaw: base + 0.62, pitch: 0.52, zoom: 1 };
+    if (name === 'iso') return { yaw: base + 0.62, pitch: 0.52 };
+    return null;
+  };
+
   // Camera presets: jump (or smoothly glide) to Iso / Front / Back / Top / Side / Reset.
   FoldView.prototype.setPreset = function (name, animate) {
-    var p = CAM_PRESETS[name] || CAM_PRESETS.iso;
+    var p = this._presetAngles(name) || CAM_PRESETS[name] || CAM_PRESETS.iso;
     var tz = p.zoom != null ? p.zoom : this.zoom;
     this._stopMotion();
     if (this.autoSpin) this.setAutoSpin(false);
