@@ -1259,6 +1259,19 @@ def _apply_options(structure, opts, res, L, W, H, t):
                     eff = _measure_loop(loop, bc)
                     eff.update({"clamped": False, "margin": 1.5, "max_w": w, "max_h": h})
                     h_entries.append((fid, eff))
+                    if structure == "gable-box":
+                        # 2026-12-27 audit: the face label sat at the panel centre = inside the
+                        # die-cut finger hole. Move it onto the solid grip band (upper band toward
+                        # the handle tip when it is tall enough) and fit the size to that band.
+                        _hy = [q[1] for q in loop]
+                        _hlo, _hhi = min(_hy), max(_hy)
+                        _b_tip, _b_hinge = _hlo - y0, y1 - _hhi
+                        if _b_tip >= 6.0 or _b_tip >= _b_hinge:
+                            f["label_pos"] = [bc[0], (y0 + _hlo) / 2.0]
+                            f["label_band_h"] = _b_tip
+                        else:
+                            f["label_pos"] = [bc[0], (_hhi + y1) / 2.0]
+                            f["label_band_h"] = _b_hinge
             else:
                 req_w = h_req["handle_w"] if h_req["handle_w"] is not None else def_w
                 req_h = h_req["handle_h"] if h_req["handle_h"] is not None else def_h
@@ -2123,11 +2136,22 @@ def _build_drawer(L, W, H, t):
     for f in bfaces:
         if f["id"] == "b_front":
             f["print"] = True
+    # 2026-12-27 audit: the sleeve used to slide diagonally in from its flat tile and clipped the
+    # tray walls at 90-95 % (55-86 mm). A tube sleeve can only take the tray through its OPEN END,
+    # so the finished sleeve now backs off behind the tray (+y), shifts over in x, then slides
+    # straight along its tube axis over the tray (inner clearance 0.75 mm/side, 1.45 mm on top).
+    _bx, _by = poly_centroid(bfaces[0]["poly"])
+    _sx, _sy = poly_centroid(sfaces[0]["poly"])
+    _ox, _oy = _bx - _sx, (-_by) - (-_sy)
+    _ypark = round(max(0.0, -_oy) + 0.55 * (W + t + 2 * clr) + 12.0, 3)
     parts_meta = [
         {"id": "base", "root": "b_base", "assembled": [0.0, 0.0, round(_layer_gap(t) + 0.5, 3)]},
-        {"id": "lid", "root": "l_bottom", "assembled": None, "z_lift": 0.0},
+        {"id": "lid", "root": "l_bottom", "assembled": None, "z_lift": 0.0,
+         "waypoints": [[0.0, _ypark, 0.0], [round(_ox, 3), _ypark, 0.0]],
+         "fs": 0.58, "fe": 0.96},
     ]
-    return {"faces": bfaces + sfaces, "holes": [], "extra_folds": [], "model_parts": parts_meta}
+    return {"faces": bfaces + sfaces, "holes": [], "extra_folds": [], "model_parts": parts_meta,
+            "part_labels": {"lid": "SLEEVE"}}
 
 
 
@@ -2186,17 +2210,31 @@ def _build_two_piece(L, W, H, t):
         if f["hinge"]:
             (ax, ay), (bx, by) = f["hinge"]
             f["hinge"] = ((ax + dx, ay + dy), (bx + dx, by + dy))
+    _lid_lab = {"BASE PANEL": "LID PANEL", "BACK WALL": "LID BACK WALL",
+                "FRONT WALL": "LID FRONT WALL", "SIDE WALL": "LID SIDE WALL"}
     for f in lfaces:
+        f["label"] = _lid_lab.get(f["label"], f["label"])
         if f["id"] == "l_base":
             f["print"] = True
     for f in bfaces:
         if f["id"] == "b_front":
             f["print"] = True
     faces = bfaces + lfaces
+    # 2026-12-27 audit: the lid used to slide diagonally in from the side while its own walls
+    # were still folding (13 penetrations at 70 %, 5 at 85 %). Both trays now fold first, then
+    # the folded lid lifts straight up at its flat tile, hovers over the base and drops straight
+    # down (multi-stage waypoints): no sweep through a wall at any slider position.
+    bx, by = poly_centroid(bfaces[0]["poly"])
+    lx, ly = poly_centroid(lfaces[0]["poly"])
+    ox, oy = bx - lx, (-by) - (-ly)
+    oz = H + t + 0.8
+    z_hi = round(oz + max(70.0, 0.85 * wl + 40.0), 3)
     meta = {
         "parts": [
             {"id": "base", "root": "b_base", "assembled": [0.0, 0.0, 0.0]},
-            {"id": "lid", "root": "l_base", "assembled": None, "z_lift": H + t + 0.8},
+            {"id": "lid", "root": "l_base", "assembled": None, "z_lift": oz,
+             "waypoints": [[0.0, 0.0, z_hi], [round(ox, 3), round(oy, 3), z_hi]],
+             "fs": 0.50, "fe": 0.92},
         ]
     }
     return {"faces": faces, "holes": [], "extra_folds": [], "model_parts": meta["parts"]}
@@ -2855,23 +2893,38 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             continue
         cx, cy = poly_centroid(fc["poly"])
         size = max(2.0, min(4.2, min(w, h) * 0.12))
+        # 2026-12-27 audit: the live 2D preview draws face labels at `size × ts` (ts = page_w/300)
+        # while the panel is fixed in mm, so on wide blanks (page_w > 640 mm) a label that fit
+        # the 1:1 export spilled over its narrow panel (e.g. 32.8 mm LID SKIRT on the cupcake
+        # carrier, "LID SKIRT" ran 60 mm across the dome lid). Fit the word + dim sub against
+        # the panel width/height at preview scale; a `label_band_w` / `label_band_h` narrows the
+        # box further (e.g. the solid grip band above the gable-box finger hole).
+        _lts = max(1.5, page_w / 300.0)
+        _lw = len(fc["label"]) * 0.68 * 0.92 * _lts
+        _sw = len("%.1f × %.1f" % (w, h)) * 0.45 * 0.62 * _lts
+        _per = max(_lw, _sw)
+        _av_w = w - 2.4
         if fc.get("label_band_w"):
-            # the label sits in a narrow solid band of its face (e.g. cake-box handle WING above
-            # the finger hole): shrink it so the word + dim sub stay inside the band
-            # (2026-12-26 audit: the sub text ran across the hole).
-            _av = max(4.0, float(fc["label_band_w"]) - 2.0)
-            _lts = max(1.5, page_w / 300.0)
-            _lw = len(fc["label"]) * 0.68 * 0.92 * _lts
-            _sw = len("%.1f × %.1f" % (w, h)) * 0.45 * 0.62 * _lts
-            _per = max(_lw, _sw)
-            if _per * size > _av:
-                size = max(1.8, _av / _per)
+            _av_w = min(_av_w, max(4.0, float(fc["label_band_w"]) - 2.0))
+        if _per * size > _av_w and _per > 0:
+            size = max(1.6, _av_w / _per)
+        _av_h = h - 1.5
+        if fc.get("label_band_h"):
+            _av_h = min(_av_h, max(3.0, float(fc["label_band_h"]) - 1.0))
+        _per_h = 1.736 * _lts
+        if _per_h * size > _av_h and _per_h > 0:
+            size = max(1.4, _av_h / _per_h)
+        _y_off = size * 0.15
         if fc.get("label_pos"):
             cx, cy = fc["label_pos"]
+            if fc.get("label_band_h"):
+                # the live preview draws the two-line block (title + dim sub) centred at
+                # y + 0.206 * size * ts — shift the anchor so the block sits in the middle of the band
+                _y_off = -0.206 * size * _lts + 0.15 * size
         _fsl = _slits_by_face.get(fc["id"])
         if _fsl:
             cx, cy, size = _lock_slits.clear_label_position(fc["poly"], fc["label"], size, cx, cy, _fsl)
-        ann.append({"kind": "text", "x": r3(cx), "y": r3(cy - size * 0.15), "text": fc["label"],
+        ann.append({"kind": "text", "x": r3(cx), "y": r3(cy - _y_off), "text": fc["label"],
                     "sub": "%.1f × %.1f" % (w, h), "size": r3(size)})
     # PET window film patch (cake-popup-handle-box): dashed FILM guide rectangle over the wing
     # opening on the lid + a 'PET WINDOW FILM' w × h label — a non-cutting guide, never a cut line.
@@ -2897,14 +2950,19 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
                 "text": "FLAT %.1f mm" % flat_h, "vertical": True})
     # multi-part blanks (tray + lid, tray + sleeve): tag each part so the two tiles never look merged
     if len(parts) > 1:
-        part_names = {"base": "BASE / TRAY", "lid": "LID", "sleeve": "SLEEVE", "collar": "NECK COLLAR"}
+        part_names = {"base": "BASE / TRAY", "lid": "LID", "sleeve": "SLEEVE", "collar": "NECK COLLAR",
+                      "dl": "HANDLE DIVIDER", "dc1": "CROSS DIVIDER", "insert": "CUP INSERT", "main": ""}
+        part_names.update(res.get("part_labels") or {})
         for part in parts:
+            _pname = part_names.get(part, part.upper())
+            if not _pname:
+                continue
             ppts = [p for fc in faces if fc["part"] == part for p in fc["poly"]]
             pminx = min(p[0] for p in ppts)
             pmaxx = max(p[0] for p in ppts)
             pminy = min(p[1] for p in ppts)
             ann.append({"kind": "text", "x": r3((pminx + pmaxx) / 2.0), "y": r3(pminy - 2.2),
-                        "text": part_names.get(part, part.upper()), "size": 3.4})
+                        "text": _pname, "size": 3.4})
 
     # ---- 3D model
     pillow = res.get("pillow")

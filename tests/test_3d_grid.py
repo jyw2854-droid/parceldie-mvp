@@ -104,16 +104,16 @@ class CatalogToggleTests(unittest.TestCase):
         self.assertIn('data-layout="3d" aria-pressed="false"', html)
         self.assertIn("2D + 3D", html)
         self.assertIn("3D Grid", html)
-        # 2026-12-26: default view = the 12 public structures (2D+3D thumbnails)
+        # 2026-12-27: default view = the public structures (20 = 11 verified + 9 Beta)
         import app as _A
         vis = [x["slug"] for x in _A._structures_public()]
-        self.assertEqual(html.count('class="struct-card"'), 12)
-        self.assertEqual(html.count('loading="lazy"'), 24)  # 2D dieline + PBR 3D per card
+        self.assertEqual(html.count('class="struct-card"'), len(vis))
+        self.assertEqual(html.count('loading="lazy"'), 2 * len(vis))  # 2D dieline + PBR 3D per card
         for slug in vis:
             self.assertIn('src="/thumb2d/%s.svg"' % slug, html)
             self.assertIn('src="/static/thumbs_pbr/%s.webp"' % slug, html)
             self.assertIn('data-src-3d="/static/thumbs_pbr/%s.webp"' % slug, html)
-        self.assertEqual(len(re.findall(r'src="/thumb2d/[^"]+\.svg"', html)), 12)
+        self.assertEqual(len(re.findall(r'src="/thumb2d/[^"]+\.svg"', html)), len(vis))
         self.assertIn("Best Sellers", html)
 
     def test_layout_3d_renders_big_3d_only_thumbnails(self):
@@ -123,9 +123,9 @@ class CatalogToggleTests(unittest.TestCase):
         self.assertIn('data-layout="both" aria-pressed="false"', html)
         import app as _A
         vis = [x["slug"] for x in _A._structures_public()]
-        self.assertEqual(html.count('class="struct-card"'), 12)
-        self.assertEqual(html.count('loading="lazy"'), 12)
-        self.assertEqual(len(re.findall(r'src="/static/thumbs_pbr/[^"]+\.webp"', html)), 12)
+        self.assertEqual(html.count('class="struct-card"'), len(vis))
+        self.assertEqual(html.count('loading="lazy"'), len(vis))
+        self.assertEqual(len(re.findall(r'src="/static/thumbs_pbr/[^"]+\.webp"', html)), len(vis))
         self.assertEqual(len(re.findall(r'src="/thumb2d/[^"]+\.svg"', html)), 0)
         for slug in vis:
             self.assertIn('src="/static/thumbs_pbr/%s.webp"' % slug, html)
@@ -134,10 +134,11 @@ class CatalogToggleTests(unittest.TestCase):
         # search + category tabs still on the page
         self.assertIn('id="catalogSearch"', html)
         self.assertEqual(html.count('role="tab" class="cat-tab'), 8)
-        # popular tab also supports the 3D-only grid (10 visible best sellers)
+        # popular tab also supports the 3D-only grid (visible best sellers count from tab_counts)
         pop3d = self.c.get("/dielines?view=popular&layout=3d").data.decode()
-        self.assertEqual(pop3d.count('class="struct-card"'), 10)
-        self.assertEqual(len(re.findall(r'src="/static/thumbs_pbr/[^"]+\.webp"', pop3d)), 10)
+        _popn = _A._visible_tab_counts()["popular"]
+        self.assertEqual(pop3d.count('class="struct-card"'), _popn)
+        self.assertEqual(len(re.findall(r'src="/static/thumbs_pbr/[^"]+\.webp"', pop3d)), _popn)
 
     def test_layout_both_explicit_and_bad_value_fallback(self):
         html = self.c.get("/dielines?layout=both").data.decode()
@@ -152,7 +153,7 @@ class CatalogToggleTests(unittest.TestCase):
         html = self.c.get("/dielines?view=all&layout=3d&category=food&q=clamshell").data.decode()
         self.assertIn('data-layout="3d"', html)
         self.assertIn('class="cat-tab is-active" data-cat="food"', html)
-        self.assertEqual(html.count('class="struct-card"'), 12)
+        self.assertEqual(html.count('class="struct-card"'), len(A.VISIBLE_SLUGS))
         m = re.search(r'id="catalogSearch"[^>]*value="([^"]*)"', html)
         self.assertIsNotNone(m)
         self.assertEqual(m.group(1), "clamshell")
@@ -161,14 +162,14 @@ class CatalogToggleTests(unittest.TestCase):
         import app as _A
         html = self.c.get("/dielines?view=templates").data.decode()
         self.assertIn('data-layout="both"', html)
-        self.assertEqual(html.count('class="struct-card tpl-card"'), 58)
+        self.assertEqual(html.count('class="struct-card tpl-card"'), len(_A.VISIBLE_PRESETS))
         for p in _A.VISIBLE_PRESETS:
             self.assertIn('src="/thumb2d/p/%s.svg"' % p["slug"], html)
             self.assertIn('data-src-3d="/static/thumbs_pbr/p/%s.webp"' % p["slug"], html)
         html3 = self.c.get("/dielines?view=templates&layout=3d").data.decode()
         self.assertIn('data-layout="3d"', html3)
-        self.assertEqual(html3.count('class="struct-card tpl-card"'), 58)
-        self.assertEqual(len(re.findall(r'src="/static/thumbs_pbr/p/[^"]+\.webp"', html3)), 58)
+        self.assertEqual(html3.count('class="struct-card tpl-card"'), len(_A.VISIBLE_PRESETS))
+        self.assertEqual(len(re.findall(r'src="/static/thumbs_pbr/p/[^"]+\.webp"', html3)), len(_A.VISIBLE_PRESETS))
         for p in _A.VISIBLE_PRESETS:
             self.assertIn('src="/static/thumbs_pbr/p/%s.webp"' % p["slug"], html3)
             self.assertIn('data-src-both="/static/thumbs_pbr/p/%s.webp"' % p["slug"], html3)

@@ -553,7 +553,7 @@ class LongCarryMailerTests(unittest.TestCase):
         # direct URL still works); the catalog shows the 12 public structures.
         cat = c.get("/dielines?view=all").data.decode()
         self.assertNotIn('href="/dieline/long-carry-mailer"', cat)
-        self.assertIn("12 public box structures", cat)
+        self.assertIn("%d public box structures" % len(A.VISIBLE_SLUGS), cat)
         health = c.get("/api/health").get_json()
         self.assertEqual(health["structures"], 102)
 

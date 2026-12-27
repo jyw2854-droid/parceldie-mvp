@@ -71,7 +71,7 @@ class StructurePickerMarkupTests(unittest.TestCase):
         self.assertIn('tabindex="-1"', sel.group(0))
         # still holds one option per structure, grouped by the 7 categories
         body = html[sel.end():html.index("</select>", sel.end())]
-        self.assertEqual(len(re.findall(r'<option value="[^"]+"', body)), 12)
+        self.assertEqual(len(re.findall(r'<option value="[^"]+"', body)), len(A.VISIBLE_SLUGS))
         self.assertEqual(body.count("<optgroup "), 7)
         self.assertRegex(body, r'<option value="mailer-box" selected>')
         self.assertNotIn("vinyl-lp-mailer", body)
@@ -84,8 +84,8 @@ class StructurePickerMarkupTests(unittest.TestCase):
         import app as _A
         vis = [x["slug"] for x in _A._structures_public()]
         cards = _cards(html)
-        self.assertEqual(len(cards), 12)
-        # 2026-12-26: picker cards = the 12 public structures in popularity order
+        self.assertEqual(len(cards), len(vis))
+        # 2026-12-26: picker cards = the public structures in popularity order
         self.assertEqual([c["slug"] for c in cards], vis)
         for c in cards:
             self.assertEqual(c["href"], "/dieline/%s" % c["slug"])
@@ -113,7 +113,7 @@ class StructurePickerMarkupTests(unittest.TestCase):
         self.assertEqual(tabs[0][2].strip(), "All")
         import app as _A
         counts = {t[0]: int(t[3]) for t in tabs if t[0] != "all"}
-        self.assertEqual(sum(counts.values()), 12)
+        self.assertEqual(sum(counts.values()), len(A.VISIBLE_SLUGS))
         for cid, n in counts.items():
             want = sum(1 for sl in _A.VISIBLE_SLUGS if g.STRUCTURES[sl]["category"] == cid)
             self.assertEqual(n, want, cid)
@@ -169,7 +169,7 @@ class StructurePickerAcrossPagesTests(unittest.TestCase):
             html = r.get_data(as_text=True)
             self.assertIn('id="structurePickerBtn"', html, slug)
             self.assertIn('id="structureTriggerThumb" src="/static/thumbs_pbr/%s.webp"' % slug, html, slug)
-            self.assertEqual(len(_cards(html)), 12, slug)
+            self.assertEqual(len(_cards(html)), len(_A.VISIBLE_SLUGS), slug)
             active = [c["slug"] for c in _cards(html) if c["active"]]
             self.assertEqual(active, [slug], slug)
         # a hidden structure is still reachable by direct URL (noindex, Beta) with the public picker
@@ -177,7 +177,7 @@ class StructurePickerAcrossPagesTests(unittest.TestCase):
         self.assertEqual(hid.status_code, 200)
         hhtml = hid.get_data(as_text=True)
         self.assertIn('id="structurePickerBtn"', hhtml)
-        self.assertEqual(len(_cards(hhtml)), 12)
+        self.assertEqual(len(_cards(hhtml)), len(_A.VISIBLE_SLUGS))
         self.assertIn('name="robots" content="noindex, nofollow"', hhtml)
 
     def test_preset_and_size_pages_have_picker(self):
@@ -187,13 +187,13 @@ class StructurePickerAcrossPagesTests(unittest.TestCase):
         html = r.get_data(as_text=True)
         self.assertIn('id="structurePickerBtn"', html)
         self.assertIn('id="structureTriggerThumb" src="/static/thumbs_pbr/%s.webp"' % p["structure"], html)
-        self.assertEqual(len(_cards(html)), 12)
+        self.assertEqual(len(_cards(html)), len(A.VISIBLE_SLUGS))
 
         r2 = self.c.get("/dieline/mailer-box/220x160x80mm")
         self.assertEqual(r2.status_code, 200)
         html2 = r2.get_data(as_text=True)
         self.assertIn('id="structurePickerBtn"', html2)
-        self.assertEqual(len(_cards(html2)), 12)
+        self.assertEqual(len(_cards(html2)), len(A.VISIBLE_SLUGS))
         self.assertEqual([c["slug"] for c in _cards(html2) if c["active"]], ["mailer-box"])
 
 

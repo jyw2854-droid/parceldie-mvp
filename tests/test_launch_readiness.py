@@ -133,8 +133,12 @@ class SeoTests(unittest.TestCase):
         self.assertEqual(sum(1 for l in locs if "/template/" in l), len(_A.VISIBLE_PRESETS))
         self.assertEqual(sum(1 for l in locs if l.count("/dieline/") == 1 and l.rsplit("/", 1)[1] in g.STRUCTURES),
                          len(_A.VISIBLE_SLUGS))
-        for slug in ("cake-carrier-tall", "gable-box", "heart-box"):
+        for slug in ("cake-carrier-tall", "heart-box", "vinyl-lp-mailer"):
             self.assertNotIn("%s/dieline/%s" % (SITE, slug), loc_set)
+        # 2026-12-27 reopen batch 1: the 8 reworked Beta structures are now in the sitemap
+        for slug in ("gable-box", "two-piece-box", "sleeve-box", "drawer-box", "display-tray",
+                     "bottle-carrier-4", "burger-clamshell", "cupcake-carrier-4"):
+            self.assertIn("%s/dieline/%s" % (SITE, slug), loc_set)
 
 
 class MetricsTests(unittest.TestCase):

@@ -497,9 +497,13 @@ class Wave2GeometryTests(unittest.TestCase):
                 self.assertIn(spec["default"], spec["values"], slug)
 
     def test_inner_outer_roundtrip_wave2(self):
+        from dieline import production_spec as _spec
         for slug in WAVE2_30:
             a = g.build_dieline(slug, 120, 90, 60, t=1.5, mode="inner")
-            b = g.build_dieline(slug, 120 + 3, 90 + 3, 60 + 3, t=1.5, mode="outer")
+            # 2026-12-27: structures with a clearance lid/sleeve (cupcake-carrier-4 dome lid +3 mm/side)
+            # have a structure-specific outer formula — take it from the single source of truth.
+            _od = _spec.inner_to_outer(slug, 120, 90, 60, 1.5)
+            b = g.build_dieline(slug, _od["L"], _od["W"], _od["H"], t=1.5, mode="outer")
             for k in ("L", "W", "H"):
                 self.assertAlmostEqual(a["dims"]["inner"][k], b["dims"]["inner"][k], places=2, msg=slug)
             self.assertAlmostEqual(a["stats"]["flat_w"], b["stats"]["flat_w"], places=1, msg=slug)
@@ -550,19 +554,19 @@ class Wave2WebTests(unittest.TestCase):
 
     def test_catalog_default_100_is_honest_final_view(self):
         # v2 Phase 1: default /dielines = Best Sellers 24; the full 101 lives in ?view=all
-        # 2026-12-26 cleanup: default + all view = the 12 public structures; templates = 58
-        self.assertEqual(self.c.get("/dielines").data.decode().count('class="struct-card"'), 12)
+        # 2026-12-27 reopen batch 1: default + all view = all public structures; templates = visible presets
+        self.assertEqual(self.c.get("/dielines").data.decode().count('class="struct-card"'), len(A.VISIBLE_SLUGS))
         html = self.c.get("/dielines?view=all").data.decode()
-        self.assertEqual(html.count('class="struct-card"'), 12)
+        self.assertEqual(html.count('class="struct-card"'), len(A.VISIBLE_SLUGS))
         self.assertEqual(html.count('class="struct-card tpl-card"'), 0)
-        self.assertIn("<strong>12</strong>", html)
+        self.assertIn("<strong>%d</strong>" % len(A.VISIBLE_SLUGS), html)
         self.assertIn("public box structures", html)
         import app as _A
         for slug in _A.VISIBLE_SLUGS:
             self.assertIn('src="/thumb2d/%s.svg"' % slug, html)
         # templates view holds the public presets (58) and legacy template URLs still work
         html_t = self.c.get("/dielines?view=templates").data.decode()
-        self.assertEqual(html_t.count('class="struct-card tpl-card"'), 58)
+        self.assertEqual(html_t.count('class="struct-card tpl-card"'), len(A.VISIBLE_PRESETS))
         for p in _A.VISIBLE_PRESETS:
             self.assertIn('href="/template/%s"' % p["slug"], html_t)
         self.assertEqual(self.c.get("/template/mailer-classic-200").status_code, 200)

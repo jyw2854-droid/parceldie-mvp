@@ -237,7 +237,7 @@ class PBRThumbnailTests(unittest.TestCase):
         self.assertIn('class="struct-thumb is-split"', html)
         # 3D Grid layout: PBR-only cards
         html3 = self.c.get("/dielines?layout=3d").data.decode()
-        self.assertEqual(len(re.findall(r'src="/static/thumbs_pbr/[^"]+\.webp"', html3)), 12)
+        self.assertEqual(len(re.findall(r'src="/static/thumbs_pbr/[^"]+\.webp"', html3)), len(vis))
         self.assertNotIn('class="thumb-2d"', html3)
         # home Best-8 showcase
         home = self.c.get("/").data.decode()

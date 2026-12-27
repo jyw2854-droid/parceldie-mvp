@@ -79,7 +79,7 @@ class PopularityTests(unittest.TestCase):
         # 2026-12-26 cleanup: the public list is the 12 visible structures in popularity order
         pub = A._structures_public()
         self.assertEqual([s["slug"] for s in pub], [s for s in pop.ALL_ORDER if s in A.CATALOG_VISIBLE])
-        self.assertEqual(len(pub), 12)
+        self.assertEqual(len(pub), len(A.VISIBLE_SLUGS))
         by = {s["slug"]: s for s in pub}
         self.assertEqual(by["mailer-box"]["rank"], 1)
         self.assertEqual(by["mailer-box"]["tier"], "top")
@@ -313,26 +313,26 @@ class PageLayoutTests(unittest.TestCase):
 
     def test_dielines_default_is_best_sellers_and_cards_precede_seo(self):
         html = self.c.get("/dielines").data.decode()
-        self.assertEqual(html.count('class="struct-card"'), 12)
+        self.assertEqual(html.count('class="struct-card"'), len(A.VISIBLE_SLUGS))
         self.assertIn('data-tab="all"', html)
         self.assertIn("All structures", html)
         self.assertIn("Best Sellers", html)
         self.assertIn("/dielines?view=templates", html)
         # cards (above the fold) must come before the verbose SEO prose block
         grid_at = html.index('id="structGrid"')
-        prose_at = html.index("About our 12 box structures")
+        prose_at = html.index("About our %d box structures" % len(A.VISIBLE_SLUGS))
         self.assertLess(grid_at, prose_at)
         # hidden / specialty shapes are not mixed into the public grid
-        for slug in ("hexagon-box", "heart-box", "gable-box", "cake-carrier-tall"):
+        for slug in ("hexagon-box", "heart-box", "magnetic-book-box", "cake-carrier-tall"):
             self.assertNotIn('data-slug="%s"' % slug, html)
 
     def test_dielines_tabs(self):
         prac = self.c.get("/dielines?view=practical").data.decode()
-        self.assertEqual(prac.count('class="struct-card"'), 12)
+        self.assertEqual(prac.count('class="struct-card"'), A._visible_tab_counts()["practical"])
         spec = self.c.get("/dielines?view=specialty").data.decode()
-        self.assertEqual(spec.count('class="struct-card"'), 0)
+        self.assertEqual(spec.count('class="struct-card"'), A._visible_tab_counts()["specialty"])
         allv = self.c.get("/dielines?view=all").data.decode()
-        self.assertEqual(allv.count('class="struct-card"'), 12)
+        self.assertEqual(allv.count('class="struct-card"'), len(A.VISIBLE_SLUGS))
         self.assertNotIn("tier-divider", allv)
 
     def test_ko_featured_is_top6_practical_best_sellers(self):

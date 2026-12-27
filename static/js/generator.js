@@ -736,7 +736,16 @@
     var gAnn = svgEl('g', { 'data-layer': 'annotations', fill: '#334155', stroke: 'none', 'font-family': 'Helvetica, Arial, sans-serif' });
     d.layers.annotations.forEach(function (a) {
       if (a.kind === 'title') {
-        var t = svgEl('text', { x: a.x, y: a.y, 'font-size': 3.2 * ts, 'font-weight': '700' });
+        // 2026-12-27 audit: on wide blanks (page_w > ~640 mm -> ts > 2.1) the 3.2*ts title was
+        // taller than the 4 mm top margin and its top was clipped by the SVG viewBox
+        // (bottle-carrier-4, cupcake-carrier-4). Keep the title baseline page-y at >= 4 + the
+        // extra glyph height, and shrink it if it would run past the right page edge.
+        var tfs = 3.2 * ts;
+        var tlen = (a.text || '').length || 1;
+        var tmax = (pageW - margin - 3) / (0.52 * tlen);
+        if (tmax > 2.4 && tfs > tmax) tfs = tmax;
+        var tdy = Math.max(0, tfs * 0.82 - 3.2);
+        var t = svgEl('text', { x: a.x, y: a.y + tdy, 'font-size': tfs, 'font-weight': '700' });
         t.textContent = a.text;
         gAnn.appendChild(t);
       } else if (a.kind === 'text') {

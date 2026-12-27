@@ -67,15 +67,18 @@ class CatalogCleanupTests(unittest.TestCase):
         self.c = APP.test_client()
 
     def test_public_catalog_is_11_verified_plus_cake_popup(self):
+        # 2026-12-27 reopen batch 1: 11 verified + 9 Beta preview (cake-popup + 8 reworked)
         verified = [s for s in g.STRUCTURE_ORDER if spec.is_verified(g.STRUCTURES[s].get("code"))]
         self.assertEqual(len(verified), 11)
-        self.assertEqual(set(A.VISIBLE_SLUGS), set(verified) | {"cake-popup-handle-box"})
-        self.assertEqual(len(A.VISIBLE_SLUGS), 12)
-        self.assertEqual(len(A.HIDDEN_SLUGS), 90)
+        extra = set(spec.CATALOG_EXTRA_VISIBLE)
+        self.assertEqual(len(extra), 9)
+        self.assertEqual(set(A.VISIBLE_SLUGS), set(verified) | extra)
+        self.assertEqual(len(A.VISIBLE_SLUGS), 20)
+        self.assertEqual(len(A.HIDDEN_SLUGS), 82)
         self.assertIn("cake-carrier-tall", A.HIDDEN_SLUGS)
-        self.assertIn("gable-box", A.HIDDEN_SLUGS)
+        self.assertIn("magnetic-book-box", A.HIDDEN_SLUGS)
         # code kept, builder still works for every hidden slug
-        for slug in ("cake-carrier-tall", "gable-box", "long-carry-mailer", "heart-box"):
+        for slug in ("cake-carrier-tall", "long-carry-mailer", "heart-box", "gable-box"):
             d0 = g.STRUCTURES[slug]["default"]
             doc = g.build_dieline(slug, d0["L"], d0["W"], d0["H"], board=g.STRUCTURES[slug]["board"])
             self.assertTrue(doc["ok"], slug)
@@ -86,7 +89,7 @@ class CatalogCleanupTests(unittest.TestCase):
         cat = self.c.get("/dielines").data.decode()
         tpl = self.c.get("/dielines?view=templates").data.decode()
         sm = self.c.get("/sitemap.xml").data.decode()
-        for slug in ("cake-carrier-tall", "gable-box", "magnetic-book-box", "long-carry-mailer", "heart-box"):
+        for slug in ("cake-carrier-tall", "magnetic-book-box", "long-carry-mailer", "heart-box"):
             self.assertNotIn("/dieline/%s" % slug, home, slug)
             self.assertNotIn("/dieline/%s" % slug, ko, slug)
             self.assertNotIn('data-slug="%s"' % slug, cat, slug)
@@ -96,18 +99,18 @@ class CatalogCleanupTests(unittest.TestCase):
         for html, name in ((home, "/"), (ko, "/ko"), (cat, "/dielines"), (tpl, "templates")):
             for stale in ("102", "100종", "100 templates", "100 ready", "100 sizes"):
                 self.assertNotIn(stale, html, "%s still shows %r" % (name, stale))
-        self.assertEqual(cat.count('class="struct-card"'), 12)
-        self.assertEqual(tpl.count('class="struct-card tpl-card"'), 58)
-        self.assertIn("<strong>12</strong>", cat)
-        self.assertIn("<strong>58</strong>", tpl)
+        self.assertEqual(cat.count('class="struct-card"'), len(A.VISIBLE_SLUGS))
+        self.assertEqual(tpl.count('class="struct-card tpl-card"'), len(A.VISIBLE_PRESETS))
+        self.assertIn("<strong>%d</strong>" % len(A.VISIBLE_SLUGS), cat)
+        self.assertIn("<strong>%d</strong>" % len(A.VISIBLE_PRESETS), tpl)
 
     def test_counts_agree_between_home_ko_and_catalog(self):
         home = self.c.get("/").data.decode()
         ko = self.c.get("/ko").data.decode()
-        self.assertIn("Browse all 12 structures", home)
-        self.assertIn("the 58 ready-size templates", home)
-        self.assertIn("12종", ko)
-        self.assertIn("58종", ko)
+        self.assertIn("Browse all %d structures" % len(A.VISIBLE_SLUGS), home)
+        self.assertIn("the %d ready-size templates" % len(A.VISIBLE_PRESETS), home)
+        self.assertIn("%d종" % len(A.VISIBLE_SLUGS), ko)
+        self.assertIn("%d종" % len(A.VISIBLE_PRESETS), ko)
 
     def test_hidden_structure_direct_page_is_noindex_beta_and_unbuyable(self):
         r = self.c.get("/dieline/cake-carrier-tall")
@@ -561,13 +564,17 @@ class Command13070ChecklistTests(unittest.TestCase):
         for slug in A.VISIBLE_SLUGS:
             code = g.STRUCTURES[slug].get("code") or ""
             self.assertIn(code, cat, slug)
-            if slug == "cake-popup-handle-box":
-                self.assertFalse(spec.is_verified(code))
-                self.assertFalse(code.upper().startswith("FEFCO"))
-                self.assertFalse(code.upper().startswith("ECMA"))
-            else:
-                self.assertTrue(spec.is_verified(code), slug)
+            if spec.is_verified(code):
                 self.assertTrue(code.upper().startswith(("FEFCO", "ECMA")), slug)
+            else:
+                # Beta / preview only structures never fake an official code
+                self.assertFalse(code.upper().startswith("FEFCO"), slug)
+                self.assertFalse(code.upper().startswith("ECMA"), slug)
+        # every Beta preview card carries the Beta pill in the catalog
+        beta_n = sum(1 for s in A.VISIBLE_SLUGS if not spec.is_verified(g.STRUCTURES[s].get("code")))
+        self.assertEqual(cat.count("pill pill-beta"), beta_n)
+        for slug in spec.CATALOG_EXTRA_VISIBLE:
+            self.assertIn('data-slug="%s"' % slug, cat)
         # no hidden structure has a made-up verified code
         for slug in A.HIDDEN_SLUGS:
             self.assertFalse(spec.is_verified(g.STRUCTURES[slug].get("code")), slug)

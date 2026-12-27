@@ -676,12 +676,15 @@ def _tray_walls(prefix, x0, y0, Lm, Wm, h, t, part="main"):
     return faces
 
 
-def _carrier_divider_part(prefix, cx, cy, flat_len, height, t, handle=False, orient=0, part="main"):
+def _carrier_divider_part(prefix, cx, cy, flat_len, height, t, handle=False, orient=0, part="main",
+                          label="DIVIDER"):
     """A divider wall blank: a small foot strip + one wall (optionally with a raised handle).
 
-    orient 0: wall runs along flat x (length direction) -> faces ±y;
-    orient 1: wall runs along flat y (width direction)  -> faces ±x.
+    orient 0: wall runs along flat x (length direction) -> faces +-y;
+    orient 1: wall runs along flat y (width direction)  -> faces +-x.
     The foot strip lies on the box floor inside the assembled part.
+    `height` is the TOTAL wall height including the raised handle (2026-12-27 audit: the handle
+    tab used to be added on top of a 0.96*(H+t) wall, poking 68 mm above the declared box height).
     """
     fw = 12.0
     faces = []
@@ -691,11 +694,12 @@ def _carrier_divider_part(prefix, cx, cy, flat_len, height, t, handle=False, ori
         faces.append(_f(prefix + "foot", "FOOT", _rect(x0, cy, x1, cy + fw)))
         htop = cy
         if handle:
-            hh = height * 0.36
+            hh = height * 0.36                 # raised handle tab
+            body = height - hh                 # shoulder wall below the tab
             hw = flat_len * 0.56
             hx0, hx1 = cx - hw / 2.0, cx + hw / 2.0
             rc = min(10.0, hh * 0.4, hw * 0.2)
-            top_y = htop - height
+            top_y = htop - body
             pts = [(x0, htop), (x0, top_y)]
             # left shoulder with rounded handle corner
             pts.append((hx0, top_y))
@@ -708,20 +712,22 @@ def _carrier_divider_part(prefix, cx, cy, flat_len, height, t, handle=False, ori
             pts.append((x1, htop))
         else:
             pts = _rect(x0, htop - height, x1, htop)
-        faces.append(_f(prefix + "wall", "DIVIDER", pts, parent=prefix + "foot",
+        faces.append(_f(prefix + "wall", label, pts, parent=prefix + "foot",
                         hinge=((x0, htop), (x1, htop)), angle=90.0))
         hole = None
         if handle:
-            hw = flat_len * 0.56
             hh = height * 0.36
-            top_y = htop - height
+            body = height - hh
+            hw = flat_len * 0.56
+            top_y = htop - body
             hy = top_y - hh * 0.52
-            w = min(hw * 0.62, 70.0)
-            hole = {"points": _stadium(cx, hy, w, 10.0, n=8), "face": prefix + "wall", "kind": "handle"}
+            w = min(hw * 0.72, 90.0)
+            sh = max(10.0, min(16.0, hh * 0.28))
+            hole = {"points": _stadium(cx, hy, w, sh, n=8), "face": prefix + "wall", "kind": "handle"}
     else:
         y0, y1 = cy - flat_len / 2.0, cy + flat_len / 2.0
         faces.append(_f(prefix + "foot", "FOOT", _rect(cx, y0, cx + fw, y1)))
-        faces.append(_f(prefix + "wall", "DIVIDER", _rect(cx - height, y0, cx, y1), parent=prefix + "foot",
+        faces.append(_f(prefix + "wall", label, _rect(cx - height, y0, cx, y1), parent=prefix + "foot",
                         hinge=((cx, y0), (cx, y1)), angle=90.0))
         hole = None
     for f in faces:
@@ -730,6 +736,16 @@ def _carrier_divider_part(prefix, cx, cy, flat_len, height, t, handle=False, ori
 
 
 def _build_carrier(L, W, H, t, cols, rows=2):
+    """Open bottle carrier: tray + lengthwise handle divider + split cross dividers.
+
+    2026-12-27 audit rebuild:
+      * handle wall total height = H + t (was 1.96 x -> 68 mm taller than the declared box),
+      * cross dividers are tray-wall height (were 0.96 x H, two tall blades),
+      * the cross divider is split into a front + back half so the two solid sheets no longer
+        pass through each other (91 mm penetration at 100 %),
+      * divider spans fit the tray cavity (L - 1 / W/2 - 1.25 per half),
+      * each part gets human part labels for the 2D tags.
+    """
     Lm, Wm = L + t, W + t
     hw = min(0.46 * (H + t), 0.9 * (H + t))
     wall_h = H + t
@@ -740,49 +756,62 @@ def _build_carrier(L, W, H, t, cols, rows=2):
     bcx, bcy = Lm / 2.0, Wm / 2.0
     bx_model, by_model = bcx, -bcy
     parts = [{"id": "base", "root": "b_base", "assembled": [0.0, 0.0, 0.0]}]
+    part_labels = {}
     holes = []
     tile_x = Lm + hw + max(28.0, 0.08 * Lm)
     # divider tile layout cursor
     cursor_x = tile_x
-    cursor_y = 0.0
-    Ld = L * 0.93
-    Wd = W * 0.93
+    Ld = max(20.0, L - 1.0)                     # fits the tray cavity (0.5 mm per end)
+    Lh = max(10.0, W / 2.0 - 1.25)              # cross half: DL wall + 0.75 clear to the wall
     # lengthwise divider wall (separates the two rows, runs along L, carries handle)
-    d_faces, d_hole = _carrier_divider_part("dl_", cursor_x + Ld / 2.0, cursor_y, Ld, wall_h, t,
-                                            handle=True, orient=0, part="dl")
+    d_faces, d_hole = _carrier_divider_part("dl_", cursor_x + Ld / 2.0, 0.0, Ld, wall_h, t,
+                                            handle=True, orient=0, part="dl", label="HANDLE DIVIDER")
     if d_hole:
         holes.append(d_hole)
-    # folded centroid of its wall: wall plane y = -cy (flat), x centred, z ~ wall_h/2
-    # compute raw fold to be exact
     raw = _fold_raw(d_faces)
     wpoly = raw["dl_wall"]
     wcx = sum(p[0] for p in wpoly) / len(wpoly)
     wcy = sum(p[1] for p in wpoly) / len(wpoly)
-    wcz = sum(p[2] for p in wpoly) / len(wpoly)
-    # target: base centre (bx_model, by_model) at z = wall_h/2 + gap  (foot sits on floor)
     off = (bx_model - wcx, by_model - wcy, gap)
-    parts.append({"id": "dl", "root": "dl_foot", "assembled": [off[0], off[1], off[2]]})
+    z_dl = round(wall_h + 24.0, 3)          # hover height: wall bottom clears the tray walls
+    parts.append({"id": "dl", "root": "dl_foot", "assembled": [round(off[0], 3), round(off[1], 3), round(off[2], 3)],
+                  "waypoints": [[0.0, 0.0, z_dl], [round(off[0], 3), round(off[1], 3), z_dl]],
+                  "fs": 0.45, "fe": 0.62})
+    part_labels["dl"] = "HANDLE DIVIDER"
     faces += d_faces
     cursor_x += Ld + max(26.0, 0.08 * Lm)
-    # cross dividers (one per column boundary)
+    # cross dividers: one column boundary = a front half + a back half butting the DL wall
     for k in range(1, cols):
-        cx_flat = cursor_x + wall_h * 0.96 + 12.0
-        cy_flat = cursor_y + Wd / 2.0
-        c_faces, _ = _carrier_divider_part("dc%d_" % k, cx_flat, cy_flat, Wd, wall_h * 0.96, t,
-                                           handle=False, orient=1, part="dc%d" % k)
-        raw = _fold_raw(c_faces)
-        wpoly = raw["dc%d_wall" % k]
-        wcx = sum(p[0] for p in wpoly) / len(wpoly)
-        wcy = sum(p[1] for p in wpoly) / len(wpoly)
-        wcz = sum(p[2] for p in wpoly) / len(wpoly)
-        tx = bx_model + (-L / 2.0 + k * L / cols)
-        ty = by_model
-        zoff = gap + max(0.1, gap)
-        off = (tx - wcx, ty - wcy, zoff - wcz + wall_h * 0.96 / 2.0)
-        parts.append({"id": "dc%d" % k, "root": "dc%d_foot" % k, "assembled": [off[0], off[1], off[2]]})
-        faces += c_faces
-        cursor_x += wall_h * 0.96 + 12.0 + 12.0 + max(26.0, 0.08 * Lm)
-    return {"faces": faces, "holes": holes, "extra_folds": [], "model_parts": parts}
+        cx_flat = cursor_x + hw + 12.0
+        for half, sgn in (("f", -1.0), ("b", 1.0)):
+            pid = "dc%d%s" % (k, half)
+            prefix = pid + "_"
+            cy_flat = (Lh / 2.0) if sgn < 0 else (Lh * 1.5 + 14.0)
+            c_faces, _ = _carrier_divider_part(prefix, cx_flat, cy_flat, Lh, hw, t,
+                                               handle=False, orient=1, part=pid,
+                                               label="CROSS DIVIDER")
+            raw = _fold_raw(c_faces)
+            wpoly = raw[prefix + "wall"]
+            wcx = sum(p[0] for p in wpoly) / len(wpoly)
+            wcy = sum(p[1] for p in wpoly) / len(wpoly)
+            tx = bx_model + (-L / 2.0 + k * L / cols)
+            ty = by_model + sgn * (0.75 + Lh / 2.0)
+            # cross halves rest one board thickness ABOVE the handle-divider foot strip (their
+            # feet overlap near the centre) and drop in AFTER the handle wall is seated.
+            z_c = round(gap + t, 3)
+            off = (tx - wcx, ty - wcy, z_c)
+            z_hi = round(hw + 20.0, 3)
+            _fs = 0.62 if half == "f" else 0.76
+            _fe = 0.76 if half == "f" else 0.90
+            parts.append({"id": pid, "root": prefix + "foot",
+                          "assembled": [round(off[0], 3), round(off[1], 3), round(off[2], 3)],
+                          "waypoints": [[0.0, 0.0, z_hi], [round(off[0], 3), round(off[1], 3), z_hi]],
+                          "fs": _fs, "fe": _fe})
+            part_labels[pid] = "CROSS DIVIDER"
+            faces += c_faces
+        cursor_x += hw + 12.0 + 12.0 + max(26.0, 0.08 * Lm)
+    return {"faces": faces, "holes": holes, "extra_folds": [], "model_parts": parts,
+            "part_labels": part_labels}
 
 
 def _build_bottle_carrier_4(L, W, H, t):
@@ -790,6 +819,7 @@ def _build_bottle_carrier_4(L, W, H, t):
 
 
 def _build_bottle_carrier_6(L, W, H, t):
+    return _build_carrier(L, W, H, t, cols=3, rows=2)
     return _build_carrier(L, W, H, t, cols=3, rows=2)
 
 
@@ -1896,8 +1926,8 @@ SPECS = {
         L3(130, 110, 190), "eflute",
         {"L": "Length", "W": "Width", "H": "Handle height"},
         [(130, 110, 190), (120, 105, 175), (140, 120, 200), (110, 100, 165)],
-        [("Outer tray", "(L + t) × (W + t), walls 0.46·(H + t)"), ("Divider insert", "separate foot strip + lengthwise handle wall + cross wall"),
-         ("Handle wall", "height 0.96·(H + t) + raised handle with finger slot"), ("Cells", "2 × 2 grid")],
+        [("Outer tray", "(L + t) × (W + t), walls 0.46·(H + t)"), ("Handle divider", "foot strip + wall, total height H + t incl. raised handle tab (0.36·(H+t)) + finger slot, length L − 1"),
+         ("Cross dividers ×2", "front + back halves butting the handle wall: height 0.46·(H + t), length W/2 − 1.25"), ("Cells", "2 × 2 grid")],
         "Beer and cider 4-packs, soda bottles, craft drinks, tasting sets."),
     "bottle-carrier-6": _mk(
         "6-Pack Bottle Carrier", "Open carrier tray", "food",

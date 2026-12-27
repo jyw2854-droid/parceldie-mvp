@@ -24,7 +24,7 @@
   <div class="catalog-toolbar">
     {% if view == 'templates' %}
     <div class="catalog-count" id="catalogCount" data-dynamic="0">
-      <strong>{{ presets|length }}</strong> {{ '종 바로 쓰는 규격 템플릿 · 검증 %d종 구조 기반'|format(public_verified_count) if ko else 'ready-to-customize size templates · built on %d verified sellable structures'|format(public_verified_count) }}
+      <strong>{{ presets|length }}</strong> {{ '종 바로 쓰는 규격 템플릿 · 공개 %d종 구조(검증 %d + Beta %d) 기반'|format(public_verified_count + public_beta_count, public_verified_count, public_beta_count) if ko else 'ready-to-customize size templates · built on %d public structures (%d verified + %d Beta)'|format(public_verified_count + public_beta_count, public_verified_count, public_beta_count) }}
     </div>
     <label class="catalog-search" for="catalogSearch">
       <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>

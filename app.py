@@ -125,8 +125,9 @@ SUPPORT_EMAIL = _resolve_support_email()
 SITE_URL = _resolve_site_url()
 
 # --------------------------------------------------------------------------- public catalog gate
-# 2026-12-26 cleanup: the public catalog lists ONLY the signed-off structures — the 11 verified
-# (sellable) FEFCO/ECMA structures plus the reworked #102 cake-popup-handle-box (Beta notice kept).
+# 2026-12-26 cleanup + 2026-12-27 reopen batch 1: the public catalog lists ONLY the signed-off
+# structures — the 11 verified (sellable) FEFCO/ECMA structures plus 9 Beta / preview-only
+# structures (cake-popup-handle-box + the 8 reworked batch-1 structures, Beta notice kept).
 # Every other structure stays in the code (HIDDEN_SLUGS) but is hidden from /, /ko, /dielines and
 # sitemap.xml, reachable only by direct URL with noindex + Beta / preview only.
 _CATALOG = spec.catalog_partition(geo.STRUCTURES)
@@ -326,7 +327,7 @@ def _rate_limit(bucket: str, limit: int, window_s: int) -> bool:
 
 
 def _structures_public():
-    """Public catalog structures only (CATALOG_VISIBLE: 11 verified + cake-popup-handle-box)."""
+    """Public catalog structures only (CATALOG_VISIBLE: 11 verified + 9 Beta preview)."""
     cat_labels = {c["id"]: c["label"] for c in geo.CATEGORIES}
     out = []
     for slug in pop.ALL_ORDER:
@@ -458,7 +459,7 @@ def inject_globals():
         "asset_v": ASSET_V,
         "template_count": len(VISIBLE_PRESETS),
         "visible_count": len(VISIBLE_SLUGS),
-        # 2026-12-26 P0 honesty: 11 verified sellable structures + 1 Beta preview (not "all 12 sellable")
+        # 2026-12-26 P0 honesty: verified sellable structures + Beta preview counted separately
         "public_verified_count": sum(1 for s in _structures_public() if s.get("sellable")),
         "public_beta_count": sum(1 for s in _structures_public() if not s.get("sellable")),
         "hidden_count": len(HIDDEN_SLUGS),

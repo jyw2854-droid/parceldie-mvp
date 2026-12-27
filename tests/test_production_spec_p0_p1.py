@@ -446,18 +446,22 @@ class SalesGateP0Tests(unittest.TestCase):
         self.assertEqual(r.status_code, 402)  # pass required, not a beta block
 
     def test_catalog_marks_beta_cards(self):
-        # 2026-12-26 cleanup: the public catalog is the 11 verified + cake-popup-handle-box (Beta);
-        # every visible template is built on a verified structure, so only the structures view
-        # carries the single Beta pill.
+        # 2026-12-27 reopen batch 1: 11 verified + 9 Beta / preview only. Every Beta structure card
+        # carries the Beta pill (structures view), and Beta-based templates carry it too.
+        import app as _A
         c = APP.test_client()
         html = c.get("/dielines?view=all").data.decode()
         self.assertIn("Beta / preview only", html)
         self.assertIn('pill pill-beta', html)
-        self.assertEqual(html.count('pill pill-beta'), 1)
-        self.assertIn('data-slug="cake-popup-handle-box"', html)
+        beta_visible = [s for s in _A.VISIBLE_SLUGS if not spec.is_verified(g.STRUCTURES[s].get("code"))]
+        self.assertEqual(len(beta_visible), 9)
+        self.assertEqual(html.count('pill pill-beta'), len(beta_visible))
+        for slug in beta_visible:
+            self.assertIn('data-slug="%s"' % slug, html)
         self.assertNotIn("cake-carrier-tall", html)
         tpl = c.get("/dielines?view=templates").data.decode()
-        self.assertNotIn('pill pill-beta', tpl)
+        beta_tpl = [p for p in _A.VISIBLE_PRESETS if p["structure"] in beta_visible]
+        self.assertEqual(tpl.count('pill pill-beta'), len(beta_tpl))
         self.assertNotIn("cake-carrier-tall", tpl)
 
 

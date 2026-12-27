@@ -35,7 +35,20 @@ LARGE_DIE_H = 1200.0
 # reworked #102 cake-popup-handle-box (Beta notice kept). Every other structure is hidden from
 # the default public catalog (home, /ko, /dielines, sitemap.xml); its builder code is kept
 # intact and the page stays reachable only by direct URL (noindex, Beta / preview only).
-CATALOG_EXTRA_VISIBLE = ("cake-popup-handle-box",)
+# 2026-12-27: 1st reopen batch (8 reworked structures, eye-audited + geometry-audited) joins
+# cake-popup-handle-box as Beta / preview only — none of them carries an official FEFCO/ECMA
+# code, so the paid-download gate stays closed until an official code + spec is signed off.
+CATALOG_EXTRA_VISIBLE = (
+    "cake-popup-handle-box",
+    "gable-box",
+    "two-piece-box",
+    "sleeve-box",
+    "drawer-box",
+    "display-tray",
+    "bottle-carrier-4",
+    "burger-clamshell",
+    "cupcake-carrier-4",
+)
 
 
 def catalog_visible(slug, code=None) -> bool:
@@ -523,6 +536,19 @@ def inner_to_outer(structure, L, W, H, t):
     if structure == "gable-box":
         gd = gable_dims(L, W, H, t)
         return {"L": gd["outer_L"], "W": gd["outer_W"], "H": gd["total_H"]}
+    if structure == "two-piece-box":
+        # 2026-12-27 audit: the lid (inner = base outer + 0.8 clr, own wall t each side) is the
+        # outermost part — the generic L+2t understated the assembled DIM box by t + 0.8 mm/axis.
+        clr = 0.8
+        return {"L": L + 4.0 * t + clr, "W": W + 4.0 * t + clr, "H": H + 2.0 * t + clr}
+    if structure == "drawer-box":
+        # sleeve wraps the tray with 1.2 mm clearance per axis and adds its own wall t.
+        clr = 1.2
+        return {"L": L + 3.0 * t + 2.0 * clr, "W": W + 3.0 * t + 2.0 * clr, "H": H + 3.0 * t + 2.0 * clr}
+    if structure == "cupcake-carrier-4":
+        # dome lid overhangs the base walls by 3 mm per side (clr = 3.0 in the builder).
+        clr = 3.0
+        return {"L": L + 2.0 * t + 2.0 * clr, "W": W + 2.0 * t + 2.0 * clr, "H": H + 2.0 * t}
     return {"L": L + 2.0 * t, "W": W + 2.0 * t, "H": H + 2.0 * t}
 
 
@@ -542,6 +568,15 @@ def outer_to_inner(structure, Lv, Wv, Hv, t):
         handle_h = min(60.0, max(25.0, 0.55 * Wm))
         body_H = Hv - rise - handle_h
         return Lin, Win, body_H - t
+    if structure == "two-piece-box":
+        clr = 0.8
+        return Lv - 4.0 * t - clr, Wv - 4.0 * t - clr, Hv - 2.0 * t - clr
+    if structure == "drawer-box":
+        clr = 1.2
+        return Lv - 3.0 * t - 2.0 * clr, Wv - 3.0 * t - 2.0 * clr, Hv - 3.0 * t - 2.0 * clr
+    if structure == "cupcake-carrier-4":
+        clr = 3.0
+        return Lv - 2.0 * t - 2.0 * clr, Wv - 2.0 * t - 2.0 * clr, Hv - 2.0 * t
     return Lv - 2.0 * t, Wv - 2.0 * t, Hv - 2.0 * t
 
 

@@ -215,19 +215,19 @@ class CatalogPageTests(unittest.TestCase):
         self.c = APP.test_client()
 
     def test_default_catalog_shows_public_structures(self):
-        # 2026-12-26 cleanup: /dielines default = ALL 12 public structures (11 verified + the
-        # cake-popup-handle-box Beta), income order — hidden Beta structures are gone.
+        # 2026-12-26 cleanup + 2026-12-27 reopen batch 1: /dielines default = ALL public
+        # structures (11 verified + 9 Beta / preview only), income order — hidden structures gone.
         import app as _A
         html = self.c.get("/dielines").data.decode()
-        self.assertEqual(html.count('class="struct-card"'), 12)
+        self.assertEqual(html.count('class="struct-card"'), len(_A.VISIBLE_SLUGS))
         self.assertEqual(html.count('class="struct-card tpl-card"'), 0)
         self.assertEqual([m for m in re.findall(r'data-slug="([^"]+)"', html)], [x["slug"] for x in _A._structures_public()])
         self.assertEqual(html.count('role="tab" class="cat-tab'), 8)  # All + 7 categories
         self.assertIn("All structures", html)
         self.assertIn("Best Sellers", html)
         self.assertIn("Templates", html)
-        self.assertIn(">12<", html)
-        self.assertIn(">58<", html)
+        self.assertIn(">%d<" % len(_A.VISIBLE_SLUGS), html)
+        self.assertIn(">%d<" % len(_A.VISIBLE_PRESETS), html)
         for cat in [c["id"] for c in g.CATEGORIES]:
             self.assertIn('data-cat="%s"' % cat, html)
         for slug in _A.VISIBLE_SLUGS:
@@ -235,8 +235,8 @@ class CatalogPageTests(unittest.TestCase):
             self.assertIn('src="/thumb2d/%s.svg"' % slug, html)
             self.assertIn('src="/static/thumbs_pbr/%s.webp"' % slug, html)
             self.assertIn(g.STRUCTURES[slug]["name"].replace("&", "&amp;"), html)
-        # hidden / unfinished Beta structures (Tall Cake Carrier, gable-box, ...) never show up
-        for slug in ("cake-carrier-tall", "gable-box", "magnetic-book-box", "drawer-box", "heart-box"):
+        # hidden / unfinished structures (Tall Cake Carrier, ...) never show up
+        for slug in ("cake-carrier-tall", "magnetic-book-box", "heart-box", "vinyl-lp-mailer"):
             self.assertNotIn('data-slug="%s"' % slug, html)
         self.assertNotIn("cake-carrier-tall", html)
         for bad in ("102", "100 templates", "100 ready"):
@@ -245,8 +245,8 @@ class CatalogPageTests(unittest.TestCase):
     def test_all_view_matches_the_public_catalog(self):
         html = self.c.get("/dielines?view=all").data.decode()
         import app as _A
-        self.assertEqual(html.count('class="struct-card"'), 12)
-        self.assertIn("<strong>12</strong>", html)
+        self.assertEqual(html.count('class="struct-card"'), len(_A.VISIBLE_SLUGS))
+        self.assertIn("<strong>%d</strong>" % len(_A.VISIBLE_SLUGS), html)
         slugs = re.findall(r'data-slug="([^"]+)"', html)
         self.assertEqual(slugs, [x["slug"] for x in _A._structures_public()])
         for slug in _A.VISIBLE_SLUGS:
@@ -254,19 +254,19 @@ class CatalogPageTests(unittest.TestCase):
             self.assertIn('src="/thumb2d/%s.svg"' % slug, html)
         # legacy ?view=structures alias still works
         legacy = self.c.get("/dielines?view=structures").data.decode()
-        self.assertEqual(legacy.count('class="struct-card"'), 12)
-        # best-sellers tab = visible top tier only (10)
+        self.assertEqual(legacy.count('class="struct-card"'), len(_A.VISIBLE_SLUGS))
+        # best-sellers tab = visible top tier only
         pop_html = self.c.get("/dielines?view=popular").data.decode()
-        self.assertEqual(pop_html.count('class="struct-card"'), 10)
+        self.assertEqual(pop_html.count('class="struct-card"'), _A._visible_tab_counts()["popular"])
         self.assertNotIn('data-slug="cake-popup-handle-box"', pop_html)
 
     def test_templates_view_keeps_public_ready_size_templates(self):
-        # 2026-12-26: only templates built on the 12 public (verified) structures are listed — 58.
+        # 2026-12-27: templates built on the public structures (verified + Beta preview) are listed.
         import app as _A
         html = self.c.get("/dielines?view=templates").data.decode()
         self.assertIn("ready-to-customize size templates", html)
-        self.assertIn("<strong>58</strong>", html)
-        self.assertEqual(html.count('class="struct-card tpl-card"'), 58)
+        self.assertIn("<strong>%d</strong>" % len(_A.VISIBLE_PRESETS), html)
+        self.assertEqual(html.count('class="struct-card tpl-card"'), len(_A.VISIBLE_PRESETS))
         for p in _A.VISIBLE_PRESETS:
             self.assertIn('href="/template/%s"' % p["slug"], html)
             self.assertIn('src="/thumb2d/p/%s.svg"' % p["slug"], html)

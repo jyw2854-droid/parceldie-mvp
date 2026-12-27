@@ -261,9 +261,16 @@ def _build_cupcake_carrier_4(L, W, H, t):
     cen, _raw = _raw_centroids(faces + ins)
     bc = cen["base"]
     ic = cen["ins_base"]
+    ox, oy, oz = bc[0] - ic[0], bc[1] - ic[1], 0.58 * hb
+    # 2026-12-27 audit: the shelf used to slide diagonally in from its flat tile across the
+    # folding walls (3 penetrations at 70 % and 85 %). It now lifts straight up over its tile,
+    # hovers above the open base and drops straight down into the box BEFORE the lid closes.
+    z_hi = round(oz + max(200.0, hb + Wl + 80.0), 3)
     parts = [
         {"id": "main", "root": "base", "assembled": [0.0, 0.0, 0.0]},
-        {"id": "insert", "root": "ins_base", "assembled": [bc[0] - ic[0], bc[1] - ic[1], 0.58 * hb]},
+        {"id": "insert", "root": "ins_base", "assembled": [ox, oy, oz],
+         "waypoints": [[0.0, 0.0, z_hi], [round(ox, 3), round(oy, 3), z_hi]],
+         "fs": 0.42, "fe": 0.56},
     ]
     return {"faces": faces + ins, "holes": ins_holes, "extra_folds": [], "model_parts": parts}
 

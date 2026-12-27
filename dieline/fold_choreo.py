@@ -396,7 +396,70 @@ def windows_for(faces, up_axis="z", structure=None):
         wins = _mailer_overrides(by_id, wins)
     if structure == "full-overlap-rsc":
         wins = _full_overlap_overrides(by_id, wins)
+    if structure == "two-piece-box":
+        wins = _two_piece_overrides(by_id, wins)
+    if structure == "cupcake-carrier-4":
+        wins = _cupcake_carrier_overrides(by_id, wins)
+    if structure == "gable-box":
+        wins = _gable_overrides(by_id, wins)
+    if structure == "drawer-box":
+        wins = _drawer_overrides(by_id, wins)
     return wins
+
+
+def _drawer_overrides(by_id, wins):
+    """Sleeve tube folds FIRST (same rhythm as its own walls) so the finished sleeve slides over
+    the tray in one clean pass (the 70 % frame used to catch a half-folded sleeve mid-slide)."""
+    out = dict(wins)
+    plan = {"l_side_a": (0.06, 0.28), "l_top": (0.22, 0.42), "l_side_b": (0.38, 0.56),
+            "l_glue": (0.90, 1.0)}
+    for fid, w in plan.items():
+        if fid in by_id:
+            out[fid] = _clamp_window(*w)
+    return out
+
+
+def _two_piece_overrides(by_id, wins):
+    """Telescope lid: fold the lid's own tabs + walls in the same early pass as the base tray
+    (the lid part only lifts/hovers/drops after BOTH trays are folded, see _build_two_piece)."""
+    out = dict(wins)
+    for fid, f in by_id.items():
+        if f.get("part") != "lid":
+            continue
+        lab = (f.get("label") or "").upper()
+        if "GLUE TAB" in lab:
+            out[fid] = _clamp_window(0.04, 0.20)
+        elif "WALL" in lab or "PANEL" in lab:
+            out[fid] = _clamp_window(0.10, 0.40)
+    return out
+
+
+def _cupcake_carrier_overrides(by_id, wins):
+    """Insert shelf drops in (0.42-0.56) while the lid is still standing open; the dome lid only
+    closes after the shelf is seated (0.60-0.82) and its four skirts tuck last (0.82-1.0)."""
+    out = dict(wins)
+    for fid, f in by_id.items():
+        lab = (f.get("label") or "").upper()
+        if "SKIRT" in lab or fid.startswith("sk_"):
+            out[fid] = _clamp_window(0.82, 1.0)
+        elif fid == "lid" or lab == "DOME LID":
+            out[fid] = _clamp_window(0.60, 0.82)
+    return out
+
+
+def _gable_overrides(by_id, wins):
+    """1-2-3 snap bottom: side tabs (1) -> back flap (2) -> front flap (3), each finishing before
+    the next one sweeps past it (0.6 mm clip on the side tab at 70 % in the 2026-12-27 audit)."""
+    out = dict(wins)
+    plan = {
+        "bot_side_side_l": (0.50, 0.62), "bot_side_side_r": (0.50, 0.62),
+        "bot_back": (0.54, 0.66),
+        "bot_front": (0.65, 0.79),
+    }
+    for fid, w in plan.items():
+        if fid in by_id:
+            out[fid] = _clamp_window(*w)
+    return out
 
 
 def _full_overlap_overrides(by_id, wins):
