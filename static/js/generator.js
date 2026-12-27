@@ -655,8 +655,11 @@
     svg.appendChild(glueDefsEl);
     var glueFaces = (d.layers && d.layers.glue) || [];
     if (glueFaces.length) {
+      // 2026-12-27 glue audit: the old preview hatch (#FFE3B8, 0.55 stroke) was drawn straight
+      // over the kraft panel fill (#ba8c62) and vanished — the bond area read as just another
+      // panel. Hatch + outline now use the same dark amber as the exported GLUE layer.
       var gpat = svgEl('pattern', { id: 'glueHatch2d', patternUnits: 'userSpaceOnUse', width: 3.2, height: 3.2, patternTransform: 'rotate(45)' });
-      gpat.appendChild(svgEl('line', { x1: 0, y1: 0, x2: 0, y2: 3.2, stroke: '#FFE3B8', 'stroke-width': 0.55, 'stroke-opacity': 0.9 }));
+      gpat.appendChild(svgEl('line', { x1: 0, y1: 0, x2: 0, y2: 3.2, stroke: '#C2701A', 'stroke-width': 0.62, 'stroke-opacity': 0.95 }));
       glueDefsEl.appendChild(gpat);
     }
     // geometry is in sheet coordinates -> page coordinates (same transform as the SVG/PDF exporters)
@@ -690,8 +693,10 @@
     // glue / adhesive area: faint 45° amber hatch + dashed outline, under the fold / cut lines
     var gGlue = svgEl('g', { 'data-layer': 'glueArea', 'aria-label': 'Glue areas' });
     glueFaces.forEach(function (gf) {
-      gGlue.appendChild(svgEl('path', { d: pathD(gf.points, true), fill: '#FFF1D6', 'fill-opacity': 0.42, stroke: 'none' }));
-      gGlue.appendChild(svgEl('path', { d: pathD(gf.points, true), fill: 'url(#glueHatch2d)', stroke: '#FFD699', 'stroke-width': 0.3, 'stroke-dasharray': '1.2 1.0', 'stroke-opacity': 0.95 }));
+      // near-opaque cream bond-area wash + dark amber 45° hatch + dashed outline: readable on
+      // any panel finish (kraft, white, black, printed artwork), never just a faint tint
+      gGlue.appendChild(svgEl('path', { d: pathD(gf.points, true), fill: '#FFF4DC', 'fill-opacity': 0.94, stroke: 'none' }));
+      gGlue.appendChild(svgEl('path', { d: pathD(gf.points, true), fill: 'url(#glueHatch2d)', stroke: '#A85B0B', 'stroke-width': 0.45, 'stroke-dasharray': '1.4 0.9', 'stroke-opacity': 0.95 }));
     });
     root.appendChild(gGlue);
 
@@ -759,7 +764,10 @@
           gAnn.appendChild(t2);
         }
       } else if (a.kind === 'glue_label') {
-        var tglAttr = { x: a.x, y: a.y, 'font-size': Math.max(1.2, (a.size || 2.2) * ts * 0.82), 'text-anchor': 'middle', fill: '#B45309', 'font-weight': '700', 'letter-spacing': '0.2' };
+        // GLUE marker: dark amber bold on the cream bond-area wash, with a cream halo so the
+        // word stays readable over printed artwork / dark finishes too
+        var tglFs = Math.max(1.2, (a.size || 2.2) * ts * 0.82);
+        var tglAttr = { x: a.x, y: a.y, 'font-size': tglFs, 'text-anchor': 'middle', fill: '#7C2D12', 'font-weight': '800', 'letter-spacing': '0.25', stroke: '#FFF8E7', 'stroke-width': tglFs * 0.22, 'stroke-linejoin': 'round', 'paint-order': 'stroke' };
         if (a.rotate) tglAttr.transform = 'rotate(' + a.rotate + ' ' + a.x + ' ' + a.y + ')';
         var tgl = svgEl('text', tglAttr);
         tgl.textContent = a.text;
@@ -795,7 +803,7 @@
     });
     root.appendChild(gAnn);
     if (glueFaces.length) {
-      var leg = svgEl('text', { x: sh.minx, y: sh.maxy + sh.margin - 1.6, 'font-size': 2.3 * ts, fill: '#B45309' });
+      var leg = svgEl('text', { x: sh.minx, y: sh.maxy + sh.margin - 1.6, 'font-size': 2.3 * ts, fill: '#8A3B05', 'font-weight': '700' });
       leg.textContent = T('GLUE hatch = adhesive bonding area — fold & bond (not a cut line) · ' + glueFaces.length + ' glue face(s)', 'GLUE 빗금 = 접착면 — 접어서 붙이는 곳 (재단선 아님) · 접착면 ' + glueFaces.length + '개');
       gAnn.appendChild(leg);
     }

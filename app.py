@@ -371,6 +371,8 @@ def _visible_tab_counts():
 def _structure_meta(slug):
     m = geo.STRUCTURES[slug]
     gate = spec.gate_for(slug, geo.STRUCTURES)
+    from dieline import glue_audit as _ga
+    _grow = _ga.audit_row(slug) or {}
     return {
         "slug": slug, "name": m["name"], "code": m["code"], "category": m["category"], "sub": m["sub"],
         "blurb": m["blurb"], "uses": m["uses"], "default": m["default"], "board": m["board"],
@@ -379,6 +381,8 @@ def _structure_meta(slug):
         "cutouts": geo.cutout_options(slug),
         "verified": gate["verified"], "beta": gate["beta"], "sellable": gate["sellable"],
         "badge": gate["badge"], "badge_ko": gate["badge_ko"], "gate_reason": gate["reason"],
+        "glue_type": _grow.get("type"), "glue_faces": _grow.get("glue_faces", 0),
+        "glue_reason": _grow.get("reason", ""),
         "catalog_visible": slug in CATALOG_VISIBLE,
     }
 

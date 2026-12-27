@@ -363,6 +363,11 @@ def _build_donut_flat_box(L, W, H, t):
         for fy in (0.22, 0.50, 0.78):
             holes.append({"points": _ellipse(xw, Wm * fy, 0.30 * hb, min(0.055 * Wm, hb * 0.12), n=16),
                           "face": side, "kind": "vent"})
+    # 2026-12-27 glue audit: the side walls only hinged on the base — their back / front edges
+    # met the back and front walls as dry butt joints, so the bakery box corners splayed open.
+    # Add the 4 chamfered corner glue tabs (side wall back edge -> inside back wall, side wall
+    # front edge -> inside the lower 0.62·H front wall).
+    faces += w1._corner_glue_tabs("", 0.0, 0.0, Lm, Wm, hb, hf, 90.0, t)
     return {"faces": faces, "holes": holes, "extra_folds": []}
 
 
@@ -489,6 +494,32 @@ def _build_hotdog_tray(L, W, H, t):
                     hinge=((0, 0), (0, Wm)), angle=90.0))
     faces.append(_f("right", "END LIP", _rect(Lm, 0, Lm + hf, Wm), parent="base",
                     hinge=((Lm, 0), (Lm, Wm)), angle=90.0))
+    # 2026-12-27 glue audit: corner glue tabs on every long wall end edge.  The old tray had
+    # NO corner bond at all — the leaning long walls and the upright end lips met as butt
+    # joints, so the four corners opened on a real board.  A leaning wall (108°) and the
+    # vertical end lip are still perpendicular planes, so a tab folded 90° about the wall's
+    # end edge lands flat in the lip plane (a slanted parallelogram inside the end lip,
+    # z = 0.951·d − 0.309·tw … 0.951·d, nudged one layer gap inside the lip face).
+    gap = _gap(t)
+    tw = min(10.0, max(4.0, 0.18 * Wm))
+    sin18, cos18 = math.sin(math.radians(18.0)), math.cos(math.radians(18.0))   # leaning wall 108°
+    d_lo = (0.6 + sin18 * tw) / cos18
+    d_hi = min(hw - 0.5, (hf - 1.2) / cos18)
+    if d_hi - d_lo >= 3.0 and tw >= 2.0:
+        for side, x_edge, nx in (("l", 0.0, gap), ("r", Lm, -gap)):
+            sx = -1.0 if side == "l" else 1.0      # tab sits OUTSIDE the wall's x span
+            # back wall: flat y from 0 down to -d (tab on the outside of the wall's x range)
+            faces.append(_f("glue_b_" + side, "GLUE TAB",
+                            [(x_edge, -d_lo), (x_edge + sx * tw, -d_lo),
+                             (x_edge + sx * tw, -d_hi), (x_edge, -d_hi)],
+                            parent="back", hinge=((x_edge, -d_lo), (x_edge, -d_hi)),
+                            angle=90.0, small=True, is_glue=True, nudge=(nx, 0.0, 0.0)))
+            # front wall: flat y from Wm up to Wm + d
+            faces.append(_f("glue_f_" + side, "GLUE TAB",
+                            [(x_edge, Wm + d_lo), (x_edge + sx * tw, Wm + d_lo),
+                             (x_edge + sx * tw, Wm + d_hi), (x_edge, Wm + d_hi)],
+                            parent="front", hinge=((x_edge, Wm + d_lo), (x_edge, Wm + d_hi)),
+                            angle=90.0, small=True, is_glue=True, nudge=(nx, 0.0, 0.0)))
     return {"faces": faces, "holes": [], "extra_folds": []}
 
 
@@ -572,6 +603,10 @@ def _build_egg_carton_6(L, W, H, t):
     faces.append(_f("ear_r", "LOCK EAR", _p([(Lm, yl), (Lm, yl + el), (Lm + ew, yl + el - ew * 0.4), (Lm + ew, yl + ew * 0.4)]),
                     parent="lid", hinge=((Lm, yl), (Lm, yl + el)), angle=90.0, small=True,
                     nudge=(_gap(t) * 1.4, 0.0, 0.0)))
+    # 2026-12-27 glue audit: side / front / back walls only hinged on the base (dry butt
+    # corners).  Four corner glue tabs bond the side walls to the inside of the back / front
+    # walls so the carrier keeps its square corners while the cup deck folds down.
+    faces += w1._corner_glue_tabs("", 0.0, 0.0, Lm, Wm, hb, hb, 90.0, t)
     return {"faces": faces, "holes": holes, "extra_folds": []}
 
 
@@ -1679,7 +1714,8 @@ SPECS = {
         {"L": "Length", "W": "Width", "H": "Height"},
         [(350, 250, 70), (400, 280, 80), (300, 220, 60), (450, 320, 90)],
         [("Base", "(L + t) × (W + t)"), ("Walls", "H + t; front wall 0.62 × (H + t)"), ("Lid", "(L + t) × (W + t) with semicircular scoop"),
-         ("Tuck flaps ×2", "either side of the scoop"), ("Side vents", "3 oval slots per side wall")],
+         ("Tuck flaps ×2", "either side of the scoop"), ("Side vents", "3 oval slots per side wall"),
+         ("Corner glue tabs ×4", "side wall back / front edges bond inside the back wall and the 0.62·(H + t) front wall")],
         "Donuts, pastries, cookies, cinnamon rolls, flat bakery assortments."),
     "popcorn-box": _mk(
         "Scalloped Popcorn Box", "Frustum carton", "food",
@@ -1709,7 +1745,8 @@ SPECS = {
         {"L": "Length", "W": "Width", "H": "Long wall height"},
         [(220, 80, 55), (240, 90, 60), (190, 70, 48), (260, 100, 68)],
         [("Base", "(L + t) × (W + t)"), ("Long walls ×2", "height H + t, folded 108° (leaning in 18° from vertical)"),
-         ("End lips ×2", "height 0.30 × (H + t), upright 90°")],
+         ("End lips ×2", "height 0.30 × (H + t), upright 90°"),
+         ("Corner glue tabs ×4", "on each long wall end edge; fold 90° into the upright end-lip plane and bond inside the end lip")],
         "Hotdogs, sausage rolls, churros, corn dogs, snack boats."),
     "sandwich-wedge": _mk(
         "Sandwich Wedge Box", "Triangular wedge", "food",
@@ -1729,7 +1766,8 @@ SPECS = {
         {"L": "Length", "W": "Width", "H": "Height"},
         [(230, 150, 75), (250, 165, 82), (200, 130, 65), (280, 180, 90)],
         [("Base", "(L + t) × (W + t), walls H + t"), ("Cup deck", "2 rows × 3 oval cut-outs"),
-         ("Lock tuck", "0.42·H front flap"), ("Lock ears ×2", "fold outside the side walls")],
+         ("Lock tuck", "0.42·H front flap"), ("Lock ears ×2", "fold outside the side walls"),
+         ("Corner glue tabs ×4", "side wall back / front edges bond inside the back and front walls")],
         "Eggs, chocolate truffles, cake pops, macarons, bath melts."),
     "wine-neck-carrier": _mk(
         "Wine Bottle Carrier", "Sloped-top carrier", "food",

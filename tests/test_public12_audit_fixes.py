@@ -366,7 +366,13 @@ class CakePopupTests(unittest.TestCase):
         ts = max(1.5, self.doc["sheet"]["page_w"] / 300.0)
         font = max(1.2, gl["size"] * ts * 0.82)
         w_est = 4 * 0.70 * font + 3 * 0.2
-        self.assertLessEqual(w_est, gl["w"] - 0.5)
+        if gl.get("rotate"):
+            # 2026-12-27 glue audit: the 16 × 241 mm seam carries the word down the tab
+            # (rotated, glyph height across the 16 mm width; length runs down the tab height)
+            self.assertLessEqual(w_est, gl["h"] - 0.5)
+            self.assertLessEqual(font * 0.72, gl["w"] - 0.5)
+        else:
+            self.assertLessEqual(w_est, gl["w"] - 0.5)
 
 
 class CommonFixesTests(unittest.TestCase):

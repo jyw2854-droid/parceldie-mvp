@@ -2955,26 +2955,97 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             w, h = x1 - x0, y1 - y0
             if min(w, h) >= 4.0:
                 cx, cy = poly_centroid(fc["poly"])
-                gsize = max(1.5, min(4.0, min(w, h) * 0.26))
-                # 2026-12-26 audit: on narrow glue tabs the word broke out of the face and was
-                # cut off (the live 2D preview draws annotations scaled by ts = page_w / 300,
-                # so the marker must be fitted against that scale).  Shrink the word to fit the
-                # tab width; if it would get too small, turn it 90° and run it down the tab.
+                _poly = fc["poly"]
+                # 2026-12-27 glue audit: the marker was capped at 0.26·min(w,h) (a 4 mm glyph on
+                # a 22 mm tab — invisible in the zoomed-out 2D preview) and was fitted to the
+                # bounding box only, so on tapered / slanted tabs the word poked past the real
+                # glue polygon.  Now the word is fitted to the polygon along its own long axis
+                # (horizontal, slanted or vertical — whichever gives the readable size) and is
+                # anchored by its glyph centre (preview scale ts = page_w / 300).
                 _gts = max(1.5, page_w / 300.0)
-                _twi = 4.0 * 0.74 * 0.82 * _gts          # label width per mm of size
-                _fit = (w - 1.6) / _twi
-                _rot = False
-                if _fit < 1.5:
-                    _fith = (h - 1.6) / _twi
-                    _gcap = (w - 0.9) / (0.82 * _gts * 0.78)   # glyph height across the tab
-                    gsize = max(1.0, min(4.0, min(_fith, _gcap)))
-                    _rot = True
-                else:
-                    gsize = min(gsize, _fit)
-                _rec = {"kind": "glue_label", "x": r3(cx), "y": r3(cy - gsize * 0.15), "text": "GLUE",
+                # long-edge orientation of the glue tab (flat sheet y-down; SVG rotate() = +CW)
+                _tilt = 0.0
+                _long = -1.0
+                _pn = len(_poly)
+                for _i in range(_pn):
+                    _ax, _ay = _poly[_i]
+                    _bx, _by = _poly[(_i + 1) % _pn]
+                    _dx, _dy = _bx - _ax, _by - _ay
+                    _L = math.hypot(_dx, _dy)
+                    if _L > _long:
+                        _long = _L
+                        if _dx < 0:
+                            _dx, _dy = -_dx, -_dy
+                        _tilt = math.degrees(math.atan2(_dy, _dx))
+                if _tilt > 90.0:
+                    _tilt -= 180.0
+                if _tilt < -83.0:
+                    _tilt += 180.0
+
+                def _extent_c(_ux, _uy):
+                    # centred extent of the polygon about (cx, cy) along direction (ux, uy)
+                    _ts = []
+                    for _i in range(_pn):
+                        _ax, _ay = _poly[_i]
+                        _bx, _by = _poly[(_i + 1) % _pn]
+                        _ex, _ey = _bx - _ax, _by - _ay
+                        _den = _ux * _ey - _uy * _ex
+                        if abs(_den) < 1e-12:
+                            continue
+                        _t = ((_ax - cx) * _ey - (_ay - cy) * _ex) / _den
+                        _s = ((_ax - cx) * _uy - (_ay - cy) * _ux) / _den
+                        if -1e-9 <= _s <= 1.0 + 1e-9:
+                            _ts.append(_t)
+                    if not _ts:
+                        return 0.0
+                    return max(0.0, min(-min(_ts), max(_ts))) * 2.0
+
+                def _fit_glue(_ang):
+                    _r = math.radians(_ang)
+                    _u = (math.cos(_r), math.sin(_r))
+                    _v = (-_u[1], _u[0])
+                    _au = _extent_c(_u[0], _u[1])
+                    _av = _extent_c(_v[0], _v[1])
+                    _gl = (_au - 1.3) / (4.0 * 0.74 * 0.82 * _gts)       # length-limited
+                    _gt = (_av - 1.3) / (0.72 * 0.82 * _gts)             # thickness-limited
+                    _g = min(4.0, _gl, _gt)
+                    for _k in range(10):                                # corner check, then shrink
+                        if _g < 1.0:
+                            break
+                        _fs = _g * _gts * 0.82
+                        _hw = (4.0 * 0.74 * _fs + 3 * 0.25) / 2.0
+                        _hh = 0.72 * _fs / 2.0
+                        _ok = True
+                        for _sx in (-1, 1):
+                            for _sy in (-1, 1):
+                                _px = cx + _sx * _hw * _u[0] + _sy * _hh * _v[0]
+                                _py = cy + _sx * _hw * _u[1] + _sy * _hh * _v[1]
+                                if not (point_in_poly((_px, _py), _poly) or _min_edge_dist((_px, _py), _poly) < 0.05):
+                                    _ok = False
+                        if _ok:
+                            break
+                        _g *= 0.9
+                    return max(0.0, _g)
+
+                _cands = [(0.0, _fit_glue(0.0))]
+                if 4.0 <= abs(_tilt) <= 80.0:
+                    _cands.append((_tilt, _fit_glue(_tilt)))
+                _cands.append((-90.0, _fit_glue(-90.0)))
+                _ang, gsize = _cands[0]
+                for _a, _g in _cands[1:]:
+                    if _g > gsize * 1.10:        # turn only when it clearly reads better
+                        _ang, gsize = _a, _g
+                gsize = max(1.2, gsize)
+                _fs = gsize * _gts * 0.82
+                _gh = 0.72 * _fs
+                # anchor so the glyph CENTRE lands on the tab centroid: the glyph hangs
+                # 0.36·fs above its baseline, rotated by _ang around the anchor
+                _rad = math.radians(_ang)
+                _rec = {"kind": "glue_label", "x": r3(cx - _gh * 0.5 * math.sin(_rad)),
+                        "y": r3(cy + _gh * 0.5 * math.cos(_rad)), "text": "GLUE",
                         "size": r3(gsize), "w": r3(w), "h": r3(h), "glue": True}
-                if _rot:
-                    _rec["rotate"] = -90
+                if abs(_ang) >= 1.0:
+                    _rec["rotate"] = round(_ang, 1)
                 ann.append(_rec)
             continue
         if fc.get("small"):

@@ -772,6 +772,11 @@
       <h2 class="section-title">이 구조 소개</h2>
       <p>{{ meta.blurb }}</p>
       <p class="fine">주로 쓰는 곳: {{ meta.uses }}</p>
+      {% if meta.glue_type == 'glued' %}
+      <p class="fine glue-note" id="glueNote">접착 조립: 접착면 {{ meta.glue_faces }}곳 — 2D 전개도의 45° GLUE 빗금 부분에 접착제를 발라 접어 붙입니다(재단선 아님).</p>
+      {% elif meta.glue_type %}
+      <p class="fine glue-note" id="glueNote">접착 없음 — 접착면이 필요 없습니다({{ {'interlock':'끼움·락탭 조립','fold_only':'접기 조립','heat_seal':'열봉함'}.get(meta.glue_type, meta.glue_type) }}). 2D 전개도에 GLUE 빗금이 없는 것은 정상입니다.</p>
+      {% endif %}
       <h3 class="sub-h">파라메트릭 패널 공식</h3>
       <p class="fine">L, W, H는 내경 치수(외경 모드에서는 외경); t = 원지 두께입니다. 아래 모든 패널은 입력한 숫자로 실시간 다시 계산됩니다.</p>
       <div class="dim-types" id="dimTypes">
@@ -852,6 +857,11 @@
       <h2 class="section-title">About this structure</h2>
       <p>{{ meta.blurb }}</p>
       <p class="fine">Typical uses: {{ meta.uses }}</p>
+      {% if meta.glue_type == 'glued' %}
+      <p class="fine glue-note" id="glueNote">Assembly: glued — {{ meta.glue_faces }} glue face(s). Bond every 45° GLUE-hatched tab (fold &amp; bond, not a cut line).</p>
+      {% elif meta.glue_type %}
+      <p class="fine glue-note" id="glueNote">No glue required — {{ {'interlock':'lock-tab / tuck assembly','fold_only':'fold-only assembly','heat_seal':'heat-sealed seams'}.get(meta.glue_type, meta.glue_type) }}. No GLUE hatch on the 2D dieline is expected.</p>
+      {% endif %}
       <h3 class="sub-h">Parametric panel formulas</h3>
       <p class="fine">L, W, H are the inside dimensions (or outside in outer mode); t = board thickness. Every panel below recalculates live from your numbers.</p>
       <div class="dim-types" id="dimTypes">

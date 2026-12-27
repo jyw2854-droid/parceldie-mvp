@@ -727,7 +727,7 @@ def _pdf_draw_geometry(c, doc, labels=True):
             if a.get("rotate"):
                 c.saveState()
                 c.translate(px, py)
-                c.rotate(-90)
+                c.rotate(-float(a["rotate"]))
                 c.drawCentredString(0, 0, a["text"])
                 c.restoreState()
             else:
@@ -1328,7 +1328,7 @@ def to_dxf(doc) -> bytes:
                 text(dx(a["x"]) - 1.5, dy(a["y"] + a.get("size", 3.0) * 0.9), 1.6, a["sub"])
         elif a["kind"] == "glue_label":
             text(dx(a["x"]) - (0.0 if a.get("rotate") else 2.5), dy(a["y"]), max(1.4, a.get("size", 2.2) * 0.75), "GLUE",
-                 rot=(90 if a.get("rotate") else 0))
+                 rot=(-float(a["rotate"]) if a.get("rotate") else 0))
         elif a["kind"] == "film_label":
             text(dx(a["x"]) - 7.0, dy(a["y"]), max(1.4, a.get("size", 2.4) * 0.8), a["text"], layer="FILM")
             if a.get("sub"):
@@ -1536,18 +1536,24 @@ def to_preview_png(doc, max_px=1400) -> bytes:
             d.text((px - tw / 2, py - 8), a["text"], fill=(71, 85, 105), font=f)
         elif a["kind"] == "glue_label":
             f = _font(max(7, a.get("size", 1.8) * scale * 0.85))
-            px, py = P(a["x"], a["y"])
-            tw = d.textlength(a["text"], font=f) if f else 0
-            if a.get("rotate") and f:
-                # turned 90° down a narrow glue tab
+            if f:
+                _rot = float(a.get("rotate") or 0.0)
+                _th = math.radians(_rot)
+                _gts = max(1.5, pw / 300.0)
+                _gh = 0.72 * a.get("size", 2.0) * _gts * 0.82
+                # glyph centre — the same point the live SVG preview centres on the tab
+                _gcx = a["x"] + 0.5 * _gh * math.sin(_th)
+                _gcy = a["y"] - 0.5 * _gh * math.cos(_th)
+                px, py = P(_gcx, _gcy)
                 _tb = f.getbbox(a["text"])
-                _tw, _th = max(1, _tb[2] - _tb[0] + 4), max(1, _tb[3] - _tb[1] + 4)
-                _ti = Image.new("RGBA", (_tw, _th), (0, 0, 0, 0))
-                ImageDraw.Draw(_ti).text((2 - _tb[0], 2 - _tb[1]), a["text"], fill=(180, 83, 9), font=f)
-                _ti = _ti.rotate(90, expand=True)
-                img.paste(_ti, (int(px - _ti.size[0] / 2), int(py - _ti.size[1] / 2)), _ti)
-            else:
-                d.text((px - tw / 2, py - 6), a["text"], fill=(180, 83, 9), font=f)
+                _tw, _th3 = max(1, _tb[2] - _tb[0]), max(1, _tb[3] - _tb[1])
+                _pad = 4
+                _ti = Image.new("RGBA", (_tw + 2 * _pad, _th3 + 2 * _pad), (0, 0, 0, 0))
+                ImageDraw.Draw(_ti).text((_pad - _tb[0], _pad - _tb[1]), a["text"], fill=(124, 45, 18), font=f)
+                if abs(_rot) >= 1.0:
+                    # SVG rotate(+a) turns clockwise -> PIL rotate(-a) (CCW positive)
+                    _ti = _ti.rotate(-_rot, expand=True, resample=Image.BICUBIC)
+                img.paste(_ti, (int(round(px - _ti.size[0] / 2)), int(round(py - _ti.size[1] / 2))), _ti)
         elif a["kind"] == "film_label":
             f = _font(max(7, a.get("size", 2.4) * scale * 0.82))
             px, py = P(a["x"], a["y"])
