@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block head_extra %}
+{% for block in jsonld_blocks %}<script type="application/ld+json">{{ block|safe }}</script>
+{% endfor %}
+{% endblock %}
+{% block content %}
+<section class="page-head blog-head">
+  <div class="wrap narrow-left">
+    <nav class="breadcrumbs" aria-label="Breadcrumb">
+      <a href="/">Home</a> <span aria-hidden="true">/</span> <span aria-current="page">Guides</span>
+    </nav>
+    <p class="eyebrow">ParcelDie Guides · 2026 carrier rules</p>
+    <h1>{{ headline }}</h1>
+    <p class="lede">{{ lede }}</p>
+    <p class="blog-head-cta"><a class="btn btn-ink" href="{{ calc_utm }}">Open the free DIM weight calculator →</a></p>
+  </div>
+</section>
+
+<section class="section blog-index-section">
+  <div class="wrap">
+    <div class="blog-grid">
+      {% for p in posts %}
+      <article class="blog-card">
+        <p class="blog-card-eyebrow">{{ p.eyebrow }}</p>
+        <h2 class="blog-card-title"><a href="{{ p.url }}">{{ p.title }}</a></h2>
+        <p class="blog-card-desc">{{ p.meta_desc }}</p>
+        <p class="blog-card-meta">{{ p.reading_time }} · <a href="{{ p.url }}">Read guide →</a></p>
+      </article>
+      {% endfor %}
+    </div>
+  </div>
+</section>
+
+<section class="section alt blog-rules">
+  <div class="wrap narrow">
+    <p class="eyebrow">How these guides are built</p>
+    <h2 class="section-title">Same rules as the calculator</h2>
+    <ul>
+      <li><strong>Every divisor and rounding rule is shown with the result.</strong> 2026 published rules: UPS Daily 139, UPS Retail 166, FedEx 139, USPS 139 above 1,728 in³ since 12 Jul 2026, DHL Express 5,000 cm³/kg with no dimension rounding, Amazon FBA 139 with no dimension rounding.</li>
+      <li><strong>Every worked example is labelled "Example with made-up inputs"</strong> — the inputs are printed in full so you can repeat the math yourself. No invented savings stories.</li>
+      <li><strong>Mailer boxes use the FEFCO 0427 rolled double side wall:</strong> outer_L = cavity_L + 2 × (2t + 2.5t), outer_W/H = cavity + 2t.</li>
+      <li><strong>Estimates only.</strong> {{ disclaimer }}</li>
+    </ul>
+    <p class="source-note"><strong>Sources:</strong>
+      {% for s in sources %}<a href="{{ s.href }}" rel="nofollow noopener" target="_blank">{{ s.label|safe }}</a>{% if not loop.last %} · {% endif %}{% endfor %}.
+    </p>
+  </div>
+</section>
+{% endblock %}

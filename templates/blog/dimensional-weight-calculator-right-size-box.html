@@ -1,0 +1,68 @@
+<p>Dimensional weight (DIM weight) is the weight your parcel <em>would</em> have if its volume were packed solid. Carriers bill you for the greater of actual weight and DIM weight — so empty space inside a box is a charge you pay on every shipment.</p>
+<p>This guide shows the exact formula a DIM weight calculator runs, the 2026 divisor and rounding rules for UPS, FedEx, USPS, DHL Express and Amazon FBA, and a worked example where shrinking a box by about an inch per side drops the billable weight from 3 lb to 2 lb.</p>
+<p class="blog-tool"><strong>Free tool:</strong> <a href="{{ calc_utm }}">Dimensional weight calculator &amp; box size optimizer →</a> — enter your product and current box; no account needed.</p>
+
+<h2>The formula, in one line</h2>
+<p><strong>DIM weight = (carrier-rounded outer volume) ÷ divisor</strong> · <strong>Billable weight = the greater of actual weight and DIM weight</strong></p>
+<p>The details that decide your bill:</p>
+<ol>
+  <li><strong>Carriers measure the outside of the box</strong>, not the inside.</li>
+  <li><strong>Most carriers round each outer side UP to the next whole inch</strong> before multiplying (UPS Daily &amp; Retail, FedEx, USPS above 1 ft³). DHL Express and Amazon FBA do <strong>not</strong> round dimensions.</li>
+  <li><strong>DIM weight is then rounded up</strong> to the carrier's step: 1 lb for UPS/FedEx/USPS/FBA, 0.5 kg for DHL Express.</li>
+  <li><strong>Actual weight is rounded up too</strong>, and billable weight is the larger of the two.</li>
+</ol>
+
+<h2>2026 DIM divisors (published rates)</h2>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th>Carrier / service</th><th>Imperial</th><th>Metric</th><th>Rounding rule</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>UPS · Daily Rates (US)</strong></td><td class="mono">139 in³/lb</td><td class="mono">5,000 cm³/kg</td><td>each side rounded up to next inch · 1 lb steps</td></tr>
+    <tr><td><strong>UPS · Retail Rates (US domestic)</strong></td><td class="mono">166 in³/lb</td><td class="mono">6,000 cm³/kg</td><td>each side rounded up · 1 lb steps</td></tr>
+    <tr><td><strong>FedEx · Express &amp; Ground (US)</strong></td><td class="mono">139 in³/lb</td><td class="mono">5,000 cm³/kg</td><td>each side rounded up · 1 lb steps</td></tr>
+    <tr><td><strong>USPS · Priority Mail / Ground Advantage</strong></td><td class="mono">139 in³/lb (since 12 Jul 2026)</td><td class="mono">—</td><td>DIM only above 1,728 in³ (1 ft³) · next whole lb</td></tr>
+    <tr><td><strong>DHL Express · international</strong></td><td class="mono">139 in³/lb</td><td class="mono">5,000 cm³/kg</td><td><strong>no dimension rounding</strong> · 0.5 kg steps</td></tr>
+    <tr><td><strong>Amazon FBA · US fee basis</strong></td><td class="mono">139 in³/lb</td><td class="mono">5,000 cm³/kg</td><td><strong>no dimension rounding</strong> · 1 lb steps · small standard = unit weight only</td></tr>
+  </tbody>
+</table>
+</div>
+<p>Negotiated contracts can use a different divisor. The divisor printed on your rate card wins over any published table.</p>
+
+<h2>How to find the smallest box that drops the billable weight</h2>
+<p><strong>Step 1 — Measure the product and pick a cushion.</strong> Product L × W × H (in, or mm) plus a cushion per side: 0.25 in for a snug mailer with tissue, 0.375–0.5 in for bubble wrap or paper void fill. The calculator adds the cushion to both sides of every axis.</p>
+<p><strong>Step 2 — Turn the cavity into an outside size.</strong> Inside = product + 2 × cushion, snapped UP to the next 0.25 in (imperial) or 1 mm (metric) so the cavity never rounds down.</p>
+<p>For a FEFCO 0427 <a href="/dieline/mailer-box">mailer box</a>, the outside is not simply "inside + 2t". The side wall is rolled double:</p>
+<pre><code>outer_L = cavity_L + 2 × (2t + 2.5t)      g = 2.5t is the roll gap
+outer_W = cavity_W + 2t
+outer_H = cavity_H + 2t</code></pre>
+<p>With E-flute (t = 1.5 mm) that is <strong>+13.5 mm on the length</strong> and +3 mm on width and height. An <a href="/dieline/rsc-shipping-box">RSC</a> or tuck-end carton uses inside + 2t on every axis.</p>
+<p><strong>Step 3 — Apply the carrier's rounding and divisor.</strong> Round each outer side up to the next whole inch (UPS Daily/FedEx/USPS) → multiply → divide by 139 → round up to the next lb. Then compare with actual weight (product + box tare + padding + tape) and take the greater.</p>
+<p><strong>Step 4 — Compare before and after.</strong> Only the same carrier and service can be compared; savings never come from switching carriers.</p>
+
+<h2>Worked example — Example with made-up inputs</h2>
+<blockquote class="blog-example"><strong>Example with made-up inputs:</strong> product 7 × 5 × 2.5 in, 0.8 lb · current box 10 × 8 × 5 in (outside) · mailer box, E-flute 1.5 mm · cushion 0.25 in per side · UPS Daily / FedEx divisor 139 · 500 shipments/month · rate $2.00 per billable lb (your own rate, not a live carrier quote).</blockquote>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th></th><th>Current box</th><th>Right-sized box</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Inside (cavity)</td><td>— (box is 10 × 8 × 5 in outside)</td><td>7.5 × 5.5 × 3.0 in (product + 0.25 in per side)</td></tr>
+    <tr><td>Outside</td><td>10 × 8 × 5 in</td><td><strong>8.03 × 5.62 × 3.12 in</strong> (204.0 × 142.7 × 79.2 mm)</td></tr>
+    <tr><td>How the outside was built</td><td>as measured</td><td>L: 190.5 + 2 × (2×1.5 + 2.5×1.5) = 190.5 + 13.5 = 204.0 mm · W: 139.7 + 3 = 142.7 mm · H: 76.2 + 3 = 79.2 mm</td></tr>
+    <tr><td>Carrier-rounded sides</td><td>10 × 8 × 5 in</td><td>9 × 6 × 4 in</td></tr>
+    <tr><td>Rounded volume</td><td>400 in³</td><td>216 in³ (−46%)</td></tr>
+    <tr><td>DIM weight</td><td>400 ÷ 139 = 2.88 → <strong>3 lb</strong></td><td>216 ÷ 139 = 1.55 → <strong>2 lb</strong></td></tr>
+    <tr><td>Actual weight (0.8 lb product + estimated box tare)</td><td>1.30 lb → 2 lb</td><td>1.03 lb → 2 lb</td></tr>
+    <tr><td><strong>Billable weight</strong></td><td><strong>3 lb</strong></td><td><strong>2 lb</strong></td></tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Result:</strong> billable weight drops <strong>3 lb → 2 lb</strong> per shipment (1 lb, 33.3% of the current billable weight). At the made-up $2.00/lb rate that is <strong>$2.00 per order</strong>; at 500 shipments a month, <strong>$1,000/month</strong>. The dollar figure exists only because a rate was entered — with no rate, the calculator shows just "Billable weight: 3 lb → 2 lb", and with no monthly volume it shows no monthly total.</p>
+
+<h2>Why the double-wall formula matters for the answer</h2>
+<p>If the mailer's outside length had been built as "inside + 2t" (190.5 + 3 = 193.5 mm = 7.62 in), the rounded side would still be 8 in here — but at sizes near an inch boundary the missing 0.5 in changes the rounded inch and therefore the billed pound. That is why the calculator uses the same build-up formula as the mailer dieline generator (see <a href="/blog/mailer-box-outside-dimensions-double-wall-dim-weight">the mailer outside-dimensions guide</a>).</p>
+
+<p class="blog-cta-row"><a class="btn btn-ink" href="{{ calc_utm }}">Calculate your own box → dimensional weight calculator</a></p>

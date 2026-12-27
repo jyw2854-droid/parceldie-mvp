@@ -1,0 +1,57 @@
+<p>On Amazon FBA (US fee basis) the fee weight is the <strong>greater of unit weight and DIM weight</strong>, with a <strong>139 in³/lb divisor and no dimension rounding</strong>. That means the exact outside size of your box matters, and the smallest box that still protects the product is usually the cheapest one.</p>
+<p>Below: the FBA size tiers, how much cushion to add per side, how to get the outside size right for a mailer (the double side wall), and a worked example that goes from 4 lb to 2 lb billable.</p>
+
+<h2>FBA size tiers and when DIM applies (US fee basis, 2026)</h2>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th>Tier</th><th>Limits (outside, inches / lb)</th><th>DIM applied?</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Small standard</td><td>≤ 15 × 12 × 0.75 in and ≤ 16 oz</td><td><strong>No</strong> — unit weight only</td></tr>
+    <tr><td>Large standard</td><td>≤ 18 × 14 × 8 in and ≤ 20 lb</td><td>Yes — greater of unit and DIM weight</td></tr>
+    <tr><td>Small oversize</td><td>longest ≤ 60 in, length + girth ≤ 130 in, ≤ 70 lb</td><td>Yes</td></tr>
+    <tr><td>Large oversize</td><td>longest ≤ 108 in, length + girth ≤ 130 in, ≤ 150 lb</td><td>Yes</td></tr>
+    <tr><td>Special oversize</td><td>above large oversize limits</td><td>Yes</td></tr>
+  </tbody>
+</table>
+</div>
+<p>Girth = 2 × (W + H) + L. DIM weight uses 139 in³/lb, <strong>no dimension rounding</strong>, and is rounded up to the next whole lb.</p>
+
+<h2>The right-sizing method</h2>
+<p><strong>1. Product + cushion per side.</strong> Measure the product L × W × H. Add the cushion you actually need on <strong>each</strong> side: 0 mm for a bare box, 2–5 mm for tissue or a poly mailer, 5–10 mm for bubble wrap or paper void fill, 25–50 mm for foam inserts or glassware.</p>
+<p><strong>2. Inside (cavity) = product + 2 × cushion</strong>, snapped UP to the next 0.25 in (imperial) or 1 mm (metric). Snapping up guarantees the cavity never ends below your requested cushion.</p>
+<p><strong>3. Outside.</strong> Carriers and FBA measure the outside. For a FEFCO 0427 <a href="/dieline/mailer-box">mailer</a> the side wall is rolled double:</p>
+<pre><code>outer_L = cavity_L + 2 × (2t + 2.5t)      (g = 2.5t)
+outer_W = cavity_W + 2t
+outer_H = cavity_H + 2t</code></pre>
+<p>E-flute (t = 1.5 mm) → +13.5 mm on the length, +3 mm on width and height. <a href="/dieline/rsc-shipping-box">RSC</a> / tuck-end → inside + 2t on every axis.</p>
+<p><strong>4. FBA DIM = outside volume ÷ 139</strong>, rounded up to the next whole lb (no dimension rounding). <strong>Billable weight = the greater of unit weight and DIM weight.</strong></p>
+<p><strong>5. Check the tier.</strong> If the box pushes the longest side over 18 in or the weight over 20 lb, you leave Large standard and the limits change.</p>
+
+<h2>Worked example — Example with made-up inputs</h2>
+<blockquote class="blog-example"><strong>Example with made-up inputs:</strong> product 8 × 6 × 2 in, 0.6 lb · cushion 0.5 in per side (bubble wrap) · mailer box, E-flute 1.5 mm · current box 12 × 9 × 4 in · 1,000 shipments/month · $1.90 per billable lb (your own rate, not a live Amazon quote).</blockquote>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th></th><th>Current box</th><th>Right-sized box</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Inside (cavity)</td><td>—</td><td>9 × 7 × 3 in (228.6 × 177.8 × 76.2 mm)</td></tr>
+    <tr><td>Outside</td><td>12 × 9 × 4 in</td><td><strong>9.53 × 7.12 × 3.12 in</strong> (242.1 × 180.8 × 79.2 mm)</td></tr>
+    <tr><td>Outside math (mailer)</td><td>as measured</td><td>L: 228.6 + 2 × (2×1.5 + 2.5×1.5) = 228.6 + 13.5 = 242.1 mm · W: 177.8 + 3 = 180.8 mm · H: 76.2 + 3 = 79.2 mm</td></tr>
+    <tr><td>Volume (FBA: no dimension rounding)</td><td>432 in³</td><td>211.6 in³</td></tr>
+    <tr><td>DIM weight (÷139)</td><td>3.11 → <strong>4 lb</strong></td><td>1.52 → <strong>2 lb</strong></td></tr>
+    <tr><td>Unit weight (0.6 lb product + estimated box tare)</td><td>1.05 lb → 2 lb</td><td>0.88 lb → 1 lb</td></tr>
+    <tr><td><strong>Billable weight</strong></td><td><strong>4 lb</strong></td><td><strong>2 lb</strong></td></tr>
+    <tr><td>Tier</td><td>Large standard</td><td>Large standard</td></tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Result:</strong> billable weight drops <strong>4 lb → 2 lb</strong> (2 lb, 50% of current). At the made-up $1.90/lb rate that is <strong>$3.80 per order</strong>; at 1,000 shipments a month, <strong>$3,800/month</strong>. With no rate entered the calculator shows only "Billable weight: 4 lb → 2 lb"; with no monthly volume it shows no monthly total.</p>
+<p><strong>Carrier note:</strong> the same snug box shipped by UPS or FedEx would round each side up (10 × 8 × 4 in = 320 in³ ÷ 139 = 2.30 → 3 lb). FBA's no-dimension-rounding rule is why the same box is 2 lb there. Don't mix the two rule sets.</p>
+
+<h2>Cushion is not optional</h2>
+<p>The smallest box still has to protect the product. Cut a physical dummy with your real board before ordering a run, and keep the cushion you chose on every side — a box that wins a pound but arrives dented costs more in returns and reviews than the pound saves.</p>
+
+<p class="blog-cta-row"><a class="btn btn-ink" href="{{ calc_utm }}">Right-size your own product → dimensional weight calculator</a></p>

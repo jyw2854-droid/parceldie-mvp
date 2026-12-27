@@ -9,7 +9,7 @@
   {% block head_extra %}{% endblock %}
   <meta property="og:title" content="{{ title }}">
   <meta property="og:description" content="{{ meta_desc }}">
-  <meta property="og:type" content="website">
+  <meta property="og:type" content="{{ og_type|default('website') }}">
   <meta property="og:site_name" content="{{ brand }}">
   {% if canonical %}<meta property="og:url" content="{{ canonical }}">{% endif %}
   <meta name="theme-color" content="#f6f2e9">
@@ -87,6 +87,7 @@
       <h4>{{ '도구 & 안내' if is_ko else 'Tools & Legal' }}</h4>
       <ul class="footer-links">
         <li><a href="/dim-weight-calculator{{ '?lang=ko' if is_ko }}">{{ '부피무게 계산기' if is_ko else 'DIM weight calculator' }}</a></li>
+        <li><a href="/blog">{{ '부피무게 가이드 (English)' if is_ko else 'DIM weight & box sizing guides' }}</a></li>
         <li><a href="/sheet-calculator{{ '?lang=ko' if is_ko }}">{{ '원지 수율 / 네스팅 계산기' if is_ko else 'Sheet yield / nesting calculator' }}</a></li>
         <li><a href="/pricing{{ '?lang=ko' if is_ko }}">{{ '요금' if is_ko else 'Pricing' }}</a></li>
         <li><a href="/reviews{{ '?lang=ko' if is_ko }}">{{ '고객 후기 · 사진 올리기' if is_ko else 'Customer reviews · post a photo' }}</a></li>

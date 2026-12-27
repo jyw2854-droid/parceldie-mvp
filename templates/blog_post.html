@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+{% block head_extra %}
+{% for block in jsonld_blocks %}<script type="application/ld+json">{{ block|safe }}</script>
+{% endfor %}
+{% endblock %}
+{% block content %}
+<article class="blog-article">
+  <header class="page-head blog-head">
+    <div class="wrap narrow-left">
+      <nav class="breadcrumbs" aria-label="Breadcrumb">
+        <a href="/">Home</a> <span aria-hidden="true">/</span>
+        <a href="/blog">Guides</a> <span aria-hidden="true">/</span>
+        <span aria-current="page">{{ post.crumb }}</span>
+      </nav>
+      <p class="eyebrow">{{ post.eyebrow }}</p>
+      <h1>{{ post.title }}</h1>
+      <p class="blog-byline"><time datetime="{{ post.date }}">Updated {{ post.date }}</time> · {{ post.reading_time }} · ParcelDie Guides</p>
+    </div>
+  </header>
+
+  <div class="wrap narrow blog-body">
+    {% include post.body_template %}
+  </div>
+
+  <section class="section faq blog-faq" id="faq">
+    <div class="wrap narrow">
+      <p class="eyebrow">FAQ</p>
+      <h2 class="section-title">Frequently asked questions</h2>
+      {% for q, a in post.faqs %}
+      <details>
+        <summary>{{ q }}</summary>
+        <p>{{ a }}</p>
+      </details>
+      {% endfor %}
+    </div>
+  </section>
+
+  <section class="section blog-cta-section">
+    <div class="wrap narrow">
+      <div class="blog-cta-box">
+        <div>
+          <p class="eyebrow">Free tool · no account</p>
+          <h2>Run your own box through the 2026 DIM rules</h2>
+          <p>Enter your product and your current box: the calculator shows the right-sized box, the divisor and rounding rule it applied, and the billable weight before and after. With no rate entered it shows only the weight difference — never an invented dollar amount.</p>
+        </div>
+        <a class="btn btn-ink btn-lg" href="{{ calc_utm }}">Dimensional weight calculator →</a>
+      </div>
+    </div>
+  </section>
+
+  <section class="section alt blog-foot">
+    <div class="wrap narrow">
+      <h2 class="section-title">Build the box</h2>
+      <p>These verified ParcelDie structures use the formulas in this guide. View the 2D dieline and the live 3D fold preview free — no account needed.</p>
+      <div class="chip-row blog-structure-links">
+        {% for s in structures %}<a class="chip chip-link" href="/dieline/{{ s.slug }}">{{ s.label }} →</a>{% endfor %}
+      </div>
+
+      <h2 class="section-title blog-related-title">Related guides</h2>
+      <ul class="blog-related">
+        {% for r in related %}<li><a href="{{ r.url }}">{{ r.title }}</a></li>{% endfor %}
+        <li><a href="/blog">All ParcelDie guides →</a></li>
+      </ul>
+
+      <p class="source-note"><strong>Sources:</strong>
+        {% for s in sources %}<a href="{{ s.href }}" rel="nofollow noopener" target="_blank">{{ s.label|safe }}</a>{% if not loop.last %} · {% endif %}{% endfor %}.
+      </p>
+      <p class="fine blog-disclaimer"><em>{{ disclaimer }}</em></p>
+    </div>
+  </section>
+</article>
+{% endblock %}

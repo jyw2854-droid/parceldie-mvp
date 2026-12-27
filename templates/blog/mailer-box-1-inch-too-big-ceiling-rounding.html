@@ -1,0 +1,82 @@
+<p>A mailer box that is "only 1 inch too big" can cost you a full pound on every shipment — not because of the cardboard, but because of <strong>ceiling rounding</strong>. UPS Daily, FedEx, USPS (over 1 ft³) and UPS Retail round <strong>each outer side up to the next whole inch</strong> before they multiply the volume. A box measured at 9.2 × 6.1 × 4.05 in is billed as 10 × 7 × 5 in.</p>
+<p>This guide shows the rounding math, the billable-weight thresholds at the 139 in³/lb divisor, and how to pick the size that lands just under a boundary — including the mailer's double-wall outside length that often pushes it over.</p>
+
+<h2>The rounding rule, stated plainly</h2>
+<p><strong>DIM weight = (ceil(L) × ceil(W) × ceil(H)) ÷ divisor</strong>, rounded up to the next whole lb — with each side measured in inches on the <strong>outside</strong> of the assembled box.</p>
+<ul>
+  <li>Rounds each side up: UPS Daily Rates, UPS Retail Rates (US domestic), FedEx Express &amp; Ground, USPS Priority Mail / Ground Advantage (DIM applies only above 1,728 in³).</li>
+  <li>No dimension rounding: DHL Express (5,000 cm³/kg) and Amazon FBA (139 in³/lb) — they use the exact outside size.</li>
+</ul>
+
+<h2>What ceiling rounding does to volume</h2>
+<blockquote class="blog-example"><strong>Example with made-up inputs:</strong> a box measured 9.2 × 6.1 × 4.05 in, UPS Daily divisor 139.</blockquote>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th></th><th>Exact size</th><th>Carrier-rounded size</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Sides</td><td>9.2 × 6.1 × 4.05 in</td><td><strong>10 × 7 × 5 in</strong></td></tr>
+    <tr><td>Volume</td><td>227.3 in³</td><td><strong>350 in³ (+54%)</strong></td></tr>
+    <tr><td>DIM weight</td><td>227.3 ÷ 139 = 1.64 → 2 lb (no rounding, e.g. DHL Express/FBA)</td><td>350 ÷ 139 = 2.52 → <strong>3 lb</strong></td></tr>
+  </tbody>
+</table>
+</div>
+<p>A 0.8 in "shave" on paper becomes a 54% volume increase once each side rounds up. That is a whole extra billed pound.</p>
+
+<h2>The 139 in³/lb thresholds: where the bill jumps</h2>
+<p>At a 139 divisor, DIM weight increases at these carrier-rounded volumes. To drop a pound under UPS Daily, FedEx or USPS, get the rounded volume <strong>at or below</strong> the previous row.</p>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th>Rounded volume (in³)</th><th>DIM weight (÷139, rounded up)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>≤ 139</td><td>1 lb</td></tr>
+    <tr><td>≤ 278</td><td>2 lb</td></tr>
+    <tr><td>≤ 417</td><td>3 lb</td></tr>
+    <tr><td>≤ 556</td><td>4 lb</td></tr>
+    <tr><td>≤ 695</td><td>5 lb</td></tr>
+    <tr><td>≤ 834</td><td>6 lb</td></tr>
+    <tr><td>≤ 973</td><td>7 lb</td></tr>
+    <tr><td>≤ 1,112</td><td>8 lb</td></tr>
+  </tbody>
+</table>
+</div>
+<p>At the 166 divisor (UPS Retail) the thresholds are wider: 166 · 332 · 498 · 664 · 830 · 996 · 1,162 · 1,328 in³.</p>
+
+<h2>One inch on the right side is one whole pound</h2>
+<blockquote class="blog-example"><strong>Example with made-up inputs:</strong> UPS Daily divisor 139, whole-inch boxes.</blockquote>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th>Box (outside)</th><th>Rounded volume</th><th>Volume ÷ 139</th><th>Billable DIM weight</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>14 × 10 × 6 in</td><td>840 in³</td><td>6.04</td><td><strong>7 lb</strong></td></tr>
+    <tr><td>13 × 10 × 6 in</td><td>780 in³</td><td>5.61</td><td><strong>6 lb</strong></td></tr>
+    <tr><td>12 × 10 × 6 in</td><td>720 in³</td><td>5.18</td><td>6 lb (no further gain)</td></tr>
+    <tr><td>14 × 10 × 7 in</td><td>980 in³</td><td>7.05</td><td><strong>8 lb</strong></td></tr>
+  </tbody>
+</table>
+</div>
+<p>Removing 1 inch from the length (14 → 13 in) drops a full billed pound; removing another inch (13 → 12) saves nothing. <strong>Only the inch that crosses a threshold matters</strong> — which is exactly what a calculator is for.</p>
+
+<h2>Why the mailer's outside length is longer than you think</h2>
+<p>For a FEFCO 0427 <a href="/dieline/mailer-box">mailer</a>, the side wall is a rolled double wall. Carriers measure the outside, so:</p>
+<pre><code>outer_L = cavity_L + 2 × (2t + 2.5t)      (g = 2.5t is the roll gap)
+outer_W = cavity_W + 2t
+outer_H = cavity_H + 2t</code></pre>
+<p>With E-flute (t = 1.5 mm) that is <strong>+13.5 mm (0.53 in) on the length</strong>. Use a 250 mm cavity: the real outside length is 263.5 mm = <strong>10.37 in → rounds up to 11 in</strong>. If you built the outside as "inside + 2t" (253 mm = 9.96 in), you would expect 10 in.</p>
+<blockquote class="blog-example"><strong>Example with made-up inputs:</strong> cavity 250 × 230 × 90 mm, E-flute mailer (t = 1.5 mm), UPS Daily 139. Correct outside 263.5 × 233 × 93 mm → carrier-rounded <strong>11 × 10 × 4 in = 440 in³ ÷ 139 = 3.17 → 4 lb</strong>. The "+2t only" outside (253 × 233 × 93 mm) → 10 × 10 × 4 in = 400 in³ ÷ 139 = 2.88 → 3 lb. The wrong outside undercounts the bill by one pound.</blockquote>
+
+<h2>How to use this on your own box</h2>
+<ol>
+  <li>Measure the <strong>outside</strong> of the assembled box — including any bulge at the seams and the tape over the top.</li>
+  <li>Round every side <strong>up</strong> to the next whole inch (UPS Daily/FedEx/USPS) or use the exact size (DHL Express/FBA).</li>
+  <li>Multiply, divide by your divisor, round up to the weight step.</li>
+  <li>If the result is just above a threshold, shrink the side that crosses it by the smallest amount that keeps your cushion and box strength, then re-measure.</li>
+  <li>Don't shave protection to win an inch — cushion protects the product, and a damaged return costs more than a pound.</li>
+</ol>
+
+<p class="blog-cta-row"><a class="btn btn-ink" href="{{ calc_utm }}">Find the smallest box that fits your product → dimensional weight calculator</a></p>

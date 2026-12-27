@@ -358,7 +358,10 @@ class KoreanPersistenceTests(unittest.TestCase):
         ko_pages = ["/ko", "/pricing?lang=ko", "/dim-weight-calculator?lang=ko", "/sheet-calculator?lang=ko",
                     "/refund?lang=ko", "/redownload?lang=ko", "/reviews?lang=ko", "/dielines?lang=ko",
                     "/thanks?lang=ko", "/dieline/mailer-box?lang=ko", "/terms?lang=ko", "/privacy?lang=ko"]
-        allow_without = ("/api/", "/thumb", "/static/", "mailto:", "https://", "http://", "/reviews/photo/")
+        # "/blog" is English-only SEO content (2026-12-28): its pages ignore pd_lang / ?lang=ko and
+        # never write the cookie, so the KO footer link to it intentionally has no ?lang=ko.
+        allow_without = ("/api/", "/thumb", "/static/", "mailto:", "https://", "http://", "/reviews/photo/",
+                         "/blog")
         checked = 0
         for path in ko_pages:
             html = c.get(path).data.decode()

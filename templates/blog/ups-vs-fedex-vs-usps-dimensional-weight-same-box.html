@@ -1,0 +1,61 @@
+<p>Send the same 12 × 10 × 8 in box with 3 lb of actual weight and the billable weight is <strong>7 lb on UPS Daily, 7 lb on FedEx, 6 lb on UPS Retail, and 3 lb on USPS</strong> — because the carriers disagree about the divisor, the rounding, and whether DIM weight applies at all.</p>
+<p>This guide compares the 2026 rules side by side and shows the same box through all six carrier profiles so you can see where the differences come from.</p>
+
+<h2>The 2026 comparison table</h2>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th>Carrier / service</th><th>Divisor</th><th>Dimension rounding</th><th>Weight step</th><th>DIM threshold / tier</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>UPS · Daily Rates (US)</strong></td><td class="mono">139 in³/lb · 5,000 cm³/kg</td><td>each side up to next inch</td><td>1 lb</td><td>always</td></tr>
+    <tr><td><strong>UPS · Retail Rates (US domestic)</strong></td><td class="mono">166 in³/lb · 6,000 cm³/kg</td><td>each side up to next inch</td><td>1 lb</td><td>always</td></tr>
+    <tr><td><strong>FedEx · Express &amp; Ground (US)</strong></td><td class="mono">139 in³/lb · 5,000 cm³/kg</td><td>each side up to next inch</td><td>1 lb</td><td>always</td></tr>
+    <tr><td><strong>USPS · Priority Mail / Ground Advantage</strong></td><td class="mono">139 in³/lb (since 12 Jul 2026)</td><td>each side up to next inch</td><td>1 lb</td><td><strong>only over 1,728 in³ (1 ft³)</strong></td></tr>
+    <tr><td><strong>DHL Express · international</strong></td><td class="mono">5,000 cm³/kg · 139 in³/lb</td><td><strong>none</strong></td><td>0.5 kg</td><td>always</td></tr>
+    <tr><td><strong>Amazon FBA · US fee basis</strong></td><td class="mono">139 in³/lb</td><td><strong>none</strong></td><td>1 lb</td><td>small standard = unit weight only; larger tiers = greater of unit and DIM</td></tr>
+  </tbody>
+</table>
+</div>
+<p>The rule is always the same shape: <strong>billable weight = the greater of actual weight and DIM weight</strong> — where DIM = carrier-rounded outer volume ÷ divisor, rounded up to the weight step.</p>
+
+<h2>Same box, six carriers — Example with made-up inputs</h2>
+<blockquote class="blog-example"><strong>Example with made-up inputs:</strong> outer box 12 × 10 × 8 in · actual weight 3 lb (product + packaging) · no negotiated contract · 2026 published rules.</blockquote>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th>Profile</th><th>Rounded volume</th><th>DIM weight</th><th>Actual (rounded)</th><th>Billable weight</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>UPS Daily (139)</td><td>12 × 10 × 8 = 960 in³</td><td>960 ÷ 139 = 6.91 → 7 lb</td><td>3 lb</td><td><strong>7 lb</strong></td></tr>
+    <tr><td>FedEx Express &amp; Ground (139)</td><td>960 in³</td><td>6.91 → 7 lb</td><td>3 lb</td><td><strong>7 lb</strong></td></tr>
+    <tr><td>UPS Retail (166)</td><td>960 in³</td><td>960 ÷ 166 = 5.78 → 6 lb</td><td>3 lb</td><td><strong>6 lb</strong></td></tr>
+    <tr><td>USPS Priority Mail / Ground Advantage</td><td>960 in³ is <strong>under 1,728 in³</strong></td><td>DIM not applied</td><td>3 lb</td><td><strong>3 lb</strong></td></tr>
+    <tr><td>DHL Express (metric, no dim rounding)</td><td>30.48 × 25.4 × 20.32 cm = 15,732 cm³</td><td>15,732 ÷ 5,000 = 3.15 → 3.5 kg</td><td>3 lb (1.36 kg)</td><td><strong>3.5 kg</strong></td></tr>
+    <tr><td>Amazon FBA (139, no dim rounding)</td><td>960 in³ (Large standard)</td><td>6.91 → 7 lb</td><td>3 lb</td><td><strong>7 lb</strong></td></tr>
+  </tbody>
+</table>
+</div>
+<p><strong>What changed the number:</strong> USPS's 1 ft³ threshold (DIM skipped), UPS Retail's 166 divisor (one pound less than 139), and DHL's no-rounding metric rule with 0.5 kg steps.</p>
+
+<h2>Where the USPS advantage ends</h2>
+<p>Above 1,728 in³ USPS applies DIM weight just like UPS and FedEx at the same 139 divisor.</p>
+<blockquote class="blog-example"><strong>Example with made-up inputs:</strong> outer box 14 × 12 × 11 in, actual 3 lb. Rounded volume 1,848 in³ (over 1 ft³). USPS DIM = 1,848 ÷ 139 = 13.29 → <strong>14 lb</strong> — the same 14 lb as UPS Daily and FedEx. Under 1 ft³ (e.g. 10 × 8 × 6 in = 480 in³) USPS bills the 3 lb actual weight while UPS Daily bills 480 ÷ 139 = 3.45 → 4 lb and UPS Retail 480 ÷ 166 = 2.89 → 3 lb.</blockquote>
+<p>So USPS can win clearly on small parcels and stop winning the moment the box crosses one cubic foot.</p>
+
+<h2>If the box is a mailer, the outside size changes all of this</h2>
+<p>Carriers measure the outside, and a FEFCO 0427 <a href="/dieline/mailer-box">mailer</a>'s rolled double side wall adds more than "2t":</p>
+<pre><code>outer_L = cavity_L + 2 × (2t + 2.5t)      (g = 2.5t)
+outer_W = cavity_W + 2t
+outer_H = cavity_H + 2t</code></pre>
+<p>With E-flute (t = 1.5 mm) that is +13.5 mm on the length. For a 250 × 230 × 90 mm cavity the real outside is 263.5 × 233 × 93 mm → UPS/FedEx round it to 11 × 10 × 4 in = 440 in³ → 3.17 → 4 lb; using "inside + 2t" on the length (253 mm) would give 10 × 10 × 4 in = 400 in³ → 2.88 → 3 lb. Choosing a carrier on the wrong box size would compare the wrong numbers.</p>
+
+<h2>How to compare carriers honestly</h2>
+<ul>
+  <li><strong>Same box, same service — only then compare.</strong> Savings that appear because you switched carriers are not savings from right-sizing; the comparison chart in the calculator is same-box across profiles for information only.</li>
+  <li><strong>Negotiated divisors exist.</strong> The published table is the list-rate formula; your contract can use a different divisor. Enter a custom divisor to see your own case.</li>
+  <li><strong>DIM is only part of the bill.</strong> Zone, service and the rate itself still apply.</li>
+  <li><strong>Dimension rounding rewards boundary inches most</strong> under UPS Daily/FedEx/USPS; with DHL Express and Amazon FBA the exact size matters, so the boundary strategy is different.</li>
+</ul>
+
+<p class="blog-cta-row"><a class="btn btn-ink" href="{{ calc_utm }}">Run your box across all six carrier profiles → dimensional weight calculator</a></p>

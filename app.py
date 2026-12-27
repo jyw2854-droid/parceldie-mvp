@@ -19,6 +19,7 @@ from flask import (Flask, Response, abort, g, jsonify, make_response, redirect, 
                    request, url_for)
 
 from dieline import dimweight as dw
+from dieline import blog_posts as blog
 from dieline import catalog_presets as cp
 from dieline import costing as cost
 from dieline import exporters as ex
@@ -242,8 +243,13 @@ def _lang_arg() -> str:
 def _want_ko() -> bool:
     """Resolve the display language for this request.
 
-    Priority: ?lang=ko|en → the Korean landing path /ko → pd_lang cookie → English.
+    Priority: /blog (always English) → ?lang=ko|en → the Korean landing path /ko → pd_lang
+    cookie → English.
     """
+    if _is_blog_path():
+        # English-only SEO content: a pd_lang=ko cookie (or ?lang=ko) must never wrap an English
+        # article in a Korean header/footer or flip <html lang>. The cookie itself is left as-is.
+        return False
     a = _lang_arg()
     if a:
         return a == "ko"
@@ -257,8 +263,17 @@ def _lang_query(ko: bool) -> str:
     return "?lang=ko" if ko else ""
 
 
+def _is_blog_path() -> bool:
+    """/blog and /blog/<slug> are English-only SEO guides (no Korean chrome around EN articles)."""
+    p = (request.path or "").rstrip("/")
+    return p == "/blog" or p.startswith("/blog/")
+
+
 def _lang_switch_url(ko_now: bool) -> str:
     """Current URL with the language switch flipped (keeps dimensions / filters in the query)."""
+    if _is_blog_path():
+        # The guides exist in English only — the language switch goes to the Korean home.
+        return "/ko"
     args = request.args.to_dict(flat=True)
     args["lang"] = "en" if ko_now else "ko"
     return "%s?%s" % (request.path or "/", urlencode(args))
@@ -488,6 +503,7 @@ def inject_globals():
         "kr_price_note_en": REGIONAL_NOTE_EN,
         "kr_price_note_ko": REGIONAL_NOTE_KO,
         "ko_price_display": KO_PRICE_DISPLAY,
+        "blog_cards": blog.card_list(),
     }
 
 
@@ -512,6 +528,8 @@ def _persist_language_choice(resp):
     This is what keeps a Korean visitor in Korean when they follow a link that lost the query
     string (e.g. a redirect back from a payment provider).
     """
+    if _is_blog_path():
+        return resp  # never write/clear the language cookie from an English-only /blog page
     want = _lang_arg()
     if not want and request.method == "GET" and (request.path or "").rstrip("/") == "/ko":
         want = "ko"
@@ -613,12 +631,38 @@ def home_ko():
 @app.route("/dim-weight-calculator")
 def calculator_page():
     ko = _want_ko()
-    return render_template("calculator.html", page="calculator", lang_ko=ko,
+    return render_template("calculator.html", page="calculator", lang_ko=ko, blog_cards=blog.card_list(),
                            title=("부피무게(DIM) 계산기 2026 — UPS·FedEx·USPS·DHL·Amazon FBA 배수 | %s" % BRAND) if ko else
                                  ("Dimensional Weight Calculator 2026 — UPS, FedEx, USPS, DHL & Amazon FBA | %s" % BRAND),
                            meta_desc=("2026년 확인된 택배사 배수(UPS 139/166, FedEx 139, USPS 139, DHL 5000, Amazon FBA 139)로 과금 무게를 줄이는 가장 작은 박스 크기를 찾고, 한 번에 박스 도면을 만들어 보세요. 무료, 계정 없음.") if ko else
                                      ("Free 2026 DIM weight calculator with verified carrier divisors (UPS 139/166, FedEx 139, USPS 139, DHL 5000, Amazon FBA 139). Find the smallest box that cuts your billable weight and generate its dieline in one click."),
                            divisors=dw.divisors_table(), standard_boxes=dw.STANDARD_BOXES)
+
+
+@app.route("/blog")
+def blog_index():
+    """English SEO guide index (5 DIM weight guides, 2026-12-28)."""
+    return render_template("blog_index.html", page="blog", posts=blog.POSTS,
+                           title=blog.INDEX_TITLE, meta_desc=blog.INDEX_DESC,
+                           headline=blog.INDEX_HEADLINE, lede=blog.INDEX_LEDE,
+                           calc_utm=blog.CALC_UTM, disclaimer=blog.DISCLAIMER,
+                           sources=blog.SOURCES,
+                           jsonld_blocks=blog.index_jsonld(_base_url()))
+
+
+@app.route("/blog/<slug>")
+def blog_post(slug):
+    """One English SEO guide with Article + BreadcrumbList + FAQPage JSON-LD."""
+    post = blog.get_post(slug)
+    if post is None:
+        abort(404)
+    related = [blog.POST_BY_SLUG[s] for s in post["related"] if s in blog.POST_BY_SLUG]
+    return render_template("blog_post.html", page="blog", post=post, related=related,
+                           title=post["meta_title"], meta_desc=post["meta_desc"],
+                           og_type="article",
+                           calc_utm=blog.CALC_UTM, disclaimer=blog.DISCLAIMER,
+                           sources=blog.SOURCES, structures=blog.STRUCTURE_LINKS,
+                           jsonld_blocks=blog.post_jsonld(post, _base_url()))
 
 
 @app.route("/sheet-calculator")
@@ -1301,7 +1345,10 @@ def sitemap():
     base = _base_url()
     urls = [("/", "1.0"), ("/ko", "0.9"), ("/dim-weight-calculator", "0.9"), ("/sheet-calculator", "0.8"),
             ("/dielines", "0.9"), ("/pricing", "0.8"), ("/reviews", "0.6"),
+            ("/blog", "0.8"),
             ("/terms", "0.3"), ("/privacy", "0.3"), ("/refund", "0.4")]
+    for _bp in blog.POSTS:
+        urls.append((_bp["url"], "0.8"))
     for slug in VISIBLE_SLUGS:
         urls.append(("/dieline/%s" % slug, "0.9"))
         for (L, W, H) in geo.STRUCTURES[slug]["presets"][:3]:

@@ -1,0 +1,414 @@
+"""ParcelDie DIM SEO blog (2026-12-28) — 5 guides published at /blog and /blog/<slug>.
+
+Source draft: products/distribution-sprint-2026-12-26/PARCELDIE_DIM_SEO_5_POSTS.md
+
+Verifies:
+  * /blog and all 5 article routes return 200 and contain the calculator UTM link
+  * no forbidden stale pricing strings (102 / 100+ / normally $7) anywhere in the new pages
+  * 2026 divisor + rounding rules, disclaimer, "Example with made-up inputs" labels and the
+    mailer double-wall formula (outer_L = cavity_L + 2 × (2t + 2.5t)) appear in every article
+  * meta description, canonical, OpenGraph, Article / BreadcrumbList / FAQPage JSON-LD
+  * visible FAQ questions == FAQPage JSON-LD questions
+  * /blog is English-only even with the pd_lang=ko cookie (no Korean chrome, cookie untouched)
+  * /blog + 5 article URLs are in sitemap.xml; the calculator page and footer link to /blog
+  * worked-example numbers match the calculator code (dieline/dimweight.py · production_spec.py)
+"""
+import html as html_mod
+import json
+import os
+import re
+import sys
+import tempfile
+import unittest
+import xml.etree.ElementTree as ET
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, ROOT)
+
+_TMP = tempfile.mkdtemp(prefix="parceldie-blog-test-")
+os.environ.setdefault("PARCELDIE_DB", os.path.join(_TMP, "blog.db"))
+os.environ.setdefault("PARCELDIE_DEMO_CHECKOUT", "1")
+os.environ.setdefault("PARCELDIE_SUPPORT_EMAIL", "patandmat2854@gmail.com")
+for _k in ("PADDLE_API_KEY", "STRIPE_SECRET_KEY", "PADDLE_WEBHOOK_SECRET", "STRIPE_WEBHOOK_SECRET"):
+    os.environ.pop(_k, None)
+
+import app as A  # noqa: E402
+from dieline import blog_posts as blog  # noqa: E402
+from dieline import dimweight as dw  # noqa: E402
+from dieline import production_spec as spec  # noqa: E402
+
+APP = A.app
+APP.config["TESTING"] = True
+SITE = "https://parceldie.com"
+
+SLUGS = [
+    "dimensional-weight-calculator-right-size-box",
+    "mailer-box-1-inch-too-big-ceiling-rounding",
+    "ups-vs-fedex-vs-usps-dimensional-weight-same-box",
+    "right-size-amazon-fba-box-product-size-cushion",
+    "mailer-box-outside-dimensions-double-wall-dim-weight",
+]
+UTM_URL = ("https://parceldie.com/dim-weight-calculator"
+           "?utm_source=blog&utm_medium=seo&utm_campaign=dim-wedge")
+UTM_HTML = UTM_URL.replace("&", "&amp;")
+DISCLAIMER = ("Estimates use the published 2026 carrier divisor and rounding rules shown with each "
+              "result. Your actual rate depends on your carrier contract, zone and service. "
+              "The carrier's own rate guide always wins.")
+FORMULA = "outer_L = cavity_L + 2 × (2t + 2.5t)"
+
+
+def _jsonld(html):
+    return [json.loads(b) for b in re.findall(r'<script type="application/ld\+json">(.*?)</script>',
+                                               html, re.S)]
+
+
+def _meta_desc(html):
+    return html_mod.unescape(html.split('<meta name="description" content="')[1].split('">')[0])
+
+
+def _title(html):
+    return html_mod.unescape(html.split("<title>")[1].split("</title>")[0])
+
+
+def _strip_asset_hash(html):
+    return re.sub(r"\?v=[0-9a-fA-F]+", "?v=HASH", html)
+
+
+class BlogRouteTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.c = APP.test_client()
+        cls.index = cls.c.get("/blog").data.decode()
+        cls.pages = {}
+        for slug in SLUGS:
+            r = cls.c.get("/blog/%s" % slug)
+            assert r.status_code == 200, (slug, r.status_code)
+            cls.pages[slug] = r.data.decode()
+
+    def test_slugs_match_the_draft(self):
+        self.assertEqual(list(blog.SLUGS), SLUGS)
+
+    def test_index_and_all_five_articles_render(self):
+        self.assertIn("<h1>DIM weight &amp; right-sized box guides</h1>", self.index)
+        for slug in SLUGS:
+            with self.subTest(slug=slug):
+                self.assertIn('<html lang="en">', self.pages[slug])
+                self.assertIn('href="/blog/%s"' % slug, self.index)
+                self.assertIn('href="/blog"', self.pages[slug])
+
+    def test_unknown_slug_is_404(self):
+        self.assertEqual(self.c.get("/blog/no-such-guide").status_code, 404)
+
+    def test_every_article_has_the_utm_calculator_link(self):
+        self.assertGreaterEqual(self.index.count(UTM_HTML), 1)
+        for slug in SLUGS:
+            with self.subTest(slug=slug):
+                html = self.pages[slug]
+                # top CTA (post 1 / post 5 inline) + shared CTA box after the FAQ
+                self.assertGreaterEqual(html.count(UTM_HTML), 2)
+                self.assertIn('href="%s"' % UTM_HTML, html)
+
+    def test_no_forbidden_stale_strings_on_any_new_page(self):
+        for name, html in [("index", self.index)] + list(self.pages.items()):
+            with self.subTest(page=name):
+                clean = _strip_asset_hash(html)
+                self.assertNotIn("102", clean)
+                self.assertNotIn("100+", clean)
+                self.assertNotIn("normally $7", clean)
+
+    def test_disclaimer_example_label_and_formula_in_every_article(self):
+        for slug in SLUGS:
+            with self.subTest(slug=slug):
+                html = html_mod.unescape(self.pages[slug])
+                self.assertIn(DISCLAIMER, html)
+                self.assertIn("Example with made-up inputs", html)
+                self.assertGreaterEqual(html.count("Example with made-up inputs"), 2)
+                self.assertIn(FORMULA, html)
+
+    def test_2026_divisor_and_rounding_rules_in_every_article(self):
+        # Each article carries the 2026 divisor + rounding rules its examples run on (draft self-check):
+        # post 1 full table · post 2 139/166 + ceil · post 3 six-profile table · post 4 FBA 139 /
+        # no rounding / 1 lb · post 5 139 + 5,000 cm³/kg + ceil.
+        common = ("139", "divisor", "rounded up", "no dimension rounding")
+        per_post = {
+            SLUGS[0]: ("166", "1,728", "5,000 cm³/kg", "12 Jul 2026", "0.5 kg", "1 lb for UPS/FedEx/USPS/FBA"),
+            SLUGS[1]: ("166", "1,728", "1 lb", "0.5 kg", "rounds each side up"),
+            SLUGS[2]: ("166", "1,728", "5,000 cm³/kg", "12 July 2026", "0.5 kg", "6,000 cm³/kg"),
+            SLUGS[3]: ("rounded up to the next whole lb", "1 lb", "round each side up", "0.5 in"),
+            SLUGS[4]: ("5,000 cm³/kg", "next whole inch", "0.5 kg", "round each side up"),
+        }
+        for slug in SLUGS:
+            with self.subTest(slug=slug):
+                low = self.pages[slug].lower()
+                for needle in common + per_post[slug]:
+                    self.assertIn(needle.lower(), low, (slug, needle))
+
+    def test_sources_listed_on_every_article(self):
+        for slug in SLUGS:
+            with self.subTest(slug=slug):
+                html = self.pages[slug]
+                for href in ("ups.com", "fedex.com", "pe.usps.com/text/dmm300/123.htm",
+                             "dhl.com", "sellercentral.amazon.com"):
+                    self.assertIn(href, html, (slug, href))
+
+    def test_verified_structure_and_related_links(self):
+        for slug in SLUGS:
+            with self.subTest(slug=slug):
+                html = self.pages[slug]
+                self.assertIn('href="/dieline/mailer-box"', html)
+                self.assertIn('href="/dieline/rsc-shipping-box"', html)
+                post = blog.get_post(slug)
+                for rel in post["related"]:
+                    self.assertIn(rel, SLUGS)
+                    self.assertIn('href="/blog/%s"' % rel, html)
+                # every internal /blog/ link points to a real article
+                for link in set(re.findall(r'href="/blog/([a-z0-9-]+)"', html)):
+                    self.assertIn(link, SLUGS, (slug, link))
+
+
+class BlogSeoTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.c = APP.test_client()
+        cls.index = cls.c.get("/blog").data.decode()
+        cls.pages = {s: cls.c.get("/blog/%s" % s).data.decode() for s in SLUGS}
+
+    def test_meta_canonical_and_open_graph_per_article(self):
+        for slug in SLUGS:
+            with self.subTest(slug=slug):
+                post = blog.get_post(slug)
+                html = self.pages[slug]
+                canonical = "%s/blog/%s" % (SITE, slug)
+                self.assertEqual(_title(html), post["meta_title"])
+                self.assertEqual(_meta_desc(html), post["meta_desc"])
+                self.assertIn('<link rel="canonical" href="%s">' % canonical, html)
+                self.assertIn('<meta property="og:type" content="article">', html)
+                self.assertIn('<meta property="og:title" content="%s">'
+                              % html_mod.escape(post["meta_title"], quote=True), html)
+                self.assertIn('<meta property="og:url" content="%s">' % canonical, html)
+                self.assertIn('<meta property="og:site_name" content="ParcelDie">', html)
+                self.assertIn('<h1>%s</h1>' % post["title"].replace("&", "&amp;"), html)
+
+    def test_article_breadcrumb_and_faq_jsonld(self):
+        for slug in SLUGS:
+            with self.subTest(slug=slug):
+                post = blog.get_post(slug)
+                blocks = _jsonld(self.pages[slug])
+                types = [b.get("@type") for b in blocks]
+                self.assertEqual(types, ["Article", "BreadcrumbList", "FAQPage"])
+                art, bc, faq = blocks
+                canonical = "%s/blog/%s" % (SITE, slug)
+                self.assertEqual(art["headline"], post["title"])
+                self.assertEqual(art["description"], post["meta_desc"])
+                self.assertEqual(art["mainEntityOfPage"]["@id"], canonical)
+                self.assertEqual(art["datePublished"], "2026-12-28")
+                self.assertEqual(art["inLanguage"], "en")
+                items = bc["itemListElement"]
+                self.assertEqual([i["position"] for i in items], [1, 2, 3])
+                self.assertEqual(items[1]["item"], SITE + "/blog")
+                self.assertEqual(items[2]["item"], canonical)
+                self.assertEqual(items[2]["name"], post["title"])
+                self.assertGreaterEqual(len(faq["mainEntity"]), 4)
+                # every JSON-LD FAQ question is visibly rendered as an FAQ <summary>
+                visible = [html_mod.unescape(s) for s in
+                           re.findall(r"<summary>(.*?)</summary>", self.pages[slug], re.S)]
+                for q in faq["mainEntity"]:
+                    self.assertIn(q["name"], visible)
+                    self.assertIn(html_mod.escape(q["acceptedAnswer"]["text"], quote=False), self.pages[slug])
+
+    def test_index_jsonld(self):
+        blocks = _jsonld(self.index)
+        self.assertEqual([b.get("@type") for b in blocks], ["Blog", "BreadcrumbList"])
+        blog_ld = blocks[0]
+        self.assertEqual(blog_ld["url"], SITE + "/blog")
+        self.assertEqual(len(blog_ld["blogPost"]), 5)
+        self.assertEqual([p["url"] for p in blog_ld["blogPost"]],
+                         ["%s/blog/%s" % (SITE, s) for s in SLUGS])
+        self.assertIn('<link rel="canonical" href="%s/blog">' % SITE, self.index)
+        self.assertIn('<meta property="og:type" content="website">', self.index)
+
+    def test_blog_stays_english_under_pd_lang_ko_cookie(self):
+        c = APP.test_client()
+        c.set_cookie("pd_lang", "ko")
+        for path in ("/blog", "/blog/%s" % SLUGS[0], "/blog?lang=ko"):
+            with self.subTest(path=path):
+                r = c.get(path)
+                html = r.data.decode()
+                self.assertEqual(r.status_code, 200)
+                self.assertIn('<html lang="en">', html)
+                self.assertNotIn("본문으로 건너뛰기", html)        # no Korean chrome
+                self.assertIn('<a class="lang-switch" href="/ko"', html)
+                self.assertNotIn("Set-Cookie", r.headers)
+        # the cookie is untouched: other pages still open in Korean for that visitor
+        ko_calc = c.get("/dim-weight-calculator").data.decode()
+        self.assertIn('<html lang="ko">', ko_calc)
+        # an English visitor is unaffected (no cookie written on /blog)
+        fresh = APP.test_client()
+        r = fresh.get("/blog")
+        self.assertNotIn("Set-Cookie", r.headers)
+
+
+class BlogPlumbingTests(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.c = APP.test_client()
+        cls.sitemap = cls.c.get("/sitemap.xml").data.decode()
+        cls.calc = cls.c.get("/dim-weight-calculator").data.decode()
+        cls.home = cls.c.get("/").data.decode()
+        cls.ko = cls.c.get("/ko").data.decode()
+        cls.ko_calc = cls.c.get("/dim-weight-calculator?lang=ko").data.decode()
+
+    def test_sitemap_lists_blog_and_all_five_articles(self):
+        root = ET.fromstring(self.sitemap)
+        ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
+        locs = [e.text for e in root.findall("sm:url/sm:loc", ns)]
+        self.assertEqual(len(locs), len(set(locs)))
+        self.assertIn(SITE + "/blog", locs)
+        for slug in SLUGS:
+            self.assertIn("%s/blog/%s" % (SITE, slug), locs)
+
+    def test_calculator_page_links_blog_and_guides_without_touching_the_hero(self):
+        self.assertIn('href="/blog"', self.calc)
+        for slug in SLUGS:
+            self.assertIn('href="/blog/%s"' % slug, self.calc)
+        # the teaser sits below the calculator card, not in the hero section
+        self.assertLess(self.calc.index('class="calc-card"'), self.calc.index('id="guides"'))
+        # Korean calculator page keeps the teaser as English guides, no broken mix
+        self.assertIn("부피무게·박스 크기 가이드 5편", self.ko_calc)
+        self.assertIn("Read guide (EN)", self.ko_calc)
+
+    def test_footer_links_to_blog_on_en_and_ko(self):
+        self.assertIn('href="/blog"', self.home)
+        self.assertIn("DIM weight &amp; box sizing guides", self.home)
+        self.assertIn('href="/blog"', self.ko)
+        self.assertIn("부피무게 가이드 (English)", self.ko)
+
+
+class BlogWorkedExampleAccuracyTests(unittest.TestCase):
+    """The worked-example numbers in the articles must match the calculator code."""
+
+    def test_post1_default_payload_numbers(self):
+        r = dw.calculate_savings(dict(dw.WEDGE_DEFAULT_PAYLOAD))
+        html = APP.test_client().get("/blog/%s" % SLUGS[0]).data.decode()
+        opt, cur = r["optimal"], r["current"]
+        self.assertEqual((opt["outside_mm"]["L"], opt["outside_mm"]["W"], opt["outside_mm"]["H"]),
+                         (204.0, 142.7, 79.2))
+        self.assertEqual(opt["outside_text"], "8.03 × 5.62 × 3.12 in")
+        self.assertEqual((cur["volume"], cur["dim_raw"], cur["dim_weight"]), (400, 2.88, 3.0))
+        self.assertEqual((opt["volume"], opt["dim_raw"], opt["dim_weight"]), (216, 1.55, 2.0))
+        self.assertEqual((cur["actual_weight"], opt["actual_weight"]), (1.3, 1.03))
+        for needle in ("8.03 × 5.62 × 3.12 in", "204.0 × 142.7 × 79.2 mm",
+                       "400 ÷ 139 = 2.88 → <strong>3 lb</strong>",
+                       "216 ÷ 139 = 1.55 → <strong>2 lb</strong>", "1.30 lb", "1.03 lb",
+                       "33.3%", "$2.00 per order", "$1,000/month"):
+            self.assertIn(needle, html, needle)
+
+    def test_post4_fba_worked_example_numbers(self):
+        payload = {"unit": "in", "product": {"L": 8, "W": 6, "H": 2, "unit": "in"},
+                   "weight": {"value": 0.6, "unit": "lb"}, "current_box": {"L": 12, "W": 9, "H": 4},
+                   "divisor_preset": "us_domestic", "clearance_in": 0.5, "box_style": "mailer-box",
+                   "monthly_shipments": 1000, "rate_per_unit": 1.90}
+        r = dw.calculate_savings(payload)
+        opt = r["optimal"]
+        self.assertEqual(opt["inside"], {"L": 9.0, "W": 7.0, "H": 3.0})
+        self.assertEqual((opt["outside_mm"]["L"], opt["outside_mm"]["W"], opt["outside_mm"]["H"]),
+                         (242.1, 180.8, 79.2))
+        self.assertEqual(opt["outside_text"], "9.53 × 7.12 × 3.12 in")
+        tare_cur = r["box_tare"]["current"]["grams"]
+        tare_opt = r["box_tare"]["optimal"]["grams"]
+        self.assertAlmostEqual(round((0.6 * 453.59237 + tare_cur) / 453.59237, 2), 1.05, places=2)
+        self.assertAlmostEqual(round((0.6 * 453.59237 + tare_opt) / 453.59237, 2), 0.88, places=2)
+        # FBA profile: 139, no dimension rounding, 1 lb steps
+        fba = dw.carrier_profile("amazon_fba")
+        outer_cur = {"L": 304.8, "W": 228.6, "H": 101.6}       # 12 × 9 × 4 in
+        cur_fba = dw.dim_core(outer_cur, 0.6 * 453.59237 + tare_cur, fba)
+        opt_fba = dw.dim_core(opt["outside_mm"], 0.6 * 453.59237 + tare_opt, fba)
+        self.assertAlmostEqual(cur_fba["volumes"]["outer_actual"]["value"], 432.0, places=0)
+        self.assertEqual((cur_fba["dim_raw"], cur_fba["dim_weight"], cur_fba["billable"]), (3.11, 4.0, 4.0))
+        self.assertAlmostEqual(opt_fba["volumes"]["outer_actual"]["value"], 211.6, places=1)
+        self.assertEqual((opt_fba["dim_raw"], opt_fba["dim_weight"], opt_fba["billable"]), (1.52, 2.0, 2.0))
+        html = APP.test_client().get("/blog/%s" % SLUGS[3]).data.decode()
+        for needle in ("9.53 × 7.12 × 3.12 in", "242.1 × 180.8 × 79.2 mm", "211.6 in³",
+                       "3.11 → <strong>4 lb</strong>", "1.52 → <strong>2 lb</strong>",
+                       "1.05 lb → 2 lb", "0.88 lb → 1 lb", "$3.80 per order", "$3,800/month"):
+            self.assertIn(needle, html, needle)
+        self.assertNotIn("1.06 lb", html)  # draft typo corrected against the calculator tare
+
+    def test_post2_ceiling_rounding_numbers(self):
+        ups = dw.carrier_profile("ups_daily")
+        fba = dw.carrier_profile("amazon_fba")
+        box_92 = {"L": 9.2 * 25.4, "W": 6.1 * 25.4, "H": 4.05 * 25.4}
+        core = dw.dim_core(box_92, 1000.0, ups)
+        self.assertEqual(core["carrier_dims"], {"L": 10.0, "W": 7.0, "H": 5.0})
+        self.assertEqual(core["volumes"]["carrier_rounded"]["value"], 350.0)
+        self.assertEqual((core["dim_raw"], core["dim_weight"]), (2.52, 3.0))
+        exact = dw.dim_core(box_92, 1000.0, fba)
+        self.assertEqual((exact["dim_raw"], exact["dim_weight"]), (1.64, 2.0))
+        box_250 = spec.inner_to_outer("mailer-box", 250.0, 230.0, 90.0, 1.5)
+        self.assertEqual((box_250["L"], box_250["W"], box_250["H"]), (263.5, 233.0, 93.0))
+        right = dw.dim_core(box_250, 1000.0, ups)
+        self.assertEqual(right["carrier_dims"], {"L": 11.0, "W": 10.0, "H": 4.0})
+        self.assertEqual((right["volumes"]["carrier_rounded"]["value"], right["dim_raw"], right["dim_weight"]),
+                         (440.0, 3.17, 4.0))
+        wrong = dw.dim_core({"L": 253.0, "W": 233.0, "H": 93.0}, 1000.0, ups)
+        self.assertEqual(wrong["carrier_dims"], {"L": 10.0, "W": 10.0, "H": 4.0})
+        self.assertEqual((wrong["volumes"]["carrier_rounded"]["value"], wrong["dim_raw"], wrong["dim_weight"]),
+                         (400.0, 2.88, 3.0))
+        html = APP.test_client().get("/blog/%s" % SLUGS[1]).data.decode()
+        for needle in ("10 × 7 × 5 in", "350 in³ (+54%)", "263.5 mm", "11 × 10 × 4 in = 440 in³ ÷ 139 = 3.17 → 4 lb",
+                       "10 × 10 × 4 in = 400 in³ ÷ 139 = 2.88 → 3 lb"):
+            self.assertIn(needle, html, needle)
+
+    def test_post3_carrier_comparison_numbers(self):
+        box = {"L": 12 * 25.4, "W": 10 * 25.4, "H": 8 * 25.4}
+        g = 3 * 453.59237
+        bills = {}
+        for cid in ("ups_daily", "fedex", "ups_retail", "usps", "amazon_fba"):
+            bills[cid] = dw.calc_box(box, g, cid, "imperial")
+        self.assertEqual(bills["ups_daily"]["billable_lb"], 7.0)
+        self.assertEqual(bills["fedex"]["billable_lb"], 7.0)
+        self.assertEqual(bills["ups_retail"]["billable_lb"], 6.0)
+        self.assertFalse(bills["usps"]["dim_applied"])          # under 1,728 in³ → actual only
+        self.assertEqual(bills["usps"]["billable_lb"], 3.0)
+        self.assertEqual(bills["amazon_fba"]["billable_lb"], 7.0)
+        self.assertEqual(bills["ups_retail"]["dim_raw"], 5.78)
+        self.assertEqual(dw.carrier_profile("usps")["dim_round"], "ceil_in")
+        dhl = dw.calc_box(box, g, "dhl", "metric")
+        self.assertEqual(dhl["system"], "metric")
+        self.assertEqual(dhl["volumes"]["outer_actual"]["value"], 15731.6)
+        self.assertEqual((dhl["dim_raw"], dhl["dim_kg"], dhl["billable_kg"]), (3.15, 3.5, 3.5))
+        # over 1 cubic foot: USPS applies 139 like UPS/FedEx
+        big = {"L": 14 * 25.4, "W": 12 * 25.4, "H": 11 * 25.4}
+        usps_big = dw.calc_box(big, g, "usps", "imperial")
+        self.assertTrue(usps_big["dim_applied"])
+        self.assertEqual((usps_big["volumes"]["carrier_rounded"]["value"], usps_big["dim_raw"],
+                          usps_big["dim_lb"], usps_big["billable_lb"]), (1848.0, 13.29, 14.0, 14.0))
+        small = {"L": 10 * 25.4, "W": 8 * 25.4, "H": 6 * 25.4}
+        self.assertEqual(dw.calc_box(small, g, "usps", "imperial")["billable_lb"], 3.0)
+        self.assertEqual(dw.dim_core(small, g, dw.carrier_profile("ups_daily"))["billable"], 4.0)
+        self.assertEqual(dw.dim_core(small, g, dw.carrier_profile("ups_retail"))["billable"], 3.0)
+        html = APP.test_client().get("/blog/%s" % SLUGS[2]).data.decode()
+        for needle in ("960 ÷ 139 = 6.91 → 7 lb", "960 ÷ 166 = 5.78 → 6 lb",
+                       "15,732 ÷ 5,000 = 3.15 → 3.5 kg", "1,848 ÷ 139 = 13.29 → <strong>14 lb</strong>",
+                       "USPS bills the 3 lb actual weight"):
+            self.assertIn(needle, html, needle)
+        self.assertNotIn("USPS bills the 2 lb actual weight", html)  # draft typo corrected
+
+    def test_post5_double_wall_numbers(self):
+        eflute = spec.inner_to_outer("mailer-box", 250.0, 230.0, 90.0, 1.5)
+        self.assertEqual((eflute["L"], eflute["W"], eflute["H"]), (263.5, 233.0, 93.0))
+        bflute = spec.inner_to_outer("mailer-box", 250.0, 230.0, 90.0, 3.0)
+        self.assertEqual((bflute["L"], bflute["W"], bflute["H"]), (277.0, 236.0, 96.0))
+        fc = spec.inner_to_outer("mailer-box", 250.0, 230.0, 90.0, 0.5)
+        self.assertEqual((fc["L"], fc["W"], fc["H"]), (254.5, 231.0, 91.0))
+        cflute = spec.inner_to_outer("mailer-box", 250.0, 230.0, 90.0, 4.0)
+        self.assertEqual((cflute["L"], cflute["W"], cflute["H"]), (286.0, 238.0, 98.0))
+        html = APP.test_client().get("/blog/%s" % SLUGS[4]).data.decode()
+        for needle in ("250 + 13.5 = <strong>263.5 mm</strong>", "11 × 10 × 4 in", "440 in³",
+                       "400 ÷ 139 = 2.88 → <strong>3 lb</strong>", "5,709.8 cm³", "1.14 → <strong>1.5 kg</strong>",
+                       "±1.0 mm carton / ±1.5 mm E·B flute / ±2.0 mm C·BC flute"):
+            self.assertIn(needle, html, needle)
+
+
+if __name__ == "__main__":
+    unittest.main()
