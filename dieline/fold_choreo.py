@@ -404,7 +404,51 @@ def windows_for(faces, up_axis="z", structure=None):
         wins = _gable_overrides(by_id, wins)
     if structure == "drawer-box":
         wins = _drawer_overrides(by_id, wins)
+    if structure == "egg-carton-6":
+        wins = _egg_carton_overrides(by_id, wins)
+    if structure == "macaron-sleeve-tray":
+        wins = _macaron_overrides(by_id, wins)
+    if structure == "sandwich-wedge":
+        wins = _sandwich_overrides(by_id, wins)
     return wins
+
+
+def _sandwich_overrides(by_id, wins):
+    """The sloped front lands at 0.50; the base glue tab folds flat UNDER the base only after the
+    front has settled (0.52-0.68) — folding it with the front swept it across the base panel."""
+    out = dict(wins)
+    if "front_glue" in by_id:
+        out["front_glue"] = _clamp_window(0.52, 0.68)
+    return out
+
+
+def _egg_carton_overrides(by_id, wins):
+    """Walls up first (0.06-0.32) -> cup deck closes together with its lock tuck and lock ears
+    (0.34-0.60): the tuck and ears ride the lid, stay perpendicular and slide down inside the
+    front wall / outside the side walls.  The stock schedule closed the lid at 0-26 % while the
+    walls were still rising, and the tuck/ears (0.78-1.0) swept through the walls."""
+    out = dict(wins)
+    plan = {"back": (0.06, 0.32), "front": (0.06, 0.32), "left": (0.06, 0.32), "right": (0.06, 0.32),
+            "lid": (0.34, 0.60), "tuck": (0.34, 0.60), "ear_l": (0.34, 0.60), "ear_r": (0.34, 0.60)}
+    for fid, w in plan.items():
+        if fid in by_id:
+            out[fid] = _clamp_window(*w)
+    return out
+
+
+def _macaron_overrides(by_id, wins):
+    """Sleeve tube + tray + dividers all fold in their own tiles first (0.06-0.44), tabs last
+    (0.24-0.42), so the parts can be seated into the finished sleeve along its open end.
+    (Default part motion drove the folding tray, dividers and sleeve through each other.)"""
+    out = dict(wins)
+    plan = {"s_back": (0.06, 0.26), "s_front": (0.06, 0.26), "s_top": (0.24, 0.44), "s_glue": (0.44, 0.58),
+            "t_back": (0.06, 0.28), "t_front": (0.06, 0.28), "t_left": (0.06, 0.28), "t_right": (0.06, 0.28),
+            "t_tab_lt": (0.02, 0.14), "t_tab_lb": (0.02, 0.14), "t_tab_rt": (0.02, 0.14), "t_tab_rb": (0.02, 0.14),
+            "d1_wall": (0.06, 0.28), "d2_wall": (0.06, 0.28)}
+    for fid, w in plan.items():
+        if fid in by_id:
+            out[fid] = _clamp_window(*w)
+    return out
 
 
 def _drawer_overrides(by_id, wins):

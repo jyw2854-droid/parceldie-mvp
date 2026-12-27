@@ -790,9 +790,32 @@
       }
       // 0b) PRINTED outer face on a wall: show the design face first (e.g. five-panel folder
       // prints on its TOP cover panel, which is a broad face, not the FRONT spine).
+      // The printed face's outward direction is judged from the closed shell's area-weighted
+      // centroid (interior ref): the bbox centre lies ON the sloped panel of a wedge box
+      // (sandwich-wedge: dot = -3.7), which flipped the sign and aimed the camera at the blank
+      // back wall (2026-12-27 batch-2 audit).
+      var iref = (function () {
+        var w = 0, ix = 0, iy = 0, iz = 0;
+        list.forEach(function (e) {
+          var pts = e.pts || [], n = pts.length; if (n < 3) return;
+          var nx = 0, ny = 0, nz = 0, cx = 0, cy = 0, cz = 0;
+          for (var q = 0; q < n; q++) {
+            var a = pts[q], b = pts[(q + 1) % n];
+            nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1]);
+            cx += a[0]; cy += a[1]; cz += a[2];
+          }
+          var ar = 0.5 * Math.sqrt(nx * nx + ny * ny + nz * nz);
+          if (!(ar > 0)) return;
+          w += ar; ix += ar * cx / n; iy += ar * cy / n; iz += ar * cz / n;
+        });
+        return w > 0 ? [ix / w, iy / w, iz / w] : cc;
+      })();
       for (var pi = 0; pi < list.length; pi++) {
         if (!list[pi].face.print) continue;
         var pn = outN(list[pi]);
+        var pc = centroid(list[pi].pts);
+        var away = list[pi].n[0] * (pc[0] - iref[0]) + list[pi].n[1] * (pc[1] - iref[1]) + list[pi].n[2] * (pc[2] - iref[2]);
+        if (away < 0) pn = [-pn[0], -pn[1], -pn[2]];
         if (Math.sqrt(pn[0] * pn[0] + pn[1] * pn[1]) > 0.5) return Math.atan2(pn[1], pn[0]);
       }
       // 1) wall-like candidate face: its outward normal is the opening direction

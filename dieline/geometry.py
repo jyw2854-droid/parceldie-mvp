@@ -2648,6 +2648,99 @@ def fold_transforms(model_faces, s=1.0):
     return out
 
 
+# --------------------------------------------------------------------------- 2D label placement off cut-outs (2026-12-27 batch-2 audit)
+
+def _rect_hits_poly(rect, poly):
+    """True when an axis-aligned rect (x0, y0, x1, y1) overlaps a polygon (flat sheet coords)."""
+    x0, y0, x1, y1 = rect
+    n = len(poly)
+    if n < 3:
+        return False
+    px0, py0, px1, py1 = poly_bbox(poly)
+    if px1 <= x0 or px0 >= x1 or py1 <= y0 or py0 >= y1:
+        return False
+    for (x, y) in poly:
+        if x0 <= x <= x1 and y0 <= y <= y1:
+            return True
+    for (x, y) in ((x0, y0), (x1, y0), (x1, y1), (x0, y1)):
+        if point_in_poly((x, y), poly):
+            return True
+
+    def _cr(u, v, w):
+        return (v[0] - u[0]) * (w[1] - u[1]) - (v[1] - u[1]) * (w[0] - u[0])
+
+    edges = [((x0, y0), (x1, y0)), ((x1, y0), (x1, y1)), ((x1, y1), (x0, y1)), ((x0, y1), (x0, y0))]
+    for i in range(n):
+        a, b = poly[i], poly[(i + 1) % n]
+        for e0, e1 in edges:
+            d1, d2 = _cr(e0, e1, a), _cr(e0, e1, b)
+            d3, d4 = _cr(a, b, e0), _cr(a, b, e1)
+            if d1 * d2 < 0 and d3 * d4 < 0:
+                return True
+    return False
+
+
+def _label_block_box(cx, cy, size, label, sub, ts, y_off=0.0):
+    """Preview-scale glyph box of a two-line face label (title baseline at cy - y_off)."""
+    fs1 = size * ts * 0.92
+    fs2 = size * ts * 0.62
+    w = max(len(label) * 0.625 * ts, len(sub) * 0.279 * ts) * size
+    base = cy - y_off
+    return (cx - w / 2.0, base - 0.74 * fs1, cx + w / 2.0, base + size * ts * 0.95 + 0.16 * fs2)
+
+
+def _avoid_label_holes(poly, loops, cx, cy, size, label, sub, ts, y_off=0.0):
+    """Move a face label off cut-outs (window / vent / lock slit) on its own panel.
+
+    The 2D preview draws face labels at `size × ts` (ts = max(1.5, page_w / 300)); a label centred
+    on the panel centroid used to be printed right on top of a window / vent / lock slit
+    (2026-12-27 batch-2 audit: donut-flat-box side vents, egg-carton-6 ear slits,
+    macaron-sleeve-tray sleeve window, sandwich-wedge display window).  The label is re-seated in
+    the closest free band of the panel (above/below or left/right of the cut-outs), shrinking a
+    little when the band is tight.  Returns (cx, cy, size).
+    """
+    if not loops:
+        return cx, cy, size
+    if not any(_rect_hits_poly(_label_block_box(cx, cy, size, label, sub, ts, y_off), lp) for lp in loops):
+        return cx, cy, size
+    fx0, fy0, fx1, fy1 = poly_bbox(poly)
+    hb = [poly_bbox(lp) for lp in loops]
+
+    def _bands(intervals, lo, hi):
+        out = []
+        prev = lo
+        for a0, a1 in sorted(intervals):
+            if a0 > prev + 0.5:
+                out.append((prev, a0))
+            prev = max(prev, a1)
+        if hi > prev + 0.5:
+            out.append((prev, hi))
+        return out
+
+    cands = [(cx, (b0 + b1) / 2.0) for (b0, b1) in _bands([(h[1], h[3]) for h in hb], fy0, fy1)]
+    cands += [((b0 + b1) / 2.0, cy) for (b0, b1) in _bands([(h[0], h[2]) for h in hb], fx0, fx1)]
+    for shrink in (1.0, 0.93, 0.86, 0.79, 0.72, 0.65, 0.58):
+        s2 = max(1.6, size * shrink)
+        best = None
+        for (nx, ny) in cands:
+            nb = _label_block_box(nx, ny, s2, label, sub, ts, y_off)
+            if nb[0] < fx0 + 0.8 or nb[2] > fx1 - 0.8 or nb[1] < fy0 + 0.8 or nb[3] > fy1 - 0.8:
+                continue
+            if not all(point_in_poly(pt, poly) for pt in ((nb[0], nb[1]), (nb[2], nb[1]), (nb[2], nb[3]), (nb[0], nb[3]))):
+                continue
+            if any(_rect_hits_poly(nb, lp) for lp in loops):
+                continue
+            grown = (nb[0] - 0.8, nb[1] - 0.8, nb[2] + 0.8, nb[3] + 0.8)
+            if any(_rect_hits_poly(grown, lp) for lp in loops):
+                continue
+            shift = math.hypot(nx - cx, ny - cy)
+            if best is None or shift < best[0]:
+                best = (shift, nx, ny)
+        if best is not None:
+            return best[1], best[2], s2
+    return cx, cy, size
+
+
 # --------------------------------------------------------------------------- main entry
 
 
@@ -2843,13 +2936,12 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
             meta["name"], meta["code"], meta.get("derived_label", "ACROSS CORNERS"), Lin, Hin, t,
             BOARD_BY_KEY[board_key]["short"] if board_key else ("%.2f mm board" % t), bleed)
     ann.append({"kind": "title", "x": r3(minx), "y": r3(miny - margin + 4.0), "text": title})
-    # receiving lock-slit boxes per face: used below so panel labels never sit on top of a slit line
-    _slits_by_face = {}
+    # cut-outs per face (windows, vents, cup holes, lock slits): used below so panel labels never
+    # sit on top of a cut-out line (2026-12-27 batch-2 audit)
+    _holes_by_face = {}
     for _h in res.get("holes", []):
-        if isinstance(_h, dict) and _h.get("kind") == _lock_slits.SLIT_KIND and _h.get("face"):
-            _hx = [p[0] for p in _h["points"]]
-            _hy = [p[1] for p in _h["points"]]
-            _slits_by_face.setdefault(_h["face"], []).append((min(_hx), min(_hy), max(_hx), max(_hy)))
+        if isinstance(_h, dict) and _h.get("face") and _h.get("points"):
+            _holes_by_face.setdefault(_h["face"], []).append([(float(p[0]), float(p[1])) for p in _h["points"]])
     glue_layer = []
     for fc in faces:
         if fc.get("is_glue"):
@@ -2914,6 +3006,18 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
         _per_h = 1.736 * _lts
         if _per_h * size > _av_h and _per_h > 0:
             size = max(1.4, _av_h / _per_h)
+        # 2026-12-27 batch-2 audit: on a slanted / trapezoid panel the bbox fit above let the
+        # block corners cross the slanted sides (sushi-boat-tray corner-arc SIDE WALL label ran
+        # out of its 27 mm foot).  Shrink the block until all four corners sit inside the panel.
+        if not fc.get("label_pos") and not fc.get("label_band_h"):
+            _sub0 = "%.1f × %.1f" % (w, h)
+            for _k in range(8):
+                _bb = _label_block_box(cx, cy, size, fc["label"], _sub0, _lts, 0.0)
+                if all(point_in_poly(pt, fc["poly"]) for pt in ((_bb[0], _bb[1]), (_bb[2], _bb[1]), (_bb[2], _bb[3]), (_bb[0], _bb[3]))):
+                    break
+                if size <= 1.6:
+                    break
+                size = max(1.6, size * 0.9)
         _y_off = size * 0.15
         if fc.get("label_pos"):
             cx, cy = fc["label_pos"]
@@ -2921,9 +3025,19 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
                 # the live preview draws the two-line block (title + dim sub) centred at
                 # y + 0.206 * size * ts — shift the anchor so the block sits in the middle of the band
                 _y_off = -0.206 * size * _lts + 0.15 * size
-        _fsl = _slits_by_face.get(fc["id"])
-        if _fsl:
-            cx, cy, size = _lock_slits.clear_label_position(fc["poly"], fc["label"], size, cx, cy, _fsl)
+        _fhl = _holes_by_face.get(fc["id"])
+        if _fhl:
+            _slit_boxes = []
+            for _hh in res.get("holes", []):
+                if isinstance(_hh, dict) and _hh.get("kind") == _lock_slits.SLIT_KIND and _hh.get("face") == fc["id"]:
+                    _hx = [p[0] for p in _hh["points"]]
+                    _hy = [p[1] for p in _hh["points"]]
+                    _slit_boxes.append((min(_hx), min(_hy), max(_hx), max(_hy)))
+            if _slit_boxes:
+                cx, cy, size = _lock_slits.clear_label_position(fc["poly"], fc["label"], size, cx, cy, _slit_boxes)
+            if not fc.get("label_pos") and not fc.get("label_band_h"):
+                cx, cy, size = _avoid_label_holes(fc["poly"], _fhl, cx, cy, size, fc["label"],
+                                                  "%.1f × %.1f" % (w, h), _lts, _y_off)
         ann.append({"kind": "text", "x": r3(cx), "y": r3(cy - _y_off), "text": fc["label"],
                     "sub": "%.1f × %.1f" % (w, h), "size": r3(size)})
     # PET window film patch (cake-popup-handle-box): dashed FILM guide rectangle over the wing

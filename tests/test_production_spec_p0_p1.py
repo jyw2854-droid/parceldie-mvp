@@ -446,7 +446,7 @@ class SalesGateP0Tests(unittest.TestCase):
         self.assertEqual(r.status_code, 402)  # pass required, not a beta block
 
     def test_catalog_marks_beta_cards(self):
-        # 2026-12-27 reopen batch 1: 11 verified + 9 Beta / preview only. Every Beta structure card
+        # 2026-12-27 reopen batch 2: 11 verified + 17 Beta / preview only. Every Beta structure card
         # carries the Beta pill (structures view), and Beta-based templates carry it too.
         import app as _A
         c = APP.test_client()
@@ -454,7 +454,7 @@ class SalesGateP0Tests(unittest.TestCase):
         self.assertIn("Beta / preview only", html)
         self.assertIn('pill pill-beta', html)
         beta_visible = [s for s in _A.VISIBLE_SLUGS if not spec.is_verified(g.STRUCTURES[s].get("code"))]
-        self.assertEqual(len(beta_visible), 9)
+        self.assertEqual(len(beta_visible), 17)
         self.assertEqual(html.count('pill pill-beta'), len(beta_visible))
         for slug in beta_visible:
             self.assertIn('data-slug="%s"' % slug, html)

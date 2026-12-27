@@ -38,6 +38,8 @@ LARGE_DIE_H = 1200.0
 # 2026-12-27: 1st reopen batch (8 reworked structures, eye-audited + geometry-audited) joins
 # cake-popup-handle-box as Beta / preview only — none of them carries an official FEFCO/ECMA
 # code, so the paid-download gate stays closed until an official code + spec is signed off.
+# 2026-12-27: 2nd reopen batch (bakery / takeaway line, 8 structures, eye-audited + fine-grid
+# geometry audit) joins the Beta / preview-only list the same way.
 CATALOG_EXTRA_VISIBLE = (
     "cake-popup-handle-box",
     "gable-box",
@@ -48,6 +50,14 @@ CATALOG_EXTRA_VISIBLE = (
     "bottle-carrier-4",
     "burger-clamshell",
     "cupcake-carrier-4",
+    "donut-flat-box",
+    "egg-carton-6",
+    "macaron-sleeve-tray",
+    "sandwich-wedge",
+    "hotdog-tray",
+    "sushi-boat-tray",
+    "noodle-takeout",
+    "cake-slice-box",
 )
 
 
@@ -549,6 +559,12 @@ def inner_to_outer(structure, L, W, H, t):
         # dome lid overhangs the base walls by 3 mm per side (clr = 3.0 in the builder).
         clr = 3.0
         return {"L": L + 2.0 * t + 2.0 * clr, "W": W + 2.0 * t + 2.0 * clr, "H": H + 2.0 * t}
+    if structure == "macaron-sleeve-tray":
+        # 2026-12-27 batch-2 audit: the outer sleeve wraps the tray with 1.6 mm clearance per
+        # side (clr = 1.6 in the builder) and is the outermost part — the generic L+2t understated
+        # the assembled sleeve by 2.7 mm per axis.
+        clr = 1.6
+        return {"L": L + 1.0 * t + 2.0 * clr, "W": W + 1.0 * t + 2.0 * clr, "H": H + 1.0 * t + 2.0 * clr}
     return {"L": L + 2.0 * t, "W": W + 2.0 * t, "H": H + 2.0 * t}
 
 
@@ -577,6 +593,9 @@ def outer_to_inner(structure, Lv, Wv, Hv, t):
     if structure == "cupcake-carrier-4":
         clr = 3.0
         return Lv - 2.0 * t - 2.0 * clr, Wv - 2.0 * t - 2.0 * clr, Hv - 2.0 * t
+    if structure == "macaron-sleeve-tray":
+        clr = 1.6
+        return Lv - t - 2.0 * clr, Wv - t - 2.0 * clr, Hv - t - 2.0 * clr
     return Lv - 2.0 * t, Wv - 2.0 * t, Hv - 2.0 * t
 
 

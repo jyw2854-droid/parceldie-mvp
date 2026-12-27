@@ -125,9 +125,10 @@ SUPPORT_EMAIL = _resolve_support_email()
 SITE_URL = _resolve_site_url()
 
 # --------------------------------------------------------------------------- public catalog gate
-# 2026-12-26 cleanup + 2026-12-27 reopen batch 1: the public catalog lists ONLY the signed-off
-# structures — the 11 verified (sellable) FEFCO/ECMA structures plus 9 Beta / preview-only
-# structures (cake-popup-handle-box + the 8 reworked batch-1 structures, Beta notice kept).
+# 2026-12-26 cleanup + 2026-12-27 reopen batch 1 & batch 2: the public catalog lists ONLY the
+# signed-off structures — the 11 verified (sellable) FEFCO/ECMA structures plus 17 Beta /
+# preview-only structures (cake-popup-handle-box + the 8 batch-1 + the 8 batch-2 reworked
+# structures, Beta notice kept).
 # Every other structure stays in the code (HIDDEN_SLUGS) but is hidden from /, /ko, /dielines and
 # sitemap.xml, reachable only by direct URL with noindex + Beta / preview only.
 _CATALOG = spec.catalog_partition(geo.STRUCTURES)
@@ -327,7 +328,7 @@ def _rate_limit(bucket: str, limit: int, window_s: int) -> bool:
 
 
 def _structures_public():
-    """Public catalog structures only (CATALOG_VISIBLE: 11 verified + 9 Beta preview)."""
+    """Public catalog structures only (CATALOG_VISIBLE: 11 verified + 17 Beta preview)."""
     cat_labels = {c["id"]: c["label"] for c in geo.CATEGORIES}
     out = []
     for slug in pop.ALL_ORDER:

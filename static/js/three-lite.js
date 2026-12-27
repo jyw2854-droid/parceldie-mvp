@@ -563,6 +563,25 @@
         });
         // opening-side detection (same rule as fold-pbr.js _computeOpenYaw)
         try {
+          // interior reference (area-weighted centroid of the closed shell): the bbox centre
+          // lies ON the sloped panel of a wedge box (sandwich-wedge), which flipped the printed
+          // face's outward sign and aimed the camera at the blank back wall (2026-12-27 batch-2)
+          var iref = (function () {
+            var w = 0, ix = 0, iy = 0, iz = 0;
+            closed.forEach(function (pl) {
+              var pts = pl.pts || [], n = pts.length; if (n < 3) return;
+              var nx = 0, ny = 0, nz = 0, cx = 0, cy = 0, cz = 0;
+              for (var q = 0; q < n; q++) {
+                var a = pts[q], b = pts[(q + 1) % n];
+                nx += (a[1] - b[1]) * (a[2] + b[2]); ny += (a[2] - b[2]) * (a[0] + b[0]); nz += (a[0] - b[0]) * (a[1] + b[1]);
+                cx += a[0]; cy += a[1]; cz += a[2];
+              }
+              var ar = 0.5 * Math.sqrt(nx * nx + ny * ny + nz * nz);
+              if (!(ar > 0)) return;
+              w += ar; ix += ar * cx / n; iy += ar * cy / n; iz += ar * cz / n;
+            });
+            return w > 0 ? [ix / w, iy / w, iz / w] : cc;
+          })();
           var tucks = [], printed = [];
           closed.forEach(function (pl) {
             if (!pl.face) return;
@@ -574,7 +593,13 @@
               var cz = 0; pl.pts.forEach(function (q) { cz += q[2]; }); cz /= (pl.pts.length || 1);
               tucks.push({ n: n, z: cz });
             }
-            if (pl.face.print) printed.push(n);
+            if (pl.face.print) {
+              var pc = [0, 0, 0];
+              pl.pts.forEach(function (q) { pc[0] += q[0]; pc[1] += q[1]; pc[2] += q[2]; });
+              pc[0] /= pl.pts.length; pc[1] /= pl.pts.length; pc[2] /= pl.pts.length;
+              var aw = pl.normal[0] * (pc[0] - iref[0]) + pl.normal[1] * (pc[1] - iref[1]) + pl.normal[2] * (pc[2] - iref[2]);
+              printed.push(aw < 0 ? [-n[0], -n[1], -n[2]] : n);
+            }
           });
           if (tucks.length) {
             tucks.sort(function (a, b) { return b.z - a.z; });

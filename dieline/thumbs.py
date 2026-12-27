@@ -308,6 +308,30 @@ def _folded_svg(doc, box, style=None, shadow=False):
     _cx = (min(p[0] for p in all_xy) + max(p[0] for p in all_xy)) / 2.0
     _cyy = (min(p[1] for p in all_xy) + max(p[1] for p in all_xy)) / 2.0
     _cz = (min(p[2] for p in all_xy) + max(p[2] for p in all_xy)) / 2.0
+    # interior reference (area-weighted centroid): the bbox centre lies ON the sloped panel of a
+    # wedge box (sandwich-wedge), so the printed face's outward sign is taken from here instead
+    # (same fix as fold-pbr.js _computeOpenYaw / three-lite.js, 2026-12-27 batch-2 audit)
+    _iw, _ix, _iy, _iz = 0.0, 0.0, 0.0, 0.0
+    for f in faces:
+        wp = f["wp"]
+        if len(wp) < 3:
+            continue
+        nx = ny = nz = 0.0
+        for _q in range(len(wp)):
+            _a = wp[_q]
+            _b = wp[(_q + 1) % len(wp)]
+            nx += (_a[1] - _b[1]) * (_a[2] + _b[2])
+            ny += (_a[2] - _b[2]) * (_a[0] + _b[0])
+            nz += (_a[0] - _b[0]) * (_a[1] + _b[1])
+        _ar = 0.5 * math.sqrt(nx * nx + ny * ny + nz * nz)
+        if _ar <= 0:
+            continue
+        _c = [sum(p[k] for p in wp) / len(wp) for k in range(3)]
+        _iw += _ar
+        _ix += _ar * _c[0]
+        _iy += _ar * _c[1]
+        _iz += _ar * _c[2]
+    _iref = (_ix / _iw, _iy / _iw, _iz / _iw) if _iw > 0 else (_cx, _cyy, _cz)
     _tucks, _printed = [], []
     for f in faces:
         fc = f["face"]
@@ -323,7 +347,8 @@ def _folded_svg(doc, box, style=None, shadow=False):
         if "tuck" in fid or "tuck" in lab:
             _tucks.append((c[2], on))
         if fc.get("print"):
-            _printed.append(on)
+            _away = n[0] * (c[0] - _iref[0]) + n[1] * (c[1] - _iref[1]) + n[2] * (c[2] - _iref[2])
+            _printed.append((-on[0], -on[1], -on[2]) if _away < 0 else on)
     open_yaw = -math.pi / 2.0
     if _tucks:
         _tucks.sort(key=lambda t: -t[0])

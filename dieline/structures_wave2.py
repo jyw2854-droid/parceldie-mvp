@@ -161,11 +161,13 @@ def _build_macaron_sleeve_tray(L, W, H, t):
                  hinge=((0, ws), (Ls, ws)), angle=90.0, part="sleeve"))
     sf.append(_f("s_top", "SLEEVE TOP", _rect(0, -hs - ws, Ls, -hs), parent="s_back",
                  hinge=((0, -hs), (Ls, -hs)), angle=90.0, part="sleeve", print=True))
-    # glue tab tucked inside the front sleeve wall
+    # glue tab tucked inside the front sleeve wall — 2026-12-27 batch-2 audit: at exactly 90°
+    # with an inward nudge the hinge edge sat inside the front wall while closing and cut through
+    # it at 55–58 %; a 2° over-fold keeps the tab just inside the wall without crossing it
     inset_x = min(3.5, Ls * 0.08)
     sf.append(_f("s_glue", "GLUE", _rect(inset_x, -hs - ws - 12.0, Ls - inset_x, -hs - ws), parent="s_top",
-                 hinge=((inset_x, -hs - ws), (Ls - inset_x, -hs - ws)), angle=90.0, small=True,
-                 part="sleeve", nudge=(0.0, gap, 0.0)))
+                 hinge=((inset_x, -hs - ws), (Ls - inset_x, -hs - ws)), angle=92.0, small=True,
+                 part="sleeve"))
     # big top window
     wx0, wx1 = Ls * 0.14, Ls * 0.86
     wy0, wy1 = -hs - ws + ws * 0.16, -hs - ws + ws * 0.84
@@ -203,12 +205,25 @@ def _build_macaron_sleeve_tray(L, W, H, t):
     d1_off = (tgt_cx - d1c[0], tgt_cy + Wm / 6.0 - d1c[1], gap * 2.0)
     d2c = cen["d2_wall"]
     d2_off = (tgt_cx - d2c[0], tgt_cy - Wm / 6.0 - d2c[1], gap * 2.0)
+    # 2026-12-27 batch-2 audit: default part motion slid the folding tray, dividers and sleeve
+    # diagonally through each other (3 penetrations at 70-95 %).  Sequence now: every part folds
+    # in its own tile (fold_choreo._macaron_overrides) -> dividers lift, hover over the tray and
+    # drop in (0.58-0.82) -> tray + seated dividers slide along the sleeve's open end (0.82-0.90).
+    T = [round(tray_off[0], 3), round(tray_off[1], 3), round(tray_off[2], 3)]
+    ox, oy, oz = T
+    z_hi = round(max(oz + 70.0, 85.0), 3)
     parts = [
         {"id": "sleeve", "root": "s_base", "assembled": [0.0, 0.0, 0.0]},
-        {"id": "tray", "root": "t_base", "assembled": list(tray_off)},
-        {"id": "div1", "root": "d1_foot", "assembled": list(d1_off)},
-        {"id": "div2", "root": "d2_foot", "assembled": list(d2_off)},
+        {"id": "tray", "root": "t_base", "assembled": T,
+         "waypoints": [[0.0, oy, oz], [0.0, oy, oz], [0.0, oy, oz], [ox, oy, oz]],
+         "fs": 0.58, "fe": 0.98},
     ]
+    for pid, d_off, root in (("div1", d1_off, "d1_foot"), ("div2", d2_off, "d2_foot")):
+        # D' = in-tray seat while the tray still sits at its flat tile (D - T: both then slide by T)
+        dpx, dpy, dpz = round(d_off[0] - ox, 3), round(d_off[1] - oy, 3), round(d_off[2] - oz, 3)
+        parts.append({"id": pid, "root": root, "assembled": [round(v, 3) for v in d_off],
+                      "waypoints": [[0.0, 0.0, z_hi], [dpx, dpy, z_hi], [dpx, dpy, dpz]],
+                      "fs": 0.58, "fe": 0.90})
     return {"faces": faces, "holes": holes, "extra_folds": [], "model_parts": parts}
 
 
@@ -413,14 +428,44 @@ def _build_sushi_boat_tray(L, W, H, t):
     r_top = min(Wt * 0.42, Hf * 0.55)
     top = _rrect_pts(Lt, Wt, r_top, Hf / 2.0, n=4)
     bot = _rrect_pts(Lt * k, Wt * k, r_top * k, -Hf / 2.0, n=4)
+    # 2026-12-27 batch-2 audit: a _net_faces ring is folded in a frame rooted on facet 0.  When
+    # the root is a rounded-corner facet (its chord sits at 22.5° to the box axes) the upright
+    # ring stays yawed ~12.6° from the box axes even after tiltX and the outer envelope comes out
+    # 233.8 × 130.8 instead of 231.5 × 96.5.  Root the ring on the long straight BACK side so the
+    # folded tray is axis-aligned, and label only the four straight walls (the 16 corner-arc
+    # facets were printed as WALL n labels on top of each other).
+    n0 = len(top)
+    _ot = list(top)
+
+    def _straight(i):
+        dx = abs(_ot[(i + 1) % n0][0] - _ot[i][0])
+        dy = abs(_ot[(i + 1) % n0][1] - _ot[i][1])
+        return min(dx, dy) <= 0.01 * max(dx, dy)
+
+    long_idx = [i for i in range(n0) if _straight(i) and abs(_ot[(i + 1) % n0][0] - _ot[i][0]) >= abs(_ot[(i + 1) % n0][1] - _ot[i][1])]
+    front0 = min(long_idx, key=lambda i: (_ot[i][1] + _ot[(i + 1) % n0][1]) / 2.0)
+    start = (front0 - (n0 // 2)) % n0
+    top = top[start:] + top[:start]
+    bot = bot[start:] + bot[:start]
     ring = _ring_specs(top, bot, "", start_label="WALL", small=False)
-    ring[len(ring) // 2]["label"] = "FRONT"
-    ring[len(ring) // 2]["print"] = True
+    for i, sp in enumerate(ring):
+        if _straight((start + i) % n0):
+            if i == n0 // 2:
+                sp["label"] = "FRONT"
+                sp["print"] = True
+            elif i == 0:
+                sp["label"] = "BACK WALL"
+            else:
+                sp["label"] = "SIDE WALL"
+        else:
+            sp["label"] = "WALL"
+            sp["small"] = True
     n = len(top)
     base_pts = [bot[0]] + [bot[(n - i) % n] for i in range(1, n)]
     extras = [{"id": "base", "label": "BASE", "pts": base_pts, "parent": "wall0",
                "shared": (bot[0], bot[1]), "small": False}]
-    faces, folded, by_id, tilt, _flat = _ring_finish(ring, extras, t)
+    # glue tab folds around the closing corner onto the inside of the BACK wall
+    faces, folded, by_id, tilt, _flat = _ring_finish(ring, extras, t, glue_fold=True)
     return {"faces": faces, "holes": [], "extra_folds": [], "tilt_x": tilt}
 
 
@@ -474,12 +519,15 @@ def _build_sandwich_wedge(L, W, H, t):
     wh = 0.54 * Wm
     holes = [{"points": _rrect(cx - ww / 2.0, cy - wh / 2.0, cx + ww / 2.0, cy + wh / 2.0,
                                min(12.0, ww * 0.12), n=4), "face": "front", "kind": "window"}]
-    # glue tab along the sloped front's bottom edge — folds onto the base underside seam
+    # glue tab along the sloped front's bottom edge — 2026-12-27 batch-2 audit: the old -90° fold
+    # swung the tab up in FRONT of the base (it stuck 10 mm past the base edge and poked 9.5 mm
+    # above the wedge floor).  Folding by (180° - phi + 2.5°) lays the 14 mm tab on TOP of the base
+    # panel inside the wedge, from the front edge back toward the spine — a 2.5° pre-bent glue flap
+    # (free edge 0.6 mm proud of the base) so it never z-fights the base and stays in its footprint.
     gx = -Hm - slant
     gts = min(14.0, max(5.0, 0.3 * Lm))
     faces.append(_f("front_glue", "GLUE TAB", _rect(gx - gts, 0, gx, Wm), parent="front",
-                    hinge=((gx, 0), (gx, Wm)), angle=-90.0, small=True, is_glue=True,
-                    lift=_gap(t) * 1.5))
+                    hinge=((gx, 0), (gx, Wm)), angle=180.0 - phi + 2.5, small=True, is_glue=True))
     return {"faces": faces, "holes": holes, "extra_folds": []}
 
 
@@ -509,19 +557,21 @@ def _build_egg_carton_6(L, W, H, t):
         for fy in (0.30, 0.70):
             holes.append({"points": _ellipse(Lm * fx, y0 + Wm * fy, rx, ry, n=18),
                           "face": "lid", "kind": "cup"})
-    # front lock tuck
+    # front lock tuck (tucks INSIDE the front wall — folds together with the lid so it stays
+    # vertical and slides down inside the front wall, 2026-12-27 batch-2 audit)
     td = min(0.42 * hb, 0.6 * Wm)
     faces.append(_tuck_face("lid", 0.0, Lm, y0, td, t, fid="tuck", label="LOCK TUCK", inset_x=min(3.5, 0.06 * Lm)))
-    # side lock ears
+    # side lock ears fold down OUTSIDE the side walls and lock at the receiving slit line
+    # (2026-12-27: the inward nudge sent them inside the walls and through them at 90–95 %)
     ew = min(0.28 * hb, 22.0)
     el = min(0.24 * Wm, 0.4 * Lm)
     yl = y0 + (Wm - el) / 2.0
     faces.append(_f("ear_l", "LOCK EAR", _p([(0, yl), (-ew, yl + ew * 0.4), (-ew, yl + el - ew * 0.4), (0, yl + el)]),
                     parent="lid", hinge=((0, yl), (0, yl + el)), angle=90.0, small=True,
-                    nudge=(_gap(t) * 1.4, 0.0, 0.0)))
+                    nudge=(-_gap(t) * 1.4, 0.0, 0.0)))
     faces.append(_f("ear_r", "LOCK EAR", _p([(Lm, yl), (Lm, yl + el), (Lm + ew, yl + el - ew * 0.4), (Lm + ew, yl + ew * 0.4)]),
                     parent="lid", hinge=((Lm, yl), (Lm, yl + el)), angle=90.0, small=True,
-                    nudge=(-_gap(t) * 1.4, 0.0, 0.0)))
+                    nudge=(_gap(t) * 1.4, 0.0, 0.0)))
     return {"faces": faces, "holes": holes, "extra_folds": []}
 
 
@@ -1608,8 +1658,8 @@ SPECS = {
         L3(180, 90, 30), "fc350",
         {"L": "Length", "W": "Width", "H": "Tray height"},
         [(180, 90, 30), (200, 100, 35), (150, 80, 26), (220, 110, 40)],
-        [("Outer sleeve", "wrap tube (L + t + 2·clr), window 0.72 × 0.68 of the top panel"), ("Inner tray", "(L + t) × (W + t), walls 0.72·H"),
-         ("Dividers ×2", "0.90·L walls, 0.80·H, 1/3 and 2/3 across"), ("Layers", "tray rests gap above sleeve bottom")],
+        [("Outer sleeve", "wrap tube (L + t + 2·clr), window 0.72 × 0.68 of the top panel"), ("Inner tray", "(L + t) × (W + t), walls 0.72·(H + t)"),
+         ("Dividers ×2", "0.90·L walls, 0.80 × 0.72·(H + t), 1/3 and 2/3 across"), ("Layers", "tray rests gap above sleeve bottom")],
         "Macarons, petit fours, chocolates, sushi rolls, bakery sampling trays."),
     "cupcake-carrier-4": _mk(
         "4-Cupcake Dome Carrier", "Cup carrier", "food",
@@ -1628,7 +1678,7 @@ SPECS = {
         L3(350, 250, 70), "eflute",
         {"L": "Length", "W": "Width", "H": "Height"},
         [(350, 250, 70), (400, 280, 80), (300, 220, 60), (450, 320, 90)],
-        [("Base", "(L + t) × (W + t)"), ("Walls", "H + t; front wall 0.62·H"), ("Lid", "(L + t) × (W + t) with semicircular scoop"),
+        [("Base", "(L + t) × (W + t)"), ("Walls", "H + t; front wall 0.62 × (H + t)"), ("Lid", "(L + t) × (W + t) with semicircular scoop"),
          ("Tuck flaps ×2", "either side of the scoop"), ("Side vents", "3 oval slots per side wall")],
         "Donuts, pastries, cookies, cinnamon rolls, flat bakery assortments."),
     "popcorn-box": _mk(
@@ -1648,8 +1698,8 @@ SPECS = {
         L3(230, 95, 55), "eflute",
         {"L": "Top length", "W": "Top width", "H": "Height"},
         [(230, 95, 55), (260, 110, 60), (200, 85, 48), (280, 120, 68)],
-        [("Taper", "bottom rim = 0.80 × top rim"), ("Panels", "16 rounded-rectangle wall facets"), ("Base", "full base flap folded 90°"),
-         ("Rim", "rounded corners r = 0.42·W")],
+        [("Taper", "bottom rim = 0.80 × top rim"), ("Panels", "20 rounded-rectangle wall facets (16 corner arcs + 4 straight)"),
+         ("Base", "bottom rim polygon, fold ≈ 77° (0.80 taper)"), ("Rim", "rounded corners r = min(0.42·(W + t), 0.55·(H + t))")],
         "Sushi platters, poke bowls, appetizer boats, finger food, meal trays."),
     "hotdog-tray": _mk(
         "Hotdog Scoop Tray", "U-channel boat", "food",
@@ -1658,7 +1708,8 @@ SPECS = {
         L3(220, 80, 55), "eflute",
         {"L": "Length", "W": "Width", "H": "Long wall height"},
         [(220, 80, 55), (240, 90, 60), (190, 70, 48), (260, 100, 68)],
-        [("Base", "(L + t) × (W + t)"), ("Long walls ×2", "height H + t, flared 108°"), ("End lips ×2", "0.34·H, flared 108°")],
+        [("Base", "(L + t) × (W + t)"), ("Long walls ×2", "height H + t, folded 108° (leaning in 18° from vertical)"),
+         ("End lips ×2", "height 0.30 × (H + t), upright 90°")],
         "Hotdogs, sausage rolls, churros, corn dogs, snack boats."),
     "sandwich-wedge": _mk(
         "Sandwich Wedge Box", "Triangular wedge", "food",

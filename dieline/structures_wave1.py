@@ -393,8 +393,14 @@ def _fold_point(faces, fid, pt2):
     return p
 
 
-def _ring_finish(ring_specs, extras, t, tilt=True):
-    """Add the closing glue tab to a ring, unfold ring + extras, compute the upright tilt."""
+def _ring_finish(ring_specs, extras, t, tilt=True, glue_fold=False, glue_out=False):
+    """Add the closing glue tab to a ring, unfold ring + extras, compute the upright tilt.
+
+    glue_fold=True: fold the glue tab around the closing corner onto the inside of the FIRST wall
+    (it is drawn as a flat continuation of the last wall in 3D, so without the fold it stays in
+    the last wall's plane and pokes out of the ring by the tab width — 2026-12-27 batch-2 audit:
+    noodle-takeout / sushi-boat-tray).
+    """
     gap = _gap(t)
     last = ring_specs[-1]
     first = ring_specs[0]
@@ -405,11 +411,40 @@ def _ring_finish(ring_specs, extras, t, tilt=True):
     gwidth = max(5.0, min(12.0, 0.07 * dl + 4.0))
     ex = tuple(v / dl * gwidth for v in d)
     glue_pts = [B0, T0, (T0[0] + ex[0], T0[1] + ex[1], T0[2] + ex[2]), (B0[0] + ex[0], B0[1] + ex[1], B0[2] + ex[2])]
+    if glue_fold:
+        # 2026-12-27 batch-2 audit: on a tapered ring the last wall's rim direction is NOT the
+        # first wall's rim direction, so a tab cut perpendicular to the corner edge would tilt
+        # past the first wall's rim (noodle-takeout poked 3.3 mm above the top edge).  Cut the tab
+        # strip along the FIRST wall's own top / bottom rim edges instead, so when folded around
+        # the closing corner it lies flush inside the first wall.
+        ft0, ft1 = first["top_edge"]
+        fb0, fb1 = first["bot_edge"]
+        _k0 = _key(T0)
+        ot = ft1 if _key(ft0) == _k0 else ft0
+        ob = fb1 if _key(fb0) == _key(B0) else fb0
+        ut = (ot[0] - T0[0], ot[1] - T0[1], ot[2] - T0[2])
+        ub = (ob[0] - B0[0], ob[1] - B0[1], ob[2] - B0[2])
+        utl = math.sqrt(sum(v * v for v in ut)) or 1.0
+        ubl = math.sqrt(sum(v * v for v in ub)) or 1.0
+        gt = min(gwidth, 0.8 * utl)
+        gb = min(gwidth, 0.8 * ubl)
+        glue_pts = [B0, T0,
+                    (T0[0] + ut[0] / utl * gt, T0[1] + ut[1] / utl * gt, T0[2] + ut[2] / utl * gt),
+                    (B0[0] + ub[0] / ubl * gb, B0[1] + ub[1] / ubl * gb, B0[2] + ub[2] / ubl * gb)]
     nf = _newell(first["pts"])
     if sum(a * b for a, b in zip(_newell(glue_pts), nf)) < 0:
         glue_pts = list(reversed(glue_pts))
     glue_spec = {"id": "glue", "label": "GLUE", "pts": glue_pts, "parent": last["id"],
                  "shared": (T0, B0), "small": True, "lift": gap}
+    if glue_fold:
+        # dihedral between the last wall and the first wall across the shared closing edge.  The
+        # tab is seated one layer gap INSIDE the first wall (glue_out=False) or OUTSIDE it
+        # (glue_out=True: a large closing dihedral (noodle-takeout ~89°) with an inward lift
+        # makes the hinge edge sit inside the wall and cross it mid-swing, so the glue lap goes
+        # on the OUTSIDE of the first wall there; the small 11° corner fold of sushi-boat-tray
+        # stays clean on the inside).
+        glue_spec["angle"] = _fold_angle(last["pts"], glue_pts, (T0, B0))
+        glue_spec["lift"] = gap if glue_out else -gap
     all_specs = list(ring_specs) + [glue_spec] + list(extras)
     faces, folded, by_id, flat_pts = _net_faces(all_specs)
     tilt_deg = 0.0
@@ -557,7 +592,9 @@ def _build_noodle_takeout(L, W, H, t):
                    "shared": (top[0], top[1]), "small": False})
     extras.append({"id": "top2", "label": "TOP FLAP", "pts": f2, "parent": "wall2",
                    "shared": (top[3], top[2]), "small": False, "lift": _gap(t) * 2.0})
-    faces, folded, by_id, tilt, _flat = _ring_finish(ring, extras, t)
+    # 2026-12-27 batch-2 audit: the glue tab folds around the closing corner onto the OUTSIDE of
+    # the FRONT wall (it used to stay in the last wall's plane and poke 11 mm out of the pail)
+    faces, folded, by_id, tilt, _flat = _ring_finish(ring, extras, t, glue_fold=True, glue_out=True)
     return {"faces": faces, "holes": [], "extra_folds": [], "tilt_x": tilt}
 
 

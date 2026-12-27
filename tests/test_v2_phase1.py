@@ -333,7 +333,12 @@ class PageLayoutTests(unittest.TestCase):
         self.assertEqual(spec.count('class="struct-card"'), A._visible_tab_counts()["specialty"])
         allv = self.c.get("/dielines?view=all").data.decode()
         self.assertEqual(allv.count('class="struct-card"'), len(A.VISIBLE_SLUGS))
-        self.assertNotIn("tier-divider", allv)
+        # 2026-12-27 batch 2 put two Specialty-tier boats (hotdog-tray, sushi-boat-tray) into the
+        # public list, so the All view now carries the one specialty divider right before them.
+        if A._visible_tab_counts()["specialty"]:
+            self.assertEqual(allv.count('class="tier-divider"'), 1)
+        else:
+            self.assertNotIn("tier-divider", allv)
 
     def test_ko_featured_is_top6_practical_best_sellers(self):
         html = self.c.get("/ko").data.decode()
