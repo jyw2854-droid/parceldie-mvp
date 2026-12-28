@@ -163,6 +163,104 @@
       });
   }
 
+  // 2026-12-29: "Copy result link" — share the exact inputs (size, weight, carrier, board, padding…)
+  // as a query string; opening the link restores the same numbers and result immediately.
+  function copyText(text) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(text).then(function () { return true; }).catch(function () { return legacyCopy(text); });
+    }
+    return Promise.resolve(legacyCopy(text));
+  }
+  function legacyCopy(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.setAttribute('readonly', '');
+      ta.style.position = 'fixed';
+      ta.style.left = '-9999px';
+      ta.style.top = '0';
+      document.body.appendChild(ta);
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      ta.remove();
+      return ok;
+    } catch (e) { return false; }
+  }
+  function resultParams() {
+    var p = new URLSearchParams();
+    p.set('L', String(els.L.value).trim());
+    p.set('W', String(els.W.value).trim());
+    p.set('H', String(els.H.value).trim());
+    p.set('unit', els.unit.value);
+    p.set('weight', String(els.weightValue.value).trim());
+    p.set('wunit', els.weightUnit.value);
+    p.set('padding', els.padding.value);
+    p.set('carrier', els.carrier.value);
+    p.set('board', els.boardT.value);
+    if (els.boxStyle) p.set('box', els.boxStyle.value);
+    if (els.boxTare && String(els.boxTare.value).trim() !== '') p.set('tare', String(els.boxTare.value).trim());
+    if (els.padWeight && String(els.padWeight.value).trim() !== '') p.set('padw', String(els.padWeight.value).trim());
+    if (els.tapeAllow && String(els.tapeAllow.value).trim() !== '') p.set('tape', String(els.tapeAllow.value).trim());
+    if (KO) p.set('lang', 'ko');
+    return p;
+  }
+  function resultUrl() {
+    return window.location.origin + window.location.pathname + '?' + resultParams().toString();
+  }
+  function copyResultLink() {
+    var url = resultUrl();
+    window.PD_RESULT_URL = url;   // exposed for tests / manual copy fallback
+    copyText(url).then(function (ok) {
+      if (window.PD) {
+        if (ok) window.PD.toast(T('Result link copied — opens with the same size, weight and result.', '결과 링크를 복사했습니다 — 같은 치수·무게로 결과가 바로 열립니다.'));
+        else window.PD.toast(T('Result link: ', '결과 링크: ') + url);
+      }
+    });
+  }
+  // Read ?L=&W=&H=&unit=&weight=&wunit=&padding=&carrier=&board=&box=&tare=&padw=&tape= back into the
+  // form. Returns true when any shared value was applied (saved unit preferences are then skipped).
+  function applyShareParams() {
+    var q;
+    try { q = new URLSearchParams(window.location.search); } catch (e) { return false; }
+    var applied = false;
+    function numTo(el, name, floor) {
+      if (!el || !q.has(name)) return;
+      var raw = String(q.get(name) || '').trim();
+      var v = parseFloat(raw);
+      var lo = (floor === undefined) ? 0.01 : floor;
+      if (raw === '' || !isFinite(v) || v < lo) return;
+      el.value = String(v);
+      applied = true;
+    }
+    function pick(el, name) {
+      if (!el || !q.has(name)) return;
+      var val = String(q.get(name) || '').trim().toLowerCase();
+      var ok = Array.prototype.some.call(el.options, function (o) { return o.value.toLowerCase() === val; });
+      if (ok) { el.value = val; applied = true; }
+    }
+    numTo(els.L, 'L'); numTo(els.W, 'W'); numTo(els.H, 'H');
+    numTo(els.weightValue, 'weight');
+    pick(els.unit, 'unit');
+    pick(els.weightUnit, 'wunit') || pick(els.weightUnit, 'weight_unit');
+    if (els.padding && q.has('padding')) {
+      var pad = parseFloat(q.get('padding'));
+      if (isFinite(pad) && pad >= 0 && pad <= 50) {
+        els.padding.value = String(Math.round(pad));
+        if (els.paddingOut) els.paddingOut.textContent = Math.round(pad) + ' mm';
+        applied = true;
+      }
+    }
+    pick(els.carrier, 'carrier');
+    pick(els.boardT, 'board');
+    pick(els.boxStyle, 'box');
+    numTo(els.boxTare, 'tare', 0);
+    numTo(els.padWeight, 'padw', 0);
+    numTo(els.tapeAllow, 'tape', 0);
+    return applied;
+  }
+
   function render(r) {
     var u = r.unit_label;
     var snug = r.snug, big = r.oversize, sav = r.savings;
@@ -212,6 +310,14 @@
     if (snug.cubic_tier) {
       html += ' <br>' + T('USPS Priority Mail Cubic tier: <strong>', 'USPS Priority Mail Cubic 구간: <strong>') + esc(snug.cubic_tier) + '</strong>' + (sav.cubic_change && big.cubic_tier ? T(' (vs ' + esc(big.cubic_tier) + ')', ' (기존 ' + esc(big.cubic_tier) + ')') : '');
     }
+    html += '</div>';
+
+    // 2026-12-29: one quiet share button right under the savings number — copies a link with
+    // these exact inputs so the same result reopens at once.
+    html += '<div class="res-share-row">';
+    html += '<button type="button" class="btn btn-ghost btn-sm res-share-btn" id="dimShareBtn" title="' + T('Copy a link that opens this calculator with the same size, weight and result — no login needed', '같은 치수·무게로 이 계산 결과를 여는 링크 복사 — 로그인 불필요') + '">';
+    html += '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/></svg>';
+    html += '<span>' + T('Copy result link', '결과 링크 복사') + '</span></button>';
     html += '</div>';
 
     // CTA: generate dieline
@@ -270,6 +376,8 @@
       var t = e.target;
       var a = t && t.closest ? t.closest('#dimGenLink') : null;
       if (a) track('dim_open_optimal_dieline');
+      var sb = t && t.closest ? t.closest('#dimShareBtn') : null;
+      if (sb) copyResultLink();
     });
   }
 
@@ -293,7 +401,11 @@
   var urlWUnit = qparam('wunit') || qparam('weight_unit');
   var curUnit = els.unit.value;
   var curWUnit = els.weightUnit.value;
-  if (!(urlUnit in DIM_MM)) {
+  // 2026-12-29: a shared result link restores its exact inputs first; saved unit preferences
+  // must never overwrite the numbers that came with the link.
+  var shareApplied = applyShareParams();
+  if (shareApplied) { curUnit = els.unit.value; curWUnit = els.weightUnit.value; }
+  if (!shareApplied && !(urlUnit in DIM_MM)) {
     try {
       var savedUnit = localStorage.getItem(UNIT_KEY);
       if ((savedUnit === 'in' || savedUnit === 'mm') && savedUnit !== curUnit) {
@@ -311,7 +423,7 @@
       }
     } catch (e) { /* ignore storage errors */ }
   }
-  if (!(urlWUnit in WEIGHT_G)) {
+  if (!shareApplied && !(urlWUnit in WEIGHT_G)) {
     try {
       var savedW = localStorage.getItem(WUNIT_KEY);
       if (savedW && (savedW in WEIGHT_G) && savedW !== curWUnit) {

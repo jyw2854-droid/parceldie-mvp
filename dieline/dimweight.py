@@ -773,7 +773,7 @@ WEDGE_TRUST_LINE = ("Free calculation · No account needed to calculate · File-
                     "(see /refund terms)")
 WEDGE_PLACEHOLDER = "Your estimate appears here — based only on the numbers you enter."
 WEDGE_EXAMPLE_NOTE = ("Example with made-up inputs: product 7 × 5 × 2.5 in, 0.8 lb, current box "
-                      "10 × 8 × 5 in. Edit any field with your own numbers.")
+                      "10 × 8 × 5 in.")
 
 WEDGE_DIVISOR_PRESETS = {
     "us_domestic": {

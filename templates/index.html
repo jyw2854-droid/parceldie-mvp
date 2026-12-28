@@ -10,17 +10,22 @@
     <div class="hero-copy">
       <p class="eyebrow">For Amazon &amp; Shopify sellers paying dimensional weight</p>
       <h1>Your box might be 1 inch too big. That's a charge on every shipment.</h1>
-      <p class="lede">Enter your product size and current box. We calculate the right-sized box, compare billable weight across carriers, and estimate your monthly savings. The dieline file for that exact size is <strong>$5</strong> — no design software needed. <span class="price-locale-note">{{ kr_price_note_en }}</span></p>
-      <ul class="hero-points">
-        <li><strong>Free calculation, no account:</strong> enter product size + weight and the box you ship in today — see the right-sized box free.</li>
-        <li><strong>Honest result:</strong> the billable-weight difference comes first; a dollar estimate appears only when you enter your own rate. Every result shows the divisor, rounding rule and clearance assumption it used.</li>
-        <li><strong>One click to the exact dieline:</strong> the right-sized box opens pre-filled in the 3D fold preview.</li>
-      </ul>
+      <p class="lede">Enter your product size and current box. See the right-sized box and your billable-weight savings — free. The exact dieline is <strong>$5</strong>, one time.</p>
       <div class="hero-cta">
         <button type="submit" form="wedgeForm" class="btn btn-ink btn-lg" id="heroCalcBtn">Calculate my savings — free</button>
         <a class="btn btn-ghost btn-lg" href="/dielines">Browse dieline structures</a>
       </div>
-      <p class="hero-proof"><span class="dot dot-cut"></span>Cut <span class="dot dot-fold"></span>Fold <span class="dot dot-bleed"></span>Bleed — {{ wedge_trust_line }}. <a href="/refund">Refund terms →</a></p>
+      <p class="hero-proof-line"><span class="dot dot-cut"></span>Cut <span class="dot dot-fold"></span>Fold <span class="dot dot-bleed"></span>Bleed · Free calculation, no account · <a href="/refund">14-day file-defect refund →</a></p>
+      <details class="inline-details hero-how">
+        <summary>How it works</summary>
+        <div class="inline-details-body">
+          <ul class="hero-points">
+            <li><strong>Free calculation, no account:</strong> enter product size + weight and the box you ship in today — see the right-sized box free.</li>
+            <li><strong>Honest result:</strong> the billable-weight difference comes first; a dollar estimate appears only when you enter your own rate. Every result shows the divisor, rounding rule and clearance assumption it used.</li>
+            <li><strong>One click to the exact dieline:</strong> the right-sized box opens pre-filled in the 3D fold preview.</li>
+          </ul>
+        </div>
+      </details>
     </div>
 
     {% include "_dim_wedge.html" %}
@@ -32,19 +37,19 @@
     <div class="trust-badge-grid">
       <div class="trust-badge">
         <span class="trust-badge-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><rect x="7" y="7" width="10" height="10" rx="1" stroke-dasharray="2 2"/></svg></span>
-        <span class="trust-badge-txt"><strong>Bleed &amp; safe zones</strong><span>3 mm bleed + safe margin drawn on every paid dieline</span></span>
+        <span class="trust-badge-txt"><strong>Bleed &amp; safe zones</strong><span>3 mm bleed + safe margin on every paid file</span></span>
       </div>
       <div class="trust-badge">
         <span class="trust-badge-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v14H4z"/><path d="M7 9h10M7 12h6M7 15h8"/></svg></span>
-        <span class="trust-badge-txt"><strong>FEFCO &amp; ECMA codes</strong><span>Verified FEFCO / ECMA codes on the spec sheet</span></span>
+        <span class="trust-badge-txt"><strong>FEFCO &amp; ECMA codes</strong><span>FEFCO / ECMA code on every spec sheet</span></span>
       </div>
       <div class="trust-badge">
         <span class="trust-badge-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="6" cy="6" r="2.6"/><circle cx="6" cy="18" r="2.6"/><path d="M8.2 7.8 20 18M8.2 16.2 20 6"/></svg></span>
-        <span class="trust-badge-txt"><strong>DXF cutting tables</strong><span>1:1 true-scale SVG &amp; DXF for Cricut, Silhouette and lasers</span></span>
+        <span class="trust-badge-txt"><strong>DXF cutting tables</strong><span>1:1 SVG &amp; DXF for Cricut, Silhouette, lasers</span></span>
       </div>
       <div class="trust-badge">
         <span class="trust-badge-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 8V4h10v4"/><rect x="4" y="8" width="16" height="9" rx="1.6"/><path d="M7 17v3h10v-3"/></svg></span>
-        <span class="trust-badge-txt"><strong>1:1 Print PDF</strong><span>Print-shop vector PDF + AI, tiled A4 / US Letter</span></span>
+        <span class="trust-badge-txt"><strong>1:1 Print PDF</strong><span>Vector PDF + AI, tiled A4 / Letter</span></span>
       </div>
     </div>
   </div>
@@ -179,7 +184,7 @@
   <div class="wrap">
     <p class="eyebrow">Transparent pricing</p>
     <h2 class="section-title">Pay once. Never a subscription.</h2>
-    <p class="section-sub">We built ParcelDie because packaging tools love to lock a $29/month subscription behind a login. Here is the whole price list. <strong>{{ guarantee_line }}</strong> <a href="/refund">Full refund policy →</a></p>
+    <p class="section-sub">One price list. No login, no subscription. 14-day file-defect guarantee · always cut a physical dummy first · <a href="/refund">Refund policy →</a></p>
     <div class="tier-grid">
       <div class="tier-card">
         <h3>Free preview</h3>

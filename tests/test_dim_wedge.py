@@ -238,13 +238,21 @@ class WedgeHeroPageTests(unittest.TestCase):
         self.assertIn("<h1>%s</h1>" % HEADLINE, self.html)
         self.assertIn("Your box might be 1 inch too big.", self.html)
         self.assertIn("For Amazon &amp; Shopify sellers paying dimensional weight", self.hero)
-        self.assertIn("Enter your product size and current box. We calculate the right-sized box, compare billable weight across carriers, and estimate your monthly savings.", self.hero)
-        self.assertIn("The dieline file for that exact size is <strong>$5</strong>", self.hero)
+        # 2026-12-29 UX diet: one-line value proposition (24 words) instead of a 65-word paragraph
+        self.assertIn("Enter your product size and current box. See the right-sized box and your billable-weight savings — free. The exact dieline is <strong>$5</strong>, one time.", self.hero)
         self.assertIn("Calculate my savings — free", self.hero)
         self.assertIn("Browse dieline structures", self.hero)
-        self.assertIn("Free calculation · No account needed to calculate · File-defect refund (see /refund terms)", self.hero)
+        self.assertIn("14-day file-defect refund", self.hero)
         self.assertIn('id="dim-calculator"', self.hero)
         self.assertIn("hero-card wedge-card", self.hero)
+        # the three proof points stay in the page, folded under the CTA
+        self.assertIn("<summary>How it works</summary>", self.hero)
+        self.assertIn("Free calculation, no account:", self.hero)
+        self.assertIn("Honest result:", self.hero)
+        self.assertIn("One click to the exact dieline:", self.hero)
+        # the DIM formula line is folded (How DIM is calculated), not a paragraph on the first screen
+        self.assertIn("<summary>How DIM is calculated</summary>", self.hero)
+        self.assertIn('id="wRuleHint"', self.hero)
         # forbidden copy
         low = self.html.lower()
         for bad in ("guaranteed savings", "guarantee savings", "guaranteed to save", "save up to $"):

@@ -84,14 +84,13 @@ class BuyReassureLayoutTests(unittest.TestCase):
             self.assertNotRegex(body, r"flex(?:-basis)?:\s*[^;]*100%", sel)
 
     def test_pricing_and_ko_cards_keep_reassure_line_above_buy_buttons(self):
-        # 3 paid tier cards on /pricing (each line sits directly above its Buy button) + dialog line
+        # 2026-12-29 UX diet: the reassurance line is shown ONCE, on the primary ($5 Single) card,
+        # directly above its Buy button — the 5-Pack / 30-Day cards no longer repeat it.
         cards = re.findall(r'<p class="buy-reassure">[^<]*</p>', self.pricing)
-        self.assertEqual(len(cards), 3)
-        for tier in ("single", "pack5", "day30"):
-            self.assertRegex(
-                self.pricing,
-                r'<p class="buy-reassure">[^<]*</p>\s*<button[^>]*js-buy"[^>]*data-tier="%s"' % tier,
-                tier)
+        self.assertEqual(len(cards), 1)
+        self.assertRegex(
+            self.pricing,
+            r'<p class="buy-reassure">[^<]*</p>\s*<button[^>]*js-buy"[^>]*data-tier="single"')
         # /ko pricing card (one paid tier card) and generator export panel
         self.assertEqual(len(re.findall(r'<p class="buy-reassure">[^<]*</p>', self.ko)), 1)
         self.assertIn('<p class="buy-reassure" id="buyReassure">', self.gen_ko)

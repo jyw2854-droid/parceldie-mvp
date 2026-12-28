@@ -84,14 +84,19 @@ class PricingWedgeTests(unittest.TestCase):
         cls.en_w = wedge_block(cls.en)
         cls.ko_w = wedge_block(cls.ko)
 
-    def test_pricing_has_wedge_once_above_the_tier_grid_and_single_buy_button(self):
+    def test_pricing_has_wedge_once_below_the_tier_grid_and_single_buy_button(self):
+        # 2026-12-29 UX diet: on /pricing the wedge moved from above the price cards into a
+        # collapsed <details> BELOW the tier grid, so the $5 card + Buy button own the first screen.
         self.assertEqual(self.en.count('id="convWedge"'), 1)
         self.assertEqual(self.ko.count('id="convWedge"'), 1)
-        # right above the tier cards (where the $5 / $4 single buy button sits)
-        self.assertLess(self.en.index('id="convWedge"'), self.en.index('class="tier-grid tier-grid-4"'))
-        self.assertLess(self.en.index('id="convWedge"'), self.en.index('data-tier="single"'))
-        self.assertLess(self.ko.index('id="convWedge"'), self.ko.index('class="tier-grid tier-grid-4"'))
-        self.assertLess(self.ko.index('id="convWedge"'), self.ko.index('data-tier="single"'))
+        self.assertLess(self.en.index('class="tier-grid tier-grid-4"'), self.en.index('id="convWedge"'))
+        self.assertLess(self.en.index('data-tier="single"'), self.en.index('id="convWedge"'))
+        self.assertLess(self.ko.index('class="tier-grid tier-grid-4"'), self.ko.index('id="convWedge"'))
+        self.assertLess(self.ko.index('data-tier="single"'), self.ko.index('id="convWedge"'))
+        for html in (self.en, self.ko):
+            details = html.index('id="pricingWedge"')
+            self.assertLess(details, html.index('id="convWedge"'))
+            self.assertIn('<summary>', html[details:html.index('id="convWedge"')])
 
     def test_en_wedge_three_line_comparison_and_reassurance(self):
         for needle in (

@@ -7,7 +7,6 @@
   <div class="hero-card-head wedge-head">
     <div>
       <h2>DIM weight calculator</h2>
-      <p>Product + current box → right-sized box and billable-weight difference. Free, no account.</p>
     </div>
     <span class="pill pill-green">No login</span>
   </div>
@@ -30,10 +29,13 @@
         <input id="wCustomDivisor" type="number" inputmode="decimal" min="1" step="1" value="166" aria-label="Custom DIM divisor">
       </label>
     </div>
-    <p class="wedge-rule-hint" id="wRuleHint">{{ wedge_divisor_rules.us_domestic }}</p>
+    <details class="wedge-rule-details">
+      <summary>How DIM is calculated</summary>
+      <p class="wedge-rule-hint" id="wRuleHint">{{ wedge_divisor_rules.us_domestic }}</p>
+    </details>
 
     <fieldset class="wedge-group">
-      <legend><b>1</b> Your product <small>(what you ship)</small></legend>
+      <legend><b>1</b> Your product <small>(you ship)</small></legend>
       <div class="wedge-3">
         <label class="mini-field"><span>L (<em class="wu">in</em>)</span>
           <input id="wProdL" type="number" inputmode="decimal" min="0.01" step="any" value="{{ '%g'|format(wx.product.L) if wx.product else 7 }}" aria-label="Product length"></label>
@@ -60,7 +62,7 @@
     </fieldset>
 
     <fieldset class="wedge-group">
-      <legend><b>2</b> Current box <small>(outside, as your carrier measures it)</small></legend>
+      <legend><b>2</b> Current box <small>(outside)</small></legend>
       <label class="wedge-check"><input type="checkbox" id="wNoCurrent"> I don't have a current box — show the right-sized box only</label>
       <div class="wedge-3" id="wCurRow">
         <label class="mini-field"><span>L (<em class="wu">in</em>)</span>
@@ -73,7 +75,7 @@
     </fieldset>
 
     <fieldset class="wedge-group">
-      <legend><b>3</b> Right-sized box fit <small>(clearance + board + optional rate)</small></legend>
+      <legend><b>3</b> Right-sized box fit <small>(fit &amp; rate)</small></legend>
       <div class="wedge-3 wedge-3-fit">
         <label class="mini-field"><span>Clearance per side</span>
           <select id="wClearance" aria-label="Clearance per side">
@@ -90,19 +92,21 @@
         <label class="mini-field"><span>Your rate / billable <em class="wu-rate">lb</em> ($) <small>optional</small></span>
           <input id="wRate" type="number" inputmode="decimal" min="0" step="0.1" value="" placeholder="blank = weight only" aria-label="Your rate per billable unit (optional)"></label>
       </div>
-      <div class="wedge-3 wedge-3-tare">
-        <label class="mini-field"><span>Box tare override (g) <small>blank = blank area × gsm</small></span>
-          <input id="wTare" type="number" inputmode="decimal" min="0" step="1" placeholder="auto" aria-label="Box tare weight override in grams"></label>
-        <label class="mini-field"><span>Padding weight (g)</span>
-          <input id="wPaddingW" type="number" inputmode="decimal" min="0" step="1" placeholder="0" aria-label="Padding weight in grams"></label>
-        <label class="mini-field"><span>Tape + label (g)</span>
-          <input id="wTapeW" type="number" inputmode="decimal" min="0" step="1" placeholder="0" aria-label="Tape and label allowance in grams"></label>
-      </div>
+      <details class="wedge-adv">
+        <summary>Optional: box tare, padding &amp; label weight</summary>
+        <div class="wedge-3 wedge-3-tare">
+          <label class="mini-field"><span>Box tare override (g) <small>blank = blank area × gsm</small></span>
+            <input id="wTare" type="number" inputmode="decimal" min="0" step="1" placeholder="auto" aria-label="Box tare weight override in grams"></label>
+          <label class="mini-field"><span>Padding weight (g)</span>
+            <input id="wPaddingW" type="number" inputmode="decimal" min="0" step="1" placeholder="0" aria-label="Padding weight in grams"></label>
+          <label class="mini-field"><span>Tape + label (g)</span>
+            <input id="wTapeW" type="number" inputmode="decimal" min="0" step="1" placeholder="0" aria-label="Tape and label allowance in grams"></label>
+        </div>
+      </details>
     </fieldset>
 
     <div class="wedge-submit-row">
       <button type="submit" class="btn btn-ink btn-lg" id="wedgeCalcBtn">Calculate my savings — free</button>
-      <span class="wedge-example-note">{{ wedge_example_note }}</span>
     </div>
   </form>
 

@@ -29,30 +29,52 @@
   </div>
 </section>
 {% else %}
-<section class="page-head page-head-compact">
-  <div class="wrap narrow-left">
+<section class="page-head page-head-compact catalog-head">
+  <div class="wrap">
     <p class="eyebrow">{{ '도면 라이브러리 · 공개 박스 구조 %d종'|format(struct_n) if ko else 'Dieline library · %d public box structures'|format(struct_n) }}</p>
     <h1>{{ '공개 박스 구조 %d종'|format(struct_n) if ko else 'All %d public box structures'|format(struct_n) }}</h1>
-    <p class="lede">{{ '공개 박스 구조 %d종 = 검증 통과한 유료 판매 구조 %d종 + Beta 미리보기 %d종. 검증 구조는 메일러 박스, 텍 단상자, RSC 택배 박스, 오토락·스냅락, 플립탑 베이커리 박스, 필로우 박스, 풀오버랩 RSC·HSC, 5패널 폴더, 게이블 캐리 박스(FEFCO 0217), 투피스 풀 텔레스코프 박스(FEFCO 0300), 슬리브(FEFCO 0503), 서랍·성냥갑 박스(FEFCO 0502), 쿠키 창 단상자(리버스 텍 ECMA A20.20.03.01) — 모두 2D 전개도, 실시간 3D 접기 미리보기, 1:1 유료 내보내기를 갖췄습니다. Beta 미리보기(무료 2D·3D만, 검증 전까지 유료 다운로드 잠금)는 팝업 손잡이 케이크 박스, 오픈탑 디스플레이 트레이, 4구 병 캐리어, 버거 클램셸, 4구 컵케이크 돔 캐리어, 도넛 플랫 베이커리 박스, 6구 에그 캐리어, 마카롱 슬리브 트레이, 샌드위치 웨지 박스, 핫도그 스쿱 트레이, 스시 보트 트레이, 누들 테이크아웃 페일, 케이크 슬라이스 박스입니다.'|format(struct_n, public_verified_count, public_beta_count) if ko else 'All %d public box structures = %d verified sellable structures + %d Beta preview. Verified: mailer box, tuck cartons, RSC shipping box, auto-lock and snap-lock bottoms, flip-top bakery box, pillow box, full-overlap RSC / HSC, the five-panel folder, gable box (FEFCO 0217), two-piece full telescope box (FEFCO 0300), sleeve / slipcase box (FEFCO 0503), drawer / matchbox box (FEFCO 0502) and cookie window carton (ECMA A20.20.03.01 reverse tuck end + two-sided window) — each fully parametric with 2D dieline, live 3D fold preview and paid 1:1 export. Beta preview (free 2D + 3D only, paid download locked until its spec is verified): pop-up handle cake box, open-top display tray, 4-pack bottle carrier, burger clamshell, 4-cupcake dome carrier, donut flat bakery box, 6-cup egg carrier, macaron sleeve tray, sandwich wedge box, hotdog scoop tray, sushi boat tray, noodle takeout pail and cake slice box.'|format(struct_n, public_verified_count, public_beta_count) }}</p>
+    {% if ko %}
+    <p class="lede">{{ '공개 박스 구조 %d종 — 검증 %d종 인쇄용 · Beta 미리보기 %d종. 하나를 골라 치수를 넣고 3D로 접어 보세요.'|format(struct_n, public_verified_count, public_beta_count) }}</p>
+    <details class="diet-details catalog-lede-details">
+      <summary>구조 %d종 전체 이름 · 규격 코드</summary>
+      <div class="diet-details-body">
+        <p>{{ '공개 박스 구조 %d종 = 검증 통과한 유료 판매 구조 %d종 + Beta 미리보기 %d종. 검증 구조는 메일러 박스, 텍 단상자, RSC 택배 박스, 오토락·스냅락, 플립탑 베이커리 박스, 필로우 박스, 풀오버랩 RSC·HSC, 5패널 폴더, 게이블 캐리 박스(FEFCO 0217), 투피스 풀 텔레스코프 박스(FEFCO 0300), 슬리브(FEFCO 0503), 서랍·성냥갑 박스(FEFCO 0502), 쿠키 창 단상자(리버스 텍 ECMA A20.20.03.01) — 모두 2D 전개도, 실시간 3D 접기 미리보기, 1:1 유료 내보내기를 갖췄습니다. Beta 미리보기(무료 2D·3D만, 검증 전까지 유료 다운로드 잠금)는 팝업 손잡이 케이크 박스, 오픈탑 디스플레이 트레이, 4구 병 캐리어, 버거 클램셸, 4구 컵케이크 돔 캐리어, 도넛 플랫 베이커리 박스, 6구 에그 캐리어, 마카롱 슬리브 트레이, 샌드위치 웨지 박스, 핫도그 스쿱 트레이, 스시 보트 트레이, 누들 테이크아웃 페일, 케이크 슬라이스 박스입니다.'|format(struct_n, public_verified_count, public_beta_count) }}</p>
+      </div>
+    </details>
+    {% else %}
+    <p class="lede">{{ '%d box structures — %d verified, print-ready · %d Beta preview. Pick one, set your size, fold it in 3D.'|format(struct_n, public_verified_count, public_beta_count) }}</p>
+    <details class="diet-details catalog-lede-details">
+      <summary>All {{ struct_n }} structure names &amp; codes</summary>
+      <div class="diet-details-body">
+        <p>{{ 'All %d public box structures = %d verified sellable structures + %d Beta preview. Verified: mailer box, tuck cartons, RSC shipping box, auto-lock and snap-lock bottoms, flip-top bakery box, pillow box, full-overlap RSC / HSC, the five-panel folder, gable box (FEFCO 0217), two-piece full telescope box (FEFCO 0300), sleeve / slipcase box (FEFCO 0503), drawer / matchbox box (FEFCO 0502) and cookie window carton (ECMA A20.20.03.01 reverse tuck end + two-sided window) — each fully parametric with 2D dieline, live 3D fold preview and paid 1:1 export. Beta preview (free 2D + 3D only, paid download locked until its spec is verified): pop-up handle cake box, open-top display tray, 4-pack bottle carrier, burger clamshell, 4-cupcake dome carrier, donut flat bakery box, 6-cup egg carrier, macaron sleeve tray, sandwich wedge box, hotdog scoop tray, sushi boat tray, noodle takeout pail and cake slice box.'|format(struct_n, public_verified_count, public_beta_count) }}</p>
+      </div>
+    </details>
+    {% endif %}
   </div>
 </section>
 {% endif %}
-<div class="wrap">
-  <div class="maker-strip" aria-label="{{ '크리컷·실루엣·Glowforge·레이저 커터 호환' if ko else 'Cricut, Silhouette, Glowforge and laser cutting compatibility' }}">
-    <span class="maker-strip-label">{{ '커팅기 호환 파일' if ko else 'Maker-ready files' }}</span>
-    <span class="maker-chip">Cricut Design Space</span>
-    <span class="maker-chip">Silhouette Studio</span>
-    <span class="maker-chip">Glowforge</span>
-    <span class="maker-chip">Laser cutting</span>
-    <span class="maker-chip">1:1 true-scale SVG &amp; DXF</span>
-    <span class="maker-strip-note">{{ '모든 내보내기는 1:1 실척(25.4 mm = 1 in) — CUT / CREASE / GLUE 레이어 분리, 크리컷 디자인 스페이스 · 실루엣 스튜디오 · Glowforge · 레이저 커터 · 일러스트레이터 · CAD 호환. 생산용 템플릿 — 양산 전 실제 보드로 더미(가접기) 테스트가 필요합니다.' if ko else 'Every export is exact 1:1 true-scale (25.4 mm = 1 in) with separate CUT / CREASE / GLUE layers for Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator and CAD. Production template — cut a physical dummy with your own board before a press run.' }}</span>
-  </div>
-</div>
 <section class="section catalog-section">
   <div class="wrap">
     {% include "_catalog.html" %}
   </div>
 </section>
+{# 2026-12-29 UX diet: the maker-ready strip moves below the box-card grid (it is reference info, not the catalog itself). #}
+<div class="wrap catalog-after">
+  <details class="diet-details maker-details">
+    <summary>{{ '커팅기 호환 파일 — 형식 · 1:1 실척 안내' if ko else 'File formats & cutting machines — maker-ready files' }}</summary>
+    <div class="diet-details-body">
+      <div class="maker-strip" aria-label="{{ '크리컷·실루엣·Glowforge·레이저 커터 호환' if ko else 'Cricut, Silhouette, Glowforge and laser cutting compatibility' }}">
+        <span class="maker-strip-label">{{ '커팅기 호환 파일' if ko else 'Maker-ready files' }}</span>
+        <span class="maker-chip">Cricut Design Space</span>
+        <span class="maker-chip">Silhouette Studio</span>
+        <span class="maker-chip">Glowforge</span>
+        <span class="maker-chip">Laser cutting</span>
+        <span class="maker-chip">1:1 true-scale SVG &amp; DXF</span>
+        <span class="maker-strip-note">{{ '모든 내보내기는 1:1 실척(25.4 mm = 1 in) — CUT / CREASE / GLUE 레이어 분리, 크리컷 디자인 스페이스 · 실루엣 스튜디오 · Glowforge · 레이저 커터 · 일러스트레이터 · CAD 호환. 생산용 템플릿 — 양산 전 실제 보드로 더미(가접기) 테스트가 필요합니다.' if ko else 'Every export is exact 1:1 true-scale (25.4 mm = 1 in) with separate CUT / CREASE / GLUE layers for Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator and CAD. Production template — cut a physical dummy with your own board before a press run.' }}</span>
+      </div>
+    </div>
+  </details>
+</div>
 <section class="section alt catalog-about">
   <div class="wrap">
     <details class="catalog-about-details">

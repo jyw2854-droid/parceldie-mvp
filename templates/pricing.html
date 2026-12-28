@@ -5,20 +5,16 @@
 {% endfor %}
 {% endblock %}
 {% block content %}
-<section class="page-head">
-  <div class="wrap narrow-left">
+<section class="page-head page-head-compact pricing-head">
+  <div class="wrap">
     {% if ko %}
     <p class="eyebrow">요금 · 전부 공개</p>
     <h1>필요한 파일만 한 번 결제. <span class="hl">구독은 없습니다.</span></h1>
-    <p class="lede">미리보기·계산·3D 접기는 계정 없이 무료입니다. 무료 레이어 샘플 파일과 워터마크 A4 가접기 PDF로 먼저 확인해 보세요. 모양이 맞으면 깨끗한 <strong>1회 결제 {{ ko_price_display }}</strong>로 인쇄용 파일을 받습니다. 런치 이벤트 가격은 2027년 1월 24일(UTC)까지 결제 완료분에 적용됩니다. 자동 갱신 없음, 카드 저장 없음, ‘상업 이용’ 추가 요금 없음.</p>
-    <p class="guarantee-line pricing-guarantee" id="refundScope"><strong>{{ guarantee_line_ko }}</strong> <a href="/refund?lang=ko">환불 정책 전체 →</a></p>
-    <p class="fine">유료 다운로드는 검증된 구조(FEFCO/ECMA 코드 보유)에서만 켜집니다. <span class="pill pill-beta">Beta / 미리보기 전용</span> 구조는 계속 무료로 미리보기할 수 있고, 공식 검증과 실물 목업이 끝날 때까지 유료 다운로드는 비활성화됩니다.</p>
+    <p class="lede">미리보기·3D 접기는 무료. 깨끗한 <strong>1회 결제 {{ ko_price_display }}</strong>로 인쇄용 파일을 받습니다 — 구독 없음, 자동 갱신 없음.</p>
     {% else %}
     <p class="eyebrow">Pricing · the whole list</p>
     <h1>Pay once for the file you need. <span class="hl">Never a subscription.</span></h1>
-    <p class="lede">Preview, calculate and fold in 3D for free — no account. Try the free layered sample file and fold a watermarked A4 test copy at home. When the fit is right, a clean <strong>$5 one-time</strong> pass unlocks the production files — {{ kr_price_note_en }} The Launch Event price applies to purchases completed through 24 January 2027 (UTC). No auto-renewal, no card vault, no “commercial use” upsell.</p>
-    <p class="guarantee-line pricing-guarantee" id="refundScope"><strong>{{ guarantee_line }}</strong> <a href="/refund">Full refund policy →</a></p>
-    <p class="fine">Paid downloads are enabled for verified structures (FEFCO/ECMA-coded) only. Structures marked <span class="pill pill-beta">Beta / preview only</span> stay free to preview — their paid download is disabled until their formula spec and mockup are verified.</p>
+    <p class="lede">Preview and fold in 3D for free. A clean <strong>$5 one-time</strong> pass unlocks the production files — no subscription, no auto-renew.</p>
     {% endif %}
     {% if demo_mode %}
     <p class="demo-inline"><strong>DEMO / SANDBOX CHECKOUT</strong> — payment keys are not connected on this deployment. Checkout is simulated for review; no card is charged and no real payment is taken.</p>
@@ -27,39 +23,30 @@
 </section>
 
 <section class="wrap pricing-wrap">
-  {# 2026-12-28 conversion wedge: 3-line free vs $5 + reassurance 3 lines + clean paid sample preview, right above the buy buttons #}
-  {% with wedge_variant='pricing' %}{% include "_conv_wedge.html" %}{% endwith %}
+  {# 2026-12-29 UX diet: price cards come straight after the one-line value proposition.
+     Phone order: $5 Single first (primary CTA above the fold), then 5-Pack, 30-Day, Free preview last (CSS order). #}
   <div class="tier-grid tier-grid-4">
-    <div class="tier-card">
+    <div class="tier-card tier-card-free">
       <h3>{{ '무료 미리보기' if ko else 'Free preview' }}</h3>
       <p class="tier-price">$0 <small>{{ '가입 없음' if ko else 'no account' }}</small></p>
-      <p class="tier-note">{{ '계정 필요 없음' if ko else 'No account required' }}</p>
       {% if ko %}
+      <p class="tier-note">계정 없이 바로</p>
       <ul>
         <li>부피무게(DIM) 계산기 &amp; 최적 박스 크기</li>
-        <li>2D 박스 도면 전체 레이어 (재단·접기·재단 여유·치수)</li>
-        <li>3D 접기 미리보기 · 공개 {{ structures|length }}종 구조 (검증 {{ public_verified_count }}종 + Beta 미리보기 {{ public_beta_count }}종)</li>
-        <li>면별 편집기: 재질 색 · 면별 문구 · 로고 (미리보기)</li>
-        <li>3D 공유 링크 복사 · 보는 사람 로그인 불필요</li>
-        <li>워터마크 PNG 미리보기 (장·폭·고 L×W×H만 표시)</li>
-        <li><strong>무료 A4 가접기 PDF</strong> — 워터마크 · 미리보기 해상도 · 벡터 레이어 없음</li>
-        <li><strong>무료 레이어 샘플 파일</strong> (SVG + PDF, CUT / CREASE / GLUE)</li>
+        <li>2D 도면 + 3D 접기 미리보기 · {{ structures|length }}종 구조 (검증 {{ public_verified_count }} + Beta {{ public_beta_count }})</li>
+        <li>워터마크 PNG 미리보기 · 면별 편집기 미리보기</li>
+        <li><strong>무료 A4 가접기 PDF</strong> + <strong>무료 레이어 샘플</strong> (SVG·PDF)</li>
       </ul>
-      <a class="btn btn-ink" href="/dielines?view=all&amp;lang=ko">박스 도면 만들기</a>
-      <p class="tier-fine"><a href="/api/testfold/mailer-box.pdf">무료 A4 가접기 PDF 받기 →</a></p>
+      <a class="btn btn-ghost" href="/dielines?view=all&amp;lang=ko">박스 도면 만들기</a>
       {% else %}
+      <p class="tier-note">No account required</p>
       <ul>
-        <li>Full DIM weight &amp; box-size optimizer</li>
-        <li>2D dieline preview — Cut, Fold, Bleed, dimensions</li>
-        <li>Interactive 3D fold preview · {{ structures|length }} public structures ({{ public_verified_count }} verified sellable + {{ public_beta_count }} Beta preview)</li>
-        <li>Panel Editor: finish colours, per-panel text &amp; logos (preview)</li>
-        <li>Copy 3D share link · no login for the viewer</li>
-        <li>Watermarked PNG preview (box L×W×H only)</li>
-        <li><strong>Free A4 test-fold PDF</strong> — watermarked, preview resolution, no vector layers</li>
-        <li><strong>Free layered sample file</strong> (SVG + PDF, CUT / CREASE / GLUE)</li>
+        <li>DIM weight calculator &amp; box-size optimizer</li>
+        <li>2D dieline + 3D fold preview · {{ structures|length }} structures ({{ public_verified_count }} verified + {{ public_beta_count }} Beta)</li>
+        <li>Watermarked PNG preview · panel editor preview</li>
+        <li><strong>Free A4 test-fold PDF</strong> + <strong>free layered sample</strong> (SVG + PDF)</li>
       </ul>
-      <a class="btn btn-ink" href="/dielines">Open a generator</a>
-      <p class="tier-fine"><a href="/api/testfold/mailer-box.pdf">Get the free A4 test-fold PDF →</a></p>
+      <a class="btn btn-ghost" href="/dielines">Open a generator</a>
       {% endif %}
     </div>
     {% for t in tiers %}
@@ -67,94 +54,111 @@
       {% if t.id == 'single' %}<span class="tier-flag">{{ '시작하기에 가장 좋은 선택' if ko else 'Best value to start' }}</span>{% endif %}
       <h3>{% if ko %}{% if t.id == 'single' %}단건 칼선 1회권{% elif t.id == 'pack5' %}5건 팩{% else %}30일 무제한 이용권{% endif %}{% else %}{{ t.name }}{% endif %}</h3>
       {% if ko %}
-      {% if t.id == 'single' %}<span class="launch-badge launch-badge-quiet">한국 자동 할인 적용</span>{% endif %}
       {% if t.id == 'single' %}<p class="tier-price">{{ ko_price_display }} <small>1회 결제</small></p>{% elif t.id == 'pack5' %}<p class="tier-price">$19 <small>1회 결제</small></p>{% else %}<p class="tier-price">$29 <small>1회 결제</small></p>{% endif %}
+      {% if t.id == 'single' %}<span class="launch-badge launch-badge-quiet">한국 자동 할인 적용</span>{% endif %}
       {% if t.id == 'single' %}<p class="tier-note">박스 디자인 1개, 모든 형식 (SVG, PDF, DXF, AI)</p>{% elif t.id == 'pack5' %}<p class="tier-note">크레딧 만료 없음</p>{% else %}<p class="tier-note">1회 결제 · 자동 갱신 없음</p>{% endif %}
       <ul>
         {% if t.id == 'single' %}
         <li><strong>도면 1개</strong> — 깨끗한 1:1 SVG + 벡터 PDF + DXF + 일러스트레이터 호환 레이어드 PDF(.ai) — CUT / CREASE / GLUE 편집</li>
-        <li><strong>아트워크 + 도면 1:1 인쇄 PDF</strong> — 면별 색·문구·로고를 재단/접기/절취선 아래에 얹고 50 mm 눈금 자 포함</li>
-        <li><strong>가정용 분할 출력 PDF</strong> — A4 또는 US Letter, 10 mm 겹침, 행/열 라벨, 등록 마크</li>
-        <li>CUT / CREASE / GLUE / BLEED 레이어 분리 (SVG·DXF)</li>
-        <li>치수 &amp; 스펙 시트 페이지</li>
+        <li><strong>아트워크 + 도면 1:1 인쇄 PDF</strong> · <strong>A4 / US Letter 분할 출력 PDF</strong></li>
         <li><strong>결제 즉시 다운로드 + {{ redownload_days }}일 재다운로드 링크</strong> (계정 불필요)</li>
         <li>상업 이용 허가 포함</li>
         {% elif t.id == 'pack5' %}
         <li><strong>도면 5건 크레딧</strong> — 개당 $3.80</li>
-        <li>크레딧 1건으로 디자인 1개의 모든 형식(SVG, PDF, DXF, .ai PDF) 이용</li>
-        <li>크레딧 만료 없음</li>
-        <li>결제 즉시 다운로드 + {{ redownload_days }}일 재다운로드 링크</li>
-        <li>상업 이용 허가 포함</li>
+        <li>크레딧 1건으로 디자인 1개의 모든 형식 (SVG, PDF, DXF, .ai PDF)</li>
+        <li>크레딧 만료 없음 · 상업 이용 허가 포함</li>
         {% else %}
         <li><strong>30일 동안 도면 무제한</strong></li>
         <li>검증 {{ public_verified_count }}종 구조 전부 &amp; {{ template_count }}종 템플릿, 모든 형식 (Beta 미리보기 {{ public_beta_count }}종 제외)</li>
         <li>1회 결제 — <strong>자동 갱신 없음</strong></li>
-        <li>결제 즉시 다운로드 + {{ redownload_days }}일 재다운로드 링크</li>
         <li>상업 이용 허가 포함</li>
         {% endif %}
       </ul>
-      <p class="tier-guarantee"><strong>{{ guarantee_line_ko }}</strong> <a href="/refund?lang=ko">조건 →</a></p>
-      <p class="buy-reassure">결제 즉시 다운로드 · 인쇄소 호환 · 14일 파일 보장</p>
-      <button type="button" class="btn {{ 'btn-kraft' if t.id == 'single' else 'btn-ink' }} js-buy" data-tier="{{ t.id }}">
+      {% if t.id == 'single' %}<p class="buy-reassure">결제 즉시 다운로드 · 인쇄소 호환 · 14일 파일 보장</p>{% endif %}
+      <button type="button" class="btn {{ 'btn-kraft btn-primary' if t.id == 'single' else 'btn-ink' }} js-buy" data-tier="{{ t.id }}">
         {% if t.id == 'single' %}{{ ko_price_display }} 구매{% else %}{{ t.price }} 구매{% endif %}
       </button>
-      <p class="tier-fine">{% if t.id == 'single' %}{{ kr_price_note_ko }}{% elif t.id == 'pack5' %}1회 결제 · 자동 갱신 없음{% else %}1회 결제 · 자동 갱신 없음{% endif %}</p>
+      {% if t.id == 'single' %}
+      <p class="tier-fine">1회 결제 · 자동 갱신 없음 · 2027년 1월 24일(UTC)까지 런치가</p>
+      {% endif %}
+      <p class="tier-fine card-guarantee-link"><a href="/refund?lang=ko">14일 파일 결함 보장 →</a></p>
       {% else %}
       <p class="tier-price">{{ t.price }} <small>one-time</small></p>
       <p class="tier-note">{{ t.per }}</p>
       <ul>
         {% if t.id == 'single' %}
-        <li><strong>1 dieline</strong> — clean 1:1 SVG + vector PDF + DXF + Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE</li>
-        <li><strong>Artwork + dieline 1:1 print PDF</strong> — your panel colours, text &amp; logo under the Cut / Fold / Perf lines, 50 mm scale ruler</li>
-        <li><strong>Print-at-home tiled PDF</strong> — A4 or US Letter pages, 10 mm overlap, Row/Col labels, registration marks</li>
-        <li>Separate CUT / CREASE / GLUE / BLEED layers (SVG &amp; DXF)</li>
-        <li>Dimensions &amp; specification sheet page</li>
+        <li><strong>1 dieline</strong> — clean 1:1 SVG + vector PDF + DXF + Illustrator-compatible layered PDF (.ai), editable CUT / CREASE / GLUE</li>
+        <li><strong>Artwork + dieline 1:1 print PDF</strong> · <strong>tiled A4 / US Letter print PDF</strong></li>
         <li><strong>Instant download + {{ redownload_days }}-day re-download link</strong> (no account required)</li>
         <li>Commercial use licence included</li>
         {% elif t.id == 'pack5' %}
         <li><strong>5 dieline credits</strong> — $3.80 per box</li>
         <li>Each credit unlocks all formats (SVG, PDF, DXF, .ai PDF) for one design</li>
-        <li>Credits never expire</li>
-        <li>Instant download + {{ redownload_days }}-day re-download link</li>
-        <li>Commercial use licence included</li>
+        <li>Credits never expire · commercial use licence included</li>
         {% else %}
         <li><strong>Unlimited dielines for 30 days</strong></li>
         <li>All {{ public_verified_count }} verified sellable structures &amp; {{ template_count }} templates, all formats ({{ public_beta_count }} Beta preview is not purchasable)</li>
         <li>One payment — <strong>does NOT auto-renew</strong></li>
-        <li>Instant download + {{ redownload_days }}-day re-download link</li>
         <li>Commercial use licence included</li>
         {% endif %}
       </ul>
-      <p class="tier-guarantee"><strong>{{ guarantee_line }}</strong> <a href="/refund">Details →</a></p>
-      <p class="buy-reassure">Instant download · Production template · 14-day file guarantee</p>
-      <button type="button" class="btn {{ 'btn-kraft' if t.id == 'single' else 'btn-ink' }} js-buy" data-tier="{{ t.id }}">
+      {% if t.id == 'single' %}<p class="buy-reassure">Instant download · Production template · 14-day file guarantee</p>{% endif %}
+      <button type="button" class="btn {{ 'btn-kraft btn-primary' if t.id == 'single' else 'btn-ink' }} js-buy" data-tier="{{ t.id }}">
         {{ 'Buy for ' + t.price if not demo_mode else 'Sandbox checkout · ' + t.price }}
       </button>
-      <p class="tier-fine">{{ t.note }}</p>
-      {% if t.id == 'single' %}<p class="tier-fine kr-note">{{ kr_price_note_en }} · <a href="/ko" lang="ko">한국어</a></p>{% endif %}
+      {% if t.id == 'single' %}
+      <p class="tier-fine">One-time {{ t.price }} · no auto-renewal · Launch Event price until 24 January 2027 (UTC)</p>
+      {% endif %}
+      <p class="tier-fine card-guarantee-link"><a href="/refund">14-day file-defect guarantee →</a></p>
       {% if t.id == 'single' and demo_mode %}<p class="tier-fine">sandbox</p>{% endif %}
       {% endif %}
     </div>
     {% endfor %}
   </div>
-  {% if not ko %}
-  <p class="tier-fine kr-note pricing-regional-note" id="regionalPricingNote">{{ kr_price_note_en }}</p>
+
+  {# ONE shared price footnote: Launch Event deadline + regional discount + exact price before paying #}
+  {% if ko %}
+  <p class="tier-fine pricing-regional-note" id="regionalPricingNote">런치 이벤트 가격은 2027년 1월 24일(UTC)까지 결제 완료분에 적용됩니다. {{ kr_price_note_ko }}</p>
+  {% else %}
+  <p class="tier-fine pricing-regional-note" id="regionalPricingNote">{{ kr_price_note_en }} The Launch Event price applies to purchases completed through 24 January 2027 (UTC).</p>
   {% endif %}
+
+  {# ONE visible file-defect guarantee box (full sentence). Cards only carry the short link above. #}
+  <p class="guarantee-line pricing-guarantee" id="refundScope"><strong>{{ guarantee_line_ko if ko else guarantee_line }}</strong> <a href="/refund{{ '?lang=ko' if ko else '' }}">{{ '환불 정책 전체 →' if ko else 'Full refund policy →' }}</a></p>
+
+  <details class="diet-details pricing-beta">
+    <summary>{% if ko %}어떤 구조를 살 수 있나요?{% else %}Which structures can I buy?{% endif %} <span class="pill pill-beta">Beta / {{ '미리보기 전용' if ko else 'preview only' }}</span></summary>
+    <div class="diet-details-body">
+      {% if ko %}
+      <p>유료 다운로드는 검증된 구조(FEFCO/ECMA 코드 보유)에서만 켜집니다. <span class="pill pill-beta">Beta / 미리보기 전용</span> 구조는 계속 무료로 미리보기할 수 있고, 공식 검증과 실물 목업이 끝날 때까지 유료 다운로드는 비활성화됩니다.</p>
+      {% else %}
+      <p>Paid downloads are enabled for verified structures (FEFCO/ECMA-coded) only. Structures marked <span class="pill pill-beta">Beta / preview only</span> stay free to preview — their paid download is disabled until their formula spec and mockup are verified.</p>
+      {% endif %}
+    </div>
+  </details>
+
+  {# Conversion wedge (what the pass adds over free + clean paid layout preview): one tap away, below the price cards #}
+  <details class="diet-details pricing-wedge-details" id="pricingWedge">
+    <summary>{% if ko %}깨끗한 유료 도면 미리보기 — 무료와 무엇이 다른가{% else %}See the clean paid layout — what $5 adds over free{% endif %}</summary>
+    <div class="diet-details-body">
+      {% with wedge_variant='pricing' %}{% include "_conv_wedge.html" %}{% endwith %}
+    </div>
+  </details>
 
   <div class="sample-strip" id="sample">
     <div class="sample-head">
       <p class="eyebrow">{{ '결제 전 무료 확인 · $0' if ko else 'Try before you pay · $0' }}</p>
       <h2 class="section-title">{{ '실제 파일부터 확인해 보세요 — 무료, 가입 없음' if ko else 'Inspect the real file — free, no account' }}</h2>
-      <p class="section-sub">{{ '유료 이용권과 같은 엔진에서 나온 실제 파일 2종입니다. 결제 전에 레이어 품질을 먼저 확인하세요.' if ko else 'Two genuine files straight from the same export engine as the paid pass. Check the layer quality before you spend anything.' }}</p>
+      <p class="section-sub">{{ '유료 이용권과 같은 엔진에서 나온 실제 파일입니다. 결제 전에 레이어 품질을 먼저 확인하세요.' if ko else 'Real files from the same export engine as the paid pass.' }}</p>
     </div>
     <div class="sample-grid">
       <div class="sample-card">
         <span class="sample-tag">{{ '레이어 샘플 · SVG + PDF' if ko else 'Layered sample · SVG + PDF' }}</span>
         <h3>{{ '메일러 박스 — 200 × 150 × 50 mm, E-플루트' if ko else 'Mailer Box — 200 × 150 × 50 mm, E-flute' }}</h3>
         {% if ko %}
-        <p>레이어가 분리된 실제 엔진 출력: <b>CUT</b>(재단, 빨간 실선), <b>CREASE</b>(접기, 파란 점선), <b>BLEED</b>(재단 여유, 초록 점선), <b>ANNOTATIONS</b>. 메일러 박스는 접착 없는 스냅락 구조(설계상 무접착)라 GLUE 면이 없습니다.</p>
+        <p>레이어가 분리된 실제 엔진 출력: <b>CUT</b>(재단), <b>CREASE</b>(접기), <b>BLEED</b>(재단 여유), <b>ANNOTATIONS</b>. 메일러 박스는 접착 없는 스냅락 구조라 GLUE 면이 없습니다.</p>
         {% else %}
-        <p>Real engine output with separate layers: <b>CUT</b> (red solid), <b>CREASE</b> (blue dashed), <b>BLEED</b> (green dotted) and <b>ANNOTATIONS</b>. Mailer Box is a snap-lock structure — glue-free by design — so it has no GLUE seam.</p>
+        <p>Separate <b>CUT</b> / <b>CREASE</b> / <b>BLEED</b> layers from the real engine. Snap-lock structure — glue-free by design, so no GLUE seam.</p>
         {% endif %}
         <div class="sample-actions">
           <a class="btn btn-ink btn-sm" href="/api/sample/mailer-box-layered.svg" download>{{ '샘플 SVG (레이어)' if ko else 'Sample SVG (layers)' }}</a>
@@ -165,9 +169,9 @@
         <span class="sample-tag">{{ 'GLUE 샘플 · SVG + PDF' if ko else 'Glued sample · SVG + PDF' }}</span>
         <h3>{{ '리버스 텍 단상자 — 100 × 60 × 140 mm, E-플루트' if ko else 'Reverse Tuck End Carton — 100 × 60 × 140 mm, E-flute' }}</h3>
         {% if ko %}
-        <p>같은 엔진에서 CUT·CREASE 옆에 실제 <b>GLUE</b> 접착면(45° 빗금)이 함께 들어간 예시입니다 — 인쇄소가 받게 될 접착 레이어를 그대로 확인해 보세요.</p>
+        <p>같은 엔진에서 CUT·CREASE 옆에 실제 <b>GLUE</b> 접착면(45° 빗금)이 함께 들어간 예시 — 인쇄소가 받게 될 접착 레이어 그대로입니다.</p>
         {% else %}
-        <p>Same engine, with a real <b>GLUE</b> adhesive area (45° hatch) alongside CUT and CREASE — see exactly how the glue layer print shops will receive looks.</p>
+        <p>The same engine with a real <b>GLUE</b> hatch layer alongside CUT and CREASE — exactly what a print shop receives.</p>
         {% endif %}
         <div class="sample-actions">
           <a class="btn btn-ink btn-sm" href="/api/sample/tuck-end-carton-layered.svg" download>{{ '샘플 SVG (레이어)' if ko else 'Sample SVG (layers)' }}</a>
@@ -178,9 +182,9 @@
         <span class="sample-tag">{{ '무료 A4 가접기 · PDF' if ko else 'Free A4 test-fold · PDF' }}</span>
         <h3>{{ '집에서 종이 더미 접어 보기' if ko else 'Fold a paper dummy at home' }}</h3>
         {% if ko %}
-        <p><strong>접어보기 전용 — 워터마크 · 미리보기 해상도 · 벡터 레이어 없음.</strong> A4에 100% 크기로 출력해 겹침을 테이프로 붙이고 실제 잠금 방식으로 접어 보세요. 비트맵 미리보기라 인쇄소 납품용이 아니며, 유료 이용권에서 깨끗한 1:1 벡터 파일을 받습니다.</p>
+        <p><strong>접어보기 전용 — 워터마크 · 미리보기 해상도 · 벡터 레이어 없음.</strong> A4에 100% 크기로 출력해 겹침을 테이프로 붙이고 실제 잠금 방식으로 접어 보세요. 인쇄소 납품용이 아닙니다.</p>
         {% else %}
-        <p><strong>For folding test only — watermarked, preview resolution, no vector layers.</strong> Print on A4 at 100%, tape the overlap and fold the real locks. It is a bitmap preview (not for print-shop delivery); the paid pass gives you the clean 1:1 vector files.</p>
+        <p><strong>For folding test only — watermarked, preview resolution, no vector layers.</strong> Print on A4 at 100% and fold the real locks. Not for print-shop delivery — the paid pass gives the clean 1:1 vector files.</p>
         {% endif %}
         <div class="sample-actions">
           <a class="btn btn-ink btn-sm" href="/api/testfold/mailer-box.pdf">{{ '메일러 박스 A4 가접기 PDF' if ko else 'Mailer Box A4 test-fold PDF' }}</a>
@@ -190,99 +194,106 @@
     </div>
   </div>
 
-  <div class="table-scroll pricing-compare">
-    {% if ko %}
-    <table class="div-table compare">
-      <thead>
-        <tr><th>받는 것</th><th>무료</th><th>단건 {{ ko_price_display }}</th><th>5건 팩 $19</th><th>30일권 $29</th></tr>
-      </thead>
-      <tbody>
-        <tr><td>부피무게 계산기 &amp; 박스 최적화</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>2D 도면 + 3D 접기 미리보기</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>워터마크 PNG 미리보기 (장·폭·고 L × W × H만)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>무료 A4 가접기 PDF — 워터마크 · 미리보기 해상도 · 벡터 레이어 없음</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>무료 레이어 샘플 파일 (SVG + PDF)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>깨끗한 SVG + 벡터 PDF + DXF (1:1 mm)</td><td>—</td><td>디자인 1개</td><td>디자인 5개</td><td>30일 무제한</td></tr>
-        <tr><td>일러스트레이터 호환 레이어드 PDF(.ai) — CUT / CREASE / GLUE 편집</td><td>—</td><td>디자인 1개</td><td>디자인 5개</td><td>30일 무제한</td></tr>
-        <tr><td>아트워크 + 도면 1:1 인쇄 PDF (면별 색·문구·로고)</td><td>—</td><td>디자인 1개</td><td>디자인 5개</td><td>30일 무제한</td></tr>
-        <tr><td>분할 A4 / US Letter 가정용 인쇄 PDF (깨끗한 벡터, 10 mm 겹침)</td><td>—</td><td>디자인 1개</td><td>디자인 5개</td><td>30일 무제한</td></tr>
-        <tr><td>3D 공유 링크 복사 + 무료 타일 매수 미리보기</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>CUT / CREASE / GLUE / BLEED 레이어 분리</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>결제 즉시 다운로드 + {{ redownload_days }}일 재다운로드 링크 (계정 불필요)</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>파일 결함 보장: 14일 이내 수정 또는 환불</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>도면 1건당 가격</td><td>—</td><td>{{ ko_price_display }}</td><td>$3.80</td><td>—</td></tr>
-        <tr><td>크레딧 만료?</td><td>—</td><td>다운로드 시 사용</td><td>없음</td><td>30일 후 종료</td></tr>
-        <tr><td>상업 이용</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>자동 갱신</td><td>—</td><td><strong>없음</strong></td><td><strong>없음</strong></td><td><strong>없음</strong></td></tr>
-      </tbody>
-    </table>
-    {% else %}
-    <table class="div-table compare">
-      <thead>
-        <tr><th>What you get</th><th>Free</th><th>Single $5</th><th>5-Pack $19</th><th>30-Day $29</th></tr>
-      </thead>
-      <tbody>
-        <tr><td>DIM calculator &amp; box optimizer</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>2D dieline + 3D fold preview</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>Watermarked PNG preview (box L × W × H only)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>Free A4 test-fold PDF — watermarked, preview resolution, no vector layers</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>Free layered sample file (SVG + PDF)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>Clean SVG + vector PDF + DXF (1:1 mm)</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
-        <tr><td>Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
-        <tr><td>Artwork + dieline 1:1 print PDF (panel colours, text, logo)</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
-        <tr><td>Tiled A4 / US Letter print-at-home PDF (clean, 10 mm overlap)</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
-        <tr><td>Copy 3D share link + free tile-count preview</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>Separate CUT / CREASE / GLUE / BLEED layers</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>Instant download + {{ redownload_days }}-day re-download link (no account)</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>File-defect guarantee: fixed or refunded within 14 days</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>Per-dieline price</td><td>—</td><td>$5.00</td><td>$3.80</td><td>—</td></tr>
-        <tr><td>Credits expire?</td><td>—</td><td>Used on download</td><td>Never</td><td>Pass ends after 30 days</td></tr>
-        <tr><td>Commercial use</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
-        <tr><td>Auto-renewal</td><td>—</td><td><strong>No</strong></td><td><strong>No</strong></td><td><strong>No</strong></td></tr>
-      </tbody>
-    </table>
-    {% endif %}
-  </div>
+  <details class="diet-details pricing-compare-details">
+    <summary>{{ '4가지 옵션 한눈에 비교' if ko else 'Compare all 4 options at a glance' }}</summary>
+    <div class="diet-details-body">
+      <div class="table-scroll pricing-compare">
+        {% if ko %}
+        <table class="div-table compare">
+          <thead>
+            <tr><th>받는 것</th><th>무료</th><th>단건 {{ ko_price_display }}</th><th>5건 팩 $19</th><th>30일권 $29</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>부피무게 계산기 &amp; 박스 최적화</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>2D 도면 + 3D 접기 미리보기</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>워터마크 PNG 미리보기 (장·폭·고 L × W × H만)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>무료 A4 가접기 PDF — 워터마크 · 미리보기 해상도 · 벡터 레이어 없음</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>무료 레이어 샘플 파일 (SVG + PDF)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>깨끗한 SVG + 벡터 PDF + DXF (1:1 mm)</td><td>—</td><td>디자인 1개</td><td>디자인 5개</td><td>30일 무제한</td></tr>
+            <tr><td>일러스트레이터 호환 레이어드 PDF(.ai) — CUT / CREASE / GLUE 편집</td><td>—</td><td>디자인 1개</td><td>디자인 5개</td><td>30일 무제한</td></tr>
+            <tr><td>아트워크 + 도면 1:1 인쇄 PDF (면별 색·문구·로고)</td><td>—</td><td>디자인 1개</td><td>디자인 5개</td><td>30일 무제한</td></tr>
+            <tr><td>분할 A4 / US Letter 가정용 인쇄 PDF (깨끗한 벡터, 10 mm 겹침)</td><td>—</td><td>디자인 1개</td><td>디자인 5개</td><td>30일 무제한</td></tr>
+            <tr><td>3D 공유 링크 복사 + 무료 타일 매수 미리보기</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>CUT / CREASE / GLUE / BLEED 레이어 분리</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>결제 즉시 다운로드 + {{ redownload_days }}일 재다운로드 링크 (계정 불필요)</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>파일 결함 보장: 14일 이내 수정 또는 환불</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>도면 1건당 가격</td><td>—</td><td>{{ ko_price_display }}</td><td>$3.80</td><td>—</td></tr>
+            <tr><td>크레딧 만료?</td><td>—</td><td>다운로드 시 사용</td><td>없음</td><td>30일 후 종료</td></tr>
+            <tr><td>상업 이용</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>자동 갱신</td><td>—</td><td><strong>없음</strong></td><td><strong>없음</strong></td><td><strong>없음</strong></td></tr>
+          </tbody>
+        </table>
+        {% else %}
+        <table class="div-table compare">
+          <thead>
+            <tr><th>What you get</th><th>Free</th><th>Single $5</th><th>5-Pack $19</th><th>30-Day $29</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>DIM calculator &amp; box optimizer</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>2D dieline + 3D fold preview</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Watermarked PNG preview (box L × W × H only)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Free A4 test-fold PDF — watermarked, preview resolution, no vector layers</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Free layered sample file (SVG + PDF)</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Clean SVG + vector PDF + DXF (1:1 mm)</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
+            <tr><td>Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
+            <tr><td>Artwork + dieline 1:1 print PDF (panel colours, text, logo)</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
+            <tr><td>Tiled A4 / US Letter print-at-home PDF (clean, 10 mm overlap)</td><td>—</td><td>1 design</td><td>5 designs</td><td>Unlimited · 30 days</td></tr>
+            <tr><td>Copy 3D share link + free tile-count preview</td><td>✓</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Separate CUT / CREASE / GLUE / BLEED layers</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Instant download + {{ redownload_days }}-day re-download link (no account)</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>File-defect guarantee: fixed or refunded within 14 days</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Per-dieline price</td><td>—</td><td>$5.00</td><td>$3.80</td><td>—</td></tr>
+            <tr><td>Credits expire?</td><td>—</td><td>Used on download</td><td>Never</td><td>Pass ends after 30 days</td></tr>
+            <tr><td>Commercial use</td><td>—</td><td>✓</td><td>✓</td><td>✓</td></tr>
+            <tr><td>Auto-renewal</td><td>—</td><td><strong>No</strong></td><td><strong>No</strong></td><td><strong>No</strong></td></tr>
+          </tbody>
+        </table>
+        {% endif %}
+      </div>
+    </div>
+  </details>
 </section>
 
-<section class="section alt">
-  <div class="wrap grid-2">
-    <div>
-      {% if ko %}
-      <h2 class="section-title">왜 “구독 없음”인가요?</h2>
-      <p>대부분의 패키징 도구는 로그인 뒤에야 가격을 보여 주고, 월 구독으로 다운로드를 잠근 뒤 상업 이용은 따로 돈을 받습니다. 박스 칼선 하나는 한 번 쓰고 마는 작은 작업이라고 생각해서, 가격도 그렇게 정했습니다.</p>
-      <p>모든 도면·3D 접기·숫자를 결제 전에 다 볼 수 있고, 실제 레이어 샘플 파일과 워터마크 A4 가접기 PDF도 먼저 받아 볼 수 있습니다. 다운로드하면 깨끗한 파일은 인쇄·칼선 발주·제품 판매에 자유롭게 쓰실 수 있습니다.</p>
-      {% else %}
-      <h2 class="section-title">Why “no subscription”?</h2>
-      <p>Most packaging tools hide the price until after a login, then lock downloads inside a monthly plan with auto-renewal — and charge extra for commercial use. We think a box dieline is a small, one-off piece of work, so we priced it that way.</p>
-      <p>You see the full dieline, the 3D fold and every number before paying anything. You can even download a real layered sample and fold a watermarked A4 test copy first. When you download, the clean files are yours to print, send to your die maker and sell products made from them.</p>
-      {% endif %}
-    </div>
-    <div>
-      {% if ko %}
-      <h2 class="section-title">간단하고 공정한 규칙</h2>
-      <ul class="tick-list">
-        <li><strong>1회 결제 = 이용권 1개.</strong> 카드 저장 없음, 반복 청구 없음.</li>
-        <li><strong>도면 1개에 모든 형식.</strong> SVG, PDF, DXF, 일러스트레이터 호환 레이어드 PDF(.ai), 아트워크 인쇄 PDF, 분할 A4 / US Letter 페이지까지 같은 디자인은 크레딧 1개를 함께 씁니다.</li>
-        <li><strong>상업 이용 포함</strong> — 직접 설계·제작·판매하는 제품에 쓸 수 있습니다.</li>
-        <li><strong>파일 결함 보장.</strong> {{ guarantee_line_ko }} — <a href="/refund?lang=ko">환불 정책 전체</a>를 보세요.</li>
-        <li><strong>항상 실제 더미를 먼저 접어 보세요.</strong> 골판지 압착과 접힘 보정은 지종과 결 방향에 따라 달라집니다 — 무료 A4 가접기 PDF가 바로 그 용도입니다.</li>
-        <li><strong>생산용 템플릿이며 인쇄 보증이 아닙니다.</strong> 모든 유료 파일은 생산용 템플릿이고, 양산 전 실제 보드로 더미 테스트가 필요합니다. 파일 결함은 환불 정책으로 보장하고, 핏과 입력 치수 착오는 보장하지 않습니다.</li>
-        <li><strong>저장하는 것은 해시뿐.</strong> 단방향 서명만 저장합니다 — <a href="/privacy?lang=ko">개인정보 처리방침</a>.</li>
-      </ul>
-      {% else %}
-      <h2 class="section-title">Simple, fair rules</h2>
-      <ul class="tick-list">
-        <li><strong>One payment = one pass.</strong> No stored card, no recurring charge.</li>
-        <li><strong>All formats per dieline.</strong> SVG, PDF, DXF and Illustrator-compatible layered PDF (.ai) — plus the artwork print PDF and the tiled A4 / US Letter pages — for the same design share one credit.</li>
-        <li><strong>Commercial use included</strong> for products you design, make and sell.</li>
-        <li><strong>File-defect guarantee.</strong> {{ guarantee_line }} — see <a href="/refund">the full refund policy</a>.</li>
-        <li><strong>Always cut a physical dummy first.</strong> Flute compression and crease take-up vary by mill and grain direction — the free A4 test-fold PDF is there for exactly that.</li>
-        <li><strong>Production template, not a press-ready guarantee.</strong> Every paid file is a production template; a physical dummy test on your real board is required before a press run. File defects are covered by the refund policy — fit and buyer-entered sizing are not.</li>
-        <li><strong>We keep a hash, not your design.</strong> Only a one-way signature is stored — see <a href="/privacy">Privacy</a>.</li>
-      </ul>
-      {% endif %}
-    </div>
+<section class="section alt pricing-rules">
+  <div class="wrap narrow">
+    <details class="diet-details">
+      <summary>{{ '간단하고 공정한 규칙' if ko else 'Simple, fair rules' }}</summary>
+      <div class="diet-details-body">
+        {% if ko %}
+        <ul class="tick-list">
+          <li><strong>1회 결제 = 이용권 1개.</strong> 카드 저장 없음, 반복 청구 없음.</li>
+          <li><strong>도면 1개에 모든 형식.</strong> SVG, PDF, DXF, 일러스트레이터 호환 레이어드 PDF(.ai), 아트워크 인쇄 PDF, 분할 A4 / US Letter 페이지까지 같은 디자인은 크레딧 1개를 함께 씁니다.</li>
+          <li><strong>상업 이용 포함</strong> — 직접 설계·제작·판매하는 제품에 쓸 수 있습니다.</li>
+          <li><strong>파일 결함 보장.</strong> {{ guarantee_line_ko }} — <a href="/refund?lang=ko">환불 정책 전체</a>를 보세요.</li>
+          <li><strong>항상 실제 더미를 먼저 접어 보세요.</strong> 골판지 압착과 접힘 보정은 지종과 결 방향에 따라 달라집니다 — 무료 A4 가접기 PDF가 바로 그 용도입니다.</li>
+          <li><strong>생산용 템플릿이며 인쇄 보증이 아닙니다.</strong> 모든 유료 파일은 생산용 템플릿이고, 양산 전 실제 보드로 더미 테스트가 필요합니다. 파일 결함은 환불 정책으로 보장하고, 핏과 입력 치수 착오는 보장하지 않습니다.</li>
+          <li><strong>저장하는 것은 해시뿐.</strong> 단방향 서명만 저장합니다 — <a href="/privacy?lang=ko">개인정보 처리방침</a>.</li>
+        </ul>
+        {% else %}
+        <ul class="tick-list">
+          <li><strong>One payment = one pass.</strong> No stored card, no recurring charge.</li>
+          <li><strong>All formats per dieline.</strong> SVG, PDF, DXF and Illustrator-compatible layered PDF (.ai) — plus the artwork print PDF and the tiled A4 / US Letter pages — for the same design share one credit.</li>
+          <li><strong>Commercial use included</strong> for products you design, make and sell.</li>
+          <li><strong>File-defect guarantee.</strong> {{ guarantee_line }} — see <a href="/refund">the full refund policy</a>.</li>
+          <li><strong>Always cut a physical dummy first.</strong> Flute compression and crease take-up vary by mill and grain direction — the free A4 test-fold PDF is there for exactly that.</li>
+          <li><strong>Production template, not a press-ready guarantee.</strong> Every paid file is a production template; a physical dummy test on your real board is required before a press run. File defects are covered by the refund policy — fit and buyer-entered sizing are not.</li>
+          <li><strong>We keep a hash, not your design.</strong> Only a one-way signature is stored — see <a href="/privacy">Privacy</a>.</li>
+        </ul>
+        {% endif %}
+      </div>
+    </details>
+    <details class="diet-details">
+      <summary>{{ '왜 “구독 없음”인가요?' if ko else 'Why “no subscription”?' }}</summary>
+      <div class="diet-details-body">
+        {% if ko %}
+        <p>대부분의 패키징 도구는 로그인 뒤에야 가격을 보여 주고, 월 구독으로 다운로드를 잠근 뒤 상업 이용은 따로 돈을 받습니다. 박스 칼선 하나는 한 번 쓰고 마는 작은 작업이라고 생각해서, 가격도 그렇게 정했습니다.</p>
+        <p>모든 도면·3D 접기·숫자를 결제 전에 다 볼 수 있고, 실제 레이어 샘플 파일과 워터마크 A4 가접기 PDF도 먼저 받아 볼 수 있습니다. 다운로드하면 깨끗한 파일은 인쇄·칼선 발주·제품 판매에 자유롭게 쓰실 수 있습니다.</p>
+        {% else %}
+        <p>Most packaging tools hide the price until after a login, then lock downloads inside a monthly plan with auto-renewal — and charge extra for commercial use. We think a box dieline is a small, one-off piece of work, so we priced it that way.</p>
+        <p>You see the full dieline, the 3D fold and every number before paying anything. You can even download a real layered sample and fold a watermarked A4 test copy first. When you download, the clean files are yours to print, send to your die maker and sell products made from them.</p>
+        {% endif %}
+      </div>
+    </details>
   </div>
 </section>
 

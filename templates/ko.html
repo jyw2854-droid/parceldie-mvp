@@ -286,17 +286,23 @@
       <div class="hero-copy">
         <p class="eyebrow">무료 박스 도면 · 패키지 전개도 생성기</p>
         <h1>박스 도면·패키지 전개도, <span class="hl">치수만 넣으면</span> 3D로 접혀요.</h1>
-        <p class="lede">택배 박스부터 화장품 단상자, 베이커리·선물 박스까지 — 공개 <strong>{{ public_count }}종 박스 구조</strong>(검증 {{ public_verified_count }}종 유료 다운로드 + Beta 미리보기 {{ public_beta_count }}종)와 <strong>{{ template_count }}종 규격 템플릿</strong>의 칼선을 내 제품 치수에 맞춰 자동으로 계산합니다. 2D 전개도 확인과 3D 박스 목업 접기는 계정 없이 무료, 인쇄소에 바로 넘기는 1:1 <strong>SVG·PDF·DXF·AI(.ai)</strong> 파일은 <strong>{{ ko_price_display }}</strong> 1회 결제 <span class="launch-inline">· {{ kr_price_note_ko }}</span>.</p>
-        <ul class="hero-points">
-          <li>부피무게 계산기, 2D 칼선 전체, 3D 접기 미리보기 — <strong>가입 없이 무료</strong></li>
-          <li>검증 {{ public_verified_count }}종 유료 다운로드 + Beta 미리보기 {{ public_beta_count }}종 · {{ template_count }}종 바로 쓰는 규격 템플릿 · 실제 골판지 두께(E/B/C/BC) 반영</li>
-          <li>인쇄소용 1:1 SVG + 벡터 PDF + DXF + 일러스트레이터 호환 레이어드 PDF(.ai) · CUT / CREASE / GLUE 편집 · 상업 이용 포함</li>
-          <li><strong>구독 없음, 자동 갱신 없음.</strong> 결제 전에 실제 레이어 샘플 파일과 무료 A4 가접기 PDF로 먼저 확인하세요.</li>
-        </ul>
+        <p class="lede">공개 <strong>{{ public_count }}종 박스 구조</strong>(검증 {{ public_verified_count }}종 유료 다운로드 + Beta 미리보기 {{ public_beta_count }}종)와 <strong>{{ template_count }}종 규격 템플릿</strong> — 제품 치수를 넣으면 2D 도면과 3D 접기 미리보기가 바로 나옵니다. 무료, 가입 없음. 인쇄용 1:1 <strong>SVG·PDF·DXF·AI(.ai)</strong> 파일은 <strong>{{ ko_price_display }}</strong> 1회 결제.</p>
         <div class="ko-cta-row">
           <a class="btn btn-ink btn-lg" href="/dielines?layout=3d&lang=ko">3D 박스 도면 만들기 — 무료</a>
           <a class="btn btn-ghost btn-lg" href="/dieline/mailer-box?lang=ko">택배 박스 도면 예시 보기</a>
         </div>
+        <p class="hero-proof-line">2D 전개도 · 3D 접기 · 부피무게 계산 — 가입 없음 · <a href="/refund?lang=ko">14일 파일 결함 보장 →</a></p>
+        <details class="inline-details ko-hero-more">
+          <summary>무엇이 들어 있나요?</summary>
+          <div class="inline-details-body">
+            <ul class="hero-points">
+              <li>부피무게 계산기, 2D 칼선 전체, 3D 접기 미리보기 — <strong>가입 없이 무료</strong></li>
+              <li>검증 {{ public_verified_count }}종 유료 다운로드 + Beta 미리보기 {{ public_beta_count }}종 · {{ template_count }}종 바로 쓰는 규격 템플릿 · 실제 골판지 두께(E/B/C/BC) 반영</li>
+              <li>인쇄소용 1:1 SVG + 벡터 PDF + DXF + 일러스트레이터 호환 레이어드 PDF(.ai) · CUT / CREASE / GLUE 편집 · 상업 이용 포함</li>
+              <li><strong>구독 없음, 자동 갱신 없음.</strong> {{ kr_price_note_ko }}. 결제 전에 실제 레이어 샘플 파일과 무료 A4 가접기 PDF로 먼저 확인하세요.</li>
+            </ul>
+          </div>
+        </details>
         <div class="ko-tool-links">
           <a class="ko-tool-link" href="/dieline/flip-top-box?lang=ko"><b>베이커리 박스</b> 플립탑 피자·케이크 도면</a>
           <a class="ko-tool-link" href="/dim-weight-calculator?lang=ko"><b>부피무게 계산기</b> DIM 무게 절감</a>
@@ -562,10 +568,10 @@
             <li>치수·스펙 시트 · 상업 이용 포함</li>
             <li><strong>결제 즉시 다운로드 + 90일 재다운로드 링크</strong> (계정 불필요)</li>
           </ul>
-          <p class="tier-guarantee"><strong>{{ guarantee_line_ko }}</strong> <a href="/refund?lang=ko">조건 →</a></p>
           <p class="buy-reassure">결제 즉시 다운로드 · 생산용 템플릿 · 14일 파일 보장</p>
-          <a class="btn btn-kraft" href="/pricing?lang=ko#single">단건 1회권 자세히 보기</a>
-          <p class="tier-fine kr-note">{{ kr_price_note_ko }}</p>
+          <a class="btn btn-kraft btn-primary" href="/pricing?lang=ko#single">단건 1회권 자세히 보기</a>
+          <p class="tier-fine">1회 결제 · 자동 갱신 없음 · 2027년 1월 24일(UTC)까지 런치가</p>
+          <p class="tier-fine card-guarantee-link"><a href="/refund?lang=ko">14일 파일 결함 보장 →</a></p>
         </div>
         <div class="tier-card">
           <h3>5건 팩</h3>

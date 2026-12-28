@@ -85,13 +85,25 @@ class GuaranteeAndRefundTests(unittest.TestCase):
         # pay dialog (every page, right above the tier buttons)
         self.assertIn('id="payGuarantee"', self.gen)
         self.assertIn(GUARANTEE, self.gen)
-        # pricing cards: each paid tier card carries the guarantee line right before its Buy button
-        cards = re.findall(r'<div class="tier-card[^"]*" id="(single|pack5|day30)">(.*?)</button>', self.pricing, re.S)
-        self.assertEqual(len(cards), 3)
-        for tier, block in cards:
+        # 2026-12-29 UX diet: /pricing shows the guarantee sentence ONCE, in one visible box right
+        # below the price cards (id="refundScope"); it is no longer copied into every card.
+        self.assertEqual(self.pricing.count(GUARANTEE), 3)   # the visible box + the folded 'Simple, fair rules' + the pay dialog
+        i = self.pricing.index('id="refundScope"')
+        box = self.pricing[i - 120:i + 400]
+        self.assertIn('class="guarantee-line pricing-guarantee"', box)
+        self.assertIn(GUARANTEE, box)
+        wrap_start = self.pricing.index('<section class="wrap pricing-wrap">')
+        self.assertNotIn("<details", self.pricing[wrap_start:i])   # the visible box is not inside a <details>
+        # each paid card carries only the short link to the full refund policy
+        starts = {t: self.pricing.index('id="%s"' % t) for t in ("single", "pack5", "day30")}
+        grid_end = self.pricing.index('id="regionalPricingNote"')
+        for tier in ("single", "pack5", "day30"):
+            later = [v for v in starts.values() if v > starts[tier]]
+            block = self.pricing[starts[tier]:min(later) if later else grid_end]
             with self.subTest(tier=tier):
-                self.assertIn(GUARANTEE, block)
-                self.assertLess(block.find(GUARANTEE), block.find("js-buy"))
+                self.assertNotIn(GUARANTEE, block)
+                self.assertIn('card-guarantee-link', block)
+                self.assertIn('href="/refund"', block)
         # generator export bar
         self.assertIn('id="genGuarantee"', self.gen)
         # Korean landing guarantee

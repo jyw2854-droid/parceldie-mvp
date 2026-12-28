@@ -1352,3 +1352,108 @@ dialog.struct-picker[open] { display: flex; }
   .conv-wedge-list { font-size: .8rem; }
   .conv-wedge-reassure { font-size: .76rem; }
 }
+
+/* ---------- 2026-12-29 UX diet: reading rhythm, accordions, CTA hierarchy, card scanability ---------- */
+/* Pricing / catalog head: tighter, one-line value proposition above the cards. */
+.page-head.pricing-head { padding: 30px 0 4px; }
+.pricing-head h1 { margin: 0 0 .4rem; }
+.pricing-head .lede { font-size: 1.08rem; color: var(--ink-2); max-width: 680px; margin: 0; }
+
+/* Accordion (<details>) in the site's own tone — no browser default triangle. */
+.diet-details { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 0 18px; margin: 14px 0; }
+.diet-details > summary { cursor: pointer; list-style: none; display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 48px; padding: 12px 0; font-weight: 750; font-size: .97rem; line-height: 1.35; color: var(--ink); }
+.diet-details > summary::-webkit-details-marker { display: none; }
+.diet-details > summary::after { content: "+"; flex: 0 0 auto; width: 28px; height: 28px; display: inline-flex; align-items: center; justify-content: center; border-radius: 99px; border: 1px solid var(--line-2); background: var(--paper); color: var(--kraft-2); font-size: 1.15rem; font-weight: 600; line-height: 1; transition: background .15s ease, border-color .15s ease; }
+.diet-details[open] > summary::after { content: "−"; background: var(--kraft-soft); border-color: var(--kraft); }
+.diet-details > summary:hover { color: var(--kraft-2); }
+.diet-details-body { padding: 2px 0 16px; color: var(--ink-2); font-size: .92rem; line-height: 1.6; }
+.diet-details-body > :last-child { margin-bottom: 0; }
+.diet-details-body p { margin: 0 0 10px; }
+.diet-details-body .tick-list { font-size: .9rem; gap: 9px; }
+.diet-details .table-scroll { margin: 0; }
+
+/* Borderless inline accordion for the one-line proof under a hero. */
+.inline-details { margin: 4px 0 0; font-size: .86rem; color: var(--muted); }
+.inline-details > summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 6px 0; font-weight: 700; color: var(--ink-2); }
+.inline-details > summary::-webkit-details-marker { display: none; }
+.inline-details > summary::after { content: "+"; flex: 0 0 auto; width: 20px; height: 20px; display: inline-flex; align-items: center; justify-content: center; border-radius: 99px; border: 1px solid var(--line-2); background: var(--card); color: var(--kraft-2); font-size: .9rem; font-weight: 600; line-height: 1; }
+.inline-details[open] > summary::after { content: "−"; }
+.inline-details-body { padding: 2px 0 4px; font-size: .87rem; line-height: 1.55; color: var(--ink-2); max-width: 560px; }
+.inline-details-body p { margin: 0 0 6px; }
+
+/* Hero: one slim proof line, then the primary CTA. */
+.hero-proof-line { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 16px 0 0; font-size: .86rem; color: var(--muted); }
+.hero-proof-line a { font-weight: 700; }
+.hero-wedge .hero-copy .lede { margin-bottom: .55rem; }
+.hero-wedge .hero-cta { margin-top: 4px; }
+.hero-wedge .hero-cta .btn { min-height: 50px; }
+.hero-wedge .inline-details { margin-top: 12px; }
+
+/* Calculator card: quiet header, collapsed rule hint. */
+.wedge-head { margin-bottom: 8px; }
+.wedge-rule-details { margin: 0 0 10px; }
+.wedge-rule-details > summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 2px 0; font-size: .76rem; font-weight: 700; color: var(--muted); }
+.wedge-rule-details > summary::-webkit-details-marker { display: none; }
+.wedge-rule-details > summary::after { content: "+"; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; border-radius: 99px; border: 1px solid var(--line-2); background: var(--card); color: var(--kraft-2); font-size: .82rem; font-weight: 600; line-height: 1; }
+.wedge-rule-details[open] > summary::after { content: "−"; }
+.wedge-rule-details .wedge-rule-hint { margin: 2px 0 0; }
+
+/* Primary CTA hierarchy: 44px+ touch targets, the $5 Buy button clearly wins. */
+.tier-card .btn { min-height: 48px; }
+.tier-card.is-featured .btn.btn-primary { min-height: 56px; font-size: 1.08rem; font-weight: 800; }
+.btn-primary { box-shadow: 0 10px 22px -12px rgba(143, 95, 51, .95); }
+.tier-card .card-guarantee-link { margin: 8px 0 0; font-size: .74rem; text-align: center; }
+.tier-card .card-guarantee-link a { font-weight: 700; white-space: nowrap; }
+.pricing-regional-note { display: block; margin: 14px 0 0; padding: 10px 14px; background: var(--paper-2); border: 1px solid var(--line); border-radius: 10px; text-align: left; font-size: .78rem; line-height: 1.55; color: var(--ink-2); }
+.pricing-guarantee { margin-top: 12px; }
+.pricing-wrap .diet-details { margin: 14px 0 0; }
+.pricing-rules .diet-details:first-child { margin-top: 0; }
+.pricing-wedge-details .conv-wedge { border: 0; box-shadow: none; padding: 0; margin: 0; grid-template-columns: minmax(0, 1.25fr) minmax(0, .75fr); }
+.pricing-wedge-details .conv-wedge-pricing .conv-wedge-sample { max-width: 300px; }
+
+/* Pricing cards: breathing room and a calm scan order. */
+.pricing-wrap { padding-top: 4px; }
+.tier-card { padding: 22px 18px 18px; }
+.tier-card ul { gap: 8px; margin-bottom: 14px; }
+.tier-card .tier-note { margin-bottom: 12px; }
+@media (max-width: 640px) {
+  .pricing-head { padding: 18px 0 2px; }
+  .pricing-head .lede { font-size: .98rem; }
+  /* Phone: the paid $5 card comes first — free preview last. */
+  .tier-grid-4 > #single { order: 1; }
+  .tier-grid-4 > #pack5 { order: 2; }
+  .tier-grid-4 > #day30 { order: 3; }
+  .tier-grid-4 > .tier-card:not([id]) { order: 4; }
+  .tier-grid-4 { gap: 12px; }
+  .tier-card { padding: 22px 16px 16px; }
+  .pricing-wedge-details .conv-wedge { grid-template-columns: 1fr; }
+  .pricing-wedge-details .conv-wedge-pricing .conv-wedge-sample { max-width: 320px; }
+}
+
+/* Catalog: compact intro, cards lead with name + code + 3D. */
+.catalog-lede-details { margin: 8px 0 0; }
+.catalog-lede-details > summary { font-size: .84rem; min-height: 40px; padding: 8px 0; color: var(--ink-2); }
+.catalog-lede-details .diet-details-body { font-size: .86rem; }
+.catalog-after { margin-top: 22px; }
+.catalog-after .maker-strip { margin: 0; }
+.struct-card .struct-meta { padding: 14px 15px 14px; }
+.struct-card .struct-sub { margin: 0 0 8px; }
+.struct-card .struct-foot { margin-top: auto; }
+.tpl-card .struct-uses { flex: 0 1 auto; }
+
+/* 2026-12-29 UX diet follow-ups */
+.catalog-section { padding-top: 18px; }
+@media (max-width: 640px) { .catalog-section { padding-top: 12px; } }
+@media (min-width: 641px) { .tier-card-free .btn { margin-bottom: 56px; } }
+.wedge-adv { margin: 2px 0 0; }
+.wedge-adv > summary { cursor: pointer; list-style: none; display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 4px 0; font-size: .74rem; font-weight: 700; color: var(--muted); }
+.wedge-adv > summary::-webkit-details-marker { display: none; }
+.wedge-adv > summary::after { content: "+"; width: 18px; height: 18px; display: inline-flex; align-items: center; justify-content: center; border-radius: 99px; border: 1px solid var(--line-2); background: var(--card); color: var(--kraft-2); font-size: .82rem; font-weight: 600; line-height: 1; }
+.wedge-adv[open] > summary::after { content: "−"; }
+.wedge-adv .wedge-3-tare { margin-top: 6px; margin-bottom: 0; }
+.res-share-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 10px; }
+.res-share-btn { min-height: 42px; gap: 7px; background: var(--card); }
+.res-share-btn svg { flex: 0 0 auto; }
+/* Head text aligns with the card grid on /pricing and /dielines (left edge = wrap) */
+.catalog-head .lede { max-width: 680px; }
+.catalog-head .catalog-lede-details { max-width: 760px; }

@@ -321,7 +321,7 @@ class TrustReassuranceAndCleanFooterTests(unittest.TestCase):
     def test_reassurance_line_beside_primary_buy_buttons(self):
         self.assertEqual(self.gen.count(REASSURE_EN), 2)          # export block + pay dialog
         self.assertEqual(self.gen_ko.count(REASSURE_KO), 2)
-        self.assertEqual(self.pricing.count(REASSURE_EN), 4)       # one per paid tier card (3) + pay dialog
+        self.assertEqual(self.pricing.count(REASSURE_EN), 2)       # the Single ($5) card + pay dialog (2026-12-29: shown once)
         self.assertIn(REASSURE_KO, self.ko)                        # Korean pricing card
         # sits right above the primary Buy button
         m = re.search(r'<p class="buy-reassure">%s</p>\s*<button[^>]*js-buy" data-tier="single"' % re.escape(REASSURE_EN), self.pricing)
