@@ -27,7 +27,7 @@ services:
         value: https://parceldie.com
       # Support address shown on Terms / Privacy / Pricing and the paywall dialog.
       - key: PARCELDIE_SUPPORT_EMAIL
-        value: patandmat2854@gmail.com
+        value: support@parceldie.com
       # Admin token for GET /api/admin/metrics (set in the Render dashboard; leave unset to keep the endpoint off).
       # - key: PARCELDIE_ADMIN_TOKEN
       #   sync: false

@@ -8,7 +8,7 @@ Korean business registration number is added (the owner deferred identity disclo
 2. Privacy: Paddle.js / Paddle Retain (ProfitWell: pw_user, pw_session) disclosed next to
    pd_pass (365 days, HttpOnly) and pd_lang (30 days); the day counts are printed from the same
    constants app.py uses to set the cookies. Processor list (Render, Neon, Paddle) + deletion
-   email patandmat2854@gmail.com.
+   email support@parceldie.com.
 3. Refund: statutory withdrawal rights (KR 7-day, EU/EEA/UK 14-day with immediate-access consent
    note) preserved instead of a bare \"at our discretion\" / \"재량\" rule; Korean summary says
    $4 (VAT 포함), not 단건($5).
@@ -31,7 +31,7 @@ sys.path.insert(0, ROOT)
 _TMP = tempfile.mkdtemp(prefix="parceldie-legal-test-")
 os.environ["PARCELDIE_DB"] = os.path.join(_TMP, "test.db")
 os.environ["PARCELDIE_DEMO_CHECKOUT"] = "1"
-os.environ["PARCELDIE_SUPPORT_EMAIL"] = "patandmat2854@gmail.com"
+os.environ["PARCELDIE_SUPPORT_EMAIL"] = "support@parceldie.com"
 for _k in ("PADDLE_API_KEY", "STRIPE_SECRET_KEY", "PADDLE_WEBHOOK_SECRET", "STRIPE_WEBHOOK_SECRET",
            "PARCELDIE_ADMIN_TOKEN"):
     os.environ.pop(_k, None)
@@ -45,7 +45,7 @@ MOR_SENTENCE = ("Our order process is conducted by our online reseller Paddle.co
                 "Paddle.com is the Merchant of Record for all our orders. "
                 "Paddle provides all customer service inquiries and handles returns.")
 MOR_KO = "Paddle.com이 모든 주문의 판매자(Merchant of Record)이며"
-SUPPORT_EMAIL = "patandmat2854@gmail.com"
+SUPPORT_EMAIL = "support@parceldie.com"
 
 
 def get(path):

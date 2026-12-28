@@ -14,7 +14,7 @@ sys.path.insert(0, ROOT)
 _TMP = tempfile.mkdtemp(prefix="parceldie-launch-")
 os.environ["PARCELDIE_DB"] = os.path.join(_TMP, "test.db")
 os.environ["PARCELDIE_DEMO_CHECKOUT"] = "1"
-os.environ["PARCELDIE_SUPPORT_EMAIL"] = "patandmat2854@gmail.com"
+os.environ["PARCELDIE_SUPPORT_EMAIL"] = "support@parceldie.com"
 for _k in ("PADDLE_API_KEY", "STRIPE_SECRET_KEY", "PADDLE_WEBHOOK_SECRET", "STRIPE_WEBHOOK_SECRET",
            "PADDLE_CLIENT_TOKEN", "PADDLE_PRICE_SINGLE", "PADDLE_PRICE_PACK5", "PADDLE_PRICE_DAY30",
            "STRIPE_PRICE_SINGLE", "STRIPE_PRICE_PACK5", "STRIPE_PRICE_DAY30", "PARCELDIE_ADMIN_TOKEN",
@@ -34,7 +34,8 @@ CHROME_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTM
 FIREFOX_UA = "Mozilla/5.0 (X11; Linux x86_64; rv:133.0) Gecko/20100101 Firefox/133.0"
 BOT_UA = "Googlebot/2.1 (+http://www.google.com/bot.html)"
 SITE = "https://parceldie.com"
-SUPPORT = "patandmat2854@gmail.com"
+SUPPORT = "support@parceldie.com"
+DEFAULT_SUPPORT = "support@parceldie.com"
 
 
 class SupportEmailTests(unittest.TestCase):
@@ -42,11 +43,12 @@ class SupportEmailTests(unittest.TestCase):
         self.c = APP.test_client()
 
     def test_default_support_email_used_when_unset(self):
-        self.assertEqual(A._resolve_support_email({}), SUPPORT)
-        self.assertEqual(A._resolve_support_email({"PARCELDIE_SUPPORT_EMAIL": "  "}), SUPPORT)
+        self.assertEqual(A._resolve_support_email({}), DEFAULT_SUPPORT)
+        self.assertEqual(A._resolve_support_email({"PARCELDIE_SUPPORT_EMAIL": "  "}), DEFAULT_SUPPORT)
         self.assertEqual(A._resolve_support_email({"PARCELDIE_SUPPORT_EMAIL": "help@parceldie.com"}),
                          "help@parceldie.com")
         self.assertEqual(A.SUPPORT_EMAIL, SUPPORT)
+        self.assertEqual(A.DEFAULT_SUPPORT_EMAIL, DEFAULT_SUPPORT)
 
     def test_support_email_on_pricing_terms_privacy_and_paywall(self):
         for path in ("/pricing", "/terms", "/privacy"):
@@ -73,6 +75,7 @@ class SupportEmailTests(unittest.TestCase):
                 text = f.read()
             self.assertNotIn("support@example.com", text, rel)
             self.assertNotIn("your-domain.example", text, rel)
+            self.assertNotIn("patandmat2854@gmail.com", text, rel)
 
 
 class SeoTests(unittest.TestCase):

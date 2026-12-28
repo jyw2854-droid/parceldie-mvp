@@ -109,7 +109,7 @@ def pbr_thumb_preset(slug):
     return _pbr_thumb_url("p/" + str(slug)) or ("/thumb3d/p/%s.svg" % slug)
 
 
-DEFAULT_SUPPORT_EMAIL = "patandmat2854@gmail.com"
+DEFAULT_SUPPORT_EMAIL = "support@parceldie.com"
 DEFAULT_SITE_URL = "https://parceldie.com"
 
 

@@ -26,7 +26,7 @@ sys.path.insert(0, ROOT)
 _TMP = tempfile.mkdtemp(prefix="parceldie-reviews-")
 os.environ.setdefault("PARCELDIE_DB", os.path.join(_TMP, "test.db"))
 os.environ["PARCELDIE_DEMO_CHECKOUT"] = "1"
-os.environ["PARCELDIE_SUPPORT_EMAIL"] = "patandmat2854@gmail.com"
+os.environ["PARCELDIE_SUPPORT_EMAIL"] = "support@parceldie.com"
 
 from PIL import Image  # noqa: E402
 
@@ -36,7 +36,7 @@ APP = A.app
 APP.config["TESTING"] = True
 ADMIN = "test-reviews-admin-token"
 EN_TOKEN = {"X-Admin-Token": ADMIN}
-SUPPORT = "patandmat2854@gmail.com"
+SUPPORT = "support@parceldie.com"
 
 
 def _jpeg_bytes(w=640, h=480, exif_gps=True):

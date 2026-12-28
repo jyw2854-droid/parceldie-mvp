@@ -14,7 +14,7 @@ sys.path.insert(0, ROOT)
 _TMP = tempfile.mkdtemp(prefix="parceldie-badges-test-")
 os.environ["PARCELDIE_DB"] = os.path.join(_TMP, "test.db")
 os.environ["PARCELDIE_DEMO_CHECKOUT"] = "1"
-os.environ["PARCELDIE_SUPPORT_EMAIL"] = "patandmat2854@gmail.com"
+os.environ["PARCELDIE_SUPPORT_EMAIL"] = "support@parceldie.com"
 for k in ("PADDLE_API_KEY", "STRIPE_SECRET_KEY", "PADDLE_WEBHOOK_SECRET", "STRIPE_WEBHOOK_SECRET"):
     os.environ.pop(k, None)
 
@@ -91,7 +91,7 @@ class FooterBadgeTests(unittest.TestCase):
     def test_korean_standalone_page_keeps_its_own_footer(self):
         html = self.c.get("/ko").data.decode("utf-8")
         self.assertNotIn("footer-featured", html)
-        self.assertIn("mailto:patandmat2854@gmail.com", html)
+        self.assertIn("mailto:support@parceldie.com", html)
 
     def test_footer_links_and_support_email_still_intact(self):
         html = self.c.get("/").data.decode("utf-8")
@@ -99,7 +99,7 @@ class FooterBadgeTests(unittest.TestCase):
         self.assertIn('<a href="/terms">Terms of use</a>', html)
         self.assertIn('<a href="/privacy">Privacy</a>', html)
         self.assertIn('<a href="/pricing">Pricing</a>', html)
-        self.assertIn("mailto:patandmat2854@gmail.com", html)
+        self.assertIn("mailto:support@parceldie.com", html)
         self.assertIn("Tolerance disclaimer", html)
         self.assertIn("No auto-renewal. No advertising or own analytics cookies.", html)
 

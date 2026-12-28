@@ -125,7 +125,7 @@ CHECKOUT = {"ok": True, "mode": "live", "provider": "paddle", "order_id": "ord_e
 def start_local():
     os.environ["PARCELDIE_DB"] = os.path.join(tempfile.mkdtemp(prefix="pd-e2e-"), "e2e.db")
     os.environ["PARCELDIE_DEMO_CHECKOUT"] = "1"
-    os.environ["PARCELDIE_SUPPORT_EMAIL"] = "patandmat2854@gmail.com"
+    os.environ["PARCELDIE_SUPPORT_EMAIL"] = "support@parceldie.com"
     os.environ["PADDLE_API_KEY"] = "test_api_key"
     os.environ["PADDLE_CLIENT_TOKEN"] = "live_client_token_test"
     os.environ["PADDLE_WEBHOOK_SECRET"] = "test_wh"

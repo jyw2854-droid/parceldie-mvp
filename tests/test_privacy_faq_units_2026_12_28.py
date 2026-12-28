@@ -24,7 +24,7 @@ sys.path.insert(0, ROOT)
 _TMP = tempfile.mkdtemp(prefix="parceldie-privacy-faq-test-")
 os.environ["PARCELDIE_DB"] = os.path.join(_TMP, "test.db")
 os.environ["PARCELDIE_DEMO_CHECKOUT"] = "1"
-os.environ["PARCELDIE_SUPPORT_EMAIL"] = "patandmat2854@gmail.com"
+os.environ["PARCELDIE_SUPPORT_EMAIL"] = "support@parceldie.com"
 for _k in ("PADDLE_API_KEY", "STRIPE_SECRET_KEY", "PADDLE_WEBHOOK_SECRET", "STRIPE_WEBHOOK_SECRET",
            "PARCELDIE_ADMIN_TOKEN"):
     os.environ.pop(_k, None)
@@ -121,12 +121,8 @@ class PrivacyB2BOutreachTests(unittest.TestCase):
         blob = (self.en + " " + self.ko).lower()
         for needle in ("9480-2854", "9480", "010-", "+82", "운양", "gimpo", "양원",
                        "yangwon", "jeon", "jyw2854", "patandmat2854@gmail.com"):
-            # patandmat2854@gmail.com is the existing site-wide support mailbox (footer/other
-            # sections) — §5 itself must use support@parceldie.com, never the personal mailbox.
-            if needle == "patandmat2854@gmail.com":
-                sec = self.en[self.en.index("5. B2B outreach emails"):self.en.index("6. Payments")]
-                self.assertNotIn(needle, sec, "personal gmail inside §5")
-                continue
+            # the site-wide support mailbox is now support@parceldie.com — the personal Gmail
+            # must not appear anywhere on the privacy page (including §5 B2B outreach).
             self.assertNotIn(needle, blob, needle)
 
     def test_existing_privacy_guards_still_hold(self):
