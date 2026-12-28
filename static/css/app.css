@@ -1478,3 +1478,5 @@ dialog.struct-picker[open] { display: flex; }
 /* home: the hero CTA is the big one; the in-card submit stays a steady 46px */
 .wedge-calc-btn { min-height: 46px; }
 .buy-reassure { text-wrap: balance; }
+/* Hero → trust badges: a little air so the badge strip does not touch the calculator card */
+.trust-badges { margin-top: 28px; }
