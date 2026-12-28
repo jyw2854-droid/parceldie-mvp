@@ -6,8 +6,8 @@ From the 49-competitor benchmark Top 1 & 3 items for ParcelDie:
   2. Next to it, ONE low-resolution preview of the clean (watermark-free) paid layout for the
      Mailer Box 200 x 150 x 50 mm E-flute preset — a raster preview only; the production vector
      download stays locked (no <a download> / no vector endpoint for the clean preset).
-  3. /llms.txt expanded from ~7.1 KB to a full guide: all 28 structure URLs with their
-     FEFCO/ECMA codes, the 14 verified sellable vs 14 Beta preview-only split (2026-12-28 wave), the 9 /blog posts,
+  3. /llms.txt expanded from ~7.1 KB to a full guide: all 29 structure URLs with their
+     FEFCO/ECMA codes, the 16 verified sellable vs 13 Beta preview-only split (2026-12-28 wave), the 9 /blog posts,
      /dim-weight-calculator and the exact $5 Single Dieline Pass rules.
 
 Legal guard: no exaggerated claims (no "guaranteed"/"certified"), no forbidden strings
@@ -94,7 +94,7 @@ class PricingWedgeTests(unittest.TestCase):
     def test_en_wedge_three_line_comparison_and_reassurance(self):
         for needle in (
             "$5 Single Dieline Pass", "one design, one-time",
-            "14 verified FEFCO/ECMA-coded designs", "14 Beta preview-only excluded from paid pass",
+            "16 verified FEFCO/ECMA-coded designs", "13 Beta preview-only excluded from paid pass",
             "±1 mm tolerance", "grain direction", "CUT / CREASE / GLUE layers", "PDF · SVG · DXF · AI",
             "A4 tiled print", "exact DIM-matched outer box dimensions",
             "No subscription / no auto-renewal", "Commercial use included",
@@ -106,7 +106,7 @@ class PricingWedgeTests(unittest.TestCase):
     def test_ko_wedge_is_korean_uses_actual_kr_price_and_never_quotes_5(self):
         for needle in (
             "무료와 무엇이 다른가", "단건 칼선 1회권", "디자인 1개, 1회 결제",
-            "검증된 FEFCO/ECMA 코드 구조 14종", "Beta 미리보기 전용 14종은 유료 이용권에서 제외",
+            "검증된 FEFCO/ECMA 코드 구조 16종", "Beta 미리보기 전용 13종은 유료 이용권에서 제외",
             "±1 mm 공차", "결 방향", "CUT / CREASE / GLUE 레이어", "PDF · SVG · DXF · AI",
             "A4 분할 인쇄", "DIM 최적 외형 치수와 같은 치수",
             "구독·자동 갱신 없음", "상업용 이용 포함", "2027-01-24 UTC",
@@ -164,7 +164,7 @@ class StructurePageWedgeTests(unittest.TestCase):
             self.assertLess(free_share, wedge, path)   # free buttons, then wedge, then paid buttons
             self.assertLess(wedge, paid_svg, path)
             self.assertLess(paid_svg, paid_dxf, path)
-            for needle in ("14 verified FEFCO/ECMA-coded designs", "±1 mm tolerance",
+            for needle in ("16 verified FEFCO/ECMA-coded designs", "±1 mm tolerance",
                            "No subscription / no auto-renewal", "Commercial use included",
                            "$5 launch pass for one design until 2027-01-24 UTC",
                            "Example clean layout preview (low-res)"):
@@ -193,7 +193,7 @@ class StructurePageWedgeTests(unittest.TestCase):
     def test_all_verified_structures_and_no_beta_show_the_wedge(self):
         verified = [s["slug"] for s in A._structures_public() if s.get("sellable")]
         beta = [s["slug"] for s in A._structures_public() if not s.get("sellable")]
-        self.assertEqual((len(verified), len(beta)), (14, 14))
+        self.assertEqual((len(verified), len(beta)), (16, 13))
         for slug in verified:
             self.assertIn('id="convWedge"', text("/dieline/%s" % slug), slug)
         for slug in beta:
@@ -211,7 +211,7 @@ class LlmsTxtExpandedTests(unittest.TestCase):
         self.assertEqual(self.r.status_code, 200)
         self.assertGreater(len(self.txt.encode("utf-8")), 12000)   # was ~7,091 bytes
         vis = A._structures_public()
-        self.assertEqual(len(vis), 28)
+        self.assertEqual(len(vis), 29)
         for s in vis:
             url = "%s/dieline/%s" % (SITE, s["slug"])
             self.assertIn(url, self.txt, s["slug"])
@@ -226,14 +226,14 @@ class LlmsTxtExpandedTests(unittest.TestCase):
 
     def test_llms_txt_verified_beta_split_and_rules(self):
         for needle in (
-            "Public box structures: 28 (14 verified sellable + 14 Beta preview).",
-            "## Box structures — all 28 public (14 verified sellable + 14 Beta preview)",
-            "### Verified sellable (14)",
-            "### Beta preview-only (14)",
+            "Public box structures: 29 (16 verified sellable + 13 Beta preview).",
+            "## Box structures — all 29 public (16 verified sellable + 13 Beta preview)",
+            "### Verified sellable (16)",
+            "### Beta preview-only (13)",
             "## $5 Single Dieline Pass — exact rules",
             "ONE design (one structure at one size and board setting)",
-            "Available only on the 14 verified FEFCO/ECMA-coded structures",
-            "14 Beta preview-only structures are excluded from paid passes",
+            "Available only on the 16 verified FEFCO/ECMA-coded structures",
+            "13 Beta preview-only structures are excluded from paid passes",
             "24 January 2027 (UTC)",
             "regional discount is applied automatically at checkout by billing country",
             "no subscription, no auto-renewal",

@@ -128,7 +128,7 @@ SITE_URL = _resolve_site_url()
 
 # --------------------------------------------------------------------------- public catalog gate
 # 2026-12-26 cleanup + 2026-12-27 reopen batch 1 & batch 2: the public catalog lists ONLY the
-# signed-off structures — the 14 verified (sellable) FEFCO/ECMA structures plus 14 Beta /
+# signed-off structures — the 16 verified (sellable) FEFCO/ECMA structures plus 13 Beta /
 # preview-only structures (cake-popup-handle-box + the 8 batch-1 + the 8 batch-2 reworked
 # structures, Beta notice kept).
 # Every other structure stays in the code (HIDDEN_SLUGS) but is hidden from /, /ko, /dielines and
@@ -462,7 +462,7 @@ def _rate_limit(bucket: str, limit: int, window_s: int) -> bool:
 
 
 def _structures_public():
-    """Public catalog structures only (CATALOG_VISIBLE: 14 verified + 14 Beta preview)."""
+    """Public catalog structures only (CATALOG_VISIBLE: 16 verified + 13 Beta preview)."""
     cat_labels = {c["id"]: c["label"] for c in geo.CATEGORIES}
     out = []
     for slug in pop.ALL_ORDER:
@@ -721,7 +721,7 @@ KO_FEATURED = [
      "desc": "위·아래 텅크가 같은 방향으로 열리는 보드게임·문구·캔들 단상자."},
     {"slug": "flip-top-box", "code": "FEFCO 0426", "ko": "플립탑 피자·베이커리 박스",
      "desc": "경첩 덮개로 한 번에 여는 피자·케이크·베이커리 박스."},
-    {"slug": "pillow-box", "code": "ECMA F10.10", "ko": "필로우(둥근 선물) 박스",
+    {"slug": "pillow-box", "code": "ECMA F70.01.00.00", "ko": "필로우(둥근 선물) 박스",
      "desc": "곡선 접힘으로 옆면이 둥근 액세서리·초콜릿·기프트카드 선물 박스."},
 ]
 
@@ -927,7 +927,7 @@ def catalog():
                            title=title, meta_desc=meta_desc)
 
 
-OPTION_KEYS = ("handle_style", "window_style", "window_size", "thumb_notch", "hang_tab", "tear_strip", "carry_handle", "handle_mount")
+OPTION_KEYS = ("handle_style", "window_style", "window_size", "thumb_notch", "hang_tab", "tear_strip", "carry_handle", "handle_mount", "lid_mode")
 
 
 def _num_text(v, default):

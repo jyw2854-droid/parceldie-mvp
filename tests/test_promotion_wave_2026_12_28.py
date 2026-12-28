@@ -12,7 +12,7 @@ From products/dieline-mvp/BETA_PROMOTION_AUDIT_2026-12-28.md (audit @ 960d630):
       - the glue seam is pre-broken inward (fold 0.00–0.10) and seats on the bottom panel:
         0 face penetrations on the 0.005 fold grid (0.02 → 1.00) for every preset × fc350 / e-flute,
         and drawer-box (same _tube_faces sleeve) clears the same grid.
-  * catalog: 28 public = 14 verified sellable + 14 Beta preview; paid export of the three is
+  * catalog (at this wave): 28 public = 14 verified sellable + 14 Beta preview; paid export of the three is
     behind the pass gate (402), never the Beta lock (403 beta_preview_only).
 
 Run from products/dieline-mvp:
@@ -68,22 +68,25 @@ class PromotionGateTests(unittest.TestCase):
             gate = spec.gate_for(slug, g.STRUCTURES)
             self.assertTrue(gate["sellable"], slug)
             self.assertFalse(gate["beta"], slug)
-        # hotdog-tray and the rest of the Beta line stay Beta
+        # hotdog-tray and the rest of the Beta line stay Beta (drawer-box was promoted in the
+        # 2026-12-28 workhorse wave: FEFCO 0502 sleeve + liner tray — see test_workhorses_2026_12_28)
         self.assertFalse(spec.is_verified(g.STRUCTURES["hotdog-tray"]["code"]))
-        self.assertFalse(spec.is_verified(g.STRUCTURES["drawer-box"]["code"]))
+        self.assertFalse(spec.is_verified(g.STRUCTURES["display-tray"]["code"]))
 
-    def test_public_catalog_is_14_verified_and_14_beta(self):
+    def test_public_catalog_is_16_verified_and_13_beta(self):
+        # 2026-12-28 workhorse wave: drawer-box (FEFCO 0502) + cookie-window-carton
+        # (ECMA A20.20.03.01) promoted → 29 public = 16 verified + 13 Beta preview
         pub = A._structures_public()
-        self.assertEqual(len(pub), 28)
-        self.assertEqual(sum(1 for x in pub if x["sellable"]), 14)
-        self.assertEqual(sum(1 for x in pub if not x["sellable"]), 14)
+        self.assertEqual(len(pub), 29)
+        self.assertEqual(sum(1 for x in pub if x["sellable"]), 16)
+        self.assertEqual(sum(1 for x in pub if not x["sellable"]), 13)
         sm = spec.gate_summary(g.STRUCTURES)
-        self.assertEqual((sm["total"], sm["verified"], sm["beta"]), (102, 14, 88))
+        self.assertEqual((sm["total"], sm["verified"], sm["beta"]), (102, 16, 86))
         c = APP.test_client()
         txt = c.get("/llms.txt").data.decode("utf-8")
-        self.assertIn("Public box structures: 28 (14 verified sellable + 14 Beta preview).", txt)
-        self.assertIn("### Verified sellable (14)", txt)
-        self.assertIn("### Beta preview-only (14)", txt)
+        self.assertIn("Public box structures: 29 (16 verified sellable + 13 Beta preview).", txt)
+        self.assertIn("### Verified sellable (16)", txt)
+        self.assertIn("### Beta preview-only (13)", txt)
         for slug, code in PROMOTED.items():
             line = [ln for ln in txt.splitlines() if "/dieline/%s)" % slug in ln][0]
             self.assertIn("verified sellable", line, slug)

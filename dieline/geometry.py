@@ -15,11 +15,11 @@ Structures (12):
   tuck-end-carton   ECMA A20.20.03.01 reverse tuck end
   straight-tuck-end ECMA A20.20.03.03 straight tuck end
   sleeve-box        open-ended slipcase / sleeve
-  two-piece-box     lid & base tray (telescope)
-  auto-lock-bottom  ECMA A60.20  crash-lock / auto-lock bottom carton
-  snap-lock-bottom  ECMA A55.20  1-2-3 snap-lock bottom carton
-  pillow-box        ECMA F10.10  curved pillow box
-  gable-box         gable / handle carry box with 1-2-3 bottom
+  two-piece-box     FEFCO 0300  two-piece full telescope box (lid & base tray)
+  auto-lock-bottom  ECMA A60.20.00.03  crash-lock / auto-lock bottom carton
+  snap-lock-bottom  ECMA A55.20.01.03  1-2-3 snap-lock bottom carton
+  pillow-box        ECMA F70.01.00.00  curved pillow box with covered end flap
+  gable-box         FEFCO 0217  gable / handle carry box with 1-2-3 bottom
   display-tray      open-top counter display tray (sloped sides)
   hexagon-box       hexagonal gift box, lid & base
 """
@@ -171,8 +171,8 @@ STRUCTURES = {
         "name": "Two-Piece Lid & Base Box",
         "code": "FEFCO 0300",
         "category": "gift",
-        "sub": "Separate tray and lid · gift, candle, apparel",
-        "blurb": "A glued-corner tray and a matching lid with a calculated clearance, exported as two dielines on one sheet.",
+        "sub": "Full telescope lid over base · gift, candle, apparel",
+        "blurb": "FEFCO 0300 two-piece telescope box: a glued-corner base tray and a matching lid with a calculated clearance, exported as two dielines on one sheet. The default lid is the full telescope (skirt covers the base down to its bottom edge); half and three-quarter skirt depths are available as options.",
         "default": {"L": 180, "W": 120, "H": 60},
         "board": "fc350",
         "labels": {"L": "Inner length (base)", "W": "Inner width (base)", "H": "Inner height (base)"},
@@ -181,14 +181,15 @@ STRUCTURES = {
             ("Base tray", "(L + t) × (W + t), wall height H + t"),
             ("Lid clearance", "lid inner = base outer + 0.8 mm"),
             ("Lid inner", "(L + 2t + 0.8) × (W + 2t + 0.8)"),
-            ("Lid skirt depth", "clamp(0.5·H, 8, 60)"),
+            ("Lid skirt depth — full (default)", "H + 0.8 (lid_mode=full, FEFCO 0300 full telescope: skirt edge lands level with the base bottom)"),
+            ("Lid skirt depth — half / three-quarter", "clamp(0.5·H, 8, 60) / clamp(0.75·H, 8, 60) (lid_mode=half / three_quarter — partial skirt, not a full telescope)"),
             ("Corner glue tabs", "clamp(0.4·wall height, 8, 22) wide on all 4 wall ends"),
         ],
         "uses": "Candles, gift sets, apparel, cosmetics sets, bakery boxes.",
     },
     "auto-lock-bottom": {
         "name": "Auto-Lock Bottom Box",
-        "code": "ECMA A60.20",
+        "code": "ECMA A60.20.00.03",
         "category": "beauty",
         "sub": "Crash-lock / auto bottom · tuck top",
         "blurb": "Fast-assembly retail carton: pre-glued crash-lock bottom springs open in one movement, with a tuck top and dust flaps.",
@@ -207,7 +208,7 @@ STRUCTURES = {
     },
     "snap-lock-bottom": {
         "name": "Snap-Lock / 1-2-3 Bottom Box",
-        "code": "ECMA A55.20",
+        "code": "ECMA A55.20.01.03",
         "category": "beauty",
         "sub": "Economical sturdy no-glue locking base",
         "blurb": "1-2-3 bottom: two tapered side flaps, a notched back flap and a front flap with a lock tongue that snaps under it. Tuck top.",
@@ -226,7 +227,7 @@ STRUCTURES = {
     },
     "pillow-box": {
         "name": "Pillow Box",
-        "code": "ECMA F10.10",
+        "code": "ECMA F70.01.00.00",
         "category": "gift",
         "sub": "Curved folds · jewellery, scarves, party favours",
         "blurb": "Two arc-length panels joined along a ridge with mirrored circular end scores, an end flap tuck and a glue seam along the top ridge.",
@@ -262,7 +263,7 @@ STRUCTURES = {
             ("Handle panel ×2", "(L + t) × clamp(0.55·(W + t), 25, 60), reverse crease"),
             ("Finger hole ×2", "stadium slot, length clamp(L + t − 25, 24, 120), height 20"),
             ("Gable end ×2", "triangle, base W + t, height roof_H"),
-            ("Bottom", "1-2-3 snap-lock base (ECMA A55.20 geometry — confirm on the converter dummy)"),
+            ("Bottom", "1-2-3 snap-lock base (ECMA A55.20.01.03 geometry — confirm on the converter dummy)"),
         ],
         "uses": "Bakery and cupcake boxes, takeaway meals, party favours, gift sets, meal kits.",
     },
@@ -308,37 +309,42 @@ STRUCTURES = {
     },
     "flip-top-box": {
         "name": "Flip-Top Bakery / Pizza Box",
-        "code": "FEFCO 0426-style",
+        "code": "FEFCO 0426",
         "category": "food",
-        "sub": "Hinged lid + front skirt · pizza, cake, pastry",
-        "blurb": "One-piece flip-top box: a shallow tray with glue-free corner tabs, a full lid hinged on the back wall and a front skirt that drops over the front wall — pizza, cake and pastry boxes from a single blank.",
+        "sub": "FEFCO 0426 tray · double self-locking front wall · hinged lid",
+        "blurb": "FEFCO 0426 single-blank tray box, glue-free: a base with two end walls (each with two corner ears), a double front wall (outer wall + roll + inner front panel whose 3 lock tongues hook through 3 base slots), and a hinged lid with two lid ears that drop inside the end walls and a rounded front tuck that slides down behind the front wall — pizza, cake and pastry boxes.",
         "default": {"L": 330, "W": 330, "H": 45},
         "board": "eflute",
         "labels": {"L": "Length (left–right)", "W": "Depth (front–back)", "H": "Wall height"},
         "presets": [(330, 330, 45), (305, 305, 45), (260, 260, 35), (250, 180, 60)],
         "formulas": [
             ("Base", "(L + t) × (W + t)"),
-            ("Walls ×4", "height H + t, corner tabs clamp(0.4·(H + t), 8, 22) wide"),
-            ("Lid", "(L + t) × (W + t), hinged on the back wall top edge"),
-            ("Front skirt", "(L + t) × clamp(0.55·(H + t), 10, 60), folds down outside the front wall"),
+            ("End walls ×2", "height H + t; each carries 2 corner ears: back ear min(H + t, L/2) folds inside the back wall, front ear min(1.5·(H + t), L/2) is trapped inside the double front wall"),
+            ("Back wall", "(L + t) × (H + t), hinged on the base back edge"),
+            ("Front wall (double)", "outer (L + t) × (H + t) + roll t + layer gap + inner front panel (L + t) × Hin, Hin = √((H + t − gap − 1)² − tongue²)"),
+            ("Lock tongues ×3 + base slots ×3", "0.12·L (12–46 mm) wide × clamp(0.18·(H + t), 8, 16) long at 0.25·L / 0.50·L / 0.75·L; the tongues fold flat just above the 3 matching base slots near the front edge"),
+            ("Lid", "(L + t) × lid depth, hinged on the back wall top edge; lid depth = √(D² − tuck²) with D = (W + t) − (t + layer gap) − 1 (closing-arc clearance to the inner front panel)"),
+            ("Lid ears ×2", "depth min(H + t, 0.8·(W + t)), chamfered ends, drop inside the end walls"),
+            ("Front tuck", "(L + t) × min(Hin − 1, 35, 0.9·D), rounded corners, slides down behind the front wall"),
         ],
         "uses": "Pizza boxes, cake and pastry boxes, donut boxes, bakery takeaway, counter service trays.",
     },
     "drawer-box": {
         "name": "Drawer / Matchbox Box",
-        "code": "Tray + sleeve",
+        "code": "FEFCO 0502",
         "category": "gift",
-        "sub": "Slide-out tray in a wrap-around sleeve",
-        "blurb": "Two-piece slide drawer: a glued-corner inner tray with a calculated 0.6 mm clearance per side and an outer sleeve tube that wraps it. Ideal for watches, jewellery, cosmetics and sample kits.",
+        "sub": "FEFCO 0502 sleeve + glued-corner liner tray · slide-out drawer",
+        "blurb": "Two-piece slide drawer: a glued-corner inner tray (liner) with a calculated 0.6 mm clearance per side and a FEFCO 0502 four-panel sleeve that wraps the tray's length and height and is open at the two width ends — the tray slides out like a matchbox. Ideal for watches, jewellery, cosmetics and sample kits.",
         "default": {"L": 150, "W": 100, "H": 35},
         "board": "fc350",
         "labels": {"L": "Inner length (tray)", "W": "Inner width (tray)", "H": "Inner height (tray)"},
         "presets": [(150, 100, 35), (180, 120, 40), (110, 80, 25), (220, 150, 50)],
         "formulas": [
-            ("Inner tray", "(L + t) × (W + t), walls height H + t, corner tabs like the tray"),
+            ("Inner tray (liner)", "(L + t) × (W + t), walls height H + t, corner tabs like the tray"),
             ("Sleeve clearance", "1.2 mm on every side (0.6 mm per side)"),
-            ("Sleeve tube", "inner (L + t + 1.2) × (H + t + 1.2), length W + t + 2.4"),
-            ("Sleeve glue flap", "clamp(0.12·(L + t), 10, 16)"),
+            ("Sleeve tube (FEFCO 0502 sleeve)", "panels L, H, L, H around: inner (L + t + 1.2) × (H + t + 1.2), tube length W + t + 2.4 — open at the two W ends"),
+            ("Sleeve glue flap", "clamp(0.12·(L + t), 10, 16) — pre-broken inward seam seated on the sleeve bottom"),
+            ("Thumb notch (option)", "semicircular finger notch r = min(9, 0.12·L, 0.35·W) centred on both open edges of the sleeve top panel"),
         ],
         "uses": "Watch and jewellery rigid drawers, matchbox-style samples, lipstick and cosmetic drawers, gift kits.",
     },
@@ -925,6 +931,9 @@ OPTION_VALUES = {
     "carry_handle": ["none", "white", "black", "clear"],
     # Top carry cutout mounting style: single long slot (default) or two snap-in lock holes
     "handle_mount": ["slot", "dual_lock"],
+    # Two-piece lid skirt depth (FEFCO 0300 full telescope = full default; partial skirts are
+    # explicit options and are labelled as partial, never as the full 0300 lid).
+    "lid_mode": ["half", "three_quarter", "full"],
 }
 
 # Numeric cutout controls (mm): size and centre offset of handle / window / hang-tab holes.
@@ -964,7 +973,8 @@ _HANDLE_TOP_FACES = {
 }
 _HANDLE_SIDE = {"rsc-shipping-box", "mailer-box", "two-piece-box", "display-tray", "flip-top-box", "long-carry-mailer"}
 _THUMB_STRUCTURES = {"tuck-end-carton", "straight-tuck-end", "auto-lock-bottom", "snap-lock-bottom",
-                     "mailer-box", "sleeve-box", "two-piece-box", "display-tray", "flip-top-box", "suitcase-box"}
+                     "mailer-box", "sleeve-box", "two-piece-box", "display-tray", "suitcase-box",
+                     "drawer-box"}
 _HANG_STRUCTURES = {"tuck-end-carton", "straight-tuck-end", "auto-lock-bottom", "snap-lock-bottom"}
 _TEAR_STRUCTURES = {"mailer-box", "rsc-shipping-box", "sleeve-box", "tuck-end-carton", "straight-tuck-end"}
 
@@ -979,6 +989,7 @@ def default_options(structure):
         "tear_strip": "off",
         "carry_handle": "none",
         "handle_mount": "slot",
+        "lid_mode": "full" if structure == "two-piece-box" else "half",
     }
 
 
@@ -996,6 +1007,8 @@ def structure_options(structure):
         "tear_strip": {"values": ["off", "on"] if structure in _TEAR_STRUCTURES else ["off"], "default": d["tear_strip"]},
         "carry_handle": {"values": ["none", "white", "black", "clear"] if structure in _HANDLE_TOP else ["none"], "default": d["carry_handle"]},
         "handle_mount": {"values": ["slot", "dual_lock"] if structure in _HANDLE_TOP else ["slot"], "default": d["handle_mount"]},
+        "lid_mode": {"values": ["half", "three_quarter", "full"] if structure == "two-piece-box" else [d["lid_mode"]],
+                     "default": d["lid_mode"]},
     }
 
 
@@ -1478,14 +1491,15 @@ def _apply_options(structure, opts, res, L, W, H, t):
         elif structure == "sleeve-box":
             if "top" in by_id:
                 _notch_rect(by_id["top"], ["top", "bottom"])
+        elif structure == "drawer-box":
+            # finger notch on both open edges of the sleeve top panel (drawer pulled out either way)
+            if "l_top" in by_id:
+                _notch_rect(by_id["l_top"], ["top", "bottom"])
         elif structure == "two-piece-box":
             for fid, side in (("l_front", "bottom"), ("l_back", "top"), ("l_left", "left"), ("l_right", "right")):
                 if fid in by_id:
                     _notch_rect(by_id[fid], [side])
         elif structure == "display-tray":
-            if "front" in by_id:
-                _notch_rect(by_id["front"], ["bottom"])
-        elif structure == "flip-top-box":
             if "front" in by_id:
                 _notch_rect(by_id["front"], ["bottom"])
         elif structure == "suitcase-box":
@@ -2021,7 +2035,7 @@ def _build_auto_lock(L, W, H, t):
     rn = min(12.0, max(5.0, 0.14 * Lm))
     rt = rn + 2.0
     gap = _layer_gap(t)
-    # ECMA A60.20 crash-lock (auto-lock) bottom.  Each side flap is split by the 45° diagonal
+    # ECMA A60.20.00.03 crash-lock (auto-lock) bottom.  Each side flap is split by the 45° diagonal
     # crease into two hinged faces (2026-12-26 audit: the crease used to be a 2D-only line, so
     # 2D and 3D disagreed):
     #   * SIDE LOCK — the lock panel (trapezoid hinged on the panel's bottom edge, folds 90°),
@@ -2053,51 +2067,148 @@ def _build_auto_lock(L, W, H, t):
     return {"faces": faces, "holes": [], "extra_folds": []}
 
 
-def _build_flip_top(L, W, H, t):
-    """Flip-top clamshell / pizza & cake box: base tray with corner tabs + hinged lid and front skirt."""
+def _flip_top_dims(L, W, H, t):
+    """FEFCO 0426 single-blank dimensions (mid-surface, mm).
+
+    Closing-arc rule: the lid, its lid ears and the front tuck all rotate about the back-wall
+    top hinge line, so every point of them sweeps a circle of radius r about that line.  The
+    inner front panel sits D = Wm - roll_w - 1 mm from the hinge; keeping every sweep radius
+    <= D means the closing lid never cuts the front wall or the inner front panel.
+    """
     Lm, Wm, Hm = L + t, W + t, H + t
+    gap = _layer_gap(t)
+    roll_w = t + gap                       # double front wall: outer wall plane -> inner panel plane
+    D = Wm - roll_w - 1.0                  # max closing-arc radius (1 mm inside the inner front panel)
+    tl = max(8.0, min(16.0, 0.18 * Hm))    # lock tongue length
+    # inner front panel height: its folded tongue sweeps a quarter arc of radius
+    # sqrt(Hin^2 + tl^2) about the panel hinge, so keep that radius <= Hm - gap - 1 (the
+    # tongue tip never dips into the base plane); the tongue then rests just above the base
+    # over its slot at z = Hm - Hin.
+    Hin = max(8.0, math.sqrt(max(0.0, (Hm - gap - 1.0) ** 2 - tl ** 2)))
+    # the inner front panel folds down from the top hinge; while it swings horizontal it must
+    # not reach past the back wall: Hin <= Wm - roll_w - tl - 1.5 (only binds for tall boxes,
+    # H > ~0.85 W — flagged in production_spec.dimension_warnings)
+    Hin = max(8.0, min(Hin, Wm - roll_w - tl - 1.5))
+    # the closed tuck tip (z = Hm - tuck_d) must stay above the folded lock tongues (z = Hm - Hin)
+    tuck_d = max(6.0, min(Hin - 1.0, 35.0, 0.90 * D))
+    lid_d = math.sqrt(max(0.0, D * D - tuck_d * tuck_d))
+    return {"Lm": Lm, "Wm": Wm, "Hm": Hm, "gap": gap, "roll_w": roll_w, "D": D,
+            "lid_d": lid_d, "tuck_d": tuck_d, "tongue_len": tl, "Hin": Hin}
+
+
+def _build_flip_top(L, W, H, t):
+    """FEFCO 0426 — tray with double self-locking front wall and hinged lid (no glue).
+
+    Single blank (FEFCO 12th ed. plate 0426 / boxblanks-checked 0426 construction):
+      * base + back wall + lid hinged on the back wall, with two LID EARS on the lid sides
+        (rounded/chamfered, drop inside the end walls) and a rounded FRONT TUCK on the lid's
+        front edge that slides down behind the front wall.
+      * FRONT WALL hinged on the base front edge, then a ROLL strip and an INNER FRONT panel
+        that folds back down inside it — the double front wall — whose bottom edge carries 3
+        LOCK TONGUES that lock through 3 slots cut in the base near the front edge.
+      * LEFT / RIGHT end walls hinged on the base sides, each with two CORNER EARS: the back ear
+        folds inside the back wall, the front ear is trapped inside the double front wall.
+    Nothing is glued: every joint is a fold / tuck / lock.
+    """
+    fd = _flip_top_dims(L, W, H, t)
+    Lm, Wm, Hm, gap = fd["Lm"], fd["Wm"], fd["Hm"], fd["gap"]
+    roll_w, lid_d, tuck_d, Hin = fd["roll_w"], fd["lid_d"], fd["tuck_d"], fd["Hin"]
+    tl, D = fd["tongue_len"], fd["D"]
     faces = []
+    # ---- base / back wall / lid / front tuck -------------------------------------------
     faces.append(_f("base", "BASE", rect(0, 0, Lm, Wm)))
     faces.append(_f("back", "BACK WALL", rect(0, -Hm, Lm, 0), parent="base",
                     hinge=((0, 0), (Lm, 0)), angle=90.0))
-    faces.append(_f("lid", "LID", rect(0, -Hm - Wm, Lm, -Hm), parent="back",
-                    hinge=((0, -Hm), (Lm, -Hm)), angle=90.0, print=True))
-    tuck_d = max(10.0, min(60.0, 0.55 * Hm))
-    gap = _layer_gap(t)
-    # front skirt folds down just OUTSIDE the front wall (nudged forward so they never z-fight)
-    y_sk = -Hm - Wm                 # skirt hinge on the lid's front edge
-    y_sb = y_sk - tuck_d            # skirt bottom edge (lands on the front wall at tuck_d)
-    faces.append(_f("tuck", "FRONT SKIRT", rect(0, y_sb, Lm, y_sk), parent="lid",
-                    hinge=((0, y_sk), (Lm, y_sk)), angle=90.0, nudge=(0.0, -gap, 0.0)))
-    # corner lock tabs on the skirt bottom edge: they fold 90° inward and drop through the two
-    # front-wall catch slits (dieline/lock_slits.py _slits_flip_top_box, same centre / length).
-    # 2026-12-26 audit: the slits existed with no tab to catch — a dead cut in the paid file.
-    _slit_len = max(12.0, min(0.16 * Lm, 46.0))
-    tab_w = max(10.0, _slit_len - 2.0)
-    tab_h = max(4.0, min(9.0, 0.25 * tuck_d))
-    for _nm, _xc in (("l", 0.14 * Lm), ("r", 0.86 * Lm)):
-        _tx0, _tx1 = _xc - tab_w / 2.0, _xc + tab_w / 2.0
-        faces.append(_f("tab_skirt_" + _nm, "LOCK TAB", rect(_tx0, y_sb - tab_h, _tx1, y_sb), parent="tuck",
-                        hinge=((_tx0, y_sb), (_tx1, y_sb)), angle=90.0, small=True))
-    faces.append(_f("front", "FRONT WALL", rect(0, Wm, Lm, Wm + Hm), parent="base",
+    y_lid_bot = -Hm                    # hinge line back wall -> lid (flat y)
+    y_lid_top = -Hm - lid_d            # lid front edge (hinge to the front tuck)
+    faces.append(_f("lid", "LID", rect(0, y_lid_top, Lm, y_lid_bot), parent="back",
+                    hinge=((0, y_lid_bot), (Lm, y_lid_bot)), angle=90.0, print=True))
+    faces.append(_f("front_tuck", "FRONT TUCK", rect(0, y_lid_top - tuck_d, Lm, y_lid_top),
+                    parent="lid", hinge=((0, y_lid_top), (Lm, y_lid_top)), angle=90.0, small=True))
+    # ---- lid ears: drop inside the end walls (hinged on the lid's left / right edges) ----
+    el = min(Hm - gap, 0.8 * Wm)
+    ch = 0.0
+    y_a = gap + 1.5                                   # distance from the lid hinge (back) edge
+    y_b = min(lid_d - 1.0, 0.0)
+    for _ in range(8):
+        el = max(6.0, el)
+        ch = min(el * 0.25, 10.0)
+        y_b = min(lid_d - 1.0, ch + math.sqrt(max(0.0, D * D - el ** 2)))
+        if y_b - y_a >= 12.0 or el <= 6.0:
+            break
+        el = el * 0.8
+    if y_b - y_a > 2.0:
+        Ya = -Hm - y_a
+        Yb = -Hm - y_b
+        faces.append(_f("lid_ear_l", "LID EAR",
+                        [(0, Yb), (-el, Yb + ch), (-el, Ya - ch), (0, Ya)], parent="lid",
+                        hinge=((0, Yb), (0, Ya)), angle=90.0, small=True, nudge=(gap, 0.0, 0.0)))
+        faces.append(_f("lid_ear_r", "LID EAR",
+                        [(Lm, Yb), (Lm + el, Yb + ch), (Lm + el, Ya - ch), (Lm, Ya)], parent="lid",
+                        hinge=((Lm, Yb), (Lm, Ya)), angle=90.0, small=True, nudge=(-gap, 0.0, 0.0)))
+    # ---- front wall + roll + inner front panel (double wall) + lock tongues -------------
+    y_fw_top = Wm + Hm
+    faces.append(_f("front", "FRONT WALL", rect(0, Wm, Lm, y_fw_top), parent="base",
                     hinge=((0, Wm), (Lm, Wm)), angle=90.0))
-    faces.append(_f("left", "SIDE WALL", rect(-Hm, 0, 0, Wm), parent="base",
-                    hinge=((0, 0), (0, Wm)), angle=90.0))
-    faces.append(_f("right", "SIDE WALL", rect(Lm, 0, Lm + Hm, Wm), parent="base",
-                    hinge=((Lm, 0), (Lm, Wm)), angle=90.0))
-    # corner tabs on both side walls (lock just inside the back / front walls, same as the tray)
-    tw = min(22.0, max(8.0, 0.4 * Hm))
-    ch = min(4.0, tw * 0.3)
-    x0, y0, Li, Wi = 0.0, 0.0, Lm, Wm
-    faces.append(_f("tab_lt", "GLUE TAB", [(-Hm, 0), (-Hm, -tw + ch), (-Hm + ch, -tw), (-ch, -tw), (0, 0)], parent="left",
-                    hinge=((-Hm, 0), (0, 0)), angle=90.0, small=True, nudge=(0.0, -gap, 0.0)))
-    faces.append(_f("tab_lb", "GLUE TAB", [(-Hm, Wm), (-Hm, Wm + tw - ch), (-Hm + ch, Wm + tw), (-ch, Wm + tw), (0, Wm)],
-                    parent="left", hinge=((-Hm, Wm), (0, Wm)), angle=90.0, small=True, nudge=(0.0, gap, 0.0)))
-    faces.append(_f("tab_rt", "GLUE TAB", [(Lm + Hm, 0), (Lm + Hm, -tw + ch), (Lm + Hm - ch, -tw), (Lm + ch, -tw), (Lm, 0)],
-                    parent="right", hinge=((Lm, 0), (Lm + Hm, 0)), angle=90.0, small=True, nudge=(0.0, -gap, 0.0)))
-    faces.append(_f("tab_rb", "GLUE TAB", [(Lm + Hm, Wm), (Lm + Hm, Wm + tw - ch), (Lm + Hm - ch, Wm + tw), (Lm + ch, Wm + tw), (Lm, Wm)],
-                    parent="right", hinge=((Lm, Wm), (Lm + Hm, Wm)), angle=90.0, small=True, nudge=(0.0, gap, 0.0)))
-    return {"faces": faces, "holes": [], "extra_folds": []}
+    faces.append(_f("front_roll", "ROLL", rect(0, y_fw_top, Lm, y_fw_top + roll_w), parent="front",
+                    hinge=((0, y_fw_top), (Lm, y_fw_top)), angle=90.0, small=True))
+    y_in_top = y_fw_top + roll_w
+    y_in_bot = y_in_top + Hin
+    faces.append(_f("front_inside", "INNER FRONT", rect(0, y_in_top, Lm, y_in_bot),
+                    parent="front_roll", hinge=((0, y_in_top), (Lm, y_in_top)), angle=90.0))
+    # 3 lock tongues on the inner panel bottom edge + 3 matching slots in the base
+    tw = max(12.0, min(0.12 * Lm, 46.0))
+    holes = []
+    for fx in (0.25, 0.50, 0.75):
+        txc = fx * Lm
+        # 0.01 mm rounding keeps tongue-edge coordinates off the 0.0005 rounding ties that the
+        # union-outline endpoint keys (round to 3 decimals) can disagree on
+        tx0, tx1 = round(txc - tw / 2.0, 2), round(txc + tw / 2.0, 2)
+        tx0 = max(2.0, tx0)
+        tx1 = min(Lm - 2.0, tx1)
+        _r = min(3.0, tl * 0.35)
+        _tp = [(tx0, y_in_bot), (tx1, y_in_bot), (tx1, y_in_bot + tl - _r)]
+        for _k in range(1, 4):
+            _a = (math.pi / 2.0) * _k / 3.0
+            _tp.append((tx1 - _r + _r * math.cos(_a), y_in_bot + tl - _r + _r * math.sin(_a)))
+        _tp.append((tx0 + _r, y_in_bot + tl))
+        for _k in range(1, 4):
+            _a = math.pi / 2.0 + (math.pi / 2.0) * _k / 3.0
+            _tp.append((tx0 + _r + _r * math.cos(_a), y_in_bot + tl - _r + _r * math.sin(_a)))
+        faces.append(_f("tongue_%d" % int(fx * 100), "LOCK TONGUE", _tp,
+                        parent="front_inside", hinge=((tx0, y_in_bot), (tx1, y_in_bot)),
+                        angle=-90.0, small=True))
+        # slot cut in the base under the folded tongue footprint (the tongue folds flat just
+        # above the base, pointing inward from the inner-front-panel plane y = Wm - roll_w)
+        hx0, hx1 = max(1.0, tx0 - 0.75), min(Lm - 1.0, tx1 + 0.75)
+        hy0, hy1 = Wm - roll_w - tl + 0.75, Wm - roll_w - 0.75
+        if hy1 - hy0 >= 2.0:
+            holes.append({"points": rounded_rect(hx0, hy0, hx1, hy1, 0.8, n=2),
+                          "face": "base", "kind": "slot"})
+    # ---- end walls + corner ears ---------------------------------------------------------
+    be_len = max(8.0, min(Hm, Lm / 2.0 - 3.0 * gap))
+    fe_len = max(8.0, min(1.5 * Hm, Lm / 2.0 - 3.0))
+    fe_short = max(6.0, fe_len - 0.5 * Hm)
+    chf = min(0.15 * Hm, max(3.0, fe_len - fe_short))
+    for side, xa, xb, sgn, hx in (("left", -Hm, 0.0, 1.0, 0.0), ("right", Lm, Lm + Hm, -1.0, Lm)):
+        faces.append(_f(side, "SIDE WALL", rect(xa, 0, xb, Wm), parent="base",
+                        hinge=((hx, 0), (hx, Wm)), angle=90.0))
+        # back ear (folds inside the back wall, plane y = +gap)
+        faces.append(_f("ear_b_" + side, "CORNER EAR",
+                        [(xa, 0), (xb, 0), (xb, -be_len), (xa, -be_len)], parent=side,
+                        hinge=((xa, 0), (xb, 0)), angle=90.0, small=True, nudge=(0.0, -gap, 0.0)))
+        # front ear (trapped inside the double front wall, plane y = Wm - roll_w / 2);
+        # chamfered at the bottom-far corner: shorter near the base, full length toward the rim
+        if side == "left":
+            poly = [(xa, Wm), (xb, Wm), (xb, Wm + fe_short),
+                    (xb - chf, Wm + fe_len), (xa, Wm + fe_len)]
+        else:
+            poly = [(xa, Wm), (xb, Wm), (xb, Wm + fe_len),
+                    (xa + chf, Wm + fe_len), (xa, Wm + fe_short)]
+        faces.append(_f("ear_f_" + side, "CORNER EAR", poly, parent=side,
+                        hinge=((xa, Wm), (xb, Wm)), angle=90.0, small=True,
+                        nudge=(0.0, roll_w / 2.0, 0.0)))
+    return {"faces": faces, "holes": holes, "extra_folds": [], "flip_top": fd}
 
 
 def _tube_faces(L, W, H, t, part, prefix, labels=("BOTTOM", "SIDE", "TOP", "SIDE")):
@@ -2208,9 +2319,20 @@ def _tray_faces(x0, y0, Li, Wi, h_in, t, part, sign, prefix):
     return faces, (x0, y0, Lm, Wm, wall_h)
 
 
-def _build_two_piece(L, W, H, t):
+def _build_two_piece(L, W, H, t, lid_mode="full"):
     clr = 0.8
-    Hl = round(max(8.0, min(H * 0.5, 60.0)), 1)
+    # FEFCO 0300 is a FULL telescope box: the lid skirt runs the whole base height and its edge
+    # lands level with the base bottom (Hl = H + clr -> skirt depth H + clr + t from the lid panel
+    # down to z = 0).  The old builder always used a half-depth skirt, which is NOT a 0300 full
+    # telescope lid.  lid_mode="half" / "three_quarter" keep the partial skirt as an explicit,
+    # honestly-labelled option.
+    if lid_mode == "full":
+        Hl = round(max(8.0, H + clr), 1)
+    elif lid_mode == "three_quarter":
+        Hl = round(max(8.0, min(H * 0.75, 60.0)), 1)
+    else:
+        lid_mode = "half"
+        Hl = round(max(8.0, min(H * 0.5, 60.0)), 1)
     # base tray in local coords (x0 = wall_h so minx = 0)
     wb = H + t
     bfaces, bgeo = _tray_faces(wb, wb, L, W, H, t, "base", 90.0, "b_")
@@ -2255,7 +2377,8 @@ def _build_two_piece(L, W, H, t):
              "fs": 0.50, "fe": 0.92},
         ]
     }
-    return {"faces": faces, "holes": [], "extra_folds": [], "model_parts": meta["parts"]}
+    return {"faces": faces, "holes": [], "extra_folds": [], "model_parts": meta["parts"],
+            "two_piece": {"lid_mode": lid_mode, "skirt_h": Hl, "clr": clr}}
 
 
 def _faces_bbox(faces):
@@ -2847,11 +2970,14 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
     if _size_block:
         raise GeometryError("board_size_blocked", _size_block, {"alternative": "bflute"})
 
-    res = _BUILDERS[structure](Lin, Win, Hin, t)
+    opts = _resolve_options(structure, options)
+    if structure == "two-piece-box":
+        res = _build_two_piece(Lin, Win, Hin, t, lid_mode=opts["lid_mode"])
+    else:
+        res = _BUILDERS[structure](Lin, Win, Hin, t)
     res.setdefault("holes", [])
     res.setdefault("extra_folds", [])
     res.setdefault("perf", [])
-    opts = _resolve_options(structure, options)
     _apply_options(structure, opts, res, Lin, Win, Hin, t)
     # receiving lock slits (CUT layer, kind='lock_slit') for lock tabs/wings/ears/clasps that fold
     # over a wall — see dieline/lock_slits.py LOCK_SLIT_AUDIT for the 29-structure classification

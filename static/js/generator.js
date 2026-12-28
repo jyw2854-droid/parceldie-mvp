@@ -22,7 +22,7 @@
   // request sends units=mm. Only on-screen inputs and the stats bar are converted (1 in = 25.4 mm).
   var MM_PER_IN = 25.4;
   var UNIT_KEY = 'parceldie.unit';
-  var OPT_KEYS = ['handle_style', 'window_style', 'window_size', 'thumb_notch', 'hang_tab', 'tear_strip', 'carry_handle', 'handle_mount'];
+  var OPT_KEYS = ['handle_style', 'window_style', 'window_size', 'thumb_notch', 'hang_tab', 'tear_strip', 'carry_handle', 'handle_mount', 'lid_mode'];
   // Numeric cutout controls (mm): size + centre offset of handle / window / hang-tab holes
   var NUM_KEYS = ['handle_w', 'handle_h', 'handle_x', 'handle_y',
     'window_w', 'window_h', 'window_x', 'window_y', 'hang_hole_x', 'hang_hole_w'];
@@ -117,6 +117,7 @@
     previewPng: $('btnPreviewPng'),
     optHandle: $('optHandleStyle'), optWindow: $('optWindowStyle'), optWindowSize: $('optWindowSize'),
     optHang: $('optHangTab'), optThumb: $('optThumbNotch'), optTear: $('optTearStrip'),
+    optLidMode: $('optLidMode'), fLidMode: $('optFieldLidMode'),
     optCarry: $('optCarryHandle'), fCarry: $('optFieldCarryHandle'),
     optMount: $('optHandleMount'), fMount: $('optFieldHandleMount'),
     fHandle: $('optFieldHandle'), fWindow: $('optFieldWindow'), fHang: $('optFieldHang'),
@@ -2454,6 +2455,7 @@
     if (els.fMount) els.fMount.hidden = !(state.options.handle_style === 'top_slot' && optValid('handle_mount', 'dual_lock'));
     if (els.optThumb) els.optThumb.checked = state.options.thumb_notch === 'on';
     if (els.optTear) els.optTear.checked = state.options.tear_strip === 'on';
+    if (els.optLidMode) els.optLidMode.value = state.options.lid_mode || 'full';
     [['optHandleW', 'handle_w'], ['optHandleH', 'handle_h'], ['optHandleX', 'handle_x'], ['optHandleY', 'handle_y'],
       ['optWindowW', 'window_w'], ['optWindowH', 'window_h'], ['optWindowX', 'window_x'], ['optWindowY', 'window_y'],
       ['optHangW', 'hang_hole_w'], ['optHangX', 'hang_hole_x']].forEach(function (pair) {
@@ -2517,6 +2519,7 @@
     showField('hang_tab', els.fHang);
     showField('thumb_notch', els.fThumb);
     showField('tear_strip', els.fTear);
+    showField('lid_mode', els.fLidMode);
 
     function filterSelect(sel, key) {
       if (!sel) return;
@@ -2539,6 +2542,7 @@
     filterSelect(els.optWindow, 'window_style');
     filterSelect(els.optWindowSize, 'window_size');
     filterSelect(els.optHang, 'hang_tab');
+    filterSelect(els.optLidMode, 'lid_mode');
     syncOptionInputs();
 
     if (els.optChips) {
@@ -2598,6 +2602,7 @@
     onSel(els.optMount, 'handle_mount');
     onSel(els.optWindow, 'window_style');
     onSel(els.optHang, 'hang_tab');
+    onSel(els.optLidMode, 'lid_mode');
     if (els.optWindowSize) {
       els.optWindowSize.addEventListener('change', function () {
         state.options.window_size = els.optWindowSize.value;

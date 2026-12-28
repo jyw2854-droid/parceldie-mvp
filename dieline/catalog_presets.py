@@ -53,11 +53,11 @@ _add("mailer-bundle-340", "Bundle Mailer w/ Handles & Tear Strip 340×240×100mm
 
 # ---------------------------------------------------------------- Food & Bakery (17)
 _add("pizza-box-12", "Pizza Box 12\" (305×305×45mm)", "flip-top-box", "food", 305, 305, 45, "eflute",
-     "The classic 12-inch pizza box: hinged lid, corner tabs and front skirt.")
+     "The classic 12-inch FEFCO 0426 pizza box: hinged lid, double self-locking front wall, corner ears.")
 _add("pizza-box-14", "Pizza Box 14\" (355×355×45mm)", "flip-top-box", "food", 355, 355, 45, "eflute",
      "14-inch pizza box for family-size pies and flatbreads.")
-_add("pizza-white-12-notch", "White Pizza Box 12\" w/ Thumb Notch (305×305×45mm)", "flip-top-box", "food", 305, 305, 45, "eflute",
-     "White-board 12-inch pizza box with a thumb notch on the front wall.", thumb_notch="on")
+_add("pizza-white-12", "White Pizza Box 12\" (305×305×45mm)", "flip-top-box", "food", 305, 305, 45, "eflute",
+     "White-board 12-inch FEFCO 0426 pizza box with the double self-locking front wall.")
 _add("cake-box-window-250", "Cake Box with Window 250×250×120mm", "flip-top-box", "food", 250, 250, 120, "eflute",
      "Tall cake box with a large display window in the hinged lid.", window_style="rect", window_size="large")
 _add("pastry-window-box-260", "Pastry Box w/ Window & Handles 260×180×80mm", "flip-top-box", "food", 260, 180, 80, "eflute",

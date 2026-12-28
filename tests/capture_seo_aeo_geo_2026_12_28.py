@@ -105,8 +105,8 @@ def main():
             check("%s 200 text/plain" % path, r.status == 200 and ct in (r.headers.get("Content-Type") or ""),
                   r.headers.get("Content-Type"))
             if path == "/llms.txt":
-                check("llms.txt has 28 structures / 14 verified / 14 Beta / $5 Launch Event",
-                      all(s in body for s in ("28 (14 verified sellable + 14 Beta preview)", "$5 Launch Event")))
+                check("llms.txt has 29 structures / 16 verified / 13 Beta / $5 Launch Event",
+                      all(s in body for s in ("29 (16 verified sellable + 13 Beta preview)", "$5 Launch Event")))
                 check("llms.txt has no stale counts",
                       not any(s in body for s in ("100+", "102", "normally $7")))
 

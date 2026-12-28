@@ -1,8 +1,8 @@
 """ParcelDie SEO + AEO + GEO essentials (2026-12-28).
 
 Verifies:
-  * /llms.txt (HTTP 200, text/plain; charset=utf-8): accurate facts only (28 public structures =
-    14 verified sellable + 14 Beta preview, 86 templates, $5 Launch Event), no stale counts
+  * /llms.txt (HTTP 200, text/plain; charset=utf-8): accurate facts only (29 public structures =
+    16 verified sellable + 13 Beta preview, 86 templates, $5 Launch Event), no stale counts
     (no "100+", no "102", no "normally $7"), divisor formula, links to the calculator, sheet
     calculator, /blog + all 9 guides and /templates; every internal link resolves.
   * /robots.txt: explicit Allow groups for Googlebot, Bingbot, GPTBot, OAI-SearchBot,
@@ -113,8 +113,8 @@ class LlmsAndRobotsTests(unittest.TestCase):
         n_total = len(A.VISIBLE_SLUGS)
         n_verified = sum(1 for s in A._structures_public() if s.get("sellable"))
         n_beta = n_total - n_verified
-        self.assertEqual((n_total, n_verified, n_beta), (28, 14, 14))
-        self.assertIn("Public box structures: 28 (14 verified sellable + 14 Beta preview).", self.txt)
+        self.assertEqual((n_total, n_verified, n_beta), (29, 16, 13))
+        self.assertIn("Public box structures: 29 (16 verified sellable + 13 Beta preview).", self.txt)
         self.assertIn("Ready-size box templates: %d." % len(A.VISIBLE_PRESETS), self.txt)
         self.assertIn("$5 Launch Event", self.txt)
         for bad in ("100+", "102", "normally $7", "normally"):

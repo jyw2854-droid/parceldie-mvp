@@ -650,17 +650,26 @@ def _build_cookie_window_carton(L, W, H, t):
     x, Lm, Wm, Hm = b["x"], b["Lm"], b["Wm"], b["Hm"]
     closure_d, tuck_d, tuck_w, dust_d = b["closure_d"], b["tuck_d"], b["tuck_w"], b["dust_d"]
     _add_bottom_tuck(faces, Lm, Wm, Hm, x, t, closure_d, tuck_d, tuck_w, dust_d, on="back")
-    # wide panoramic arched window on the front panel
+    # wide panoramic arched window on the front panel (0.80·L x 0.70·H, 8 mm-ish solid bridge
+    # top and bottom: clear of the top fold by 0.14·H and of the bottom edge by 0.16·H)
     hw = 0.40 * Lm
     y_bot = 0.84 * Hm
     y_top = 0.14 * Hm
     holes = [{"points": _arch_window(x[0] + Lm / 2.0, y_bot, y_top, hw, min(0.08 * Lm, 16.0), n=20),
               "face": "front", "kind": "window"}]
-    # arched top window on the top closure too (so the cookies show from above)
-    cw = 0.36 * Lm
-    holes.append({"points": _arch_window(x[0] + Lm / 2.0, -closure_d * 0.20, -closure_d * 0.82, cw,
-                                         min(0.08 * Lm, 16.0), n=16),
-                  "face": "top_closure", "kind": "window"})
+    # arched top window on the top closure too (so the cookies show from above).  2026-12-28
+    # promotion audit: the old 0.72·L top window (144 mm on the 200 mm preset) was WIDER than the
+    # clear opening between the two top dust flaps (dust_d = 0.6·W = 45 mm each side -> 110 mm
+    # clear), so in the closed box the dust flaps sat behind 17 mm of the window on each side.
+    # The window is now sized to the clear span between the dust flaps with a 3 mm solid bridge
+    # each side (and the dust flaps keep their full 0.6·W depth for top-closure strength).
+    bridge = 3.0
+    clear_half = Lm / 2.0 - dust_d - bridge
+    cw = min(0.36 * Lm, clear_half)
+    if cw >= max(8.0, 0.06 * Lm):
+        holes.append({"points": _arch_window(x[0] + Lm / 2.0, -closure_d * 0.20, -closure_d * 0.82, cw,
+                                             min(0.08 * Lm, 16.0), n=16),
+                      "face": "top_closure", "kind": "window"})
     return {"faces": faces, "holes": holes, "extra_folds": []}
 
 
@@ -1290,14 +1299,17 @@ SPECS = {
          ("Side rims ×2", "taper from H + t at the crust to 0.72·(H + t) at the tip"), ("Finger slot", "stadium cut in the crust rim")],
         "Pizza by the slice, flatbreads, quiche slices, cake slices, street food portions."),
     "cookie-window-carton": _mk(
-        "Cookie Window Carton", "Tuck carton + window", "food",
-        "Low tuck-end bakery carton · wide panoramic arched window",
-        "Low tuck-end bakery carton with a wide panoramic arched window across the front panel, a matching arched window in the top closure, tuck closures top and bottom and four dust flaps.",
+        "Cookie Window Carton", "ECMA A20.20.03.01", "food",
+        "Reverse tuck end carton (ECMA A20.20.03.01) · two-sided bakery window",
+        "ECMA A20.20.03.01 reverse tuck end carton for bakery: a wide panoramic arched window across the front panel plus a matching arched window in the top closure, tuck closures on opposite panels (top on the front, bottom on the back) and four dust flaps. The top window is sized to the clear span between the top dust flaps so the closed flaps never show behind it; clear PET/OPP film patch windows.",
         L3(200, 75, 55), "fc350",
         {"L": "Length", "W": "Depth", "H": "Height"},
         [(200, 75, 55), (230, 85, 62), (180, 68, 48), (260, 95, 70)],
-        [("Panels ×4", "(L + t), (W + t), (L + t), (W + t), height H + t"), ("Front window", "0.80·L × 0.70·H arched top"),
-         ("Top window", "0.72·L arched window in the top closure"), ("Closures", "tuck top (front) + tuck bottom (back) + 4 dust flaps")],
+        [("Panels ×4", "(L + t), (W + t), (L + t), (W + t), height H + t"),
+         ("Closures", "reverse tuck end (ECMA A20.20.03.01): tuck top (front) + tuck bottom (back) + 4 dust flaps"),
+         ("Front window", "0.80·L × 0.70·H arched top, 0.10·L side margin, 0.14·H top / 0.16·H bottom bridge"),
+         ("Top window", "0.72·L × 0.62·W arched window in the top closure, width capped to L − 2·dust_d − 6 (clear of the top dust flaps, 3 mm bridge each side)"),
+         ("Dust flaps ×4", "(W + t) × 0.6·W (capped 0.48·L), 45° corner chamfers against the glue tab")],
         "Cookies, brownies, macarons, pastries, donuts, candy, bakery retail cartons."),
     "ice-cream-cone-holder": _mk(
         "Ice Cream Cone Holder", "Counter carrier", "food",

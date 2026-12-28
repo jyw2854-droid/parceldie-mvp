@@ -42,7 +42,7 @@ LARGE_DIE_H = 1200.0
 # geometry audit) joins the Beta / preview-only list the same way.
 # 2026-12-28 promotion wave: gable-box (FEFCO 0217), two-piece-box (FEFCO 0300) and sleeve-box
 # (FEFCO 0503) carry official codes now and are verified/sellable; the slugs stay listed here so
-# the catalog keeps the same 28 public structures (14 verified + 14 Beta preview).
+# the catalog keeps the same 29 public structures (16 verified + 13 Beta preview).
 CATALOG_EXTRA_VISIBLE = (
     "cake-popup-handle-box",
     "gable-box",
@@ -130,6 +130,10 @@ STRUCTURE_MIN = {
     "straight-tuck-end": {"W": 25.0},
     # pharma blister carton: catalog preset 95 × 70 × 18 mm is a legitimate flat carton
     "blister-pharma-carton": {"H": 18.0},
+    # 2026-12-28 FEFCO 0426 rebuild: 3 lock tongues at 0.25/0.50/0.75 L need L >= 60 mm so the
+    # 12 mm minimum tongues and their base slots never overlap; the double front wall + corner
+    # ears need W >= 50 and H >= 25.
+    "flip-top-box": {"L": 60.0, "W": 50.0, "H": 25.0},
 }
 STRUCTURE_WARN_MIN = {
     "mailer-box": {"H": 15.0},
@@ -233,6 +237,15 @@ def dimension_warnings(structure, L, W, H, t, board_key=None):
             "Pillow box thickness H = %s mm is larger than the face width W = %s mm — a pillow box requires "
             "H ≤ W (the two curved panels cannot close into a pillow above the face width). "
             "Paid download is locked for this shape." % (_fmt_mm(H), _fmt_mm(W)))
+    if structure == "flip-top-box" and H > 0.85 * W + 1e-9:
+        # 2026-12-28 FEFCO 0426 rebuild: the inner front panel folds down from the top hinge and
+        # the lid closes over the top — the tray-style 0426 needs Height <= ~0.85 x Width.
+        out.append(
+            "FEFCO 0426 double self-locking front wall is a tray design: Height %s mm is more than "
+            "0.85 × Width %s mm — the inner front panel is shortened so it clears the back wall and "
+            "its lock tongues no longer reach the base slots. Use a Height ≤ %s mm, or switch to "
+            "the FEFCO 0427 mailer / ECMA A20.20.03.03 straight tuck carton for tall boxes." % (
+                _fmt_mm(H), _fmt_mm(W), _fmt_mm(0.85 * W)))
     if structure == "two-piece-box" and W > L + 1e-9:
         # 2026-12-28 FEFCO 0300 promotion: the official 0300 corner layout hangs the corner glue
         # panels on the SHORTER walls (B).  The base + lid builder always puts the four glue tabs

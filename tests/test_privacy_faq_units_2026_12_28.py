@@ -166,13 +166,13 @@ class ObjectionFaqP1P3Tests(unittest.TestCase):
         # the answer carries the current 14 + 14 split and honest wording
         p1_en = dict(pairs_en)[q_en]
         p1_ko = dict(pairs_ko)[q_ko]
-        for needle in ("14 verified sellable structures", "14 Beta structures are preview-only",
+        for needle in ("16 verified sellable structures", "13 Beta structures are preview-only",
                        "$5 Single Dieline Pass", "±1 mm tolerance by board",
                        "CUT / CREASE / GLUE", "Illustrator-compatible layered PDF (.ai)",
                        "commercial use", "14-day file-defect guarantee",
                        "Always cut a physical dummy on your production board before ordering a production run."):
             self.assertIn(needle, p1_en, needle)
-        for needle in ("14종 판매 가능", "Beta 미리보기 14종은 미리보기 전용", "$4 (VAT 포함)",
+        for needle in ("16종 판매 가능", "Beta 미리보기 13종은 미리보기 전용", "$4 (VAT 포함)",
                        "±1 mm 공차", "CUT / CREASE / GLUE", "일러스트레이터 호환 레이어드 PDF(.ai)",
                        "상업 이용", "14일 파일 결함 보장", "실물 더미를 잘라 접어 확인하세요"):
             self.assertIn(needle, p1_ko, needle)

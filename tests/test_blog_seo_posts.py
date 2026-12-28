@@ -345,8 +345,8 @@ class BlogWorkedExampleAccuracyTests(unittest.TestCase):
         for needle in ("8 × 8 × 8 in = 512 in³", "512 ÷ 139 = 3.68, rounded up to 4 lb DIM",
                        "6 × 4 × 3 in = 72 in³", "72 ÷ 139 = 0.52, rounded up to 1 lb DIM",
                        "1,728 in³ / 1 ft³", "3.4 lb is billed at the 4 lb rate",
-                       "28 box structures", "14 verified FEFCO/ECMA-coded designs",
-                       "14 Beta preview-only structures", "$5 Launch Event one-time payment for one design",
+                       "29 box structures", "16 verified FEFCO/ECMA-coded designs",
+                       "13 Beta preview-only structures", "$5 Launch Event one-time payment for one design",
                        "24 January 2027 (UTC)", "Always cut a physical dummy on your production board"):
             self.assertIn(needle, html, needle)
 
@@ -371,7 +371,7 @@ class BlogWorkedExampleAccuracyTests(unittest.TestCase):
                        "216 cubic inches", "216 ÷ 139 = 1.55 lbs (1.554 before rounding)",
                        "<strong>13 lbs</strong>", "<strong>5 lbs</strong>", "14” x 12” x 10”", "6” x 6” x 6”",
                        "UPS Retail counter rates use 166", "$5 (Launch Event price for purchases completed through 24 January 2027, UTC",
-                       "28 box structures", "no subscriptions or recurring fees",
+                       "29 box structures", "no subscriptions or recurring fees",
                        "Always cut a physical dummy on your production board"):
             self.assertIn(needle, html, needle)
 
@@ -527,8 +527,8 @@ class BlogWorkedExampleAccuracyTests(unittest.TestCase):
                        "1,144 ÷ 139 = <strong>8.23 lb</strong> → rounded up to <strong>9 lb</strong>",
                        "1,001 ÷ 139 = <strong>7.20 lb</strong> → <strong>8 lb</strong>",
                        "858 ÷ 139 = <strong>6.17 lb</strong> → <strong>7 lb</strong>",
-                       "Example with made-up inputs", "28 box structures", "14 verified FEFCO/ECMA-coded designs",
-                       "14 Beta preview-only structures", "$5 Launch Event one-time payment for one design",
+                       "Example with made-up inputs", "29 box structures", "16 verified FEFCO/ECMA-coded designs",
+                       "13 Beta preview-only structures", "$5 Launch Event one-time payment for one design",
                        "24 January 2027 (UTC)", "Always cut a physical dummy on your production board",
                        "UPS, The UPS Store, FedEx and other carrier names are trademarks of their respective owners",
                        "not affiliated with, endorsed by, or sponsored by any carrier",
@@ -563,8 +563,8 @@ class BlogWorkedExampleAccuracyTests(unittest.TestCase):
                        "USPS bills the <strong>1 lb actual weight</strong>",
                        "ECMA A20.20.03.01", "ECMA A20.20.03.03", "A60.20", "FEFCO 0201", "FEFCO 0427",
                        "13.5 mm", "25–50 mm", "1,728 in³", "Example with made-up inputs",
-                       "28 box structures", "14 verified FEFCO/ECMA-coded designs",
-                       "14 Beta preview-only structures", "$5 Launch Event one-time payment for one design",
+                       "29 box structures", "16 verified FEFCO/ECMA-coded designs",
+                       "13 Beta preview-only structures", "$5 Launch Event one-time payment for one design",
                        "24 January 2027 (UTC)", "Always cut a physical dummy on your production board",
                        "UPS, FedEx, USPS, DHL, Shopify and Amazon (including Amazon FBA) are trademarks of their respective owners",
                        "not affiliated with, endorsed by, or sponsored by any carrier, Shopify or Amazon",

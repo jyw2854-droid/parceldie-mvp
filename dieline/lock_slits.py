@@ -223,18 +223,6 @@ def _slits_watch_pillow_box(L, W, H, t):
                "Front-wall receiving slit opposite the CLASP tip")]
 
 
-def _slits_flip_top_box(L, W, H, t):
-    Lm, Wm, Hm = L + t, W + t, H + t
-    tuck_d = max(10.0, min(60.0, 0.55 * Hm))   # front skirt depth over the outside of the front wall
-    cy = Wm + Hm - tuck_d
-    ln = max(12.0, min(0.16 * Lm, 46.0))
-    th = _clamp(0.018 * Lm, 1.8, 3.0)
-    return [_S("front", 0.14 * Lm, cy, ln, th, "h",
-               "Front-wall corner catch slit opposite the left end of the FRONT SKIRT bottom edge"),
-            _S("front", 0.86 * Lm, cy, ln, th, "h",
-               "Front-wall corner catch slit opposite the right end of the FRONT SKIRT bottom edge")]
-
-
 def _slits_vinyl_lp_mailer(L, W, H, t):
     Lm, Wm, Hm = L + t, W + t, H + t
     skirt_d = max(10.0, min(0.52 * Hm, Hm - 4.0))
@@ -292,7 +280,6 @@ _SLIT_PLAN = {
     "business-card-box": _slits_business_card_box,
     "envelope-clasp-mailer": _slits_envelope_clasp_mailer,
     "watch-pillow-box": _slits_watch_pillow_box,
-    "flip-top-box": _slits_flip_top_box,
     "vinyl-lp-mailer": _slits_vinyl_lp_mailer,
     "angled-tuck-box": _slits_angled_tuck_box,
     "cake-popup-handle-box": _slits_cake_popup_handle_box,
@@ -480,10 +467,6 @@ LOCK_SLIT_AUDIT = {
         "Watch Pillow Box", "slit_added", "CLASP (0.34-L front tab)", ["front"], 1,
         "Front clasp tab needs a receiving slit in the front wall at the clasp tip line.",
         "CLASP present, front wall plain", "1 horizontal CUT slit on the front wall opposite the CLASP tip"),
-    "flip-top-box": _row(
-        "Flip-Top Box", "slit_added", "FRONT SKIRT (drops down outside the front wall)", ["front"], 2,
-        "Full-width front skirt drops over the front wall; two corner catch slits in the front wall at the skirt's bottom-edge line lock the lid like a pizza box.",
-        "FRONT SKIRT present, front wall plain", "2 horizontal CUT corner catch slits on the front wall at the skirt edge line"),
     "vinyl-lp-mailer": _row(
         "Vinyl LP Mailer", "slit_added", "FRONT SKIRT (drops down outside the front wall) + decorative bumper wings", ["front"], 2,
         "Full-width front skirt drops over the front wall; two corner catch slits in the front wall at the skirt's bottom-edge line lock the lid. Bumper wings stay protective over-folds.",
@@ -493,7 +476,11 @@ LOCK_SLIT_AUDIT = {
         "Roof tuck flap folds down inside the low right side wall; the low wall gets a receiving slit at the tuck tip line.",
         "TUCK FLAP present, low side wall plain", "1 vertical-axis CUT slit on the low right side wall opposite the TUCK FLAP tip"),
 
-    # ---- already_done (3): receiving slots already shipped before this audit
+    # ---- already_done: receiving slots already shipped
+    "flip-top-box": _row(
+        "Flip-Top Box", "already_done", "3 LOCK TONGUES on the inner front panel bottom edge", ["base"], 3,
+        "FEFCO 0426 double self-locking front wall: the inner front panel's 3 lock tongues fold through 3 slots cut in the base near the front edge (kind='slot'), trapping the front corner ears between the two front-wall layers.",
+        "3 base lock slots already present (receiving the inner-front-panel lock tongues)", "unchanged — the 3 base slots are generated with the builder; no extra slit added"),
     "mailer-box": _row(
         "Mailer Box", "already_done", "CORNER EAR x4, LID EAR x2, TUCK FLAP; rolled inner-wall lock tabs", ["base"], 4,
         "FEFCO 0427 roll-end mailer: the 4 base lock slots (kind='slot') already receive the locking tabs of the double rolled side walls. The front tuck flap slides inside the front wall (friction); corner/lid ears are friction folds.",
@@ -513,11 +500,11 @@ LOCK_SLIT_AUDIT = {
         "plain tuck-end carton, no receiving slit", "no hole added — friction-fit tuck (documented)"),
     "auto-lock-bottom": _row(
         "Auto-Lock Bottom Box", "friction_fit", "SIDE LOCK x2, LOCK (BACK) with notch, LOCK (FRONT) with tongue, TUCK top", [], 0,
-        "ECMA A60.20 crash-lock / auto-lock bottom: the bottom locks by its own die-cut major flaps (semicircular tongue Ø = notch Ø + 4 mm) and 45° glue-web crease — a self-locking interlock, not a receiving hole. Top tuck is friction-fit.",
+        "ECMA A60.20.00.03 crash-lock / auto-lock bottom: the bottom locks by its own die-cut major flaps (semicircular tongue Ø = notch Ø + 4 mm) and 45° glue-web crease — a self-locking interlock, not a receiving hole. Top tuck is friction-fit.",
         "self-locking crash bottom + friction tuck", "no hole added — self-locking flaps (documented)"),
     "snap-lock-bottom": _row(
         "Snap-Lock / 1-2-3 Bottom Box", "friction_fit", "1 / 2 / 3 bottom flaps with lock tongue, TUCK top", [], 0,
-        "ECMA A55.20 1-2-3 snap-lock bottom: the front flap's lock tongue snaps under the notched back flap — the flaps interlock with each other, no separate receiving slit. Top tuck is friction-fit.",
+        "ECMA A55.20.01.03 1-2-3 snap-lock bottom: the front flap's lock tongue snaps under the notched back flap — the flaps interlock with each other, no separate receiving slit. Top tuck is friction-fit.",
         "1-2-3 self-locking bottom + friction tuck", "no hole added — interlocking flaps (documented)"),
     "euro-hang-box": _row(
         "Euro Hang Box", "friction_fit", "TUCK (inside the back panel)", [], 0,
@@ -578,7 +565,7 @@ SPEC_ROWS = {
     "business-card-box": ("Receiving slit (front wall)", "0.64 × tuck width × clamp(0.018·L, 1.8, 2.8) mm, just below the thumb scoop, opposite the TUCK FLAP tip"),
     "envelope-clasp-mailer": ("Receiving slits (flap + back panel)", "0.62 × clasp width × clamp(0.07·clasp depth, 2.0, 2.6) mm, aligned slot punched through flap and back at the TUCK CLASP tongue tip line"),
     "watch-pillow-box": ("Receiving slit (front wall)", "0.72 × clasp width × clamp(0.018·L, 1.8, 2.8) mm, centred on the CLASP tip line"),
-    "flip-top-box": ("Receiving slits (front wall ×2)", "min(0.16·L, 46) × clamp(0.018·L, 1.8, 3.0) mm at 0.14·L / 0.86·L on the FRONT SKIRT bottom-edge line"),
+    "flip-top-box": ("Base lock slots (×3)", "0.12·L × (tongue_len − 2) mm rounded slots on the BASE near the front edge (1.0 mm inside the inner-front-panel plane), receiving the 3 LOCK TONGUES of the inner front panel"),
     "vinyl-lp-mailer": ("Receiving slits (front wall ×2)", "min(0.14·L, 46) × clamp(0.018·L, 1.8, 3.0) mm at 0.12·L / 0.88·L on the FRONT SKIRT bottom-edge line"),
     "angled-tuck-box": ("Receiving slit (low right side wall)", "0.66 × tuck width × clamp(0.018·L, 1.8, 2.8) mm, at the TUCK FLAP tip line inside the low wall"),
     "cake-popup-handle-box": ("Receiving slits (front + back walls)", "0.42·W − 6 mm × clamp(0.018·W, 1.8, 3.0) mm, one on each drop-down end wall centred on the LID END LOCK FLAP tongue tip line"),

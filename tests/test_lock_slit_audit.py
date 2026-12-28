@@ -116,7 +116,7 @@ class LockSlitRegistryTests(unittest.TestCase):
 
     def test_status_counts_and_rows_are_complete(self):
         counts = {s: len(ls.audit_slugs_by_status(s)) for s in ls.VALID_STATUS}
-        self.assertEqual(counts, {"slit_added": 16, "already_done": 2, "friction_fit": 12})
+        self.assertEqual(counts, {"slit_added": 15, "already_done": 3, "friction_fit": 12})
         for slug, row in ls.LOCK_SLIT_AUDIT.items():
             with self.subTest(slug=slug):
                 self.assertIn(row["status"], ls.VALID_STATUS)

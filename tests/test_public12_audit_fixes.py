@@ -10,7 +10,7 @@ Covers (VISUAL_AUDIT_12.md: PASS 0 / WARN 8 / FAIL 4 → 12/12 PASS):
   * 05 auto-lock-bottom: the 45° corner crease is a real 2-face split (main + folded WEB), no lift
     hacks → 0 penetration at 95 %
   * 06 snap-lock-bottom: side "1" labels are no longer tiny-hidden
-  * 08 flip-top-box: two skirt lock tabs land 1:1 in the two front-wall slits
+  * 08 flip-top-box: (2026-12-28 FEFCO 0426 rebuild) 3 lock tongues land 1:1 over the 3 base slots
   * 12 cake-popup-handle-box: WING label size fitted to the solid grip band (clear of the finger
     hole), glue tab lifted along its face normal (no side_l crossing), GLUE label fits its tab
   * common: GLUE marker fitted to narrow glue tabs (all structures), GRAIN/FLUTE arrow in the live
@@ -300,23 +300,27 @@ class SnapLabelAndFlipTopTests(unittest.TestCase):
             if f["label"] == "1":
                 self.assertFalse(f.get("small"), "the digit labels must not be shrunk to hidden size")
 
-    def test_flip_top_skirt_tabs_match_the_two_slits(self):
+    def test_flip_top_lock_tongues_match_the_three_base_slots(self):
+        """2026-12-28 FEFCO 0426 rebuild: the 3 lock tongues of the inner front panel hook
+        through 3 matching slots cut in the base (the old skirt lock tabs + front slits are gone)."""
         doc = _doc("flip-top-box", 330, 330, 45, board="eflute")
-        tabs = [f for f in doc["model"]["faces"] if f["id"].startswith("tab_skirt_")]
-        self.assertEqual(len(tabs), 2, "two skirt lock tabs, one per front slit")
-        slits = [h for h in doc["layers"].get("holes", []) if h.get("kind") == "lock_slit"]
-        self.assertEqual(len(slits), 2)
-        for sl in slits:
-            xs = [p[0] for p in sl["points"]]
-            sl_x = (min(xs) + max(xs)) / 2.0
-            sl_w = max(xs) - min(xs)
-            match = [t for t in tabs if abs(sum(p[0] for p in t["poly"]) / len(t["poly"]) - sl_x) < 2.0]
-            self.assertTrue(match, "no lock tab lines up with the slit at x=%.1f" % sl_x)
-            for t in match:
-                self.assertAlmostEqual(t["hinge"]["angle"], 90.0, delta=1e-6)
-                tx = [p[0] for p in t["poly"]]
-                self.assertAlmostEqual(max(tx) - min(tx), sl_w - 2.0, delta=0.1)
-                self.assertEqual(t["parent"], "tuck")
+        tongues = [f for f in doc["model"]["faces"] if f["id"].startswith("tongue_")]
+        self.assertEqual(len(tongues), 3, "three lock tongues on the inner front panel")
+        slots = [h for h in doc["layers"].get("holes", []) if h.get("kind") == "slot"]
+        self.assertEqual(len(slots), 3)
+        self.assertEqual(len([h for h in doc["layers"].get("holes", []) if h.get("kind") == "lock_slit"]), 0)
+        for t in tongues:
+            self.assertAlmostEqual(t["hinge"]["angle"], -90.0, delta=1e-6)
+            self.assertEqual(t["parent"], "front_inside")
+            tx = [p[0] for p in t["poly"]]
+            tcx = (min(tx) + max(tx)) / 2.0
+            match = [h for h in slots if h.get("face") == "base" and
+                     abs((min(p[0] for p in h["points"]) + max(p[0] for p in h["points"])) / 2.0 - tcx) < 1.5]
+            self.assertTrue(match, "no base slot lines up with the tongue at x=%.1f" % tcx)
+            for sl in match:
+                sx = [p[0] for p in sl["points"]]
+                self.assertLessEqual(min(sx), min(tx) + 0.01)
+                self.assertGreaterEqual(max(sx), max(tx) - 0.01)
 
     def test_flip_top_no_penetration_mid_fold(self):
         from test_audit_fixes_101 import _penetrations

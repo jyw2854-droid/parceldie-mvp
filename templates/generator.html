@@ -229,6 +229,15 @@
             <p class="cutout-clamp" id="hangClampNote" role="status" aria-live="polite" hidden></p>
           </div>
         </div>
+        <div class="opt-field" id="optFieldLidMode" hidden>
+          <label class="opt-label" for="optLidMode">{% if lang_ko %}뚜껑 스커트 깊이{% else %}Lid skirt depth{% endif %}</label>
+          <select id="optLidMode" class="ctrl-input">
+            <option value="full">{% if lang_ko %}풀 텔레스코프 (FEFCO 0300 기본 · 바닥까지 덮음){% else %}Full telescope (FEFCO 0300 default · covers to the base bottom){% endif %}</option>
+            <option value="three_quarter">{% if lang_ko %}3/4 스커트 (부분 덮개){% else %}Three-quarter skirt (partial){% endif %}</option>
+            <option value="half">{% if lang_ko %}하프 스커트 (부분 덮개){% else %}Half skirt (partial){% endif %}</option>
+          </select>
+          <p class="cutout-hint">{% if lang_ko %}FEFCO 0300은 뚜껑이 바닥 바닥면까지 내려오는 풀 텔레스코프입니다. 하프·3/4는 부분 스커트 변형입니다.{% else %}FEFCO 0300 is a full telescope: the lid skirt runs down to the base bottom. Half and three-quarter skirts are partial-lid variants.{% endif %}</p>
+        </div>
         <div class="opt-checks">
           <label class="opt-check" id="optFieldThumb" hidden><input type="checkbox" id="optThumbNotch"> {% if lang_ko %}엄지 손가락 홈{% else %}Thumb / finger notch{% endif %}</label>
           <label class="opt-check" id="optFieldTear" hidden><input type="checkbox" id="optTearStrip"> {% if lang_ko %}절취선 (타공선){% else %}Tear strip (perforation){% endif %}</label>

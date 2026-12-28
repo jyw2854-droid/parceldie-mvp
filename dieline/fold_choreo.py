@@ -238,7 +238,7 @@ def _tube_flap_role(lab, f, parent, top):
         return "glue"
     if lab.strip().isdigit():
         return "num"
-    # auto-lock bottom (ECMA A60.20): SIDE LOCK wings -> back lock flap -> front lock flap
+    # auto-lock bottom (ECMA A60.20.00.03): SIDE LOCK wings -> back lock flap -> front lock flap
     if "SIDE LOCK" in lab:
         return side + "_minor"
     if "LOCK (BACK)" in lab:
@@ -412,7 +412,36 @@ def windows_for(faces, up_axis="z", structure=None):
         wins = _sandwich_overrides(by_id, wins)
     if structure == "sleeve-box":
         wins = _sleeve_overrides(by_id, wins)
+    if structure == "flip-top-box":
+        wins = _flip_top_overrides(by_id, wins)
     return wins
+
+
+def _flip_top_overrides(by_id, wins):
+    """FEFCO 0426 tray with double self-locking front wall + hinged lid.
+
+    Assembly order (matches FEFCO 0426 / dielinemaker's 0426 fold steps):
+      end walls up -> corner ears folded in (4) -> back + front walls up ->
+      front roll + inner front panel fold down (double front wall traps the front ears) ->
+      lid ears + front tuck pre-fold on the standing lid -> lid closes ->
+      lock tongues fold flat through the base slots.
+    """
+    out = dict(wins)
+    plan = {
+        "left": (0.04, 0.18), "right": (0.04, 0.18),
+        "ear_b_left": (0.20, 0.30), "ear_b_right": (0.20, 0.30),
+        "ear_f_left": (0.20, 0.30), "ear_f_right": (0.20, 0.30),
+        "back": (0.32, 0.44), "front": (0.32, 0.44),
+        "front_roll": (0.44, 0.54),
+        "tongue_25": (0.52, 0.60), "tongue_50": (0.52, 0.60), "tongue_75": (0.52, 0.60),
+        "front_inside": (0.60, 0.74),
+        "lid_ear_l": (0.74, 0.84), "lid_ear_r": (0.74, 0.84), "front_tuck": (0.74, 0.84),
+        "lid": (0.86, 0.97),
+    }
+    for fid, w in plan.items():
+        if fid in by_id:
+            out[fid] = _clamp_window(*w)
+    return out
 
 
 def _sleeve_overrides(by_id, wins):

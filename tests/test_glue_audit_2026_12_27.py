@@ -13,7 +13,7 @@ Root causes found by the audit:
     real board): donut-flat-box, egg-carton-6, hotdog-tray -> added 4 corner glue tabs each.
 
 Guards:
-  * every glue face of the 28 public structures carries a GLUE marker whose rotated glyph box
+  * every glue face of the 29 public structures carries a GLUE marker whose rotated glyph box
     (preview scale ts = page_w / 300) sits inside the actual glue polygon, inside the sheet,
     clear of every other label and of the face's cut-outs;
   * the 2D preview paints glue with the high-contrast cream wash / dark amber hatch / haloed

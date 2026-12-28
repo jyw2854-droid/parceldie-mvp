@@ -66,17 +66,18 @@ class CatalogCleanupTests(unittest.TestCase):
     def setUp(self):
         self.c = APP.test_client()
 
-    def test_public_catalog_is_14_verified_plus_14_beta(self):
+    def test_public_catalog_is_16_verified_plus_13_beta(self):
         # 2026-12-27 reopen batch 2: 11 verified + 17 Beta preview; 2026-12-28 promotion wave:
-        # gable-box / two-piece-box / sleeve-box gain official codes → 14 verified + 14 Beta preview
+        # gable-box / two-piece-box / sleeve-box gain official codes; 2026-12-28 workhorse wave:
+        # drawer-box (FEFCO 0502) + cookie-window-carton (ECMA A20.20.03.01) → 16 verified + 13 Beta
         verified = [s for s in g.STRUCTURE_ORDER if spec.is_verified(g.STRUCTURES[s].get("code"))]
-        self.assertEqual(len(verified), 14)
+        self.assertEqual(len(verified), 16)
         extra = set(spec.CATALOG_EXTRA_VISIBLE)
         self.assertEqual(len(extra), 17)
-        self.assertEqual(len([s for s in extra if not spec.is_verified(g.STRUCTURES[s].get("code"))]), 14)
+        self.assertEqual(len([s for s in extra if not spec.is_verified(g.STRUCTURES[s].get("code"))]), 13)
         self.assertEqual(set(A.VISIBLE_SLUGS), set(verified) | extra)
-        self.assertEqual(len(A.VISIBLE_SLUGS), 28)
-        self.assertEqual(len(A.HIDDEN_SLUGS), 74)
+        self.assertEqual(len(A.VISIBLE_SLUGS), 29)
+        self.assertEqual(len(A.HIDDEN_SLUGS), 73)
         self.assertIn("cake-carrier-tall", A.HIDDEN_SLUGS)
         self.assertIn("magnetic-book-box", A.HIDDEN_SLUGS)
         # code kept, builder still works for every hidden slug

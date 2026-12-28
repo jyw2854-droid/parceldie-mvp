@@ -54,8 +54,9 @@ BATCH = ("gable-box", "two-piece-box", "sleeve-box", "drawer-box", "display-tray
 # 2026-12-28 promotion wave: the audit (BETA_PROMOTION_AUDIT_2026-12-28.md) cleared these three
 # with official FEFCO codes — gable-box FEFCO 0217, two-piece-box FEFCO 0300, sleeve-box
 # FEFCO 0503.  They are verified / sellable now; the other five stay Beta preview-only.
-PROMOTED = ("gable-box", "two-piece-box", "sleeve-box")
-PROMOTED_CODES = {"gable-box": "FEFCO 0217", "two-piece-box": "FEFCO 0300", "sleeve-box": "FEFCO 0503"}
+PROMOTED = ("gable-box", "two-piece-box", "sleeve-box", "drawer-box")
+PROMOTED_CODES = {"gable-box": "FEFCO 0217", "two-piece-box": "FEFCO 0300", "sleeve-box": "FEFCO 0503",
+                  "drawer-box": "FEFCO 0502"}  # drawer-box: 2026-12-28 workhorse wave
 BETA_ONLY = tuple(s for s in BATCH if s not in PROMOTED)
 STOPS = (0.4, 0.5, 0.7, 0.85, 0.95, 1.0)
 
@@ -264,12 +265,13 @@ class ReopenBatch1CatalogTests(unittest.TestCase):
             gate = spec.gate_for(slug, g.STRUCTURES)
             self.assertTrue(gate["beta"], slug)
             self.assertFalse(gate["sellable"], slug)
-        # 2026-12-28 promotion wave: the public catalog stays 28 = 14 verified + 14 Beta preview
-        self.assertEqual(len(A.VISIBLE_SLUGS), 28)
-        self.assertEqual(len(A.HIDDEN_SLUGS), 74)
+        # 2026-12-28 workhorse wave: drawer-box (FEFCO 0502) + cookie-window-carton promoted →
+        # public catalog 29 = 16 verified + 13 Beta preview, hidden 73
+        self.assertEqual(len(A.VISIBLE_SLUGS), 29)
+        self.assertEqual(len(A.HIDDEN_SLUGS), 73)
         pub = A._structures_public()
-        self.assertEqual(sum(1 for x in pub if x["sellable"]), 14)
-        self.assertEqual(sum(1 for x in pub if not x["sellable"]), 14)
+        self.assertEqual(sum(1 for x in pub if x["sellable"]), 16)
+        self.assertEqual(sum(1 for x in pub if not x["sellable"]), 13)
 
     def test_counts_match_catalog_everywhere(self):
         ns, nt = len(A.VISIBLE_SLUGS), len(A.VISIBLE_PRESETS)
@@ -278,15 +280,15 @@ class ReopenBatch1CatalogTests(unittest.TestCase):
         cat = APP.test_client().get("/dielines").data.decode()
         tpl = APP.test_client().get("/dielines?view=templates").data.decode()
         pr = APP.test_client().get("/pricing").data.decode()
-        self.assertIn("Browse all %d structures (14 verified sellable + 14 Beta preview)" % ns, home)
+        self.assertIn("Browse all %d structures (16 verified sellable + 13 Beta preview)" % ns, home)
         self.assertIn("the %d ready-size templates" % nt, home)
-        self.assertIn("검증 14종 유료 다운로드 + Beta 미리보기 14종", ko)
+        self.assertIn("검증 16종 유료 다운로드 + Beta 미리보기 13종", ko)
         self.assertIn("%d종 규격 템플릿" % nt, ko)
-        self.assertIn("All %d public box structures = 14 verified sellable structures + 14 Beta preview" % ns, cat)
-        self.assertIn("Beta — preview only (14)", cat)
+        self.assertIn("All %d public box structures = 16 verified sellable structures + 13 Beta preview" % ns, cat)
+        self.assertIn("Beta — preview only (13)", cat)
         self.assertEqual(cat.count('class="struct-card"'), ns)
         self.assertEqual(tpl.count('class="struct-card tpl-card"'), nt)
-        self.assertIn("All 14 verified sellable structures &amp; %d templates" % nt, pr)
+        self.assertIn("All 16 verified sellable structures &amp; %d templates" % nt, pr)
         for stale in ("All 12 public box structures", "All 12 structures", " 58 templates", "58종 템플릿",
                       "1 Beta preview", "Beta 미리보기 1종", "11 verified sellable", "17 Beta preview",
                       "검증 11종", "Beta 미리보기 17종"):

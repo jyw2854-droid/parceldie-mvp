@@ -266,8 +266,8 @@ POSTS = [
              "DIM weight only when that inch crosses a carrier rounding threshold — an inch that stays "
              "inside the same threshold saves nothing."),
             ("How many box structures does ParcelDie show, and how much is a Single Dieline Pass?",
-             "ParcelDie's public catalog shows 28 box structures with free 2D/3D previews: 14 verified "
-             "FEFCO/ECMA-coded designs available for a paid export, and 14 Beta preview-only structures. "
+             "ParcelDie's public catalog shows 29 box structures with free 2D/3D previews: 16 verified "
+             "FEFCO/ECMA-coded designs available for a paid export, and 13 Beta preview-only structures. "
              "The Single Dieline Pass is a $5 Launch Event one-time payment for one design (SVG, PDF, DXF "
              "and AI, 1:1 scale) — no subscription."),
         ],

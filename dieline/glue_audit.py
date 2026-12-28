@@ -24,7 +24,7 @@ GLUE_AUDIT = {
     'gable-box': {"name": 'Gable Box', "type": 'glued', "glue_faces": 1, "reason": 'existing GLUE/SEAM face(s) flagged is_glue=True + 45° GLUE hatch & marker'},
     'display-tray': {"name": 'Open-Top Display Tray', "type": 'glued', "glue_faces": 4, "reason": 'added 4 corner glue tabs on the side walls bond to back/front (GLUE TAB, is_glue=True)'},
     'hexagon-box': {"name": 'Hexagon Gift Box', "type": 'glued', "glue_faces": 12, "reason": "added 12 side glue tabs (6 base + 6 lid) fold onto the next wall's inner face (GLUE TAB, is_glue=True)"},
-    'flip-top-box': {"name": 'Flip-Top Bakery / Pizza Box', "type": 'glued', "glue_faces": 4, "reason": 'added 4 corner glue tabs on the side walls (GLUE TAB, is_glue=True)'},
+    'flip-top-box': {"name": 'Flip-Top Bakery / Pizza Box', "type": 'interlock', "glue_faces": 0, "reason": 'FEFCO 0426 (2026-12-28 rebuild): glue-free single blank — end-wall corner ears lock inside the back wall and the double front wall, the inner front panel lock tongues hook through 3 base slots, and the lid ears + front tuck close the lid.'},
     'drawer-box': {"name": 'Drawer / Matchbox Box', "type": 'glued', "glue_faces": 5, "reason": 'existing GLUE/SEAM face(s) flagged is_glue=True + 45° GLUE hatch & marker'},
     'octagon-box': {"name": 'Octagon Gift Box', "type": 'glued', "glue_faces": 16, "reason": 'added 16 side glue tabs (8 base + 8 lid) (GLUE TAB, is_glue=True)'},
     'hsc-box': {"name": 'Half-Slotted Carton (HSC)', "type": 'glued', "glue_faces": 1, "reason": 'existing GLUE/SEAM face(s) flagged is_glue=True + 45° GLUE hatch & marker'},
