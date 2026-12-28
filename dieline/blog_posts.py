@@ -1,8 +1,10 @@
-"""ParcelDie DIM SEO blog — 5 decision-grade guides (published 2026-12-28).
+"""ParcelDie DIM SEO blog — 7 decision-grade guides (published 2026-12-28).
 
-Source draft: products/distribution-sprint-2026-12-26/PARCELDIE_DIM_SEO_5_POSTS.md
+Source drafts: products/distribution-sprint-2026-12-26/PARCELDIE_DIM_SEO_5_POSTS.md
+(guides 1–5) and products/marketing-content-2026-12-28/SEO_DRAFTS_2_LEGAL_VERIFIED.md
+(guides 6–7, legal + number pre-check PASS — body text copied as verified).
 (양원님 「ParcelDie 쐐기 적용 설계서」 §4.1 합격 조건 — 계산 전제 명시, 입력값 공개 예시만,
-계산기 UTM 링크. 모든 글에 메일러 이중벽 공식 outer_L = cavity_L + 2 × (2t + 2.5t) 적용,
+계산기 UTM 링크. 가이드 1~5는 메일러 이중벽 공식 outer_L = cavity_L + 2 × (2t + 2.5t) 적용,
 지어낸 절감 사례 금지.)
 
 Every worked example number in the article bodies was checked against the live calculator code
@@ -29,13 +31,15 @@ DISCLAIMER = ("Estimates use the published 2026 carrier divisor and rounding rul
               "The carrier's own rate guide always wins.")
 
 INDEX_TITLE = "ParcelDie Guides — DIM Weight, Rounding & Mailer Box Sizing (2026)"
-INDEX_DESC = ("Five worked guides to 2026 dimensional weight: carrier divisors and rounding rules, "
-              "ceiling-rounding thresholds, UPS vs FedEx vs USPS vs DHL vs Amazon FBA, and the "
+INDEX_DESC = ("Seven worked guides to 2026 dimensional weight: carrier divisors and rounding rules, "
+              "ceiling-rounding thresholds, UPS vs FedEx vs USPS vs DHL vs Amazon FBA, FedEx divisor "
+              "calculation examples, how to stop paying for air in shipping boxes, and the "
               "FEFCO 0427 mailer double-wall outside formula.")
 INDEX_HEADLINE = "DIM weight & right-sized box guides"
-INDEX_LEDE = ("Five worked guides to dimensional weight in 2026: the divisor and rounding rules for "
+INDEX_LEDE = ("Seven worked guides to dimensional weight in 2026: the divisor and rounding rules for "
               "UPS, FedEx, USPS, DHL Express and Amazon FBA, the inch thresholds that change the bill, "
-              "and the FEFCO 0427 mailer double-wall formula. Every worked example is labelled "
+              "FedEx divisor calculation examples, how to stop paying for air in shipping boxes, and the "
+              "FEFCO 0427 mailer double-wall formula. Every worked example is labelled "
               "Example with made-up inputs — no invented case studies.")
 
 # Verified, sellable structures cross-linked from every guide (mailer-box FEFCO 0427 and
@@ -65,7 +69,7 @@ POSTS = [
     {
         "slug": "dimensional-weight-calculator-right-size-box",
         "number": 1,
-        "eyebrow": "Guide 1 of 5 · DIM weight calculator",
+        "eyebrow": "Guide 1 of 7 · DIM weight calculator",
         "crumb": "Dimensional weight calculator",
         "card_title": "Dimensional weight calculator: find the box size that drops your billable weight",
         "title": "Dimensional weight calculator: find the box size that drops your billable weight",
@@ -100,7 +104,7 @@ POSTS = [
     {
         "slug": "mailer-box-1-inch-too-big-ceiling-rounding",
         "number": 2,
-        "eyebrow": "Guide 2 of 5 · Ceiling rounding",
+        "eyebrow": "Guide 2 of 7 · Ceiling rounding",
         "crumb": "Mailer box 1 inch too big",
         "card_title": "Your mailer box is 1 inch too big: how ceiling rounding raises your shipping bill",
         "title": "Your mailer box is 1 inch too big: how ceiling rounding raises your shipping bill",
@@ -131,7 +135,7 @@ POSTS = [
     {
         "slug": "ups-vs-fedex-vs-usps-dimensional-weight-same-box",
         "number": 3,
-        "eyebrow": "Guide 3 of 5 · Carrier comparison",
+        "eyebrow": "Guide 3 of 7 · Carrier comparison",
         "crumb": "UPS vs FedEx vs USPS DIM weight",
         "card_title": "UPS vs FedEx vs USPS dimensional weight: same box, different billable weight",
         "title": "UPS vs FedEx vs USPS dimensional weight: same box, different billable weight",
@@ -165,7 +169,7 @@ POSTS = [
     {
         "slug": "right-size-amazon-fba-box-product-size-cushion",
         "number": 4,
-        "eyebrow": "Guide 4 of 5 · Amazon FBA",
+        "eyebrow": "Guide 4 of 7 · Amazon FBA",
         "crumb": "Right-size your Amazon FBA box",
         "card_title": "Right-size your Amazon FBA box: product size + cushion → smallest box that fits",
         "title": "Right-size your Amazon FBA box: product size + cushion → smallest box that fits",
@@ -197,7 +201,7 @@ POSTS = [
     {
         "slug": "mailer-box-outside-dimensions-double-wall-dim-weight",
         "number": 5,
-        "eyebrow": "Guide 5 of 5 · Mailer outside dimensions",
+        "eyebrow": "Guide 5 of 7 · Mailer outside dimensions",
         "crumb": "Mailer box outside dimensions",
         "card_title": "Mailer box outside dimensions: why double walls change your DIM weight",
         "title": "Mailer box outside dimensions: why double walls change your DIM weight",
@@ -225,6 +229,85 @@ POSTS = [
              "rather than inch boundaries."),
             ("Do I need a dummy?",
              "Yes. Cut a physical dummy with your actual board and tolerance before ordering a run."),
+        ],
+    },
+    {
+        "slug": "how-to-stop-paying-for-air-in-shipping-boxes",
+        "number": 6,
+        "eyebrow": "Guide 6 of 7 · Stop paying for air",
+        "crumb": "Stop paying for air",
+        "card_title": "How to Stop Paying for Air in Shipping Boxes",
+        "title": "How to Stop Paying for Air in Shipping Boxes",
+        "meta_title": "How to Stop Paying for Air in Shipping Boxes",
+        "meta_desc": ("Paying carriers to ship empty space? Learn how DIM weight works (139 divisor, "
+                      "round-up rules) and how to audit your box sizes to cut billable weight."),
+        "keywords": ["how to stop paying for air in shipping boxes", "dimensional weight",
+                     "dim weight divisor 139", "shipping box too big", "reduce billable weight"],
+        "date": DATE, "reading_time": "5 min read",
+        "related": ["mailer-box-1-inch-too-big-ceiling-rounding",
+                    "dimensional-weight-calculator-right-size-box",
+                    "fedex-dim-divisor-calculation-examples-ecommerce"],
+        "faqs": [
+            ("What is the 2026 DIM divisor for UPS and FedEx?",
+             "For US domestic shipments, UPS Daily Rates and FedEx Express & Ground use a standard "
+             "commercial DIM divisor of 139 when measuring in inches (UPS Retail counter rates use 166)."),
+            ("Do carriers round box dimensions before calculating DIM weight?",
+             "UPS Daily, UPS Retail and FedEx round each outside measurement up to the next whole inch "
+             "before multiplying. USPS applies DIM weight and the same inch rounding only above "
+             "1,728 in³ / 1 ft³; DHL Express and Amazon FBA do not round dimensions."),
+            ("How is billable weight decided?",
+             "Billable weight is the greater of actual weight (also rounded up) and DIM weight. A 1 lb "
+             "item in a box whose DIM weight works out to 3.4 lb is billed at the 4 lb rate."),
+            ("Does shrinking a box by one inch always lower the DIM charge?",
+             "No. Dropping even one inch reduces the box's cubic volume, but it lowers your billable "
+             "DIM weight only when that inch crosses a carrier rounding threshold — an inch that stays "
+             "inside the same threshold saves nothing."),
+            ("How many box structures does ParcelDie show, and how much is a Single Dieline Pass?",
+             "ParcelDie's public catalog shows 28 box structures with free 2D/3D previews: 11 verified "
+             "FEFCO/ECMA-coded designs available for a paid export, and 17 Beta preview-only structures. "
+             "The Single Dieline Pass is a $5 Launch Event one-time payment for one design (SVG, PDF, DXF "
+             "and AI, 1:1 scale) — no subscription."),
+        ],
+    },
+    {
+        "slug": "fedex-dim-divisor-calculation-examples-ecommerce",
+        "number": 7,
+        "eyebrow": "Guide 7 of 7 · FedEx DIM examples",
+        "crumb": "FedEx DIM divisor examples",
+        "card_title": "FedEx DIM Divisor Calculation Examples for E-Commerce Sellers",
+        "title": "FedEx DIM Divisor Calculation Examples for E-Commerce Sellers",
+        "meta_title": "FedEx DIM Divisor Calculation Examples for E-Commerce Sellers",
+        "meta_desc": ("Worked FedEx DIM divisor examples (139 in³/lb, each side rounded up to the next "
+                      "whole inch): a 14×12×10 in box bills 13 lb; a tight 6×6×6 in box bills 5 lb."),
+        "keywords": ["fedex dim divisor calculation examples ecommerce", "fedex dim weight",
+                     "139 divisor", "fedex dimensional weight example", "billable weight calculation"],
+        "date": DATE, "reading_time": "5 min read",
+        "related": ["ups-vs-fedex-vs-usps-dimensional-weight-same-box",
+                    "dimensional-weight-calculator-right-size-box",
+                    "how-to-stop-paying-for-air-in-shipping-boxes"],
+        "faqs": [
+            ("What DIM divisor does FedEx use for US domestic shipments?",
+             "For US domestic shipments, FedEx Express & Ground uses a standard commercial DIM divisor "
+             "of 139 when measurements are taken in inches. (UPS Daily Rates use 139 as well; UPS Retail "
+             "counter rates use 166.)"),
+            ("How does FedEx round box dimensions and weight?",
+             "FedEx rounds each outside measurement up to the next whole inch before multiplying, then "
+             "rounds the weight up: fractions of a pound are rounded up to the next whole pound. "
+             "Billable weight is the greater of actual weight and DIM weight."),
+            ("What is the billable weight for a 14 × 12 × 10 in box weighing 1.5 lbs?",
+             "14 × 12 × 10 = 1,680 cubic inches; 1,680 ÷ 139 = 12.09 lbs (12.086 before rounding). The "
+             "DIM result rounds up to 13 lbs; actual weight 1.5 lbs rounds to 2 lbs; the greater is 13 lbs."),
+            ("What is the billable weight for a 6 × 6 × 6 in box weighing 4.2 lbs?",
+             "6 × 6 × 6 = 216 cubic inches; 216 ÷ 139 = 1.55 lbs (1.554 before rounding). DIM weight "
+             "1.55 lbs rounds to 2 lbs; actual weight 4.2 lbs rounds up to 5 lbs; the greater is 5 lbs."),
+            ("How can I reduce DIM weight under the 139 divisor?",
+             "Measure your products with interior void fill included, then select the tightest possible "
+             "box, and never order bulk structural cartons without testing the dimensional impact first."),
+            ("What does the $5 Single Dieline Pass include?",
+             "The Single Dieline Pass costs $5 (Launch Event price for purchases completed through "
+             "24 January 2027, UTC; a regional discount is applied automatically at checkout by billing "
+             "country, and the exact price is shown before you pay), unlocks one design in SVG, PDF, "
+             "DXF and AI at 1:1 scale, and there are no subscriptions or recurring fees."),
         ],
     },
 ]

@@ -1,0 +1,39 @@
+<p>If you sell physical products online, understanding the FedEx dimensional (DIM) weight calculation is essential for keeping shipping costs predictable. When a package is lightweight but bulky, FedEx calculates its billable weight using its volume rather than the bathroom scale.</p>
+<p>To avoid surprises on your carrier invoice, you need to know how the standard domestic DIM divisor works in practice and how to run the math before your packages leave the warehouse.</p>
+
+<h2>The FedEx DIM Weight Formula</h2>
+<p>For US domestic shipments, FedEx Express &amp; Ground uses a standard commercial DIM divisor of <strong>139</strong> when measurements are taken in inches. (UPS Daily Rates use 139 as well; UPS Retail counter rates use 166.)</p>
+<p>The basic formula is:</p>
+<p><strong>Billable DIM Weight = (Length × Width × Height) ÷ 139</strong></p>
+<p>FedEx rounds each outside measurement <strong>up to the next whole inch</strong> before multiplying, then rounds the weight up: fractions of a pound are rounded up to the next whole pound. Billable weight is the greater of actual weight and DIM weight. (For a side-by-side comparison with UPS and USPS, see <a href="/blog/ups-vs-fedex-vs-usps-dimensional-weight-same-box">UPS vs FedEx vs USPS dimensional weight</a>.)</p>
+
+<h2>Practical Calculation Examples</h2>
+<p><em>All examples below use made-up inputs and the published 2026 FedEx Express &amp; Ground rule: 139 divisor, each side rounded up to the next whole inch, weight rounded up to the next whole pound.</em></p>
+
+<h3>Example A: The Oversized Lightweight Box</h3>
+<p>Imagine you ship a plush toy in a box measuring <strong>14” x 12” x 10”</strong>. All three sides are whole inches, so FedEx's round-up-the-inch rule leaves the size unchanged. The actual weight on the scale is only <strong>1.5 lbs</strong>.</p>
+<ol>
+  <li><strong>Calculate Volume:</strong> 14 × 12 × 10 = 1,680 cubic inches</li>
+  <li><strong>Apply Divisor:</strong> 1,680 ÷ 139 = 12.09 lbs (12.086 before rounding)</li>
+  <li><strong>Carrier Rounding Rule:</strong> Round the DIM result up to the next whole pound.</li>
+  <li><strong>Final Billable Weight:</strong> <strong>13 lbs</strong> (actual weight 1.5 lbs rounds to 2 lbs; the greater of 2 lbs and 13 lbs is 13 lbs).</li>
+</ol>
+
+<h3>Example B: The Compact, Dense Box</h3>
+<p>Now take a heavy metal bracket shipped in a tight box measuring <strong>6” x 6” x 6”</strong>. The actual weight is <strong>4.2 lbs</strong>.</p>
+<ol>
+  <li><strong>Calculate Volume:</strong> 6 × 6 × 6 = 216 cubic inches</li>
+  <li><strong>Apply Divisor:</strong> 216 ÷ 139 = 1.55 lbs (1.554 before rounding)</li>
+  <li><strong>Compare to Scale Weight:</strong> Actual weight (4.2 lbs) is greater than the calculated DIM weight (1.55 lbs).</li>
+  <li><strong>Final Billable Weight:</strong> <strong>5 lbs</strong> (DIM weight 1.55 lbs rounds to 2 lbs; actual weight 4.2 lbs rounds up to 5 lbs; the greater is 5 lbs).</li>
+</ol>
+
+<h2>How to Optimize Your Packaging to Beat the Divisor</h2>
+<p>As these examples show, shipping air can add several pounds — and several dollars — to a bill under the 139 divisor rule. To stop overpaying:</p>
+<ul>
+  <li><strong>Minimize Dead Space:</strong> Measure your products with interior void fill included, then select the tightest possible box.</li>
+  <li><strong>Test Before You Buy:</strong> Never order bulk structural cartons without testing the dimensional impact first.</li>
+</ul>
+<p>You can verify your volume requirements instantly using the free tool at the <a href="{{ calc_utm }}">ParcelDie DIM Weight Calculator</a> — no account needed.</p>
+<p>When you need production dieline files, ParcelDie's public catalog shows 28 box structures with free 2D/3D previews: 11 verified FEFCO/ECMA-coded designs available for a one-time export, and 17 Beta preview-only structures. The Single Dieline Pass costs $5 (Launch Event price for purchases completed through 24 January 2027, UTC; a regional discount is applied automatically at checkout by billing country, and the exact price is shown before you pay), unlocks one design in SVG, PDF, DXF and AI at 1:1 scale, and there are no subscriptions or recurring fees. Always cut a physical dummy on your production board before ordering a production run.</p>
+<p><em>UPS, FedEx and other carrier names are trademarks of their respective owners. ParcelDie is not affiliated with, endorsed by, or sponsored by any carrier.</em></p>

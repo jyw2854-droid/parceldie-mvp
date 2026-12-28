@@ -1,17 +1,23 @@
-"""ParcelDie DIM SEO blog (2026-12-28) — 5 guides published at /blog and /blog/<slug>.
+"""ParcelDie DIM SEO blog (2026-12-28) — 7 guides published at /blog and /blog/<slug>.
 
-Source draft: products/distribution-sprint-2026-12-26/PARCELDIE_DIM_SEO_5_POSTS.md
+Source drafts: products/distribution-sprint-2026-12-26/PARCELDIE_DIM_SEO_5_POSTS.md
+(guides 1–5) and products/marketing-content-2026-12-28/SEO_DRAFTS_2_LEGAL_VERIFIED.md
+(guides 6–7, legal + number pre-check PASS).
 
 Verifies:
-  * /blog and all 5 article routes return 200 and contain the calculator UTM link
+  * /blog and all 7 article routes return 200 and contain the calculator UTM link
   * no forbidden stale pricing strings (102 / 100+ / normally $7) anywhere in the new pages
-  * 2026 divisor + rounding rules, disclaimer, "Example with made-up inputs" labels and the
-    mailer double-wall formula (outer_L = cavity_L + 2 × (2t + 2.5t)) appear in every article
+  * 2026 divisor + rounding rules, disclaimer, "made-up inputs" labels (and the mailer
+    double-wall formula outer_L = cavity_L + 2 × (2t + 2.5t) where the guide uses it) appear
   * meta description, canonical, OpenGraph, Article / BreadcrumbList / FAQPage JSON-LD
   * visible FAQ questions == FAQPage JSON-LD questions
   * /blog is English-only even with the pd_lang=ko cookie (no Korean chrome, cookie untouched)
-  * /blog + 5 article URLs are in sitemap.xml; the calculator page and footer link to /blog
+  * /blog + 7 article URLs are in sitemap.xml; the calculator page and footer link to /blog
   * worked-example numbers match the calculator code (dieline/dimweight.py · production_spec.py)
+  * guides 6–7 (how-to-stop-paying-for-air / fedex-dim-divisor-calculation-examples) carry
+    the verified legal text: non-affiliation trademark notice, $5 Single Dieline Pass, physical
+    dummy warning, and the worked numbers 512÷139 = 3.68 → 4 lb, 72÷139 = 0.52 → 1 lb,
+    1,680÷139 = 12.09 → 13 lb, 216÷139 = 1.55 → 5 lb actual
 """
 import html as html_mod
 import json
@@ -47,6 +53,8 @@ SLUGS = [
     "ups-vs-fedex-vs-usps-dimensional-weight-same-box",
     "right-size-amazon-fba-box-product-size-cushion",
     "mailer-box-outside-dimensions-double-wall-dim-weight",
+    "how-to-stop-paying-for-air-in-shipping-boxes",
+    "fedex-dim-divisor-calculation-examples-ecommerce",
 ]
 UTM_URL = ("https://parceldie.com/dim-weight-calculator"
            "?utm_source=blog&utm_medium=seo&utm_campaign=dim-wedge")
@@ -55,6 +63,10 @@ DISCLAIMER = ("Estimates use the published 2026 carrier divisor and rounding rul
               "result. Your actual rate depends on your carrier contract, zone and service. "
               "The carrier's own rate guide always wins.")
 FORMULA = "outer_L = cavity_L + 2 × (2t + 2.5t)"
+NEW_SLUGS = (
+    "how-to-stop-paying-for-air-in-shipping-boxes",
+    "fedex-dim-divisor-calculation-examples-ecommerce",
+)
 
 
 def _jsonld(html):
@@ -88,7 +100,7 @@ class BlogRouteTests(unittest.TestCase):
     def test_slugs_match_the_draft(self):
         self.assertEqual(list(blog.SLUGS), SLUGS)
 
-    def test_index_and_all_five_articles_render(self):
+    def test_index_and_all_seven_articles_render(self):
         self.assertIn("<h1>DIM weight &amp; right-sized box guides</h1>", self.index)
         for slug in SLUGS:
             with self.subTest(slug=slug):
@@ -116,26 +128,41 @@ class BlogRouteTests(unittest.TestCase):
                 self.assertNotIn("100+", clean)
                 self.assertNotIn("normally $7", clean)
 
-    def test_disclaimer_example_label_and_formula_in_every_article(self):
+    def test_disclaimer_made_up_input_labels_and_formula_per_article(self):
         for slug in SLUGS:
             with self.subTest(slug=slug):
                 html = html_mod.unescape(self.pages[slug])
                 self.assertIn(DISCLAIMER, html)
-                self.assertIn("Example with made-up inputs", html)
-                self.assertGreaterEqual(html.count("Example with made-up inputs"), 2)
-                self.assertIn(FORMULA, html)
+                if slug in NEW_SLUGS:
+                    # guides 6–7 label their examples in the verified draft's own wording
+                    need = 2 if slug == SLUGS[5] else 1
+                    self.assertGreaterEqual(html.count("made-up inputs"), need)
+                    self.assertIn("trademarks of their respective owners", html)
+                    self.assertIn("not affiliated with, endorsed by, or sponsored by any carrier", html)
+                else:
+                    self.assertIn("Example with made-up inputs", html)
+                    self.assertGreaterEqual(html.count("Example with made-up inputs"), 2)
+                    self.assertIn(FORMULA, html)
 
     def test_2026_divisor_and_rounding_rules_in_every_article(self):
         # Each article carries the 2026 divisor + rounding rules its examples run on (draft self-check):
         # post 1 full table · post 2 139/166 + ceil · post 3 six-profile table · post 4 FBA 139 /
-        # no rounding / 1 lb · post 5 139 + 5,000 cm³/kg + ceil.
-        common = ("139", "divisor", "rounded up", "no dimension rounding")
+        # no rounding / 1 lb · post 5 139 + 5,000 cm³/kg + ceil · post 6 the 3-line DIM/packing
+        # rules (139, 166, 1,728 in³, 1 lb / 0.5 kg) · post 7 FedEx 139 + 166 + inch/lb rounding.
+        common = ("139", "divisor", "rounded up")
         per_post = {
-            SLUGS[0]: ("166", "1,728", "5,000 cm³/kg", "12 Jul 2026", "0.5 kg", "1 lb for UPS/FedEx/USPS/FBA"),
-            SLUGS[1]: ("166", "1,728", "1 lb", "0.5 kg", "rounds each side up"),
-            SLUGS[2]: ("166", "1,728", "5,000 cm³/kg", "12 July 2026", "0.5 kg", "6,000 cm³/kg"),
-            SLUGS[3]: ("rounded up to the next whole lb", "1 lb", "round each side up", "0.5 in"),
-            SLUGS[4]: ("5,000 cm³/kg", "next whole inch", "0.5 kg", "round each side up"),
+            SLUGS[0]: ("166", "1,728", "5,000 cm³/kg", "12 Jul 2026", "0.5 kg", "1 lb for UPS/FedEx/USPS/FBA",
+                       "no dimension rounding"),
+            SLUGS[1]: ("166", "1,728", "1 lb", "0.5 kg", "rounds each side up", "no dimension rounding"),
+            SLUGS[2]: ("166", "1,728", "5,000 cm³/kg", "12 July 2026", "0.5 kg", "6,000 cm³/kg",
+                       "no dimension rounding"),
+            SLUGS[3]: ("rounded up to the next whole lb", "1 lb", "round each side up", "0.5 in",
+                       "no dimension rounding"),
+            SLUGS[4]: ("5,000 cm³/kg", "next whole inch", "0.5 kg", "round each side up", "no dimension rounding"),
+            SLUGS[5]: ("166", "1,728 in³ / 1 ft³", "0.5 kg", "1 lb steps for UPS, FedEx, USPS and Amazon FBA",
+                       "up to the next whole inch", "do not round dimensions"),
+            SLUGS[6]: ("166", "up to the next whole inch", "next whole pound", "rounded up to the next whole pound",
+                       "greater of actual weight and DIM weight", "12.09", "1.55"),
         }
         for slug in SLUGS:
             with self.subTest(slug=slug):
@@ -221,7 +248,7 @@ class BlogSeoTests(unittest.TestCase):
         self.assertEqual([b.get("@type") for b in blocks], ["Blog", "BreadcrumbList"])
         blog_ld = blocks[0]
         self.assertEqual(blog_ld["url"], SITE + "/blog")
-        self.assertEqual(len(blog_ld["blogPost"]), 5)
+        self.assertEqual(len(blog_ld["blogPost"]), 7)
         self.assertEqual([p["url"] for p in blog_ld["blogPost"]],
                          ["%s/blog/%s" % (SITE, s) for s in SLUGS])
         self.assertIn('<link rel="canonical" href="%s/blog">' % SITE, self.index)
@@ -258,7 +285,7 @@ class BlogPlumbingTests(unittest.TestCase):
         cls.ko = cls.c.get("/ko").data.decode()
         cls.ko_calc = cls.c.get("/dim-weight-calculator?lang=ko").data.decode()
 
-    def test_sitemap_lists_blog_and_all_five_articles(self):
+    def test_sitemap_lists_blog_and_all_seven_articles(self):
         root = ET.fromstring(self.sitemap)
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [e.text for e in root.findall("sm:url/sm:loc", ns)]
@@ -274,7 +301,7 @@ class BlogPlumbingTests(unittest.TestCase):
         # the teaser sits below the calculator card, not in the hero section
         self.assertLess(self.calc.index('class="calc-card"'), self.calc.index('id="guides"'))
         # Korean calculator page keeps the teaser as English guides, no broken mix
-        self.assertIn("부피무게·박스 크기 가이드 5편", self.ko_calc)
+        self.assertIn("부피무게·박스 크기 가이드 7편", self.ko_calc)
         self.assertIn("Read guide (EN)", self.ko_calc)
 
     def test_footer_links_to_blog_on_en_and_ko(self):
@@ -286,6 +313,49 @@ class BlogPlumbingTests(unittest.TestCase):
 
 class BlogWorkedExampleAccuracyTests(unittest.TestCase):
     """The worked-example numbers in the articles must match the calculator code."""
+
+    def test_post6_stop_paying_for_air_numbers(self):
+        # 8 × 8 × 8 in = 512 in³; 512 ÷ 139 = 3.68 → 4 lb (UPS Daily / FedEx, ceil inch)
+        ups = dw.carrier_profile("ups_daily")
+        big = dw.dim_core({"L": 8 * 25.4, "W": 8 * 25.4, "H": 8 * 25.4}, 453.6, ups)
+        self.assertEqual(big["volumes"]["carrier_rounded"]["value"], 512.0)
+        self.assertEqual((big["dim_raw"], big["dim_weight"]), (3.68, 4.0))
+        small = dw.dim_core({"L": 6 * 25.4, "W": 4 * 25.4, "H": 3 * 25.4}, 453.6, ups)
+        self.assertEqual(small["volumes"]["carrier_rounded"]["value"], 72.0)
+        self.assertEqual((small["dim_raw"], small["dim_weight"]), (0.52, 1.0))
+        html = APP.test_client().get("/blog/%s" % SLUGS[5]).data.decode()
+        for needle in ("8 × 8 × 8 in = 512 in³", "512 ÷ 139 = 3.68, rounded up to 4 lb DIM",
+                       "6 × 4 × 3 in = 72 in³", "72 ÷ 139 = 0.52, rounded up to 1 lb DIM",
+                       "1,728 in³ / 1 ft³", "3.4 lb is billed at the 4 lb rate",
+                       "28 box structures", "11 verified FEFCO/ECMA-coded designs",
+                       "17 Beta preview-only structures", "$5 Launch Event one-time payment for one design",
+                       "24 January 2027 (UTC)", "Always cut a physical dummy on your production board"):
+            self.assertIn(needle, html, needle)
+
+    def test_post7_fedex_dim_divisor_examples_numbers(self):
+        fedex = dw.carrier_profile("fedex")
+        self.assertEqual(fedex["divisor"], 139.0)
+        self.assertEqual(fedex["dim_round"], "ceil_in")
+        a = dw.dim_core({"L": 14 * 25.4, "W": 12 * 25.4, "H": 10 * 25.4}, 1.5 * 453.59237, fedex)
+        self.assertEqual(a["volumes"]["carrier_rounded"]["value"], 1680.0)
+        self.assertAlmostEqual(a["dim_raw"], 12.09, places=2)
+        self.assertEqual(a["dim_weight"], 13.0)
+        self.assertEqual(dw.calc_box({"L": 14 * 25.4, "W": 12 * 25.4, "H": 10 * 25.4},
+                                     1.5 * 453.59237, "fedex", "imperial")["billable_lb"], 13.0)
+        b = dw.dim_core({"L": 6 * 25.4, "W": 6 * 25.4, "H": 6 * 25.4}, 4.2 * 453.59237, fedex)
+        self.assertEqual(b["volumes"]["carrier_rounded"]["value"], 216.0)
+        self.assertAlmostEqual(b["dim_raw"], 1.55, places=2)
+        self.assertEqual(b["dim_weight"], 2.0)
+        self.assertEqual(dw.calc_box({"L": 6 * 25.4, "W": 6 * 25.4, "H": 6 * 25.4},
+                                     4.2 * 453.59237, "fedex", "imperial")["billable_lb"], 5.0)
+        html = APP.test_client().get("/blog/%s" % SLUGS[6]).data.decode()
+        for needle in ("1,680 cubic inches", "1,680 ÷ 139 = 12.09 lbs (12.086 before rounding)",
+                       "216 cubic inches", "216 ÷ 139 = 1.55 lbs (1.554 before rounding)",
+                       "<strong>13 lbs</strong>", "<strong>5 lbs</strong>", "14” x 12” x 10”", "6” x 6” x 6”",
+                       "UPS Retail counter rates use 166", "$5 (Launch Event price for purchases completed through 24 January 2027, UTC",
+                       "28 box structures", "no subscriptions or recurring fees",
+                       "Always cut a physical dummy on your production board"):
+            self.assertIn(needle, html, needle)
 
     def test_post1_default_payload_numbers(self):
         r = dw.calculate_savings(dict(dw.WEDGE_DEFAULT_PAYLOAD))
