@@ -10,11 +10,9 @@ import math
 import mimetypes
 import os
 import re
-import subprocess
 import threading
 import time
 from datetime import datetime, timezone
-from functools import lru_cache
 from urllib.parse import urlencode
 
 from flask import (Flask, Response, abort, g, jsonify, make_response, redirect, render_template,
@@ -1508,51 +1506,59 @@ def templates_alias():
     return redirect("/dielines?view=templates", code=301)
 
 
-# Static fallback date used for sitemap <lastmod> when git history is unavailable. Dates are never
-# computed from "today" (2026-12-28 SEO fix: lastmod used to be today's date on every request).
+# Real content dates for sitemap <lastmod> (2026-12-28 SEO fix). Fixed per page — NEVER computed
+# from "today" — so every request returns the same honest date. Git history was tried first but
+# the Render runtime has no .git, so the values are static content dates taken from the commit
+# history of each page's template/content file (dated 2026-12-28).
+_SITEMAP_STATIC_DATES = {
+    "home": "2026-12-27",          # templates/index.html
+    "ko": "2026-12-28",            # templates/ko.html
+    "dim_calculator": "2026-12-28",  # templates/calculator.html
+    "sheet_calculator": "2026-12-28",  # templates/sheet_calculator.html
+    "dielines": "2026-12-27",      # templates/catalog.html
+    "pricing": "2026-12-27",       # templates/pricing.html
+    "reviews": "2026-12-26",       # templates/reviews.html
+    "blog": "2026-12-28",          # templates/blog_index.html + dieline/blog_posts.py
+    "posts": "2026-12-28",         # all 5 guides published 2026-12-28
+    "terms": "2026-12-27",         # templates/terms.html
+    "privacy": "2026-12-26",       # templates/privacy.html
+    "refund": "2026-12-27",        # templates/refund.html
+    "dieline": "2026-12-27",       # templates/generator.html + dieline/geometry.py
+    "template": "2026-12-27",      # templates/generator.html
+}
 _SITEMAP_FALLBACK_DATE = "2026-12-28"
-
-
-@lru_cache(maxsize=128)
-def _git_last_date(*rel_paths):
-    """Last git commit date (YYYY-MM-DD) touching the given files, else the static fallback."""
-    try:
-        res = subprocess.run(["git", "-C", BASE_DIR, "log", "-1", "--format=%cs", "--"] + list(rel_paths),
-                             capture_output=True, text=True, timeout=5)
-        out = (res.stdout or "").strip().splitlines()
-        if res.returncode == 0 and out and re.match(r"^\d{4}-\d{2}-\d{2}$", out[0].strip()):
-            return out[0].strip()
-    except Exception:
-        pass
-    return _SITEMAP_FALLBACK_DATE
 
 
 def _sitemap_lastmod(path: str) -> str:
     if path == "/":
-        return _git_last_date("templates/index.html", "templates/base.html")
+        return _SITEMAP_STATIC_DATES["home"]
     if path == "/ko":
-        return _git_last_date("templates/ko.html", "templates/base.html")
+        return _SITEMAP_STATIC_DATES["ko"]
     if path in ("/dim-weight-calculator", "/dim-weight-calculator?lang=ko"):
-        return _git_last_date("templates/calculator.html", "dieline/dimweight.py", "templates/base.html")
+        return _SITEMAP_STATIC_DATES["dim_calculator"]
     if path in ("/sheet-calculator", "/sheet-calculator?lang=ko"):
-        return _git_last_date("templates/sheet_calculator.html", "dieline/nesting.py", "templates/base.html")
+        return _SITEMAP_STATIC_DATES["sheet_calculator"]
     if path == "/dielines":
-        return _git_last_date("templates/catalog.html", "dieline/geometry.py", "templates/base.html")
+        return _SITEMAP_STATIC_DATES["dielines"]
     if path == "/pricing":
-        return _git_last_date("templates/pricing.html", "templates/base.html")
+        return _SITEMAP_STATIC_DATES["pricing"]
     if path == "/reviews":
-        return _git_last_date("templates/reviews.html", "templates/base.html")
+        return _SITEMAP_STATIC_DATES["reviews"]
     if path == "/blog":
-        return _git_last_date("templates/blog_index.html", "dieline/blog_posts.py")
+        return _SITEMAP_STATIC_DATES["blog"]
     if path.startswith("/blog/"):
-        slug = path.split("/")[2]
-        return _git_last_date("templates/blog/%s.html" % slug, "dieline/blog_posts.py")
-    if path in ("/terms", "/privacy", "/refund"):
-        return _git_last_date("templates%s.html" % path, "templates/base.html")
+        post = blog.get_post(path.split("/")[2])
+        return post["date"] if post else _SITEMAP_STATIC_DATES["posts"]
+    if path == "/terms":
+        return _SITEMAP_STATIC_DATES["terms"]
+    if path == "/privacy":
+        return _SITEMAP_STATIC_DATES["privacy"]
+    if path == "/refund":
+        return _SITEMAP_STATIC_DATES["refund"]
     if path.startswith("/dieline/"):
-        return _git_last_date("templates/generator.html", "dieline/geometry.py")
+        return _SITEMAP_STATIC_DATES["dieline"]
     if path.startswith("/template/"):
-        return _git_last_date("templates/generator.html", "dieline/catalog_presets.py", "dieline/geometry.py")
+        return _SITEMAP_STATIC_DATES["template"]
     return _SITEMAP_FALLBACK_DATE
 
 
