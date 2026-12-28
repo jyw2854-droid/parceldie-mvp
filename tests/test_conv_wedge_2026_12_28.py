@@ -7,7 +7,7 @@ From the 49-competitor benchmark Top 1 & 3 items for ParcelDie:
      Mailer Box 200 x 150 x 50 mm E-flute preset — a raster preview only; the production vector
      download stays locked (no <a download> / no vector endpoint for the clean preset).
   3. /llms.txt expanded from ~7.1 KB to a full guide: all 29 structure URLs with their
-     FEFCO/ECMA codes, the 16 verified sellable vs 13 Beta preview-only split (2026-12-28 wave), the 9 /blog posts,
+     FEFCO/ECMA codes, the 16 verified sellable vs 13 Beta preview-only split (2026-12-28 wave), the 11 /blog posts,
      /dim-weight-calculator and the exact $5 Single Dieline Pass rules.
 
 Legal guard: no exaggerated claims (no "guaranteed"/"certified"), no forbidden strings
@@ -52,6 +52,8 @@ BLOG_SLUGS = [
     "fedex-dim-divisor-calculation-examples-ecommerce",
     "ups-retail-vs-daily-rate-dim-divisor-139-vs-166",
     "ecommerce-box-sizing-guide-right-size-shopify-amazon",
+    "cosmetic-serum-dropper-box-dieline-guide",
+    "bakery-window-cookie-treat-box-dieline-guide",
 ]
 FORBIDDEN = ("$19", "normally $7", "100+", "102", "guaranteed", "certified")
 
@@ -244,10 +246,10 @@ class LlmsTxtExpandedTests(unittest.TestCase):
         ):
             self.assertIn(needle, self.txt, needle)
 
-    def test_llms_txt_lists_all_9_guides_and_calculator(self):
+    def test_llms_txt_lists_all_11_guides_and_calculator(self):
         self.assertIn("%s/dim-weight-calculator" % SITE, self.txt)
         self.assertIn("%s/blog" % SITE, self.txt)
-        self.assertEqual(len(blog.POSTS), 9)
+        self.assertEqual(len(blog.POSTS), 11)
         for slug in BLOG_SLUGS:
             self.assertIn("%s/blog/%s" % (SITE, slug), self.txt, slug)
 

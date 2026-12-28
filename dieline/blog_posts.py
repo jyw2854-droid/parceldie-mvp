@@ -1,9 +1,13 @@
-"""ParcelDie DIM SEO blog — 9 decision-grade guides (published 2026-12-28).
+"""ParcelDie DIM SEO blog — 11 decision-grade guides (published 2026-12-28).
 
 Source drafts: products/distribution-sprint-2026-12-26/PARCELDIE_DIM_SEO_5_POSTS.md
 (guides 1–5), products/marketing-content-2026-12-28/SEO_DRAFTS_2_LEGAL_VERIFIED.md
-(guides 6–7) and products/marketing-content-2026-12-28/SEO_DRAFTS_8_9_LEGAL_VERIFIED.md
-(guides 8–9) — legal + number pre-check PASS, body text copied as verified.
+(guides 6–7), products/marketing-content-2026-12-28/SEO_DRAFTS_8_9_LEGAL_VERIFIED.md
+(guides 8–9) and products/marketing-content-2026-12-28/SEO_DRAFTS_10_11_COSMETICS_BAKERY.md
+(guides 10–11: cosmetic serum & dropper boxes / bakery window & cookie boxes —
+LEGAL_CHECK_REPORT_10_11.md 170 PASS / 0 FAIL) — legal + number pre-check PASS,
+body text copied as verified. Guide 10's Dropper Serum Box is Beta / preview only
+(hidden, noindex, paid export disabled) — named in the text, never linked or sold.
 (양원님 「ParcelDie 쐐기 적용 설계서」 §4.1 합격 조건 — 계산 전제 명시, 입력값 공개 예시만,
 계산기 UTM 링크. 가이드 1~5는 메일러 이중벽 공식 outer_L = cavity_L + 2 × (2t + 2.5t) 적용,
 지어낸 절감 사례 금지.)
@@ -31,19 +35,22 @@ DISCLAIMER = ("Estimates use the published 2026 carrier divisor and rounding rul
               "result. Your actual rate depends on your carrier contract, zone and service. "
               "The carrier's own rate guide always wins.")
 
-INDEX_TITLE = "ParcelDie Guides — DIM Weight, Rounding & Mailer Box Sizing (2026)"
-INDEX_DESC = ("Nine worked guides to 2026 dimensional weight: carrier divisors and rounding rules, "
-              "ceiling-rounding thresholds, UPS vs FedEx vs USPS vs DHL vs Amazon FBA, UPS Retail vs "
-              "Daily rate divisors (166 vs 139), FedEx divisor calculation examples, e-commerce box "
-              "sizing for Shopify and Amazon FBA, how to stop paying for air in shipping boxes, and the "
-              "FEFCO 0427 mailer double-wall outside formula.")
+INDEX_TITLE = "ParcelDie Guides — DIM Weight, Rounding & Packaging Dieline Sizing (2026)"
+INDEX_DESC = ("Eleven worked guides to 2026 dimensional weight and packaging: carrier divisors and "
+              "rounding rules, ceiling-rounding thresholds, UPS vs FedEx vs USPS vs DHL vs Amazon FBA, "
+              "UPS Retail vs Daily rate divisors (166 vs 139), FedEx divisor calculation examples, "
+              "e-commerce box sizing for Shopify and Amazon FBA, how to stop paying for air in "
+              "shipping boxes, the FEFCO 0427 mailer double-wall outside formula, cosmetic serum "
+              "carton sizing (tuck-end clearances, board grades, neck inserts) and bakery window box "
+              "geometry (Cookie Window Carton windows, bridge margins, grease-resistant board notes).")
 INDEX_HEADLINE = "DIM weight & right-sized box guides"
-INDEX_LEDE = ("Nine worked guides to dimensional weight in 2026: the divisor and rounding rules for "
-              "UPS, FedEx, USPS, DHL Express and Amazon FBA, the inch thresholds that change the bill, "
-              "UPS Retail vs Daily rate divisors, FedEx divisor calculation examples, Shopify and "
-              "Amazon FBA box sizing, how to stop paying for air in shipping boxes, and the "
-              "FEFCO 0427 mailer double-wall formula. Every worked example is labelled "
-              "Example with made-up inputs — no invented case studies.")
+INDEX_LEDE = ("Eleven worked guides to dimensional weight and packaging in 2026: the divisor and "
+              "rounding rules for UPS, FedEx, USPS, DHL Express and Amazon FBA, the inch thresholds "
+              "that change the bill, UPS Retail vs Daily rate divisors, FedEx divisor calculation "
+              "examples, Shopify and Amazon FBA box sizing, how to stop paying for air in shipping "
+              "boxes, the FEFCO 0427 mailer double-wall formula, cosmetic serum carton sizing with "
+              "tuck-end clearances and neck inserts, and bakery window box geometry and bridge notes. "
+              "Every worked example is labelled Example with made-up inputs — no invented case studies.")
 
 # Verified, sellable structures cross-linked from every guide (mailer-box FEFCO 0427 and
 # rsc-shipping-box FEFCO 0201 — both verified in production_spec).
@@ -72,7 +79,7 @@ POSTS = [
     {
         "slug": "dimensional-weight-calculator-right-size-box",
         "number": 1,
-        "eyebrow": "Guide 1 of 9 · DIM weight calculator",
+        "eyebrow": "Guide 1 of 11 · DIM weight calculator",
         "crumb": "Dimensional weight calculator",
         "card_title": "Dimensional weight calculator: find the box size that drops your billable weight",
         "title": "Dimensional weight calculator: find the box size that drops your billable weight",
@@ -107,7 +114,7 @@ POSTS = [
     {
         "slug": "mailer-box-1-inch-too-big-ceiling-rounding",
         "number": 2,
-        "eyebrow": "Guide 2 of 9 · Ceiling rounding",
+        "eyebrow": "Guide 2 of 11 · Ceiling rounding",
         "crumb": "Mailer box 1 inch too big",
         "card_title": "Your mailer box is 1 inch too big: how ceiling rounding raises your shipping bill",
         "title": "Your mailer box is 1 inch too big: how ceiling rounding raises your shipping bill",
@@ -138,7 +145,7 @@ POSTS = [
     {
         "slug": "ups-vs-fedex-vs-usps-dimensional-weight-same-box",
         "number": 3,
-        "eyebrow": "Guide 3 of 9 · Carrier comparison",
+        "eyebrow": "Guide 3 of 11 · Carrier comparison",
         "crumb": "UPS vs FedEx vs USPS DIM weight",
         "card_title": "UPS vs FedEx vs USPS dimensional weight: same box, different billable weight",
         "title": "UPS vs FedEx vs USPS dimensional weight: same box, different billable weight",
@@ -172,7 +179,7 @@ POSTS = [
     {
         "slug": "right-size-amazon-fba-box-product-size-cushion",
         "number": 4,
-        "eyebrow": "Guide 4 of 9 · Amazon FBA",
+        "eyebrow": "Guide 4 of 11 · Amazon FBA",
         "crumb": "Right-size your Amazon FBA box",
         "card_title": "Right-size your Amazon FBA box: product size + cushion → smallest box that fits",
         "title": "Right-size your Amazon FBA box: product size + cushion → smallest box that fits",
@@ -204,7 +211,7 @@ POSTS = [
     {
         "slug": "mailer-box-outside-dimensions-double-wall-dim-weight",
         "number": 5,
-        "eyebrow": "Guide 5 of 9 · Mailer outside dimensions",
+        "eyebrow": "Guide 5 of 11 · Mailer outside dimensions",
         "crumb": "Mailer box outside dimensions",
         "card_title": "Mailer box outside dimensions: why double walls change your DIM weight",
         "title": "Mailer box outside dimensions: why double walls change your DIM weight",
@@ -237,7 +244,7 @@ POSTS = [
     {
         "slug": "how-to-stop-paying-for-air-in-shipping-boxes",
         "number": 6,
-        "eyebrow": "Guide 6 of 9 · Stop paying for air",
+        "eyebrow": "Guide 6 of 11 · Stop paying for air",
         "crumb": "Stop paying for air",
         "card_title": "How to Stop Paying for Air in Shipping Boxes",
         "title": "How to Stop Paying for Air in Shipping Boxes",
@@ -275,7 +282,7 @@ POSTS = [
     {
         "slug": "fedex-dim-divisor-calculation-examples-ecommerce",
         "number": 7,
-        "eyebrow": "Guide 7 of 9 · FedEx DIM examples",
+        "eyebrow": "Guide 7 of 11 · FedEx DIM examples",
         "crumb": "FedEx DIM divisor examples",
         "card_title": "FedEx DIM Divisor Calculation Examples for E-Commerce Sellers",
         "title": "FedEx DIM Divisor Calculation Examples for E-Commerce Sellers",
@@ -316,7 +323,7 @@ POSTS = [
     {
         "slug": "ups-retail-vs-daily-rate-dim-divisor-139-vs-166",
         "number": 8,
-        "eyebrow": "Guide 8 of 9 · UPS Retail vs Daily divisor",
+        "eyebrow": "Guide 8 of 11 · UPS Retail vs Daily divisor",
         "crumb": "UPS Retail vs Daily divisor",
         "card_title": "UPS Retail vs Daily Rate DIM Weight Divisor (Daily 139 vs Retail 166): Which One Are You Actually Paying?",
         "title": "UPS Retail vs Daily Rate DIM Weight Divisor (Daily 139 vs Retail 166): Which One Are You Actually Paying?",
@@ -361,7 +368,7 @@ POSTS = [
     {
         "slug": "ecommerce-box-sizing-guide-right-size-shopify-amazon",
         "number": 9,
-        "eyebrow": "Guide 9 of 9 · E-commerce box sizing",
+        "eyebrow": "Guide 9 of 11 · E-commerce box sizing",
         "crumb": "E-commerce box sizing",
         "card_title": "E-Commerce Box Sizing Guide: How to Pick the Right-Sized Box for Shopify & Amazon FBA",
         "title": "E-Commerce Box Sizing Guide: How to Pick the Right-Sized Box for Shopify & Amazon FBA",
@@ -409,6 +416,113 @@ POSTS = [
              "DXF and AI at 1:1 scale; commercial use licence included) — no subscription. It applies "
              "to purchases completed through 24 January 2027 (UTC); a regional discount is applied "
              "automatically at checkout by billing country, and your exact price is shown before you pay."),
+        ],
+    },
+    {
+        "slug": "cosmetic-serum-dropper-box-dieline-guide",
+        "number": 10,
+        "eyebrow": "Guide 10 of 11 · Cosmetic serum & dropper boxes",
+        "crumb": "Cosmetic serum box dieline guide",
+        "card_title": "Cosmetic Serum & Dropper Box Dieline Guide: Sizing Neck Inserts, Board Grades, and Tuck-End Clearances",
+        "title": "Cosmetic Serum & Dropper Box Dieline Guide: Sizing Neck Inserts, Board Grades, and Tuck-End Clearances",
+        "meta_title": "Cosmetic Serum & Dropper Box Dieline Guide: Sizing Neck Inserts, Board Grades, and Tuck-End Clearances",
+        "meta_desc": ("How to size a cosmetic serum or dropper box: reverse vs straight tuck end, neck-lock "
+                      "and tray insert math, 300–400 gsm board calipers and a worked DIM example."),
+        "keywords": ["cosmetic serum box dieline guide", "dropper box dieline", "serum carton dimensions",
+                     "tuck end carton clearance", "neck lock insert", "folding carton board grades"],
+        "date": DATE, "reading_time": "7 min read",
+        "related": ["ecommerce-box-sizing-guide-right-size-shopify-amazon",
+                    "mailer-box-outside-dimensions-double-wall-dim-weight",
+                    "dimensional-weight-calculator-right-size-box"],
+        "faqs": [
+            ("What size is a cosmetic serum box?",
+             "There is no single standard size. ParcelDie's Reverse Tuck End Carton presets start at "
+             "60 × 40 × 120 mm (cavity) and run to 120 × 70 × 180 mm; the Straight Tuck End Carton "
+             "presets run 70 × 50 × 130 mm to 110 × 50 × 170 mm. Size the cavity from your bottle: "
+             "widest point × height with cap, plus the clearance you want per side."),
+            ("What is the difference between a reverse tuck end and a straight tuck end carton?",
+             "Both are glued four-panel folding cartons. On a reverse tuck end (ECMA A20.20.03.01) the "
+             "top tuck is on the front panel and the bottom tuck is on the back, so blanks nest "
+             "head-to-tail. On a straight tuck end (ECMA A20.20.03.03) both tucks hinge on the front "
+             "panel, leaving a clean uninterrupted back face."),
+            ("Does ParcelDie have a dropper bottle box with a neck-lock insert?",
+             "ParcelDie has a Dropper Serum Box structure with a built-in neck-lock flap, but it is "
+             "Beta / preview only: it has no verified FEFCO/ECMA code, is hidden from the public "
+             "catalog (direct URL only, noindex), and its paid export is disabled. Free 2D/3D preview "
+             "only. For a paid, verified serum carton use the Reverse Tuck End Carton "
+             "(ECMA A20.20.03.01) or the Straight Tuck End Carton (ECMA A20.20.03.03)."),
+            ("How do I size a neck insert for a serum bottle?",
+             "Measure the bottle where the insert will hold it and choose your own play, then check it "
+             "on a dummy. In ParcelDie's insert engine, a tray insert's base is the box cavity minus "
+             "2 × clearance (default 1.0 mm per side), with a 3.0 mm edge margin and a 3.0 mm web "
+             "between cavities — on a 60 × 40 mm carton that leaves a single circular cavity up to "
+             "Ø 29 mm."),
+            ("What board grade should I use for a serum carton?",
+             "ParcelDie's folding-carton presets are 300 gsm (0.40 mm), 350 gsm (0.50 mm) and 400 gsm "
+             "(0.55 mm); 350 gsm is the default board for the tuck cartons. Caliper varies by mill, so "
+             "measure your production board and enter its measured thickness. Heavier glass bottles "
+             "usually go in an Auto-Lock Bottom Box (ECMA A60.20.00.03) or Snap-Lock / 1-2-3 Bottom "
+             "Box (ECMA A55.20.01.03)."),
+            ("What does the $5 Single Dieline Pass include?",
+             "The Single Dieline Pass is a $5 Launch Event one-time payment for one design (SVG, PDF, "
+             "DXF and AI at 1:1 scale; commercial use licence included) — no subscription. It applies "
+             "to purchases completed through 24 January 2027 (UTC); a regional discount is applied "
+             "automatically at checkout by billing country, and your exact price is shown before you "
+             "pay. Always cut a physical dummy on your production board before ordering a production run."),
+        ],
+    },
+    {
+        "slug": "bakery-window-cookie-treat-box-dieline-guide",
+        "number": 11,
+        "eyebrow": "Guide 11 of 11 · Bakery window & cookie boxes",
+        "crumb": "Bakery window box dieline guide",
+        "card_title": "Bakery Window Cookie & Treat Box Dieline Guide: Right-Sizing, Window Bridge Strength, and Grease-Resistant Board Notes",
+        "title": "Bakery Window Cookie & Treat Box Dieline Guide: Right-Sizing, Window Bridge Strength, and Grease-Resistant Board Notes",
+        "meta_title": "Bakery Window Cookie & Treat Box Dieline Guide: Right-Sizing, Window Bridge Strength, and Grease-Resistant Board Notes",
+        "meta_desc": ("How to size bakery window boxes: Cookie Window Carton window geometry, bridge "
+                      "margins, board calipers and worked DIM examples for cookie, flip-top and gable boxes."),
+        "keywords": ["bakery window box dieline guide", "cookie box dieline", "cookie window carton",
+                     "window bakery box", "bakery box sizing", "grease resistant board bakery"],
+        "date": DATE, "reading_time": "7 min read",
+        "related": ["mailer-box-outside-dimensions-double-wall-dim-weight",
+                    "mailer-box-1-inch-too-big-ceiling-rounding",
+                    "ecommerce-box-sizing-guide-right-size-shopify-amazon"],
+        "faqs": [
+            ("What is the Cookie Window Carton, and is it verified?",
+             "Cookie Window Carton (ECMA A20.20.03.01) is a verified ParcelDie structure: a reverse "
+             "tuck end bakery carton with a built-in arched window on the front panel and a second "
+             "arched window on the top closure. Default cavity 200 × 75 × 55 mm in 350 gsm board; "
+             "presets run from 180 × 68 × 48 mm to 260 × 95 × 70 mm. Its paid 1:1 export is enabled "
+             "because its FEFCO/ECMA code is verified."),
+            ("How big are the windows on the Cookie Window Carton?",
+             "Front window: 0.80 × (L + t) wide by 0.70 × (H + t) tall — 160.4 × 38.85 mm on the "
+             "200 × 75 × 55 mm default at 350 gsm. Top window: at most 0.72 × (L + t) wide, capped to "
+             "(L + t) − 2 × dust-flap depth − 6 mm, and 0.62 × W tall — 104.5 × 46.5 mm on the same "
+             "default. The top window stops 3.0 mm short of each top dust flap so the flaps never show "
+             "behind it."),
+            ("Which bakery boxes can take a window?",
+             "Eleven verified ParcelDie structures offer the window option (rect, circle or oval; "
+             "small, medium or large): mailer box, reverse tuck end carton, straight tuck end carton, "
+             "RSC shipping box, auto-lock bottom box, snap-lock bottom box, flip-top box (FEFCO 0426), "
+             "gable box (FEFCO 0217), two-piece box, drawer box and sleeve box. The Cookie Window "
+             "Carton has its two arched windows built in."),
+            ("What is a window bridge?",
+             "The bridge is the solid board left between the window cut and the panel edge, crease or "
+             "another cut-out. ParcelDie keeps a 3.0 mm minimum margin for preset option windows and "
+             "builds the Cookie Window Carton's bridges into the formula: 0.14 × (H + t) top, "
+             "0.16 × (H + t) bottom and 0.10 × (L + t) per side. The generator is a geometry check, "
+             "not a strength test — cut a physical dummy with your production board."),
+            ("Does ParcelDie have a grease-resistant board option?",
+             "No. ParcelDie's board presets are caliper choices for drawing the dieline (folding "
+             "carton 300 / 350 / 400 gsm and E / B / C / BC flute). For greasy cookies or pastries, ask "
+             "your converter about a grease-resistant board, barrier coating or liner sheet, and the "
+             "food-contact declaration for your market."),
+            ("What does the $5 Single Dieline Pass include?",
+             "The Single Dieline Pass is a $5 Launch Event one-time payment for one design (SVG, PDF, "
+             "DXF and AI at 1:1 scale; commercial use licence included) — no subscription. It applies "
+             "to purchases completed through 24 January 2027 (UTC); a regional discount is applied "
+             "automatically at checkout by billing country, and your exact price is shown before you "
+             "pay. Always cut a physical dummy on your production board before ordering a production run."),
         ],
     },
 ]

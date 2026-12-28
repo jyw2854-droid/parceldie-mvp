@@ -30,6 +30,8 @@ BLOG_SLUGS = [
     "fedex-dim-divisor-calculation-examples-ecommerce",
     "ups-retail-vs-daily-rate-dim-divisor-139-vs-166",
     "ecommerce-box-sizing-guide-right-size-shopify-amazon",
+    "cosmetic-serum-dropper-box-dieline-guide",
+    "bakery-window-cookie-treat-box-dieline-guide",
 ]
 AI_AGENTS = ("Googlebot", "Bingbot", "GPTBot", "OAI-SearchBot", "ChatGPT-User",
              "PerplexityBot", "ClaudeBot", "Google-Extended")
@@ -69,7 +71,7 @@ def main():
     for link in ("https://parceldie.com/dim-weight-calculator", "https://parceldie.com/sheet-calculator",
                  "https://parceldie.com/blog", "https://parceldie.com/templates"):
         check("live llms link %s" % link, link in txt)
-    check("live llms links all 9 blog posts", all(("%s/blog/%s" % (BASE, s)) in txt for s in BLOG_SLUGS))
+    check("live llms links all 11 blog posts", all(("%s/blog/%s" % (BASE, s)) in txt for s in BLOG_SLUGS))
 
     # ---------- /robots.txt
     st, h, d = fetch("/robots.txt", "live-robots.txt")

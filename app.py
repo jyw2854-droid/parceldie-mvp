@@ -769,7 +769,7 @@ def calculator_page():
 
 @app.route("/blog")
 def blog_index():
-    """English SEO guide index (9 DIM weight guides, 2026-12-28)."""
+    """English SEO guide index (11 DIM weight & packaging guides, 2026-12-28)."""
     return render_template("blog_index.html", page="blog", posts=blog.POSTS,
                            title=blog.INDEX_TITLE, meta_desc=blog.INDEX_DESC,
                            headline=blog.INDEX_HEADLINE, lede=blog.INDEX_LEDE,
@@ -1668,7 +1668,7 @@ _SITEMAP_STATIC_DATES = {
     "pricing": "2026-12-28",       # templates/pricing.html (2026-12-28 legal copy)
     "reviews": "2026-12-26",       # templates/reviews.html
     "blog": "2026-12-28",          # templates/blog_index.html + dieline/blog_posts.py
-    "posts": "2026-12-28",         # all 9 guides published 2026-12-28
+    "posts": "2026-12-28",         # all 11 guides published 2026-12-28
     "terms": "2026-12-28",         # templates/terms.html (2026-12-28 legal copy)
     "privacy": "2026-12-28",       # templates/privacy.html (2026-12-28 legal copy)
     "refund": "2026-12-28",        # templates/refund.html (2026-12-28 legal copy)

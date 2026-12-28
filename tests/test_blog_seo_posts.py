@@ -1,19 +1,20 @@
-"""ParcelDie DIM SEO blog (2026-12-28) — 9 guides published at /blog and /blog/<slug>.
+"""ParcelDie DIM SEO blog (2026-12-28) — 11 guides published at /blog and /blog/<slug>.
 
 Source drafts: products/distribution-sprint-2026-12-26/PARCELDIE_DIM_SEO_5_POSTS.md
 (guides 1–5), products/marketing-content-2026-12-28/SEO_DRAFTS_2_LEGAL_VERIFIED.md
-(guides 6–7) and products/marketing-content-2026-12-28/SEO_DRAFTS_8_9_LEGAL_VERIFIED.md
-(guides 8–9) — legal + number pre-check PASS.
+(guides 6–7), products/marketing-content-2026-12-28/SEO_DRAFTS_8_9_LEGAL_VERIFIED.md
+(guides 8–9) and products/marketing-content-2026-12-28/SEO_DRAFTS_10_11_COSMETICS_BAKERY.md
+(guides 10–11) — legal + number pre-check PASS.
 
 Verifies:
-  * /blog and all 9 article routes return 200 and contain the calculator UTM link
+  * /blog and all 11 article routes return 200 and contain the calculator UTM link
   * no forbidden stale pricing strings (102 / 100+ / normally $7) anywhere in the new pages
   * 2026 divisor + rounding rules, disclaimer, "made-up inputs" labels (and the mailer
     double-wall formula outer_L = cavity_L + 2 × (2t + 2.5t) where the guide uses it) appear
   * meta description, canonical, OpenGraph, Article / BreadcrumbList / FAQPage JSON-LD
   * visible FAQ questions == FAQPage JSON-LD questions
   * /blog is English-only even with the pd_lang=ko cookie (no Korean chrome, cookie untouched)
-  * /blog + 9 article URLs are in sitemap.xml; the calculator page and footer link to /blog
+  * /blog + 11 article URLs are in sitemap.xml; the calculator page and footer link to /blog
   * worked-example numbers match the calculator code (dieline/dimweight.py · production_spec.py)
   * guides 6–7 (how-to-stop-paying-for-air / fedex-dim-divisor-calculation-examples) carry
     the verified legal text: non-affiliation trademark notice, $5 Single Dieline Pass, physical
@@ -24,6 +25,12 @@ Verifies:
     1,050÷139 = 7.55 → 8 lb, 1,144÷139 = 8.23 → 9 lb, 1,001÷139 = 7.20 → 8 lb,
     858÷139 = 6.17 → 7 lb, 495÷139 = 3.56 → 4 lb, 495÷166 = 2.98 → 3 lb and the legal text
     (non-affiliation trademark notice incl. Shopify/Amazon, $5 one-time pass, dummy warning).
+  * guides 10–11 (cosmetic-serum-dropper-box-dieline-guide / bakery-window-cookie-treat-box-
+    dieline-guide) carry the verified numbers (30÷139 = 0.22 → 1 lb, 280÷139 = 2.01 → 3 lb,
+    280÷166 = 1.69 → 2 lb, 120÷139 = 0.86 → 1 lb, 240÷139 = 1.73 → 2 lb, 224÷139 = 1.61 → 2 lb,
+    RTE 61.0×41.0×121.0 mm, STE 71.0×51.0×131.0 mm, Cookie Window Carton 160.4×38.85 /
+    104.5×46.5 mm), the 29 = 16 + 13 catalog count, the Dropper Serum Box Beta-only status
+    (no verified code, paid export disabled, never linked) and the legal text.
 """
 import html as html_mod
 import json
@@ -47,6 +54,7 @@ for _k in ("PADDLE_API_KEY", "STRIPE_SECRET_KEY", "PADDLE_WEBHOOK_SECRET", "STRI
 import app as A  # noqa: E402
 from dieline import blog_posts as blog  # noqa: E402
 from dieline import dimweight as dw  # noqa: E402
+from dieline import geometry as geo  # noqa: E402
 from dieline import production_spec as spec  # noqa: E402
 
 APP = A.app
@@ -63,6 +71,8 @@ SLUGS = [
     "fedex-dim-divisor-calculation-examples-ecommerce",
     "ups-retail-vs-daily-rate-dim-divisor-139-vs-166",
     "ecommerce-box-sizing-guide-right-size-shopify-amazon",
+    "cosmetic-serum-dropper-box-dieline-guide",
+    "bakery-window-cookie-treat-box-dieline-guide",
 ]
 UTM_URL = ("https://parceldie.com/dim-weight-calculator"
            "?utm_source=blog&utm_medium=seo&utm_campaign=dim-wedge")
@@ -80,6 +90,8 @@ NEW_SLUGS = (
 DRAFT_WORDED_SLUGS = NEW_SLUGS + (
     "ups-retail-vs-daily-rate-dim-divisor-139-vs-166",
     "ecommerce-box-sizing-guide-right-size-shopify-amazon",
+    "cosmetic-serum-dropper-box-dieline-guide",
+    "bakery-window-cookie-treat-box-dieline-guide",
 )
 
 
@@ -100,6 +112,23 @@ def _strip_asset_hash(html):
     return re.sub(r"\?v=[0-9a-fA-F]+", "?v=HASH", html)
 
 
+def _bbox(pts):
+    xs = [p[0] for p in pts]
+    ys = [p[1] for p in pts]
+    return round(max(xs) - min(xs), 2), round(max(ys) - min(ys), 2)
+
+
+def _cookie_windows(L, W, H, board="fc350"):
+    d = geo.build_dieline("cookie-window-carton", L, W, H, units="mm", mode="inner",
+                          board=board, bleed=3.0)
+    out = {}
+    for f in d["model"]["faces"]:
+        for h in f.get("holes", []):
+            if h.get("kind") == "window":
+                out[f["id"]] = _bbox(h["points"])
+    return d, out
+
+
 class BlogRouteTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -114,7 +143,7 @@ class BlogRouteTests(unittest.TestCase):
     def test_slugs_match_the_draft(self):
         self.assertEqual(list(blog.SLUGS), SLUGS)
 
-    def test_index_and_all_nine_articles_render(self):
+    def test_index_and_all_eleven_articles_render(self):
         self.assertIn("<h1>DIM weight &amp; right-sized box guides</h1>", self.index)
         for slug in SLUGS:
             with self.subTest(slug=slug):
@@ -148,8 +177,9 @@ class BlogRouteTests(unittest.TestCase):
                 html = html_mod.unescape(self.pages[slug])
                 self.assertIn(DISCLAIMER, html)
                 if slug in DRAFT_WORDED_SLUGS:
-                    # guides 6–9 label their examples in the verified draft's own wording
-                    need = {SLUGS[5]: 2, SLUGS[6]: 1, SLUGS[7]: 2, SLUGS[8]: 1}[slug]
+                    # guides 6–11 label their examples in the verified draft's own wording
+                    need = {SLUGS[5]: 2, SLUGS[6]: 1, SLUGS[7]: 2, SLUGS[8]: 1,
+                            SLUGS[9]: 3, SLUGS[10]: 2}[slug]
                     self.assertGreaterEqual(html.count("made-up inputs"), need)
                     self.assertIn("trademarks of their respective owners", html)
                     self.assertIn("not affiliated with, endorsed by, or sponsored by any", html)
@@ -181,6 +211,10 @@ class BlogRouteTests(unittest.TestCase):
                        "greater of actual weight", "6.33", "7.55"),
             SLUGS[8]: ("166", "1,728 in³", "up to the next whole inch", "rounded up", "next whole pound",
                        "do not round dimensions", "1 ft³", "3.56", "2.98"),
+            SLUGS[9]: ("166", "1,728 in³ (1 ft³)", "5,000 cm³/kg", "no dimension rounding",
+                       "up to the next whole inch", "next whole lb", "139 in³/lb", "1 lb"),
+            SLUGS[10]: ("166", "1,728 in³ (1 ft³)", "5,000 cm³/kg", "no dimension rounding",
+                        "rounded up to the next whole inch", "139 in³/lb", "166 in³/lb"),
         }
         for slug in SLUGS:
             with self.subTest(slug=slug):
@@ -266,7 +300,7 @@ class BlogSeoTests(unittest.TestCase):
         self.assertEqual([b.get("@type") for b in blocks], ["Blog", "BreadcrumbList"])
         blog_ld = blocks[0]
         self.assertEqual(blog_ld["url"], SITE + "/blog")
-        self.assertEqual(len(blog_ld["blogPost"]), 9)
+        self.assertEqual(len(blog_ld["blogPost"]), 11)
         self.assertEqual([p["url"] for p in blog_ld["blogPost"]],
                          ["%s/blog/%s" % (SITE, s) for s in SLUGS])
         self.assertIn('<link rel="canonical" href="%s/blog">' % SITE, self.index)
@@ -303,7 +337,7 @@ class BlogPlumbingTests(unittest.TestCase):
         cls.ko = cls.c.get("/ko").data.decode()
         cls.ko_calc = cls.c.get("/dim-weight-calculator?lang=ko").data.decode()
 
-    def test_sitemap_lists_blog_and_all_nine_articles(self):
+    def test_sitemap_lists_blog_and_all_eleven_articles(self):
         root = ET.fromstring(self.sitemap)
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [e.text for e in root.findall("sm:url/sm:loc", ns)]
@@ -319,7 +353,7 @@ class BlogPlumbingTests(unittest.TestCase):
         # the teaser sits below the calculator card, not in the hero section
         self.assertLess(self.calc.index('class="calc-card"'), self.calc.index('id="guides"'))
         # Korean calculator page keeps the teaser as English guides, no broken mix
-        self.assertIn("부피무게·박스 크기 가이드 9편", self.ko_calc)
+        self.assertIn("부피무게·박스 크기 가이드 11편", self.ko_calc)
         self.assertIn("Read guide (EN)", self.ko_calc)
 
     def test_footer_links_to_blog_on_en_and_ko(self):
@@ -570,6 +604,154 @@ class BlogWorkedExampleAccuracyTests(unittest.TestCase):
                        "not affiliated with, endorsed by, or sponsored by any carrier, Shopify or Amazon",
                        "https://parceldie.com/dielines?utm_source=blog&utm_medium=seo&utm_campaign=box-sizing",
                        "right-size-amazon-fba-box-product-size-cushion",
+                       "mailer-box-outside-dimensions-double-wall-dim-weight"):
+            self.assertIn(needle, plain, needle)
+        low = plain.lower()
+        for bad in ("$7", "normally", "100+", "102", "₩", "ecma a1010", "right right", "20%",
+                    "0.75 in", "first-class", "wait—", "194/166", "surcharge", "guaranteed"):
+            self.assertNotIn(bad, low, bad)
+
+    def test_post10_cosmetic_serum_numbers_and_beta_status(self):
+        # Guide 10 — tuck-end boards and outside sizes from production_spec.py
+        for t, exp in ((0.4, (60.8, 40.8, 120.8)), (0.5, (61.0, 41.0, 121.0)), (0.55, (61.1, 41.1, 121.1))):
+            o = spec.inner_to_outer("tuck-end-carton", 60, 40, 120, t)
+            self.assertEqual((o["L"], o["W"], o["H"]), exp, t)
+        ste = spec.inner_to_outer("straight-tuck-end", 70, 50, 130, 0.5)
+        self.assertEqual((ste["L"], ste["W"], ste["H"]), (71.0, 51.0, 131.0))
+        mailer = spec.inner_to_outer("mailer-box", 230, 170, 75, 1.5)
+        self.assertEqual((mailer["L"], mailer["W"], mailer["H"]), (243.5, 173.0, 78.0))
+        # Guide 10 A — serum RTE 61×41×121 mm, 0.35 lb
+        a = dw.calc_box({"L": 61.0, "W": 41.0, "H": 121.0}, 0.35 * 453.59237, "ups_daily", "imperial")
+        self.assertEqual(a["volumes"]["carrier_rounded"]["value"], 30.0)
+        self.assertEqual((a["dim_raw"], a["dim_lb"], a["actual_billed"], a["billable_lb"]), (0.22, 1.0, 1.0, 1.0))
+        usps_a = dw.calc_box({"L": 61.0, "W": 41.0, "H": 121.0}, 0.35 * 453.59237, "usps", "imperial")
+        self.assertFalse(usps_a["dim_applied"])
+        self.assertEqual(usps_a["billable_lb"], 1.0)
+        # Guide 10 B — FEFCO 0427 mailer 243.5×173×78 mm, 1.2 lb
+        b = dw.calc_box({"L": 243.5, "W": 173.0, "H": 78.0}, 1.2 * 453.59237, "ups_daily", "imperial")
+        self.assertEqual(b["volumes"]["carrier_rounded"]["value"], 280.0)
+        self.assertEqual((b["dim_raw"], b["dim_lb"], b["actual_billed"], b["billable_lb"]), (2.01, 3.0, 2.0, 3.0))
+        b_ret = dw.calc_box({"L": 243.5, "W": 173.0, "H": 78.0}, 1.2 * 453.59237, "ups_retail", "imperial")
+        self.assertEqual((b_ret["dim_raw"], b_ret["billable_lb"]), (1.69, 2.0))
+        usps_b = dw.calc_box({"L": 243.5, "W": 173.0, "H": 78.0}, 1.2 * 453.59237, "usps", "imperial")
+        self.assertFalse(usps_b["dim_applied"])
+        self.assertEqual(usps_b["billable_lb"], 2.0)
+        # Dropper Serum Box is Beta / preview only — neck-lock flap measured, never linked
+        d = geo.build_dieline("dropper-serum-box", 45, 45, 125, units="mm", mode="inner",
+                              board="fc350", bleed=3.0)
+        nl = [f for f in d["model"]["faces"] if f["id"] == "neck_lock"][0]
+        self.assertEqual(_bbox(nl["poly"]), (41.5, 27.3))
+        # Tray insert example (60×40×120 RTE, 1 cavity circle Ø35 requested → Ø29)
+        d3 = geo.build_dieline("tuck-end-carton", 60, 40, 120, units="mm", mode="inner", board="fc350",
+                               bleed=3.0, insert={"mode": "tray", "count": 1, "shape": "circle",
+                                                   "diameter": 35, "clearance": 1.0, "height": 50, "t": 0.5})
+        sm = d3["insert"]["summary"]
+        self.assertEqual((sm["base"]["L"], sm["base"]["W"]), (58.0, 38.0))
+        self.assertEqual((sm["cells"]["L"], sm["cells"]["W"]), (52.0, 32.0))
+        self.assertEqual(sm["cavity"]["diameter"], 29.0)
+        self.assertEqual(sm["skirt"], 60.0)
+        self.assertTrue(any("reduced to" in x for x in d3["insert"]["warnings"]))
+
+        html = APP.test_client().get("/blog/%s" % SLUGS[9]).data.decode()
+        plain = html_mod.unescape(html)
+        for needle in ("60.8 × 40.8 × 120.8 mm", "61.0 × 41.0 × 121.0 mm", "61.1 × 41.1 × 121.1 mm",
+                       "(L + t) − 2t − 1.5</td><td>58.0 mm", "40.5 × 24.0 mm", "212.0 × 230.5 mm",
+                       "70.5 × 50.0 mm", "68.0 × 25.0 mm", "50.5 × 23.5 mm", "252.0 mm",
+                       "27.3 mm", "41.5 mm", "9.96 mm", "19.9 mm", "96° inward",
+                       "58.0 mm</strong> × 40 − 2 = <strong>38.0 mm", "52.0 × 32.0 mm", "Ø 29.0 mm", "60.0 mm",
+                       "2.40 × 1.61 × 4.76 in", "3 × 2 × 5 in", "30 in³", "<strong>0.22 lb</strong>",
+                       "0.2158 before rounding", "billable weight 1 lb",
+                       "243.5 mm", "9.59 × 6.81 × 3.07", "10 × 7 × 4 in", "280 in³",
+                       "<strong>2.01 lb</strong>", "2.0144 before rounding", "<strong>1.69 lb</strong>",
+                       "billable weight 3 lb",
+                       "ECMA A20.20.03.01", "ECMA A20.20.03.03", "ECMA A60.20.00.03", "ECMA A55.20.01.03",
+                       "Beta / preview only", "paid export is disabled",
+                       "no verified FEFCO/ECMA code", "noindex",
+                       "29 box structures", "16 verified FEFCO/ECMA-coded designs",
+                       "13 Beta preview-only structures", "$5 Launch Event one-time payment for one design",
+                       "24 January 2027 (UTC)", "Always cut a physical dummy on your production board",
+                       "UPS, FedEx, USPS, DHL and Amazon (including Amazon FBA) are trademarks of their respective owners",
+                       "not affiliated with, endorsed by, or sponsored by any carrier or Amazon",
+                       "ecommerce-box-sizing-guide-right-size-shopify-amazon",
+                       "mailer-box-outside-dimensions-double-wall-dim-weight"):
+            self.assertIn(needle, plain, needle)
+        self.assertNotIn('href="/dieline/dropper-serum-box"', html)
+        low = plain.lower()
+        for bad in ("$7", "normally", "100+", "102", "₩", "ecma a1010", "right right", "20%",
+                    "0.75 in", "first-class", "wait—", "194/166", "surcharge", "guaranteed"):
+            self.assertNotIn(bad, low, bad)
+
+    def test_post11_bakery_window_numbers(self):
+        # Guide 11 — Cookie Window Carton outside sizes by board
+        for t, exp in ((0.4, (200.8, 75.8, 55.8)), (0.5, (201.0, 76.0, 56.0)),
+                       (0.55, (201.1, 76.1, 56.1)), (1.5, (203.0, 78.0, 58.0))):
+            o = spec.inner_to_outer("cookie-window-carton", 200, 75, 55, t)
+            self.assertEqual((o["L"], o["W"], o["H"]), exp, t)
+        c230 = spec.inner_to_outer("cookie-window-carton", 230, 85, 62, 0.5)
+        self.assertEqual((c230["L"], c230["W"], c230["H"]), (231.0, 86.0, 63.0))
+        flip = spec.inner_to_outer("flip-top-box", 250, 180, 60, 1.5)
+        self.assertEqual((flip["L"], flip["W"], flip["H"]), (253.0, 183.0, 63.0))
+        gd = spec.gable_dims(160, 90, 100, 0.5)
+        self.assertEqual((gd["outer_L"], gd["outer_W"]), (161.0, 91.0))
+        self.assertAlmostEqual(gd["total_H"], 195.275, places=2)
+        self.assertAlmostEqual(gd["body_H"], 100.5, places=2)
+        self.assertAlmostEqual(gd["roof_H"], 45.0, places=2)
+        self.assertAlmostEqual(gd["handle_H"], 49.775, places=2)
+        # Cookie Window Carton windows (200×75×55, 350 gsm) and presets
+        d, w = _cookie_windows(200, 75, 55)
+        self.assertEqual(w["front"], (160.4, 38.85))
+        self.assertEqual(w["top_closure"], (104.5, 46.5))
+        bk = d["dims"]["blank"]["excl_bleed"]
+        self.assertEqual((round(bk["L"], 1), round(bk["W"], 1)), (565.6, 233.0))
+        for (L, W, H), front, top in (((180, 68, 48), (144.4, 34.0), (92.9, 42.2)),
+                                      ((230, 85, 62), (184.4, 43.8), (122.5, 52.7)),
+                                      ((260, 95, 70), (208.4, 49.4), (140.5, 58.9))):
+            _, ww = _cookie_windows(L, W, H)
+            self.assertAlmostEqual(ww["front"][0], front[0], delta=0.05)
+            self.assertAlmostEqual(ww["front"][1], front[1], delta=0.05)
+            self.assertAlmostEqual(ww["top_closure"][0], top[0], delta=0.05)
+            self.assertAlmostEqual(ww["top_closure"][1], top[1], delta=0.05)
+        # Option windows: 11 verified structures carry the window option
+        wins = [s["slug"] for s in A._structures_public()
+                if s.get("sellable") and "rect" in s["options"]["window_style"]["values"]]
+        self.assertEqual(len(wins), 11)
+        # Guide 11 A/B/C — DIM examples
+        a = dw.calc_box({"L": 231.0, "W": 86.0, "H": 63.0}, 0.75 * 453.59237, "ups_daily", "imperial")
+        self.assertEqual(a["volumes"]["carrier_rounded"]["value"], 120.0)
+        self.assertEqual((a["dim_raw"], a["billable_lb"]), (0.86, 1.0))
+        self.assertFalse(dw.calc_box({"L": 231.0, "W": 86.0, "H": 63.0}, 0.75 * 453.59237,
+                                     "usps", "imperial")["dim_applied"])
+        b = dw.calc_box({"L": 253.0, "W": 183.0, "H": 63.0}, 0.9 * 453.59237, "ups_daily", "imperial")
+        self.assertEqual(b["volumes"]["carrier_rounded"]["value"], 240.0)
+        self.assertEqual((b["dim_raw"], b["billable_lb"]), (1.73, 2.0))
+        c = dw.calc_box({"L": 161.0, "W": 91.0, "H": 195.275}, 1.0 * 453.59237, "ups_daily", "imperial")
+        self.assertEqual(c["volumes"]["carrier_rounded"]["value"], 224.0)
+        self.assertEqual((c["dim_raw"], c["billable_lb"]), (1.61, 2.0))
+
+        html = APP.test_client().get("/blog/%s" % SLUGS[10]).data.decode()
+        plain = html_mod.unescape(html)
+        for needle in ("160.4 × 38.85 mm", "104.5 × 46.5 mm", "7.77 mm", "8.88 mm", "20.05 mm",
+                       "16.0 mm", "3.0 mm", "15.0 mm / 13.5 mm", "45.0 mm", "565.6 × 233.0 mm",
+                       "201.0 × 76.0 × 56.0 mm", "200.8 × 75.8 × 55.8 mm", "201.1 × 76.1 × 56.1 mm",
+                       "203.0 × 78.0 × 58.0 mm", "144.4 × 34.0", "92.9 × 42.2",
+                       "184.4 × 43.8", "122.5 × 52.7", "208.4 × 49.4", "140.5 × 58.9",
+                       "109.2 × 71.7 mm", "139.8 × 91.7 mm", "45.2 × 29.7 mm", "Ø 74.2 mm", "37.8 × 24.8 mm",
+                       "9.09 × 3.39 × 2.48 in", "10 × 4 × 3 in", "120 in³", "<strong>0.86 lb</strong>",
+                       "0.8633 before rounding",
+                       "9.96 × 7.20 × 2.48 in", "10 × 8 × 3 in", "240 in³", "<strong>1.73 lb</strong>",
+                       "1.7266 before rounding",
+                       "161.0 × 91.0 × 195.3 mm", "6.34 × 3.58 × 7.69 in", "7 × 4 × 8 in", "224 in³",
+                       "<strong>1.61 lb</strong>", "1.6115 before rounding",
+                       "ECMA A20.20.03.01", "FEFCO 0426", "FEFCO 0217", "FEFCO 0427",
+                       "Eleven verified ParcelDie structures offer a <strong>window option</strong>",
+                       "Cookie Window Carton", "no separate greaseproof or barrier-coated board preset",
+                       "ParcelDie does not certify board formulations",
+                       "29 box structures", "16 verified FEFCO/ECMA-coded designs",
+                       "13 Beta preview-only structures", "$5 Launch Event one-time payment for one design",
+                       "24 January 2027 (UTC)", "Always cut a physical dummy on your production board",
+                       "UPS, FedEx, USPS, DHL and Amazon (including Amazon FBA) are trademarks of their respective owners",
+                       "not affiliated with, endorsed by, or sponsored by any carrier or Amazon",
+                       "mailer-box-1-inch-too-big-ceiling-rounding",
                        "mailer-box-outside-dimensions-double-wall-dim-weight"):
             self.assertIn(needle, plain, needle)
         low = plain.lower()

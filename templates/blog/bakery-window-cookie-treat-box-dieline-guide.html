@@ -1,0 +1,129 @@
+<p>A bakery window box has one extra job that a plain carton does not: the customer has to see the cookies, brownies or pastries before the box is opened. That window removes board from the panel, which is why its size, its position and the solid <strong>bridge</strong> of board around it all matter. This bakery window box dieline guide walks through the verified ParcelDie structures, the exact window geometry inside the Cookie Window Carton, right-sizing on the outside dimension, and honest notes on grease-resistant board.</p>
+<p><strong>Dimensions in this guide.</strong> ParcelDie builds a dieline from the <strong>inside (cavity)</strong> size unless you switch the generator to outside mode, so <code>L × W × H</code> below is the cavity you type in. The assembled outside size is <code>cavity + 2t</code> on each axis, where <code>t</code> is the board caliper.</p>
+<h2>1. Pick the structure: cookie carton to cake box</h2>
+<p>The structures below are <strong>Verified</strong> (paid) — they carry an official FEFCO/ECMA code, are listed in the public catalog, and their paid 1:1 export is enabled.</p>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th>Structure</th><th>Code</th><th>Default cavity (mm)</th><th>Window</th><th>Best for</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><a href="/dieline/cookie-window-carton">Cookie Window Carton</a></td><td>ECMA A20.20.03.01</td><td>200 × 75 × 55</td><td>Built in — arched front window + arched top window (no option toggle)</td><td>Cookies, brownies, macarons, pastries, donuts, candy, bakery retail cartons</td></tr>
+    <tr><td><a href="/dieline/flip-top-box">Flip-Top Bakery / Pizza Box</a></td><td>FEFCO 0426</td><td>330 × 330 × 45</td><td>Optional lid window: rect / circle / oval, small / medium / large</td><td>Pizza boxes, cake and pastry boxes, donut boxes, bakery takeaway, counter trays</td></tr>
+    <tr><td><a href="/dieline/gable-box">Gable Box</a></td><td>FEFCO 0217</td><td>160 × 90 × 100</td><td>Optional front window</td><td>Bakery and cupcake boxes, takeaway meals, party favours, gift sets</td></tr>
+    <tr><td><a href="/dieline/mailer-box">Mailer Box</a></td><td>FEFCO 0427</td><td>200 × 150 × 50</td><td>Optional lid window</td><td>Cookie mailers, subscription boxes, D2C bakery kits</td></tr>
+    <tr><td><a href="/dieline/tuck-end-carton">Reverse Tuck End Carton</a></td><td>ECMA A20.20.03.01</td><td>60 × 40 × 120</td><td>Optional front window</td><td>Small pastry cartons, bakery retail cartons</td></tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Cookie Window Carton presets (cavity, mm):</strong> 200×75×55 · 230×85×62 · 180×68×48 · 260×95×70.<br>
+<strong>Flip-Top presets:</strong> 330×330×45 · 305×305×45 · 260×260×35 · 250×180×60.<br>
+<strong>Gable Box presets:</strong> 160×90×100 · 200×120×90 · 110×60×80 · 180×90×90.</p>
+<p><strong>Beta / preview-only bakery structures.</strong> The public catalog also lists thirteen Beta preview-only structures with no verified FEFCO/ECMA code yet — free 2D/3D preview only, paid export locked: Pop-Up Handle Cake Box, Cake Slice Wedge Box, Donut Flat Bakery Box, 4-Cupcake Dome Carrier, Macaron Sleeve Tray, Sandwich Wedge Box, Hotdog Scoop Tray, Sushi Boat Tray, Noodle Takeout Pail, Burger Clamshell, 6-Cup Egg Carrier, Open-Top Display Tray and 4-Pack Bottle Carrier. None of them is a paid design yet — do not budget a paid pass for them.</p>
+<h2>2. Cookie Window Carton: what the built-in window actually measures</h2>
+<p>The Cookie Window Carton (ECMA A20.20.03.01) is a reverse tuck end carton with two arched windows built into the blank. Its formulas (L + t and H + t are the flat panel lengths; <code>t</code> = board caliper):</p>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th>Window</th><th>Formula</th><th>Value on the 200 × 75 × 55 mm default, 350 gsm (<code>t</code> = 0.5 mm)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Front window (arched)</td><td>0.80·(L + t) wide × 0.70·(H + t) tall</td><td><strong>160.4 × 38.85 mm</strong></td></tr>
+    <tr><td>Front bridge — top</td><td>0.14·(H + t)</td><td><strong>7.77 mm</strong></td></tr>
+    <tr><td>Front bridge — bottom</td><td>0.16·(H + t)</td><td><strong>8.88 mm</strong></td></tr>
+    <tr><td>Front margin — each side</td><td>0.10·(L + t)</td><td><strong>20.05 mm</strong></td></tr>
+    <tr><td>Arch corner radius</td><td>min(0.08·(L + t), 16)</td><td><strong>16.0 mm</strong></td></tr>
+    <tr><td>Top window (arched)</td><td>0.72·(L + t) wide at most, capped to (L + t) − 2·dust_d − 6; 0.62·W tall</td><td><strong>104.5 × 46.5 mm</strong></td></tr>
+    <tr><td>Top window — bridge to each dust flap</td><td>3.0 mm</td><td><strong>3.0 mm</strong></td></tr>
+    <tr><td>Top window — bridges to the hinge fold / outer tuck edge</td><td>0.20·W / 0.18·W</td><td><strong>15.0 mm / 13.5 mm</strong></td></tr>
+    <tr><td>Dust flap depth</td><td>min(0.6·W, 0.48·(L + t))</td><td><strong>45.0 mm</strong></td></tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Why the top window is narrower than 0.72·(L + t).</strong> The width is capped to the clear span between the two top dust flaps — each 45.0 mm deep on this preset — with a 3.0 mm solid bridge on each side: (L + t)/2 − 45.0 − 3.0 = 52.25 mm half-width → <strong>104.5 mm</strong> total. Without that cap, a 0.72·L window (144 mm) would sit behind the closed dust flaps on each side. That is the kind of detail a window box only shows after it is folded — check the 3D fold preview before you order a die.</p>
+<p><strong>The blank.</strong> On the default preset at 350 gsm the blank is <strong>565.6 × 233.0 mm</strong> (excluding 3 mm bleed); the outside (max, DIM) size is <strong>201.0 × 76.0 × 56.0 mm</strong>. The window cut-outs are drawn in the CUT layer of the dieline. A clear film patch (PET / OPP) is a separate finishing step your converter adds — the blank gives the cut shape, not the film.</p>
+<h2>3. Window options on the other verified structures</h2>
+<p>Eleven verified ParcelDie structures offer a <strong>window option</strong> — <code>window_style</code> (rect / circle / oval) and <code>window_size</code> (small / medium / large): mailer box, reverse tuck end carton, straight tuck end carton, RSC shipping box, auto-lock bottom box, snap-lock bottom box, flip-top box, gable box, two-piece box, drawer box and sleeve box.</p>
+<p>How the option window is sized from the panel (<code>w</code> × <code>h</code> = the panel the window sits on):</p>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th>Style</th><th>Size rule</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><strong>rect</strong></td><td>width = min(panel w − 2·m0, base × 1.25), height = min(panel h − 2·m0, base × 0.82); corner radius = 0.14 × min(width, height); m0 = max(4 mm, 0.08 × min(w, h))</td></tr>
+    <tr><td><strong>circle</strong></td><td>diameter = base (radius = base / 2)</td></tr>
+    <tr><td><strong>oval</strong></td><td>half-width = base × 0.62, half-height = base × 0.42</td></tr>
+    <tr><td><strong>size step</strong></td><td>base = fraction × min(w, h) — small 0.36 · medium 0.50 · large 0.64</td></tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Measured examples (made-up inputs):</strong></p>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th>Structure &amp; cavity</th><th>Board</th><th>Window option</th><th>Window size</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Flip-Top Bakery / Pizza Box 250 × 180 × 60 mm</td><td>E-Flute</td><td>lid, rect, medium</td><td><strong>109.2 × 71.7 mm</strong></td></tr>
+    <tr><td>Flip-Top Bakery / Pizza Box 250 × 180 × 60 mm</td><td>E-Flute</td><td>lid, rect, large</td><td><strong>139.8 × 91.7 mm</strong></td></tr>
+    <tr><td>Gable Box 160 × 90 × 100 mm</td><td>350 gsm</td><td>front, rect, small</td><td><strong>45.2 × 29.7 mm</strong></td></tr>
+    <tr><td>Mailer Box 200 × 150 × 50 mm</td><td>E-Flute</td><td>lid, circle, medium</td><td><strong>Ø 74.2 mm</strong></td></tr>
+    <tr><td>Reverse Tuck End Carton 60 × 40 × 120 mm</td><td>350 gsm</td><td>front, rect, medium</td><td><strong>37.8 × 24.8 mm</strong></td></tr>
+  </tbody>
+</table>
+</div>
+<p>You can also type exact sizes with the numeric window controls (<code>window_w</code>, <code>window_h</code>, <code>window_x</code>, <code>window_y</code> in mm). Custom sizes are clamped to keep a clear edge margin of max(1 mm, min(8 mm, 12% of the panel's short side)); preset option windows never come closer than 3.0 mm to the panel edge.</p>
+<h2>4. Window bridge strength: why the bridge matters</h2>
+<p>In this guide, the <strong>bridge</strong> is the solid strip of board left between a window cut and the panel edge, crease or another cut-out. A window removes board from the panel, so the remaining bridge is what keeps the panel from bowing, tearing at the crease or exposing the product when the box flexes.</p>
+<p>What ParcelDie's geometry enforces (so every generated blank is clean):</p>
+<ul>
+  <li><strong>Option windows</strong> are fitted into the panel with a <strong>3.0 mm minimum margin</strong>; custom numeric windows use the clear edge margin above.</li>
+  <li><strong>Cookie Window Carton</strong>: front bridges 0.14·(H + t) top, 0.16·(H + t) bottom, 0.10·(L + t) per side; the top window stops <strong>3.0 mm short of each dust flap</strong>, and the dust flaps keep a full min(0.6·W, 0.48·(L + t)) depth for top-closure strength.</li>
+  <li><strong>Dust flaps</strong> carry 45° corner chamfers against the glue tab, and opposing dust flaps are capped so they never overlap mid-air.</li>
+</ul>
+<p><strong>Be honest about what this is.</strong> ParcelDie's engine is a geometry check, not a strength test. It keeps the cut inside the panel with a bridge; it does not tell you how much load a window leaves the panel able to carry. If you want a bigger window, or a heavier, greasier product, expect less board around the cut — then <strong>always cut a physical dummy on your production board, fill it with product, and check the lid and front panel before ordering a run.</strong></p>
+<h2>5. Right-sizing the treat box</h2>
+<p>Start from the product, not the shelf. Stack or lay out the cookies / pastries as they will sit in the box, measure the block (length × width × height), and add the clearance you want per side — that gives the cavity. Everything ParcelDie draws comes from that cavity (mm or inches — switch units in the generator and it still exports a 1:1 mm blank).</p>
+<p><strong>Cookie Window Carton presets at 350 gsm (<code>t</code> = 0.5 mm) — cavity → outside → windows:</strong></p>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th>Cavity (mm)</th><th>Outside (mm)</th><th>Front window (mm)</th><th>Top window (mm)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>180 × 68 × 48</td><td>181.0 × 69.0 × 49.0</td><td>144.4 × 34.0</td><td>92.9 × 42.2</td></tr>
+    <tr><td>200 × 75 × 55</td><td>201.0 × 76.0 × 56.0</td><td>160.4 × 38.85</td><td>104.5 × 46.5</td></tr>
+    <tr><td>230 × 85 × 62</td><td>231.0 × 86.0 × 63.0</td><td>184.4 × 43.8</td><td>122.5 × 52.7</td></tr>
+    <tr><td>260 × 95 × 70</td><td>261.0 × 96.0 × 71.0</td><td>208.4 × 49.4</td><td>140.5 × 58.9</td></tr>
+  </tbody>
+</table>
+</div>
+<p><strong>Switching board changes the blank.</strong> On the 200 × 75 × 55 mm cavity: 300 gsm → 200.8 × 75.8 × 55.8 mm; 350 gsm → 201.0 × 76.0 × 56.0 mm; 400 gsm → 201.1 × 76.1 × 56.1 mm; E-Flute (1.50 mm) → 203.0 × 78.0 × 58.0 mm. Pick the board before you compare outside sizes.</p>
+<p><strong>Right-sizing and the carrier.</strong> The carrier bills the assembled outside box, so every millimetre of dead height can push the rounded volume over an inch boundary. Worked examples with the 2026 rules:</p>
+<blockquote class="blog-example"><strong>Example with made-up inputs.</strong> The pastries, weights and calculations below are illustrative — not a quote from any carrier or a real shipment.</blockquote>
+<ul>
+  <li><strong>Cookie Window Carton, 230 × 85 × 62 mm cavity, 350 gsm</strong> → outside 231.0 × 86.0 × 63.0 mm → <strong>9.09 × 3.39 × 2.48 in</strong> → rounded up: <strong>10 × 4 × 3 in</strong> = <strong>120 in³</strong> → 120 ÷ 139 = <strong>0.86 lb</strong> (0.8633 before rounding) → <strong>1 lb</strong>. Actual 0.75 lb → rounded <strong>1 lb</strong> → billable <strong>1 lb</strong>. USPS: 120 in³ is under 1,728 in³ → actual weight only.</li>
+  <li><strong>Flip-Top Bakery / Pizza Box, 250 × 180 × 60 mm cavity, E-Flute</strong> → outside 253.0 × 183.0 × 63.0 mm → <strong>9.96 × 7.20 × 2.48 in</strong> → rounded up: <strong>10 × 8 × 3 in</strong> = <strong>240 in³</strong> → 240 ÷ 139 = <strong>1.73 lb</strong> (1.7266 before rounding) → <strong>2 lb</strong>. Actual 0.9 lb → rounded <strong>1 lb</strong> → billable <strong>2 lb</strong> (UPS Daily / FedEx). USPS (240 in³ &lt; 1,728 in³): actual weight only, 1 lb.</li>
+  <li><strong>Gable Box, 160 × 90 × 100 mm cavity, 350 gsm</strong> → outside <strong>161.0 × 91.0 × 195.3 mm</strong> — the outer height is the wall (H + t = 100.5 mm) + roof rise (0.5·W = 45.0 mm) + handle height (clamp(0.55·(W + t), 25, 60) = 49.78 mm) → <strong>6.34 × 3.58 × 7.69 in</strong> → rounded up: <strong>7 × 4 × 8 in</strong> = <strong>224 in³</strong> → 224 ÷ 139 = <strong>1.61 lb</strong> (1.6115 before rounding) → <strong>2 lb</strong>. Actual 1.0 lb → <strong>1 lb</strong> → billable <strong>2 lb</strong>. The gable's roof and handle count in the outside height — check them, not just the wall height.</li>
+</ul>
+<p>Rules the calculator applies: UPS Daily and FedEx use 139 in³/lb with each outside side rounded up to the next whole inch; UPS Retail uses 166 in³/lb; USPS uses 139 in³/lb only above 1,728 in³ (1 ft³); DHL Express and Amazon FBA use 5,000 cm³/kg (139 in³/lb) with no dimension rounding; billable weight is the greater of actual weight (rounded up) and DIM weight. The dollar difference depends on your carrier rate, zone and service — the free calculator never invents a dollar amount without a rate you enter. For the rounding boundary itself, see <a href="/blog/mailer-box-1-inch-too-big-ceiling-rounding">Your mailer box is 1 inch too big</a>; for the double-wall mailer formula, see <a href="/blog/mailer-box-outside-dimensions-double-wall-dim-weight">mailer box outside dimensions</a>.</p>
+<h2>6. Grease-resistant board notes</h2>
+<p>ParcelDie's board presets are <strong>caliper choices for drawing the dieline</strong>: folding carton 300 gsm (0.40 mm), 350 gsm (0.50 mm), 400 gsm (0.55 mm), E-Flute (1.50 mm), B-Flute (3.00 mm), C-Flute (4.00 mm) and BC-Flute (6.00 mm). There is <strong>no separate greaseproof or barrier-coated board preset</strong> — the dieline is geometry only, and board formulation is your converter's call.</p>
+<p>What that means for a bakery window box:</p>
+<ul>
+  <li>Butter cookies, brownies, doughnuts and pastry release oil into paperboard; it can show through on the printed face and soften the board. If you sell a greasy product, ask your converter about a <strong>grease-resistant board, barrier coating or liner sheet</strong> — and ask for the food-contact declaration for the market you sell in. ParcelDie does not certify board formulations.</li>
+  <li>A <strong>window film patch</strong> (clear PET / OPP) is added by your converter on top of the window cut; it also keeps the product away from the cut edge of the board.</li>
+  <li>For a long retail shelf life, confirm the board and coating with your converter before a print run — the 3D fold preview shows the geometry, not the grease barrier.</li>
+</ul>
+<h2>7. Check your own bakery window box</h2>
+<ol>
+  <li>Measure the product block (or stack) and add your clearance → cavity L × W × H.</li>
+  <li>Pick the structure: Cookie Window Carton (built-in two-sided window) or a verified structure with the window option (Flip-Top, Gable, Mailer, Reverse Tuck End …).</li>
+  <li>Open the free 2D dieline and 3D fold preview on the <a href="/dieline/cookie-window-carton">Cookie Window Carton</a> or <a href="/dieline/flip-top-box">Flip-Top Bakery / Pizza Box</a> page.</li>
+  <li>Run the outside size through the <a href="{{ calc_utm }}">DIM Weight Calculator</a>.</li>
+  <li>Cut a physical dummy on your production board and fill it with the real product.</li>
+</ol>
+<p>👉 <strong><a href="{{ calc_utm }}">Calculate your DIM weight estimate and test box dimensions with the free ParcelDie DIM Weight Calculator</a></strong> — no account needed.</p>
+<p>When you need production dieline files, ParcelDie's public catalog shows 29 box structures with free 2D/3D previews: 16 verified FEFCO/ECMA-coded designs available for a paid export, and 13 Beta preview-only structures. The Single Dieline Pass is a $5 Launch Event one-time payment for one design (SVG, PDF, DXF and AI, 1:1 scale; commercial use licence included) — no subscription. The Launch Event price applies to purchases completed through 24 January 2027 (UTC); a regional discount is applied automatically at checkout by billing country, and your exact price is shown before you pay. Always cut a physical dummy on your production board before ordering a production run.</p>
+<p><em>UPS, FedEx, USPS, DHL and Amazon (including Amazon FBA) are trademarks of their respective owners. ParcelDie is not affiliated with, endorsed by, or sponsored by any carrier or Amazon.</em></p>

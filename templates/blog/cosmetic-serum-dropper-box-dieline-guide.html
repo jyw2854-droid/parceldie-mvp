@@ -1,0 +1,165 @@
+<p>A 30 ml serum bottle usually travels in a folding carton — most often a tuck-end box that has to protect the glass, survive retail handling, show the brand on the shelf and still fit inside a shipping parcel. This cosmetic serum box dieline guide covers the decisions that change the blank: which verified structure fits a serum or dropper bottle, what the 300–400 gsm board caliper does to the dieline, the tuck-end clearance numbers ParcelDie's generator uses, and how to size a neck insert.</p>
+<p><strong>Dimensions in this guide.</strong> ParcelDie builds a dieline from the <strong>inside (cavity)</strong> size unless you switch the generator to outside mode, so <code>L × W × H</code> below is the cavity you type in. The assembled outside size is <code>cavity + 2t</code> on each axis, where <code>t</code> is the board caliper.</p>
+<h2>1. Pick the structure: tuck-end, auto-lock or snap-lock?</h2>
+<p>Four of the structures below are <strong>Verified</strong> (paid) — they carry an official FEFCO/ECMA code, are listed in the public catalog, and their paid 1:1 export is enabled. One more, the Dropper Serum Box, is in preview only (explained under the table).</p>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th>Structure</th><th>Code</th><th>Default cavity (mm)</th><th>ParcelDie status</th><th>Notes</th></tr>
+  </thead>
+  <tbody>
+    <tr><td><a href="/dieline/tuck-end-carton">Reverse Tuck End Carton</a></td><td>ECMA A20.20.03.01</td><td>60 × 40 × 120</td><td>Verified (paid)</td><td>Top tuck on the front, bottom tuck on the back — the everyday retail carton; blanks nest head-to-tail. Presets: 60×40×120, 90×60×150, 100×45×160, 120×70×180.</td></tr>
+    <tr><td><a href="/dieline/straight-tuck-end">Straight Tuck End Carton</a></td><td>ECMA A20.20.03.03</td><td>70 × 50 × 130</td><td>Verified (paid)</td><td>Both tucks hinge on the front panel, leaving a clean, uninterrupted back face. Presets: 70×50×130, 90×60×150, 110×50×170, 80×80×80.</td></tr>
+    <tr><td><a href="/dieline/auto-lock-bottom">Auto-Lock Bottom Box</a></td><td>ECMA A60.20.00.03</td><td>90 × 70 × 120</td><td>Verified (paid)</td><td>Crash-lock bottom springs open in one movement; tuck top. For heavier jars and bottles. Presets: 90×70×120, 100×60×150, 110×80×60, 120×90×180.</td></tr>
+    <tr><td><a href="/dieline/snap-lock-bottom">Snap-Lock / 1-2-3 Bottom Box</a></td><td>ECMA A55.20.01.03</td><td>70 × 70 × 90</td><td>Verified (paid)</td><td>A sturdy no-glue locking base — stronger than a tuck bottom. Presets: 70×70×90, 100×70×140, 120×60×160.</td></tr>
+    <tr><td>Dropper Serum Box (neck-lock carton)</td><td>— (no verified FEFCO/ECMA code)</td><td>45 × 45 × 125</td><td><strong>Beta / preview only</strong></td><td>Hidden from the public catalog (direct link only, noindex); free 2D/3D preview and watermarked PNG only — <strong>paid export is disabled</strong>. Has a built-in neck-lock flap and a slim front window.</td></tr>
+  </tbody>
+</table>
+</div>
+<p><strong>About the Dropper Serum Box.</strong> ParcelDie's codebase includes a neck-lock dropper carton, but it has no verified FEFCO/ECMA code or signed-off mockup record yet. It is <strong>Beta / preview only</strong>: hidden from the public catalog, reachable only by direct URL (noindex), free 2D/3D preview and a watermarked PNG only — its paid export is disabled. It is not a paid design. We use its formulas in §4 to explain how a neck-lock flap is sized, but treat any number derived from it as a starting point to verify on a dummy, not as a production-verified spec.</p>
+<p><strong>Which one?</strong> As a rule of thumb (not a standard): a lightweight bottle in a retail carton usually goes in a tuck end — reverse tuck if you want the blanks to nest, straight tuck if the back face has to stay clean. A heavier glass bottle or a filled jar gets an auto-lock or snap-lock bottom. For gift sets, the <a href="/blog/ecommerce-box-sizing-guide-right-size-shopify-amazon">e-commerce box sizing guide</a> covers when a mailer box or sleeve is the better outer.</p>
+<h2>2. Board grades: what the caliper does to a serum carton</h2>
+<p>ParcelDie offers seven board presets. The <strong>caliper</strong> <code>t</code> is what changes the dieline: the outside size grows by <code>2t</code> on every axis, and the fold panels are cut at <code>L + t</code> and <code>W + t</code>.</p>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th>Board preset</th><th>Caliper <code>t</code></th><th>Family</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Folding carton 300 gsm</td><td>0.40 mm</td><td>folding</td></tr>
+    <tr><td>Folding carton 350 gsm</td><td>0.50 mm</td><td>folding</td></tr>
+    <tr><td>Folding carton 400 gsm</td><td>0.55 mm</td><td>folding</td></tr>
+    <tr><td>E-Flute corrugated</td><td>1.50 mm</td><td>corrugated</td></tr>
+    <tr><td>B-Flute corrugated</td><td>3.00 mm</td><td>corrugated</td></tr>
+    <tr><td>C-Flute corrugated</td><td>4.00 mm</td><td>corrugated</td></tr>
+    <tr><td>BC-Flute double wall</td><td>6.00 mm</td><td>corrugated</td></tr>
+  </tbody>
+</table>
+</div>
+<p><em>These calipers are ParcelDie's drawing presets, not a mill's specification. Measure your production board and enter its measured thickness if it differs.</em></p>
+<p><strong>Worked example (made-up inputs): the default Reverse Tuck End Carton, 60 × 40 × 120 mm cavity, on three folding-carton boards</strong></p>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th>Board</th><th><code>t</code></th><th>Outside (max, DIM)</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>300 gsm</td><td>0.40 mm</td><td>60.8 × 40.8 × 120.8 mm</td></tr>
+    <tr><td>350 gsm</td><td>0.50 mm</td><td>61.0 × 41.0 × 121.0 mm</td></tr>
+    <tr><td>400 gsm</td><td>0.55 mm</td><td>61.1 × 41.1 × 121.1 mm</td></tr>
+  </tbody>
+</table>
+</div>
+<p>Moving from 300 gsm to 400 gsm grows each outside dimension by 0.3 mm. That is tiny on one carton, but it can matter at a carrier inch-rounding boundary (see §5) — so pick the board before you check the shipping bill.</p>
+<p><strong>Board check is built in.</strong> ParcelDie blocks combinations that cannot fold: the Straight Tuck End Carton accepts folding-carton boards only (E-Flute and thicker are blocked because its tuck-in closure is a folding-carton fold), and the Gable Box warns on E-Flute and blocks B-Flute and thicker for its roof and handle.</p>
+<p><strong>Grain direction</strong> is printed on every blank — on the tuck cartons the grain / flute direction is vertical, parallel to the H panels.</p>
+<h2>3. Tuck-end clearances: the numbers ParcelDie puts in the dieline</h2>
+<p>"Clearance" covers two different things: the <strong>product clearance</strong> you choose (how much air sits between the bottle and the cavity wall), and the <strong>closure geometry</strong> the structure adds around the cavity (tuck flap, dust flaps, glue flap).</p>
+<p><strong>Product clearance (rule of thumb, not a standard).</strong> Start with 1–2 mm per side between the widest point of the bottle — often the shoulder or the cap, not the body — and the carton wall. Too tight and the panels bow; too loose and the bottle rattles.</p>
+<p><strong>Closure geometry (from ParcelDie's structure formulas).</strong> On the default Reverse Tuck End Carton — 60 × 40 × 120 mm cavity, 350 gsm board (<code>t</code> = 0.5 mm):</p>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th>Feature</th><th>Formula</th><th>Value on this preset</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Four panels</td><td>(L + t), (W + t), (L + t), (W + t)</td><td>60.5 / 40.5 mm score widths</td></tr>
+    <tr><td>Glue flap</td><td>clamp(0.18·(W + t), 10, 16) mm, 4 mm taper</td><td>10.0 mm (0.18 × 40.5 = 7.29 → raised to the 10 mm floor)</td></tr>
+    <tr><td>Closure panel</td><td>(L + t) × W</td><td>60.5 × 40.0 mm</td></tr>
+    <tr><td>Tuck flap depth</td><td>clamp(0.25·H, 8, 15) mm</td><td>15.0 mm (0.25 × 120 = 30 → capped at 15)</td></tr>
+    <tr><td>Tuck flap width</td><td>(L + t) − 2t − 1.5</td><td>58.0 mm</td></tr>
+    <tr><td>Dust flap ×4</td><td>(W + t) × min(0.6·W, 0.48·(L + t))</td><td>40.5 × 24.0 mm (min(24, 29.28))</td></tr>
+    <tr><td>Outside (max, DIM)</td><td>cavity + 2t on each axis</td><td>61.0 × 41.0 × 121.0 mm</td></tr>
+    <tr><td>Blank (excl. bleed)</td><td>—</td><td>212.0 × 230.5 mm</td></tr>
+  </tbody>
+</table>
+</div>
+<p>On the Straight Tuck End Carton — 70 × 50 × 130 mm cavity, 350 gsm:</p>
+<div class="table-scroll">
+<table class="div-table">
+  <thead>
+    <tr><th>Feature</th><th>Formula</th><th>Value on this preset</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>Glue tab</td><td>clamp(0.18·W, 10, 15) mm</td><td>10.0 mm (0.18 × 50 = 9 → raised to the 10 mm floor)</td></tr>
+    <tr><td>Top closure</td><td>(L + t) × W</td><td>70.5 × 50.0 mm</td></tr>
+    <tr><td>Tuck flap ×2</td><td>(L − 2·max(1, 1.5t)) × clamp(0.35·H, 12, 25) mm</td><td>68.0 × 25.0 mm (0.35 × 130 = 45.5 → capped at 25)</td></tr>
+    <tr><td>Dust flap ×4</td><td>(W + t) × min((W − slot_gap)/2 − t, (L − slot_gap)/2), slot_gap = max(2, 2t)</td><td>50.5 × 23.5 mm</td></tr>
+    <tr><td>Blank width</td><td>glue_tab + 2 × ((L + t) + (W + t))</td><td>252.0 mm</td></tr>
+    <tr><td>Outside (max, DIM)</td><td>cavity + 2t on each axis</td><td>71.0 × 51.0 × 131.0 mm</td></tr>
+  </tbody>
+</table>
+</div>
+<p><strong>What this means in practice:</strong></p>
+<ul>
+  <li>The <strong>tuck flap folds inside the carton</strong> — it occupies 15 mm of cavity depth along one inner wall at the top (and, on the reverse tuck, another 15 mm at the bottom on the opposite wall). Keep the bottle and cap clear of that strip, or check the overlap in the 3D fold preview.</li>
+  <li>The <strong>dust flaps</strong> fold in under the closure from the two side panels — 24 mm deep on the default reverse tuck end.</li>
+  <li>The <strong>glue flap</strong> is the side seam: 10 mm is the floor of the clamp range, so slim cartons get the minimum seam and wider cartons get more (a 120 × 70 mm cavity → 0.18 × 70.5 = 12.69 mm).</li>
+  <li><strong>Tolerance</strong> is printed on the blank: ±1.0 mm carton / ±1.5 mm E·B flute / ±2.0 mm C·BC flute (cavity after assembly).</li>
+</ul>
+<p><strong>Auto-lock and snap-lock in one line.</strong> The Auto-Lock Bottom Box uses a crash-lock base whose major lock flaps overlap by clamp(0.16·(W + t), 8, 18) mm, and the Snap-Lock / 1-2-3 Bottom Box locks with three flaps and a tongue — both are the sturdier choice for a glass bottle.</p>
+<h2>4. Sizing a neck insert</h2>
+<p>A neck insert (also called a neck lock or collar) stops a tall bottle leaning or rattling. ParcelDie models it two ways.</p>
+<h3>4.1 Built-in neck-lock flap — Dropper Serum Box (Beta / preview only)</h3>
+<p>The formula in ParcelDie's Beta Dropper Serum Box — 45 × 45 × 125 mm cavity, 350 gsm board (<code>t</code> = 0.5 mm):</p>
+<ul>
+  <li><strong>Flap depth</strong> <code>d = max(12, min(0.82·(W + t), 0.60·(L + t)))</code> → <code>min(37.31, 27.30)</code> = <strong>27.3 mm</strong></li>
+  <li><strong>Clear width</strong> = <code>(W + t) − 2·(t + 1.5)</code> → 45.5 − 4.0 = <strong>41.5 mm</strong> (the flap is inset 1.5 mm plus one board caliper from each side fold)</li>
+  <li><strong>U-notch radius</strong> <code>r = min(0.24 × clear width, 0.42 × d)</code> → <code>min(9.96, 11.47)</code> = <strong>9.96 mm</strong> → <strong>notch opening ≈ 19.9 mm</strong> (2r)</li>
+  <li><strong>Fold angle</strong>: the flap hinges from the back panel's top edge and folds <strong>96° inward</strong>.</li>
+</ul>
+<p><em>Read it this way:</em> the notch is a semicircular U cut into the free edge of the flap. Its 19.9 mm opening is what cradles the bottle neck; the 27.3 mm depth is how far the flap reaches under the top closure. Because this structure is Beta / preview only, use these numbers as design direction, not as a production spec.</p>
+<h3>4.2 Tray insert (insert option, any ParcelDie structure)</h3>
+<p>ParcelDie's insert engine can add a die-cut <strong>tray insert</strong> to any structure: a base panel with 1–12 circular or rectangular cavities and a folded flange skirt on all four sides. Parameters and defaults:</p>
+<ul>
+  <li><strong>Clearance</strong> (tray to box wall): default <strong>1.0 mm</strong> per side (range 0–10 mm) → base = cavity − 2 × clearance</li>
+  <li><strong>Edge margin</strong>: 3.0 mm solid border around the cavity grid; <strong>web</strong> between cavities: 3.0 mm total</li>
+  <li><strong>Skirt</strong>: default 50% of the box height (clamped below the cavity height)</li>
+  <li><strong>Cavity shape</strong>: circle (<code>diameter</code>) or rectangle (<code>cw</code> × <code>ch</code>)</li>
+</ul>
+<p><strong>Example (made-up inputs):</strong> a 60 × 40 × 120 mm reverse tuck end carton with a 1-cavity circular tray insert at the default 1.0 mm clearance:</p>
+<ul>
+  <li>Base = 60 − 2 = <strong>58.0 mm</strong> × 40 − 2 = <strong>38.0 mm</strong></li>
+  <li>Usable grid after the 3 mm edge margin = <strong>52.0 × 32.0 mm</strong> → one cell = 52.0 × 32.0 mm</li>
+  <li>Largest circular cavity = min(requested Ø, 32.0 − 3.0) = <strong>Ø 29.0 mm</strong> — a requested Ø 35 mm cavity is reduced to Ø 29 mm with a warning</li>
+  <li>Skirt = 50% × 120 = <strong>60.0 mm</strong></li>
+</ul>
+<p><strong>How to pick the cavity diameter.</strong> The tray insert does not add fit clearance around the product — the diameter you type is the cut diameter. Measure the bottle where the insert will hold it, choose your own play, and confirm on a dummy. If the diameter you want is larger than the cell allows, the engine reduces it and prints a warning rather than drawing an impossible cut.</p>
+<p><strong>Multi-bottle sets.</strong> For 2–6 bottles in a grid, add the <strong>cross divider</strong> insert instead (rows × cols half-lap strips): rows − 1 long strips and cols − 1 short strips, slotted to half height with 0.15 mm slot clearance (default divider height 80% of the inside height).</p>
+<h2>5. Worked DIM example: from dieline to shipping bill</h2>
+<p>The shipping bill uses the <strong>assembled outside</strong> size. The 2026 rules ParcelDie's calculator applies:</p>
+<ul>
+  <li><strong>UPS Daily and FedEx:</strong> 139 in³/lb, each outside side rounded <strong>up to the next whole inch</strong>, weight rounded up to the next whole lb.</li>
+  <li><strong>UPS Retail:</strong> 166 in³/lb.</li>
+  <li><strong>USPS:</strong> 139 in³/lb, applied only to parcels over <strong>1,728 in³ (1 ft³)</strong> — below that, actual weight.</li>
+  <li><strong>DHL Express and Amazon FBA:</strong> 5,000 cm³/kg (139 in³/lb), <strong>no dimension rounding</strong>.</li>
+  <li><strong>Billable weight</strong> = the greater of actual weight (rounded up) and DIM weight.</li>
+</ul>
+<blockquote class="blog-example"><strong>Example with made-up inputs.</strong> The bottles, weights and calculations below are illustrative — not a quote from any carrier or a real shipment.</blockquote>
+<p><strong>A. Single serum carton — 60 × 40 × 120 mm cavity, 350 gsm reverse tuck end</strong></p>
+<ul>
+  <li>Outside: 61.0 × 41.0 × 121.0 mm → <strong>2.40 × 1.61 × 4.76 in</strong> → rounded up: <strong>3 × 2 × 5 in</strong> = <strong>30 in³</strong></li>
+  <li>DIM weight: 30 ÷ 139 = <strong>0.22 lb</strong> (0.2158 before rounding) → <strong>1 lb</strong></li>
+  <li>Actual scale weight: 0.35 lb → rounded <strong>1 lb</strong> → <strong>billable weight 1 lb</strong> (actual weight binds; DIM never beats it)</li>
+  <li>USPS: 30 in³ is under 1,728 in³ → actual weight only</li>
+</ul>
+<p><strong>B. Skincare gift-set mailer — FEFCO 0427 mailer box, 230 × 170 × 75 mm cavity, E-Flute (<code>t</code> = 1.5 mm)</strong></p>
+<ul>
+  <li>Outside: <code>outer_L = 230 + 2 × (2t + 2.5t)</code> = 230 + 13.5 = <strong>243.5 mm</strong>; <code>outer_W = 170 + 3 = 173 mm</code>; <code>outer_H = 75 + 3 = 78 mm</code></li>
+  <li>In inches: 9.59 × 6.81 × 3.07 → rounded up: <strong>10 × 7 × 4 in</strong> = <strong>280 in³</strong></li>
+  <li>DIM weight: 280 ÷ 139 = <strong>2.01 lb</strong> (2.0144 before rounding) → <strong>3 lb</strong></li>
+  <li>Actual scale weight: 1.2 lb → rounded <strong>2 lb</strong> → <strong>billable weight 3 lb</strong> (UPS Daily / FedEx)</li>
+  <li>UPS Retail 166: 280 ÷ 166 = <strong>1.69 lb</strong> → <strong>2 lb</strong>; USPS (280 in³ &lt; 1,728 in³): actual 2 lb</li>
+</ul>
+<p>The dollar difference depends on your carrier rate, zone and service — the free ParcelDie calculator never invents a dollar amount without a rate you enter. For the double-wall formula behind <code>outer_L</code>, see <a href="/blog/mailer-box-outside-dimensions-double-wall-dim-weight">mailer box outside dimensions</a>.</p>
+<h2>6. Check your own serum carton</h2>
+<ol>
+  <li>Measure the bottle (widest point × height with cap) and add your clearance → cavity L × W × H.</li>
+  <li>Pick the structure and the board caliper.</li>
+  <li>Preview the 2D dieline and 3D fold preview on the <a href="/dieline/tuck-end-carton">Reverse Tuck End Carton</a> or <a href="/dieline/straight-tuck-end">Straight Tuck End Carton</a> page — free, no account.</li>
+  <li>Run the outside size through the <a href="{{ calc_utm }}">DIM Weight Calculator</a>.</li>
+  <li>Cut a physical dummy on your production board.</li>
+</ol>
+<p>👉 <strong><a href="{{ calc_utm }}">Calculate your DIM weight estimate and test box dimensions with the free ParcelDie DIM Weight Calculator</a></strong> — no account needed.</p>
+<p>When you need production dieline files, ParcelDie's public catalog shows 29 box structures with free 2D/3D previews: 16 verified FEFCO/ECMA-coded designs available for a paid export, and 13 Beta preview-only structures. The Single Dieline Pass is a $5 Launch Event one-time payment for one design (SVG, PDF, DXF and AI, 1:1 scale; commercial use licence included) — no subscription. The Launch Event price applies to purchases completed through 24 January 2027 (UTC); a regional discount is applied automatically at checkout by billing country, and your exact price is shown before you pay. Always cut a physical dummy on your production board before ordering a production run.</p>
+<p><em>UPS, FedEx, USPS, DHL and Amazon (including Amazon FBA) are trademarks of their respective owners. ParcelDie is not affiliated with, endorsed by, or sponsored by any carrier or Amazon.</em></p>
