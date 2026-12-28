@@ -724,6 +724,8 @@
         <span class="fmt-badge fmt-share" aria-hidden="true"><svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/></svg></span>
         <span class="btn-txt"><span class="btn-name">{% if lang_ko %}3D 공유 링크{% else %}Copy 3D share link{% endif %}</span><small>{% if lang_ko %}무료{% else %}free{% endif %}</small></span>
       </button>
+      {# 2026-12-28 conversion wedge: right above the paid ($5) export/buy buttons, verified structures only #}
+      {% if not meta.beta and not pass_info.active %}{% with wedge_variant='gen' %}{% include "_conv_wedge.html" %}{% endwith %}{% endif %}
       <button type="button" class="btn btn-kraft btn-export" data-export="svg"{% if meta.beta or pre_error %} disabled aria-disabled="true"{% endif %} title="{% if lang_ko %}SVG — CUT / CREASE / GLUE / BLEED / SAFE / DIMENSIONS / NOTES / GRAIN / PERF 레이어가 분리된 깨끗한 1:1 mm 벡터 도면 ({{ ko_price_display }} 1회 이용권){% else %}SVG — clean 1:1 mm vector dieline with separate CUT / CREASE / GLUE / BLEED / SAFE / DIMENSIONS / NOTES / GRAIN / PERF layers ($5 one-time pass){% endif %}">
         <span class="fmt-badge fmt-svg" aria-hidden="true">SVG</span>
         <span class="btn-txt"><span class="btn-name">SVG</span><small>{{ ko_price_display if lang_ko else "$5 pass" }}</small></span>

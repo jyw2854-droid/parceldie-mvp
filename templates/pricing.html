@@ -23,6 +23,8 @@
 </section>
 
 <section class="wrap pricing-wrap">
+  {# 2026-12-28 conversion wedge: 3-line free vs $5 + reassurance 3 lines + clean paid sample preview, right above the buy buttons #}
+  {% with wedge_variant='pricing' %}{% include "_conv_wedge.html" %}{% endwith %}
   <div class="tier-grid tier-grid-4">
     <div class="tier-card">
       <h3>{{ '무료 미리보기' if ko else 'Free preview' }}</h3>

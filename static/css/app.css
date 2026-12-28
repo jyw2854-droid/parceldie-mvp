@@ -1307,3 +1307,45 @@ dialog.struct-picker[open] { display: flex; }
   .quick-answer { padding: 14px 16px; }
   .quick-answer p { font-size: .92rem; }
 }
+
+/* ---------- conversion wedge 2026-12-28: free vs $5 3 lines + reassurance 3 lines + clean paid sample preview */
+.conv-wedge {
+  display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, .75fr); gap: 14px 18px; align-items: start;
+  background: var(--card); border: 1px solid var(--kraft); border-left: 4px solid var(--kraft);
+  border-radius: 14px; padding: 14px 16px; margin: 0 0 14px; text-align: left;
+  box-shadow: 0 10px 26px -22px rgba(143, 95, 51, .7);
+}
+.conv-wedge-copy { min-width: 0; align-self: center; }
+.conv-wedge-pricing .conv-wedge-sample { width: 100%; max-width: 320px; justify-self: end; }
+.conv-wedge-eyebrow { margin: 0 0 2px; font-size: .68rem; font-weight: 800; letter-spacing: .09em; text-transform: uppercase; color: var(--kraft-2); }
+.conv-wedge-title { margin: 0 0 7px; font-size: 1rem; line-height: 1.3; color: var(--ink); }
+.conv-wedge-list { list-style: none; margin: 0 0 8px; padding: 0; display: grid; gap: 5px; font-size: .84rem; line-height: 1.4; color: var(--ink-2); }
+.conv-wedge-list li { position: relative; padding-left: 20px; overflow-wrap: anywhere; }
+.conv-wedge-list li::before { content: ""; position: absolute; left: 0; top: .34em; width: 11px; height: 6px; border-left: 2px solid #0c7a5a; border-bottom: 2px solid #0c7a5a; transform: rotate(-45deg); }
+.conv-wedge-list strong { color: var(--ink); }
+.conv-wedge-reassure { margin: 0 0 5px; padding: 7px 10px; font-size: .8rem; line-height: 1.45; font-weight: 700; color: #123f33; background: var(--green-soft); border: 1px solid #bfe0d2; border-radius: 9px; overflow-wrap: anywhere; }
+.conv-wedge-fine { margin: 0; font-size: .7rem; color: var(--muted); line-height: 1.45; overflow-wrap: anywhere; }
+.conv-wedge-sample { margin: 0; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.conv-wedge-thumb { position: relative; background: #fff; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.conv-wedge-thumb img { display: block; width: 100%; height: auto; user-select: none; -webkit-user-drag: none; }
+.conv-sample-label { position: absolute; left: 6px; top: 6px; display: inline-block; padding: 3px 7px; border-radius: 99px; background: rgba(27, 42, 51, .9); color: #fff; font-size: .6rem; font-weight: 800; letter-spacing: .02em; line-height: 1.25; pointer-events: none; }
+.conv-wedge-sample figcaption { display: flex; flex-direction: column; gap: 2px; font-size: .69rem; line-height: 1.4; color: var(--muted); }
+.conv-wedge-sample figcaption strong { font-size: .76rem; color: var(--ink-2); }
+/* Structure page: the wedge is a full-width row inside .export-actions, right above the paid export buttons. */
+.export-actions .conv-wedge { flex: 0 0 100%; width: 100%; margin: 2px 0 2px; padding: 11px 12px; gap: 10px 14px; grid-template-columns: minmax(0, 1.6fr) minmax(0, .65fr); }
+.export-actions .conv-wedge-title { font-size: .92rem; margin-bottom: 5px; }
+.export-actions .conv-wedge-list { font-size: .78rem; margin-bottom: 6px; }
+.export-actions .conv-wedge-reassure { font-size: .75rem; padding: 6px 9px; }
+.export-actions .conv-wedge-fine { font-size: .66rem; }
+.export-actions .conv-wedge-sample figcaption { font-size: .63rem; }
+.export-actions .conv-wedge-sample figcaption strong { font-size: .7rem; }
+@media (max-width: 900px) {
+  .export-actions .conv-wedge { grid-template-columns: minmax(0, 1fr) minmax(0, .55fr); }
+}
+@media (max-width: 640px) {
+  .conv-wedge, .export-actions .conv-wedge { grid-template-columns: 1fr; gap: 10px; padding: 12px; }
+  .conv-wedge-sample { max-width: 340px; }
+  .conv-wedge-title { font-size: .95rem; }
+  .conv-wedge-list { font-size: .8rem; }
+  .conv-wedge-reassure { font-size: .76rem; }
+}

@@ -1421,13 +1421,22 @@ def llms_txt():
         "",
         "- Public box structures: %d (%d verified sellable + %d Beta preview)." % (n_total, n_verified, n_beta),
         "- Ready-size box templates: %d." % n_tpl,
-        "- Price: $5 Launch Event one-time Single Dieline Pass per dieline (a regional discount is applied "
-        "automatically at checkout by billing country); no subscription and no auto-renewal.",
-        "- Free without an account: the DIM weight calculator, the 2D dieline preview, the live 3D fold "
-        "preview and a watermarked PNG preview.",
-        "- Paid export formats: 1:1 true-scale SVG, vector PDF, DXF and an Illustrator-compatible layered "
-        "PDF (.ai) with separate CUT, CREASE and GLUE layers; commercial use included.",
+        "- Paid pass: $5 Launch Event one-time Single Dieline Pass for ONE design (one structure at one "
+        "size and board setting) — not a subscription and not all designs. Available only on the %d "
+        "verified FEFCO/ECMA-coded structures; the %d Beta preview-only structures are excluded from "
+        "paid passes (free preview only)." % (n_verified, n_beta),
+        "- Launch Event price: $5 for purchases completed through 24 January 2027 (UTC). A regional "
+        "discount is applied automatically at checkout by billing country (e.g. Korea $4 incl. VAT); "
+        "the final price is shown before you pay. No subscription and no auto-renewal; commercial use included.",
+        "- Free without an account: the DIM weight calculator, the 2D dieline preview (watermarked), the live "
+        "3D fold preview, a watermarked PNG preview, a free watermarked A4 test-fold PDF and free layered "
+        "sample files (SVG + PDF).",
+        "- Paid export (one design): clean 1:1 true-scale SVG, vector PDF, DXF and an Illustrator-compatible "
+        "layered PDF (.ai) with separate CUT, CREASE and GLUE layers; printed ±1 mm tolerance (carton "
+        "±1.0 mm, E/B flute ±1.5 mm, C/BC flute ±2.0 mm); grain direction; A4 / US Letter tiled print "
+        "sheets; outer box dimensions matched to the DIM calculator's recommended box.",
         "- Estimates use published 2026 carrier list-rate divisor and rounding rules — not a carrier quote.",
+        "- Always cut a physical dummy before a production run.",
         "",
         "## DIM weight formula",
         "",
@@ -1466,9 +1475,62 @@ def llms_txt():
         "with a free 2D dieline and live 3D fold preview." % (base, n_total, n_verified, n_beta),
         "- [Box templates](%s/templates): %d ready-size box templates, each opening the dieline generator "
         "with that size filled in." % (base, n_tpl),
-        "- [Pricing](%s/pricing): $5 Launch Event one-time price per dieline; no subscription." % base,
+        "- [Pricing](%s/pricing): $5 Launch Event one-time Single Dieline Pass for one design; no subscription." % base,
         "",
-        "## Guides (English, published %s)" % blog.DATE,
+        "## Box structures — all %d public (%d verified sellable + %d Beta preview)" % (n_total, n_verified, n_beta),
+        "",
+        "Each link opens that structure's free 2D dieline and live 3D fold preview. The $5 Single Dieline "
+        "Pass unlocks the clean paid export for ONE design on the %d verified FEFCO/ECMA-coded structures "
+        "below; the %d Beta preview-only structures are excluded from paid passes and stay free to preview." % (n_verified, n_beta),
+        "",
+        "### Verified sellable (%d) — verified FEFCO/ECMA code, paid Single Dieline Pass available (one design per pass)" % n_verified,
+        "",
+    ]
+    for s in vis:
+        if not s.get("sellable"):
+            continue
+        d0 = s["default"]
+        lines.append(
+            "- [%s — %s](%s/dieline/%s): verified sellable · code %s · default %g × %g × %g mm · %s. "
+            "Free 2D/3D preview; clean paid export via the $5 Single Dieline Pass."
+            % (s["name"], s["code"], base, s["slug"], s["code"], d0["L"], d0["W"], d0["H"], s["board_label"]))
+    lines += [
+        "",
+        "### Beta preview-only (%d) — free 2D/3D preview, excluded from paid passes (paid download disabled)" % n_beta,
+        "",
+    ]
+    for s in vis:
+        if s.get("sellable"):
+            continue
+        d0 = s["default"]
+        lines.append(
+            "- [%s — %s](%s/dieline/%s): Beta preview only · code label %s (no verified FEFCO/ECMA code yet) · "
+            "default %g × %g × %g mm · %s. Free preview only — not sellable, excluded from the paid pass."
+            % (s["name"], s["code"], base, s["slug"], s["code"], d0["L"], d0["W"], d0["H"], s["board_label"]))
+    lines += [
+        "",
+        "## $5 Single Dieline Pass — exact rules",
+        "",
+        "- What it is: a $5 Launch Event one-time payment (Single Dieline Pass) for ONE design — one structure "
+        "at one size and board setting. Downloading the SVG, PDF, Illustrator-compatible .ai (PDF), DXF, "
+        "artwork print PDF and tiled A4 / US Letter pages for that same design uses the same single pass.",
+        "- Where it applies: only the %d verified FEFCO/ECMA-coded structures listed above. The %d Beta "
+        "preview-only structures are excluded from paid passes and stay free to preview." % (n_verified, n_beta),
+        "- Price and dates: $5 Launch Event price for purchases completed through 24 January 2027 (UTC). "
+        "A regional discount is applied automatically at checkout by billing country (e.g. Korea $4 incl. "
+        "VAT); the final price shown in the checkout window is the price charged.",
+        "- Terms: no subscription, no auto-renewal, no stored card; commercial use is included for products "
+        "you design, make and sell (reselling the dieline files themselves as a template library is not allowed).",
+        "- Refund: 14-day file-defect guarantee — if a print shop rejects a file because of a defect on "
+        "ParcelDie's side, ParcelDie fixes the file or refunds within 14 days (%s/refund)." % base,
+        "- What the clean paid files include: 1:1 true-scale SVG, vector PDF, DXF and an Illustrator-compatible "
+        "layered PDF (.ai); separate CUT / CREASE / GLUE / BLEED layers; ±1 mm tolerance printed per board "
+        "(carton ±1.0 mm, E/B flute ±1.5 mm, C/BC flute ±2.0 mm); grain direction arrow; A4 / US Letter tiled "
+        "print sheets with 10 mm overlap; outer box dimensions matched to the DIM calculator's recommended box; "
+        "instant download plus a 90-day re-download link (no account).",
+        "- Always cut a physical dummy before a production run.",
+        "",
+        "## Guides (English, published %s — %d posts)" % (blog.DATE, len(blog.POSTS)),
         "",
         "All ParcelDie guides: [ParcelDie Guides](%s/blog)" % base,
         "",
@@ -1489,7 +1551,8 @@ def llms_txt():
         "",
         "- Numbers are estimates from published 2026 carrier list-rate formulas; negotiated contracts, "
         "zone and service can differ and the carrier's own rate guide wins.",
-        "- Beta preview structures are free to preview but not sellable yet.",
+        "- Beta preview structures are free to preview but not sellable yet. Paid passes are available on "
+        "the %d verified structures only, and a $5 Single Dieline Pass covers one design." % n_verified,
         "- Last updated: %s." % blog.DATE,
     ]
     return Response("\n".join(lines) + "\n", mimetype="text/plain")
