@@ -56,7 +56,7 @@
       {% if ko %}
       {% if t.id == 'single' %}<p class="tier-price">{{ ko_price_display }} <small>1회 결제</small></p>{% elif t.id == 'pack5' %}<p class="tier-price">$19 <small>1회 결제</small></p>{% else %}<p class="tier-price">$29 <small>1회 결제</small></p>{% endif %}
       {% if t.id == 'single' %}<span class="launch-badge launch-badge-quiet">한국 자동 할인 적용</span>{% endif %}
-      {% if t.id == 'single' %}<p class="tier-note">박스 디자인 1개, 모든 형식 (SVG, PDF, DXF, AI)</p>{% elif t.id == 'pack5' %}<p class="tier-note">크레딧 만료 없음</p>{% else %}<p class="tier-note">1회 결제 · 자동 갱신 없음</p>{% endif %}
+      {% if t.id == 'pack5' %}<p class="tier-note">크레딧 만료 없음</p>{% elif t.id != 'single' %}<p class="tier-note">1회 결제 · 자동 갱신 없음</p>{% endif %}
       <ul>
         {% if t.id == 'single' %}
         <li><strong>도면 1개</strong> — 깨끗한 1:1 SVG + 벡터 PDF + DXF + 일러스트레이터 호환 레이어드 PDF(.ai) — CUT / CREASE / GLUE 편집</li>
@@ -84,7 +84,7 @@
       <p class="tier-fine card-guarantee-link"><a href="/refund?lang=ko">14일 파일 결함 보장 →</a></p>
       {% else %}
       <p class="tier-price">{{ t.price }} <small>one-time</small></p>
-      <p class="tier-note">{{ t.per }}</p>
+      {% if t.id != 'single' %}<p class="tier-note">{{ t.per }}</p>{% endif %}
       <ul>
         {% if t.id == 'single' %}
         <li><strong>1 dieline</strong> — clean 1:1 SVG + vector PDF + DXF + Illustrator-compatible layered PDF (.ai), editable CUT / CREASE / GLUE</li>

@@ -1477,3 +1477,4 @@ dialog.struct-picker[open] { display: flex; }
 .tier-card .btn.tier-btn-quiet:hover { background: var(--card); border-color: var(--kraft); }
 /* home: the hero CTA is the big one; the in-card submit stays a steady 46px */
 .wedge-calc-btn { min-height: 46px; }
+.buy-reassure { text-wrap: balance; }
