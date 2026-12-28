@@ -312,27 +312,28 @@
     }
     html += '</div>';
 
-    // 2026-12-29: one quiet share button right under the savings number — copies a link with
-    // these exact inputs so the same result reopens at once.
-    html += '<div class="res-share-row">';
-    html += '<button type="button" class="btn btn-ghost btn-sm res-share-btn" id="dimShareBtn" title="' + T('Copy a link that opens this calculator with the same size, weight and result — no login needed', '같은 치수·무게로 이 계산 결과를 여는 링크 복사 — 로그인 불필요') + '">';
-    html += '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/></svg>';
-    html += '<span>' + T('Copy result link', '결과 링크 복사') + '</span></button>';
-    html += '</div>';
-
-    // CTA: generate dieline
+    // 2026-12-29 conversion block (chairman directive): the savings number stays on top, then
+    // ONE aligned action block — primary "Generate dieline for this box →" + "Copy result link".
     var links = r.links || {};
     var opts = Object.keys(links).map(function (k) {
       return '<option value="' + esc(k) + '">' + esc(KO ? (KO_STRUCT_NAMES[k] || STRUCT_NAMES[k] || k) : (STRUCT_NAMES[k] || k)) + '</option>';
     }).join('');
     var firstKey = Object.keys(links)[0];
     var defaultHref = withLang(links['mailer-box'] || '/dielines');
-    html += '<p class="res-cta-pre" id="dimCtaPre">' + esc(T(P3_EN, P3_KO)) + '</p>';
+    var ctaPreHtml = '<p class="res-cta-pre" id="dimCtaPre">' + esc(T(P3_EN, P3_KO)) + '</p>';
+    html += '<div class="res-actions" id="dimActions">';
     html += '<div class="res-cta">';
     html += '<select id="dimStructure" aria-label="' + T('Dieline structure', '도면 구조') + '">' + opts + '</select>';
-    html += '<a class="btn btn-ink" id="dimGenLink" href="' + esc(defaultHref) + '">' + T('Generate dieline for this box →', '이 박스 도면 만들기 →') + '</a>';
+    html += '<a class="btn btn-kraft btn-lg res-primary-cta" id="dimGenLink" href="' + esc(defaultHref) + '">' + T('Generate dieline for this box →', '이 박스 도면 만들기 →') + '</a>';
     html += '</div>';
+    html += '<div class="res-action-row">';
+    html += '<button type="button" class="btn btn-ghost res-share-btn" id="dimShareBtn" title="' + T('Copy a link that opens this calculator with the same size, weight and result — no login needed', '같은 치수·무게로 이 계산 결과를 여는 링크 복사 — 로그인 불필요') + '">';
+    html += '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/></svg>';
+    html += '<span>' + T('Copy result link', '결과 링크 복사') + '</span></button>';
+    html += '</div>';
+    html += ctaPreHtml;
     html += '<p class="res-export-note" id="dimExportNote">' + esc(T(EXPORT_NOTE_EN, EXPORT_NOTE_KO)) + '</p>';
+    html += '</div>';
     html += '<p class="res-rule"><strong>' + T('Rule applied:', '적용된 규칙:') + '</strong> ' + esc(KO ? ruleLineKo(r) : ((r.rule_line || '') + ' · ' + (snug.detail || r.carrier.notes || '') + ' · ' + (r.carrier.notes || ''))) + '</p>';
     // T20: three separately labelled volumes (internal cavity / actual outer / carrier rounded)
     var vols = (snug.volumes || (r.volumes && r.volumes.snug)) || null;

@@ -170,12 +170,18 @@ class CalculatorShareLinkTests(unittest.TestCase):
 
     def test_share_button_is_rendered_in_the_result_area(self):
         for needle in ('id="dimShareBtn"', "Copy result link", "결과 링크 복사",
-                       "res-share-row", "res-share-btn", "PD_RESULT_URL"):
+                       "res-share-btn", "res-actions", "res-primary-cta", "PD_RESULT_URL"):
             self.assertIn(needle, self.js, needle)
-        self.assertIn(".res-share-row", self.css)
-        # placed right after the savings banner, before the dieline CTA
-        self.assertLess(self.js.index("id=\"dimShareBtn\""), self.js.index("id=\"dimCtaPre\""))
-        self.assertLess(self.js.index("res-savings"), self.js.index("id=\"dimShareBtn\""))
+        for needle in (".res-actions", ".res-primary-cta", ".res-actions .res-share-btn"):
+            self.assertIn(needle, self.css, needle)
+        # ONE action block right under the savings banner: savings number -> primary dieline CTA
+        # ("Generate dieline for this box", btn-kraft btn-lg, 52px) -> Copy result link
+        self.assertLess(self.js.index("res-savings"), self.js.index('id="dimActions"'))
+        self.assertLess(self.js.index('id="dimActions"'), self.js.index('id="dimGenLink"'))
+        self.assertIn('class="btn btn-kraft btn-lg res-primary-cta" id="dimGenLink"', self.js)
+        self.assertLess(self.js.index('id="dimGenLink"'), self.js.index('id="dimShareBtn"'))
+        self.assertLess(self.js.index('id="dimShareBtn"'), self.js.index("id=\"dimExportNote\""))
+        self.assertIn(".res-primary-cta { flex: 1 1 260px; min-height: 52px;", self.css)
 
     def test_share_url_carries_every_input_and_restores_it(self):
         for needle in ("function resultParams()", "function resultUrl()", "function applyShareParams()",

@@ -1457,3 +1457,18 @@ dialog.struct-picker[open] { display: flex; }
 /* Head text aligns with the card grid on /pricing and /dielines (left edge = wrap) */
 .catalog-head .lede { max-width: 680px; }
 .catalog-head .catalog-lede-details { max-width: 760px; }
+
+/* 2026-12-29: savings number + primary dieline CTA + Copy result link = one aligned block */
+.res-actions { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 0 0 10px; }
+.res-actions .res-cta { gap: 8px; }
+.res-actions .res-cta select { flex: 1 1 190px; height: 48px; }
+.res-primary-cta { flex: 1 1 260px; min-height: 52px; font-size: 1.02rem; font-weight: 800; letter-spacing: .01em; box-shadow: 0 10px 22px -12px rgba(143, 95, 51, .95); white-space: normal; text-align: center; }
+.res-action-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.res-actions .res-share-btn { min-height: 44px; gap: 7px; background: var(--card); }
+.res-actions .res-cta-pre { margin: 0; font-size: .8rem; color: var(--muted); line-height: 1.5; }
+.res-actions .res-export-note { margin: 0; }
+@media (max-width: 640px) {
+  .res-actions { padding: 12px; gap: 9px; }
+  .res-actions .res-cta select { flex: 1 1 100%; }
+  .res-primary-cta { flex: 1 1 100%; width: 100%; }
+}
