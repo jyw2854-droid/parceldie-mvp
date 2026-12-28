@@ -194,6 +194,11 @@ COOKIE_NAME = "pd_pass"
 # /ko or any ?lang=ko link; cleared only by the EN switch / ?lang=en (30 days, SameSite=Lax).
 LANG_COOKIE = "pd_lang"
 LANG_COOKIE_AGE = 30 * 24 * 3600
+LANG_COOKIE_DAYS = LANG_COOKIE_AGE // 86400
+# Pass cookie: set when a checkout completes or a pass is restored (365 days, HttpOnly, SameSite=Lax).
+# The privacy policy prints these day counts from the same constants (2026-12-28 legal audit P-04).
+PASS_COOKIE_AGE = 60 * 60 * 24 * 365
+PASS_COOKIE_DAYS = PASS_COOKIE_AGE // 86400
 
 STORE = st.Store(DB_PATH)
 STORE.init()
@@ -551,6 +556,8 @@ def inject_globals():
         "kr_price_note_en": REGIONAL_NOTE_EN,
         "kr_price_note_ko": REGIONAL_NOTE_KO,
         "ko_price_display": KO_PRICE_DISPLAY,
+        "pass_cookie_days": PASS_COOKIE_DAYS,
+        "lang_cookie_days": LANG_COOKIE_DAYS,
         "blog_cards": blog.card_list(),
     }
 
@@ -1198,7 +1205,7 @@ def redownload_token_page(token):
     status, payload = STORE.redownload_pass_token(str(token or ""))
     if status == "ok":
         resp = make_response(redirect("/thanks?order=%s&redownload=1" % payload["order"]["id"]))
-        resp.set_cookie(COOKIE_NAME, payload["pass_token"], max_age=60 * 60 * 24 * 365, httponly=True,
+        resp.set_cookie(COOKIE_NAME, payload["pass_token"], max_age=PASS_COOKIE_AGE, httponly=True,
                         samesite="Lax", secure=COOKIE_SECURE)
         return resp
     if status == "expired":
@@ -1221,7 +1228,7 @@ def privacy_page():
     ko = _want_ko()
     return render_template("privacy.html", page="privacy", lang_ko=ko,
                            title=("개인정보 처리방침 | %s" % BRAND) if ko else ("Privacy Policy | %s" % BRAND),
-                           meta_desc="ParcelDie privacy: no tracking or advertising cookies, no third-party analytics. Only an essential pass cookie (pd_pass), a language-preference cookie (pd_lang), a one-way design signature hash, a one-way daily visitor hash and anonymous aggregate counters are stored.")
+                           meta_desc="ParcelDie privacy: no account, no advertising and no analytics of our own. Cookies: an essential pass cookie (pd_pass, 365 days), a language-preference cookie (pd_lang, 30 days), and Paddle checkout scripts (Paddle.com, Merchant of Record) that may set pw_user/pw_session. Processors: Render, Neon, Paddle.")
 
 
 @app.route("/thanks")
@@ -1516,13 +1523,13 @@ _SITEMAP_STATIC_DATES = {
     "dim_calculator": "2026-12-28",  # templates/calculator.html
     "sheet_calculator": "2026-12-28",  # templates/sheet_calculator.html
     "dielines": "2026-12-27",      # templates/catalog.html
-    "pricing": "2026-12-27",       # templates/pricing.html
+    "pricing": "2026-12-28",       # templates/pricing.html (2026-12-28 legal copy)
     "reviews": "2026-12-26",       # templates/reviews.html
     "blog": "2026-12-28",          # templates/blog_index.html + dieline/blog_posts.py
     "posts": "2026-12-28",         # all 5 guides published 2026-12-28
-    "terms": "2026-12-27",         # templates/terms.html
-    "privacy": "2026-12-26",       # templates/privacy.html
-    "refund": "2026-12-27",        # templates/refund.html
+    "terms": "2026-12-28",         # templates/terms.html (2026-12-28 legal copy)
+    "privacy": "2026-12-28",       # templates/privacy.html (2026-12-28 legal copy)
+    "refund": "2026-12-28",        # templates/refund.html (2026-12-28 legal copy)
     "dieline": "2026-12-27",       # templates/generator.html + dieline/geometry.py
     "template": "2026-12-27",      # templates/generator.html
 }
@@ -2041,7 +2048,7 @@ def api_checkout_claim():
         res["redownload_url"] = _base_url() + "/redownload/" + str(res.pop("redownload_token"))
     resp = make_response(jsonify(res))
     if res.get("pass_token"):
-        resp.set_cookie(COOKIE_NAME, res["pass_token"], max_age=60 * 60 * 24 * 365, httponly=True,
+        resp.set_cookie(COOKIE_NAME, res["pass_token"], max_age=PASS_COOKIE_AGE, httponly=True,
                         samesite="Lax", secure=COOKIE_SECURE)
     return resp
 
@@ -2170,7 +2177,7 @@ def api_checkout_sandbox_complete():
         res["redownload_url"] = _base_url() + "/redownload/" + str(res.pop("redownload_token"))
     resp = make_response(jsonify(res))
     if res.get("pass_token"):
-        resp.set_cookie(COOKIE_NAME, res["pass_token"], max_age=60 * 60 * 24 * 365, httponly=True,
+        resp.set_cookie(COOKIE_NAME, res["pass_token"], max_age=PASS_COOKIE_AGE, httponly=True,
                         samesite="Lax", secure=COOKIE_SECURE)
     return resp
 

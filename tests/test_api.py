@@ -132,7 +132,11 @@ class PageTests(unittest.TestCase):
         self.assertIn("Commercial-use licence", terms)
         self.assertIn("white dummy", terms)
         privacy = self.c.get("/privacy").data.decode()
-        self.assertIn("No tracking cookies", privacy)
+        # 2026-12-28 legal audit P-04: the old "No tracking cookies" claim was replaced by an accurate
+        # cookie disclosure (pd_pass / pd_lang plus Paddle's pw_user / pw_session).
+        self.assertIn("pd_pass", privacy)
+        self.assertIn("pw_user", privacy)
+        self.assertNotIn("No tracking cookies", privacy)
         self.assertIn("SHA-256", privacy)
 
     def test_no_personal_information_anywhere(self):

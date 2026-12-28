@@ -326,7 +326,7 @@ class WedgeHeroPageTests(unittest.TestCase):
         for needle in ("Enter product → compare DIM savings free → open the exact dieline &amp; print",
                        "See the right-sized box and the difference", "Open the exact dieline &amp; print",
                        "The 8 boxes packaging actually orders", "footer-featured",
-                       "No auto-renewal. No tracking cookies.", "$5 once"):
+                       "No auto-renewal. No advertising or own analytics cookies.", "$5 once"):
             self.assertIn(needle, self.html)
         # all 6 Featured-on badges remain
         for src in ("https://saaslineup.com/badge/parceldie.svg",

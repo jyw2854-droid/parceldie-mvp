@@ -101,7 +101,7 @@ class FooterBadgeTests(unittest.TestCase):
         self.assertIn('<a href="/pricing">Pricing</a>', html)
         self.assertIn("mailto:patandmat2854@gmail.com", html)
         self.assertIn("Tolerance disclaimer", html)
-        self.assertIn("No auto-renewal. No tracking cookies.", html)
+        self.assertIn("No auto-renewal. No advertising or own analytics cookies.", html)
 
     def test_csp_allows_badge_image_hosts(self):
         r = self.c.get("/")
