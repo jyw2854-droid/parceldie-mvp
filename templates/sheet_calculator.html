@@ -1,5 +1,9 @@
 {% extends "base.html" %}
 {% set ko = lang_ko|default(false) %}
+{% block head_extra %}
+{% for block in jsonld_blocks %}<script type="application/ld+json">{{ block|safe }}</script>
+{% endfor %}
+{% endblock %}
 {% block content %}
 <section class="gen-head">
   <div class="wrap gen-head-inner">
@@ -12,6 +16,18 @@
       <span class="pill">{{ '0° + 90° + 혼합 행 검사' if ko else '0° + 90° + mixed-row check' }}</span>
       <span class="pill pill-green">{{ '무료 · 로그인 없음' if ko else 'Free · no login' }}</span>
     </div>
+  </div>
+</section>
+
+<section class="wrap">
+  <div class="quick-answer" id="quick-answer">
+    {% if ko %}
+    <p><strong>한 줄 답:</strong> 사용 가능한 영역 = (원지 가로 − 2 × 여백) × (원지 세로 − 2 × 여백 − 물림). 업수 = floor((사용 가능한 가로 + 간격) ÷ (전개 가로 + 간격)) × floor((사용 가능한 세로 + 간격) ÷ (전개 세로 + 간격))을 0°와 90° 회전, 혼합 행까지 비교해 가장 큰 값을 씁니다. 활용률 = 업수 × 전개 면적 ÷ 원지 전체 면적 × 100, 폐지율 = 100 − 활용률, 필요 원지 수 = ceil(수량 × (1 + 준비 손실 %) ÷ 업수)입니다.</p>
+    <p><strong>계산 예시(지어낸 입력값):</strong> 200 × 140 mm 전개, SRA3 450 × 320 mm 원지, 여백 10 mm, 물림 12 mm, 간격 4 mm — 사용 가능 430 × 288 mm → 4업(2 × 2, 0°), 활용률 77.78%(폐지율 22.22%). 1,000개 주문에 준비 손실 5% → ceil(1,050 ÷ 4) = 263장(여유 없이 250장)입니다.</p>
+    {% else %}
+    <p><strong>Quick answer:</strong> usable area = (sheet width − 2 × margin) × (sheet height − 2 × margin − gripper). Ups (boxes per sheet) = floor((usable width + gap) ÷ (blank width + gap)) × floor((usable height + gap) ÷ (blank height + gap)), evaluated at 0° and 90° plus a mixed-row layout, keeping the largest. Utilisation = ups × blank area ÷ sheet area × 100, waste = 100 − utilisation, and sheets needed = ceil(quantity × (1 + makeready %) ÷ ups).</p>
+    <p><strong>Worked example (made-up inputs):</strong> a 200 × 140 mm blank on an SRA3 450 × 320 mm sheet, 10 mm margin, 12 mm gripper, 4 mm gap — usable 430 × 288 mm → 4 up (2 × 2 at 0°), 77.78% utilisation (22.22% waste); 1,000 pieces with a 5% makeready buffer needs ceil(1,050 ÷ 4) = 263 sheets (250 sheets without the buffer).</p>
+    {% endif %}
   </div>
 </section>
 
@@ -85,6 +101,19 @@
       </table>
     </div>
     <p class="fine">{{ '네스팅은 전개도의 외곽 바운딩 박스를 기준으로 한 보수적인 인쇄 배치 추정치입니다. 비직사각형 홈이나 겹칠 수 있는 날개를 끼워 넣으면 원지 한 장에 더 많이 들어갈 수 있으니 최종 배치는 인쇄소와 확인하세요. 무료 미리보기에는 내부 재단 좌표가 포함되지 않습니다.' if ko else 'Nesting uses the blank <em>bounding box</em> (the flat sheet extent of your dieline) — a conservative, press-ready imposition estimate. Interlocking non-rectangular cavities or nested flaps can sometimes squeeze more boxes onto a sheet; confirm the final layout with your printer. The free preview never includes internal cut coordinates.' }}</p>
+  </div>
+</section>
+
+<section class="section faq">
+  <div class="wrap narrow">
+    <p class="eyebrow">FAQ</p>
+    <h2 class="section-title">{{ '원지 수율 자주 묻는 질문' if ko else 'Sheet yield questions, answered' }}</h2>
+    {% for q, a in faq_items %}
+    <details>
+      <summary>{{ q }}</summary>
+      <p>{{ a }}</p>
+    </details>
+    {% endfor %}
   </div>
 </section>
 

@@ -10,9 +10,11 @@ import math
 import mimetypes
 import os
 import re
+import subprocess
 import threading
 import time
 from datetime import datetime, timezone
+from functools import lru_cache
 from urllib.parse import urlencode
 
 from flask import (Flask, Response, abort, g, jsonify, make_response, redirect, render_template,
@@ -32,6 +34,7 @@ from dieline import popularity as pop
 from dieline import printkit as pk
 from dieline import production_spec as spec
 from dieline import reviews as rv
+from dieline import seo_structured as seo_struct
 from dieline import store as st
 from dieline import thumbs as th
 
@@ -217,12 +220,49 @@ def _base_url() -> str:
     return request.url_root.rstrip("/")
 
 
+# Pages that exist in both English and Korean at the SAME path (?lang=ko for Korean). Their
+# canonical URL is self-referencing per language (2026-12-28 SEO fix: ?lang=ko used to be
+# canonicalised to the English URL, so Google never indexed the Korean calculator).
+_KO_QUERY_PATHS = ("/dim-weight-calculator", "/sheet-calculator")
+
+
 def _canonical_for_request() -> str:
-    """Canonical URL for the current page: SITE_URL + path (query string stripped)."""
+    """Canonical URL for the current page: SITE_URL + path (query string stripped).
+
+    Exception: /dim-weight-calculator and /sheet-calculator render Korean content at ?lang=ko
+    (or via the pd_lang=ko cookie); the Korean view is canonical to its own ?lang=ko URL.
+    """
     path = request.path or "/"
     if path != "/" and path.endswith("/"):
         path = path.rstrip("/")
+    if path in _KO_QUERY_PATHS and _want_ko():
+        return _base_url() + path + "?lang=ko"
     return _base_url() + path
+
+
+# Bilingual page pairs (EN path, KO path) that carry reciprocal hreflang alternates.
+# `/` and `/ko` already declare theirs in index.html / ko.html.
+_HREFLANG_PAIRS = {
+    "/dim-weight-calculator": ("/dim-weight-calculator", "/dim-weight-calculator?lang=ko"),
+    "/sheet-calculator": ("/sheet-calculator", "/sheet-calculator?lang=ko"),
+}
+
+
+def _hreflang_links() -> list:
+    """Reciprocal hreflang alternates for the bilingual calculator pages."""
+    path = request.path or "/"
+    if path != "/" and path.endswith("/"):
+        path = path.rstrip("/")
+    pair = _HREFLANG_PAIRS.get(path)
+    if not pair:
+        return []
+    base = _base_url()
+    en_path, ko_path = pair
+    return [
+        {"hreflang": "en", "href": base + en_path},
+        {"hreflang": "ko", "href": base + ko_path},
+        {"hreflang": "x-default", "href": base + en_path},
+    ]
 
 
 def _pass_token() -> str | None:
@@ -300,10 +340,18 @@ def _self_hosts() -> list:
     return hosts
 
 
-def _track_event(event: str) -> None:
-    """Best-effort counter bump — analytics must never break a request."""
+def _track_event(event: str, page: str | None = None) -> None:
+    """Best-effort counter bump — analytics must never break a request.
+
+    2026-12-28: client events may carry an allow-listed ``page`` property (home / calculator /
+    sheet). It is stored as a prefix on the aggregate source label (e.g. ``calculator-direct``)
+    so ``dim_calc_completed`` from the home hero wedge and from /dim-weight-calculator can be
+    told apart in /api/admin/metrics (dim_funnel.calc_by_page). No personal data is added.
+    """
     try:
-        source = mx.classify_request(request.args, request.headers, _self_hosts())
+        source = mx.classify_request(request.args, request.headers, _self_hosts()) or "direct"
+        if page:
+            source = "%s-%s" % (page, source)
         STORE.bump_metric(event, source or "direct")
     except Exception:
         app.logger.warning("metrics: could not record %s", event, exc_info=False)
@@ -476,6 +524,8 @@ def inject_globals():
         "pass_info": STORE.pass_info(tok),
         "canonical": _canonical_for_request(),
         "canonical_base": SITE_URL or "",
+        "hreflang_links": _hreflang_links(),
+        "og_image_url": _base_url() + "/static/og/parceldie-og.png",
         "asset_v": ASSET_V,
         "template_count": len(VISIBLE_PRESETS),
         "visible_count": len(VISIBLE_SLUGS),
@@ -632,6 +682,8 @@ def home_ko():
 def calculator_page():
     ko = _want_ko()
     return render_template("calculator.html", page="calculator", lang_ko=ko, blog_cards=blog.card_list(),
+                           faq_items=seo_struct.DIM_CALC_FAQS["ko" if ko else "en"],
+                           jsonld_blocks=seo_struct.calculator_jsonld(_base_url(), ko),
                            title=("부피무게(DIM) 계산기 2026 — UPS·FedEx·USPS·DHL·Amazon FBA 배수 | %s" % BRAND) if ko else
                                  ("Dimensional Weight Calculator 2026 — UPS, FedEx, USPS, DHL & Amazon FBA | %s" % BRAND),
                            meta_desc=("2026년 확인된 택배사 배수(UPS 139/166, FedEx 139, USPS 139, DHL 5000, Amazon FBA 139)로 과금 무게를 줄이는 가장 작은 박스 크기를 찾고, 한 번에 박스 도면을 만들어 보세요. 무료, 계정 없음.") if ko else
@@ -680,6 +732,8 @@ def sheet_calculator_page():
     ko = _want_ko()
     return render_template("sheet_calculator.html", page="sheet", pre=pre, presets=nest.SHEET_PRESETS,
                            structures=_structures_public(), lang_ko=ko,
+                           faq_items=seo_struct.SHEET_FAQS["ko" if ko else "en"],
+                           jsonld_blocks=seo_struct.sheet_calculator_jsonld(_base_url(), ko),
                            title=("원지 수율 & 박스 네스팅 계산기 — 업수·폐지율·필요 원지 수 | %s" % BRAND) if ko else
                                  ("Sheet Yield & Box Nesting Calculator — Ups, Waste & Sheets Needed | %s" % BRAND),
                            meta_desc=("무료 인쇄 원지 수율 계산기: 전개 치수를 넣고 SRA3 / A2 / A1 / B2 / B1 / 700×1000 mm 원지, 물림 여유, 간격, 주문 수량을 고르세요. 원지 1장당 최대 박스 수(업수), 활용률, 폐지율, 준비 손실을 포함한 필요 원지 수와 실시간 배치도를 계산합니다.") if ko else
@@ -1334,16 +1388,179 @@ def thumb2d_preset_svg(slug):
     return resp
 
 
+# Search + AI crawlers explicitly allowed by name in robots.txt (2026-12-28).
+ROBOTS_ALLOWED_AGENTS = (
+    "Googlebot", "Bingbot",
+    "GPTBot", "OAI-SearchBot", "ChatGPT-User",
+    "PerplexityBot", "ClaudeBot", "Google-Extended",
+)
+
+# /llms.txt — a factual, citation-friendly guide for LLMs (https://llmstxt.org style).
+@app.route("/llms.txt")
+def llms_txt():
+    base = _base_url()
+    vis = _structures_public()
+    n_total = len(vis)
+    n_verified = sum(1 for s in vis if s.get("sellable"))
+    n_beta = n_total - n_verified
+    n_tpl = len(VISIBLE_PRESETS)
+    lines = [
+        "# ParcelDie",
+        "",
+        "> ParcelDie (https://parceldie.com) is a free online dimensional (DIM) weight calculator and a "
+        "parametric box dieline generator for e-commerce sellers. Enter a product size and current box to "
+        "see the right-sized box and the billable-weight change free — no account needed — then open a "
+        "1:1 print-ready dieline for that exact box.",
+        "",
+        "## Key facts",
+        "",
+        "- Public box structures: %d (%d verified sellable + %d Beta preview)." % (n_total, n_verified, n_beta),
+        "- Ready-size box templates: %d." % n_tpl,
+        "- Price: $5 Launch Event one-time Single Dieline Pass per dieline (a regional discount is applied "
+        "automatically at checkout by billing country); no subscription and no auto-renewal.",
+        "- Free without an account: the DIM weight calculator, the 2D dieline preview, the live 3D fold "
+        "preview and a watermarked PNG preview.",
+        "- Paid export formats: 1:1 true-scale SVG, vector PDF, DXF and an Illustrator-compatible layered "
+        "PDF (.ai) with separate CUT, CREASE and GLUE layers; commercial use included.",
+        "- Estimates use published 2026 carrier list-rate divisor and rounding rules — not a carrier quote.",
+        "",
+        "## DIM weight formula",
+        "",
+        "DIM weight = box volume (outside L x W x H) / carrier divisor. Billable weight = the greater of "
+        "actual weight and DIM weight.",
+        "",
+        "| Carrier / service | Imperial | Metric | Rules |",
+        "|---|---|---|---|",
+    ]
+    for d in dw.divisors_table():
+        lines.append("| %s | %s | %s | %s |" % (d["name"], d["imperial"], d["metric"], d["notes"]))
+    lines += [
+        "",
+        "Rounding: UPS Daily, UPS Retail, FedEx and USPS round each outside side UP to the next whole inch "
+        "before multiplying, then round the weight up to the next whole lb (DHL Express and Amazon FBA do "
+        "not round dimensions; DHL Express bills in 0.5 kg steps). USPS applies DIM weight only above "
+        "1,728 in³ (1 ft³). Amazon FBA small standard items (<= 15 x 12 x 0.75 in, <= 16 oz) use unit weight only.",
+        "",
+        "## Worked example (made-up inputs, same math as the calculator)",
+        "",
+        "- Input: product 330 x 220 x 120 mm, 900 g, 5 mm padding per side, E-flute (1.5 mm) mailer box, UPS "
+        "Daily (139 in³/lb).",
+        "- Recommended snug box: inside 342 x 232 x 132 mm, outside 355.5 x 235 x 135 mm, which rounds to "
+        "14 x 10 x 6 in = 840 in³.",
+        "- DIM weight: 840 / 139 = 6.04 -> 7.0 lb; actual weight 2.64 lb -> billable 7.0 lb.",
+        "- Next stock box: inside 14 x 10 x 6 in, rounds to 15 x 11 x 7 in = 1,155 in³; 1,155 / 139 = 8.31 "
+        "-> 9.0 lb billable (22.2% more per parcel).",
+        "",
+        "## Free tools",
+        "",
+        "- [DIM weight calculator](%s/dim-weight-calculator): product size, weight, padding and carrier -> "
+        "recommended snug box, DIM weight and billable weight for UPS, FedEx, USPS, DHL Express and Amazon FBA." % base,
+        "- [Sheet yield and nesting calculator](%s/sheet-calculator): how many box blanks fit on a press "
+        "sheet (ups), utilisation, waste and sheets needed for SRA3, A2, A1, B2, B1 and 700 x 1000 mm sheets." % base,
+        "- [Box dieline catalog](%s/dielines): %d public box structures (%d verified sellable + %d Beta preview) "
+        "with a free 2D dieline and live 3D fold preview." % (base, n_total, n_verified, n_beta),
+        "- [Box templates](%s/templates): %d ready-size box templates, each opening the dieline generator "
+        "with that size filled in." % (base, n_tpl),
+        "- [Pricing](%s/pricing): $5 Launch Event one-time price per dieline; no subscription." % base,
+        "",
+        "## Guides (English, published %s)" % blog.DATE,
+        "",
+        "All ParcelDie guides: [ParcelDie Guides](%s/blog)" % base,
+        "",
+    ]
+    for p in blog.POSTS:
+        lines.append("- [%s](%s%s): %s" % (p["title"], base, p["url"], p["meta_desc"]))
+    lines += [
+        "",
+        "## Sources",
+        "",
+        "- UPS package dimensions and weight: https://www.ups.com/us/en/support/shipping-support/shipping-costs-rates/shipping-dimensions-weight.page",
+        "- FedEx what is dimensional weight: https://www.fedex.com/en-us/shipping/packaging/what-is-dimensional-weight.html",
+        "- USPS DMM 123: https://pe.usps.com/text/dmm300/123.htm",
+        "- DHL Express weight and dimensions: https://www.dhl.com/discover/en-gb/ship-with-dhl/products-and-services/weight-and-dimensions",
+        "- Amazon Seller Central product size tiers: https://sellercentral.amazon.com/help/hub/reference/G53Z9R753GDCS7MS",
+        "",
+        "## Notes for citation",
+        "",
+        "- Numbers are estimates from published 2026 carrier list-rate formulas; negotiated contracts, "
+        "zone and service can differ and the carrier's own rate guide wins.",
+        "- Beta preview structures are free to preview but not sellable yet.",
+        "- Last updated: %s." % blog.DATE,
+    ]
+    return Response("\n".join(lines) + "\n", mimetype="text/plain")
+
+
 @app.route("/robots.txt")
 def robots():
-    lines = ["User-agent: *", "Allow: /", "Disallow: /api/", "Disallow: /thanks", "Disallow: /redownload", "", "Sitemap: %s/sitemap.xml" % _base_url()]
+    rules = ["Allow: /", "Disallow: /api/", "Disallow: /api/admin", "Disallow: /thanks", "Disallow: /redownload"]
+    lines = []
+    for ua in ("*",) + ROBOTS_ALLOWED_AGENTS:
+        lines.append("User-agent: %s" % ua)
+        lines.extend(rules)
+        lines.append("")
+    lines.append("Sitemap: %s/sitemap.xml" % _base_url())
     return Response("\n".join(lines) + "\n", mimetype="text/plain")
+
+
+@app.route("/templates")
+def templates_alias():
+    """Short alias for the templates view of the catalog (linked from /llms.txt)."""
+    return redirect("/dielines?view=templates", code=301)
+
+
+# Static fallback date used for sitemap <lastmod> when git history is unavailable. Dates are never
+# computed from "today" (2026-12-28 SEO fix: lastmod used to be today's date on every request).
+_SITEMAP_FALLBACK_DATE = "2026-12-28"
+
+
+@lru_cache(maxsize=128)
+def _git_last_date(*rel_paths):
+    """Last git commit date (YYYY-MM-DD) touching the given files, else the static fallback."""
+    try:
+        res = subprocess.run(["git", "-C", BASE_DIR, "log", "-1", "--format=%cs", "--"] + list(rel_paths),
+                             capture_output=True, text=True, timeout=5)
+        out = (res.stdout or "").strip().splitlines()
+        if res.returncode == 0 and out and re.match(r"^\d{4}-\d{2}-\d{2}$", out[0].strip()):
+            return out[0].strip()
+    except Exception:
+        pass
+    return _SITEMAP_FALLBACK_DATE
+
+
+def _sitemap_lastmod(path: str) -> str:
+    if path == "/":
+        return _git_last_date("templates/index.html", "templates/base.html")
+    if path == "/ko":
+        return _git_last_date("templates/ko.html", "templates/base.html")
+    if path in ("/dim-weight-calculator", "/dim-weight-calculator?lang=ko"):
+        return _git_last_date("templates/calculator.html", "dieline/dimweight.py", "templates/base.html")
+    if path in ("/sheet-calculator", "/sheet-calculator?lang=ko"):
+        return _git_last_date("templates/sheet_calculator.html", "dieline/nesting.py", "templates/base.html")
+    if path == "/dielines":
+        return _git_last_date("templates/catalog.html", "dieline/geometry.py", "templates/base.html")
+    if path == "/pricing":
+        return _git_last_date("templates/pricing.html", "templates/base.html")
+    if path == "/reviews":
+        return _git_last_date("templates/reviews.html", "templates/base.html")
+    if path == "/blog":
+        return _git_last_date("templates/blog_index.html", "dieline/blog_posts.py")
+    if path.startswith("/blog/"):
+        slug = path.split("/")[2]
+        return _git_last_date("templates/blog/%s.html" % slug, "dieline/blog_posts.py")
+    if path in ("/terms", "/privacy", "/refund"):
+        return _git_last_date("templates%s.html" % path, "templates/base.html")
+    if path.startswith("/dieline/"):
+        return _git_last_date("templates/generator.html", "dieline/geometry.py")
+    if path.startswith("/template/"):
+        return _git_last_date("templates/generator.html", "dieline/catalog_presets.py", "dieline/geometry.py")
+    return _SITEMAP_FALLBACK_DATE
 
 
 @app.route("/sitemap.xml")
 def sitemap():
     base = _base_url()
-    urls = [("/", "1.0"), ("/ko", "0.9"), ("/dim-weight-calculator", "0.9"), ("/sheet-calculator", "0.8"),
+    urls = [("/", "1.0"), ("/ko", "0.9"), ("/dim-weight-calculator", "0.9"), ("/dim-weight-calculator?lang=ko", "0.8"),
+            ("/sheet-calculator", "0.8"), ("/sheet-calculator?lang=ko", "0.7"),
             ("/dielines", "0.9"), ("/pricing", "0.8"), ("/reviews", "0.6"),
             ("/blog", "0.8"),
             ("/terms", "0.3"), ("/privacy", "0.3"), ("/refund", "0.4")]
@@ -1357,20 +1574,28 @@ def sitemap():
         urls.append(("/template/%s" % p["slug"], "0.8"))
     parts = ['<?xml version="1.0" encoding="UTF-8"?>',
              '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">']
-    today = datetime.now(timezone.utc).strftime("%Y-%m-%d")
-    # English home and the Korean landing are hreflang alternates of each other.
+    # English and Korean versions are hreflang alternates of each other.
+    _calc_alts = [("en", "/dim-weight-calculator"), ("ko", "/dim-weight-calculator?lang=ko"),
+                  ("x-default", "/dim-weight-calculator")]
+    _sheet_alts = [("en", "/sheet-calculator"), ("ko", "/sheet-calculator?lang=ko"),
+                   ("x-default", "/sheet-calculator")]
     alternates = {
         "/": [("en", "/"), ("ko", "/ko"), ("x-default", "/")],
         "/ko": [("ko", "/ko"), ("en", "/"), ("x-default", "/")],
+        "/dim-weight-calculator": _calc_alts,
+        "/dim-weight-calculator?lang=ko": _calc_alts,
+        "/sheet-calculator": _sheet_alts,
+        "/sheet-calculator?lang=ko": _sheet_alts,
     }
     for path, prio in urls:
+        lastmod = _sitemap_lastmod(path)
         if path in alternates:
-            parts.append("  <url><loc>%s%s</loc><lastmod>%s</lastmod><priority>%s</priority>" % (base, path, today, prio))
+            parts.append("  <url><loc>%s%s</loc><lastmod>%s</lastmod><priority>%s</priority>" % (base, path, lastmod, prio))
             for hl, hp in alternates[path]:
                 parts.append('    <xhtml:link rel="alternate" hreflang="%s" href="%s%s"/>' % (hl, base, hp))
             parts.append("  </url>")
         else:
-            parts.append("  <url><loc>%s%s</loc><lastmod>%s</lastmod><priority>%s</priority></url>" % (base, path, today, prio))
+            parts.append("  <url><loc>%s%s</loc><lastmod>%s</lastmod><priority>%s</priority></url>" % (base, path, lastmod, prio))
     parts.append("</urlset>")
     return Response("\n".join(parts) + "\n", mimetype="application/xml")
 
@@ -1828,7 +2053,11 @@ def api_metrics_event():
     event = str(body.get("event") or "").strip().lower()
     if event not in st.CLIENT_EVENT_NAMES:
         return jsonify({"ok": False, "error": "invalid_event", "message": "Unsupported event."}), 400
-    _track_event(event)
+    # Optional allow-listed page tag ("home" | "calculator" | "sheet") so calculator completions
+    # can be told apart from the home hero wedge. Unknown values fall back to the plain source.
+    raw_page = str(body.get("page") or body.get("source") or "").strip().lower()
+    page = st.CLIENT_EVENT_PAGES.get(raw_page)
+    _track_event(event, page=page)
     return jsonify({"ok": True, "counted": True})
 
 

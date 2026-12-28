@@ -38,7 +38,7 @@
   var lastSig = null;
 
   function track(ev) {
-    try { if (window.PD && typeof window.PD.track === 'function') window.PD.track(ev); } catch (e) { /* ignore */ }
+    try { if (window.PD && typeof window.PD.track === 'function') window.PD.track(ev, { page: 'home' }); } catch (e) { /* ignore */ }
   }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {

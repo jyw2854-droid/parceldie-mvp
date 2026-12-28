@@ -56,6 +56,15 @@
   };
   var lastRes = null;
   var timer = null;
+  var lastSig = null;
+
+  // 2026-12-28 measurement gap (G5): dim_calc_completed was only wired on the home hero wedge
+  // (wedge.js). /dim-weight-calculator completions now report the same event with page='calculator'
+  // so the admin metrics can tell the calculator apart from the home widget. Only a real user
+  // action (submit / input / change) counts; the initial automatic run on page load does not.
+  function track(ev) {
+    try { if (window.PD && typeof window.PD.track === 'function') window.PD.track(ev, { page: 'calculator' }); } catch (e) { /* ignore */ }
+  }
 
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
@@ -95,17 +104,18 @@
 
   function schedule() {
     clearTimeout(timer);
-    timer = setTimeout(run, 260);
+    timer = setTimeout(function () { run(true); }, 260);
   }
 
-  function run() {
+  function run(userTriggered) {
     var p = payload();
     if (!(p.product.L > 0 && p.product.W > 0 && p.product.H > 0 && p.weight.value > 0)) {
       resultsEl.innerHTML = '<div class="res-error">' + T('Enter positive product length, width, height and weight.', '제품 길이 · 폭 · 높이와 무게를 0보다 크게 입력해 주세요.') + '</div>';
       return;
     }
+    var sig = JSON.stringify(p);
     fetch('/api/dim/calculate', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(p)
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: sig
     }).then(function (r) { return r.json().then(function (j) { return { ok: r.ok, body: j }; }); })
       .then(function (res) {
         if (!res.ok || !res.body.ok) {
@@ -114,6 +124,10 @@
         }
         lastRes = res.body;
         render(res.body);
+        if (userTriggered && sig !== lastSig) {
+          lastSig = sig;
+          track('dim_calc_completed');
+        }
       })
       .catch(function () {
         resultsEl.innerHTML = '<div class="res-error">' + T('Network error — could not reach the calculator.', '네트워크 오류 — 계산기에 연결하지 못했습니다.') + '</div>';
@@ -209,10 +223,13 @@
     }
   }
 
-  form.addEventListener('submit', function (e) { e.preventDefault(); run(); });
+  form.addEventListener('submit', function (e) { e.preventDefault(); run(true); });
   [els.L, els.W, els.H, els.weightValue, els.boxTare, els.padWeight, els.tapeAllow].forEach(function (el) {
     if (el) el.addEventListener('input', schedule);
   });
+  // A 'change' listener calls run(event) — the Event object is truthy, so it counts as a user
+  // trigger (kept as the exact two-line listener the T22 test asserts). The initial paint below
+  // calls run(false), which is never counted.
   [els.unit, els.weightUnit, els.carrier, els.boardT, els.boxStyle].forEach(function (el) {
     if (el) el.addEventListener('change', run);
   });
@@ -221,5 +238,6 @@
     schedule();
   });
 
-  run();
+  // Initial paint only — never counted as a calc completion.
+  run(false);
 })();

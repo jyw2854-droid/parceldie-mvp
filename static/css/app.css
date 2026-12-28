@@ -1293,3 +1293,17 @@ dialog.struct-picker[open] { display: flex; }
   .blog-cta-box .btn { width: 100%; }
   .blog-head-cta .btn { width: 100%; }
 }
+
+/* ---------- answer-first quick answer block (2026-12-28 AEO/GEO) */
+.quick-answer {
+  margin: 0 0 26px; padding: 16px 20px; background: var(--card);
+  border: 1px solid var(--line); border-left: 4px solid var(--kraft);
+  border-radius: var(--radius); box-shadow: var(--shadow);
+}
+.quick-answer p { margin: 0 0 .6rem; font-size: .96rem; }
+.quick-answer p:last-child { margin-bottom: 0; }
+.quick-answer strong { color: var(--ink); }
+@media (max-width: 640px) {
+  .quick-answer { padding: 14px 16px; }
+  .quick-answer p { font-size: .92rem; }
+}

@@ -407,6 +407,17 @@ METRIC_EVENT_FIELDS = {
 # calc_completed → buy_click stays honest.
 CLIENT_EVENT_NAMES = ("paywall_open", "dim_calc_completed", "dim_open_optimal_dieline")
 
+# Optional `page` property accepted with a client event (2026-12-28): lets the admin metrics tell
+# the home hero wedge apart from /dim-weight-calculator and /sheet-calculator. Stored as a prefix
+# on the aggregate source label, e.g. "calculator-direct". Unknown values are ignored.
+CLIENT_EVENT_PAGES = {
+    "home": "home", "wedge": "home", "home_wedge": "home", "home-wedge": "home",
+    "calculator": "calculator", "dim_calculator": "calculator",
+    "dim-weight-calculator": "calculator", "dim_weight_calculator": "calculator",
+    "sheet": "sheet", "sheet_calculator": "sheet", "sheet-calculator": "sheet",
+}
+CLIENT_EVENT_PAGE_TAGS = ("home", "calculator", "sheet")
+
 # Counter fields in response order.
 METRIC_FIELDS = tuple(dict.fromkeys(METRIC_EVENT_FIELDS.values()))
 
@@ -831,6 +842,10 @@ class Store:
             paid_tier_rows = c.execute(
                 "SELECT tier, COUNT(*) AS c FROM orders WHERE status='paid' GROUP BY tier ORDER BY tier ASC"
             ).fetchall()
+            dim_page_rows = c.execute(
+                "SELECT event, source, SUM(count) AS c FROM daily_metrics "
+                "WHERE event IN ('dim_calc_completed', 'dim_open_optimal_dieline') GROUP BY event, source"
+            ).fetchall()
             revenue_cents = int(c.execute(
                 "SELECT COALESCE(SUM(amount_cents), 0) AS s FROM orders WHERE status='paid'"
             ).fetchone()["s"] or 0)
@@ -875,10 +890,24 @@ class Store:
 
         dim_calc = window_totals["dim_calc_completed"]
         dim_open = window_totals["dim_open_optimal_dieline"]
+        # Page breakdown (2026-12-28): source labels look like "calculator-direct" / "home-internal"
+        # when the client sent a page tag; older rows (no tag) count under "other".
+        dim_by_page = {ev: {tag: 0 for tag in CLIENT_EVENT_PAGE_TAGS + ("other",)}
+                       for ev in ("dim_calc_completed", "dim_open_optimal_dieline")}
+        for row in dim_page_rows:
+            src = str(row["source"] or "")
+            bucket = "other"
+            if "-" in src:
+                tag = src.split("-", 1)[0]
+                if tag in CLIENT_EVENT_PAGE_TAGS:
+                    bucket = tag
+            dim_by_page[row["event"]][bucket] += int(row["c"] or 0)
         dim_funnel = {
             "window_days": days,
             "dim_calc_completed": dim_calc,
             "dim_open_optimal_dieline": dim_open,
+            "calc_by_page": dim_by_page["dim_calc_completed"],
+            "open_by_page": dim_by_page["dim_open_optimal_dieline"],
             "paid_orders_in_window": paid_window,
             "calc_to_open_pct": _rate_pct(dim_open, dim_calc),
             "open_to_paid_pct": _rate_pct(paid_window, dim_open),

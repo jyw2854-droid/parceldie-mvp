@@ -120,9 +120,16 @@
 
   // ---------------------------------------------------------------- first-party metrics
   // Allow-listed engagement counters only (see POST /api/metrics/event). No cookies, no IDs.
-  PD.track = function (event) {
+  // Optional props.page ("home" | "calculator" | "sheet") lets the admin metrics tell the home
+  // hero wedge apart from /dim-weight-calculator (dim_funnel.calc_by_page).
+  PD.track = function (event, props) {
     try {
-      var payload = JSON.stringify({ event: event });
+      var body = { event: event };
+      if (props && typeof props === 'object') {
+        if (typeof props.page === 'string' && props.page) body.page = props.page;
+        if (typeof props.source === 'string' && props.source) body.source = props.source;
+      }
+      var payload = JSON.stringify(body);
       // fetch keepalive survives navigation (same role as sendBeacon) and keeps a plain JSON body.
       if (window.fetch) {
         fetch('/api/metrics/event', { method: 'POST', credentials: 'same-origin',
