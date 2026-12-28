@@ -1,23 +1,29 @@
-"""ParcelDie DIM SEO blog (2026-12-28) — 7 guides published at /blog and /blog/<slug>.
+"""ParcelDie DIM SEO blog (2026-12-28) — 9 guides published at /blog and /blog/<slug>.
 
 Source drafts: products/distribution-sprint-2026-12-26/PARCELDIE_DIM_SEO_5_POSTS.md
-(guides 1–5) and products/marketing-content-2026-12-28/SEO_DRAFTS_2_LEGAL_VERIFIED.md
-(guides 6–7, legal + number pre-check PASS).
+(guides 1–5), products/marketing-content-2026-12-28/SEO_DRAFTS_2_LEGAL_VERIFIED.md
+(guides 6–7) and products/marketing-content-2026-12-28/SEO_DRAFTS_8_9_LEGAL_VERIFIED.md
+(guides 8–9) — legal + number pre-check PASS.
 
 Verifies:
-  * /blog and all 7 article routes return 200 and contain the calculator UTM link
+  * /blog and all 9 article routes return 200 and contain the calculator UTM link
   * no forbidden stale pricing strings (102 / 100+ / normally $7) anywhere in the new pages
   * 2026 divisor + rounding rules, disclaimer, "made-up inputs" labels (and the mailer
     double-wall formula outer_L = cavity_L + 2 × (2t + 2.5t) where the guide uses it) appear
   * meta description, canonical, OpenGraph, Article / BreadcrumbList / FAQPage JSON-LD
   * visible FAQ questions == FAQPage JSON-LD questions
   * /blog is English-only even with the pd_lang=ko cookie (no Korean chrome, cookie untouched)
-  * /blog + 7 article URLs are in sitemap.xml; the calculator page and footer link to /blog
+  * /blog + 9 article URLs are in sitemap.xml; the calculator page and footer link to /blog
   * worked-example numbers match the calculator code (dieline/dimweight.py · production_spec.py)
   * guides 6–7 (how-to-stop-paying-for-air / fedex-dim-divisor-calculation-examples) carry
     the verified legal text: non-affiliation trademark notice, $5 Single Dieline Pass, physical
     dummy warning, and the worked numbers 512÷139 = 3.68 → 4 lb, 72÷139 = 0.52 → 1 lb,
     1,680÷139 = 12.09 → 13 lb, 216÷139 = 1.55 → 5 lb actual
+  * guides 8–9 (ups-retail-vs-daily-rate-dim-divisor-139-vs-166 / ecommerce-box-sizing-guide-
+    right-size-shopify-amazon) carry the verified numbers 1,050÷166 = 6.33 → 7 lb,
+    1,050÷139 = 7.55 → 8 lb, 1,144÷139 = 8.23 → 9 lb, 1,001÷139 = 7.20 → 8 lb,
+    858÷139 = 6.17 → 7 lb, 495÷139 = 3.56 → 4 lb, 495÷166 = 2.98 → 3 lb and the legal text
+    (non-affiliation trademark notice incl. Shopify/Amazon, $5 one-time pass, dummy warning).
 """
 import html as html_mod
 import json
@@ -55,6 +61,8 @@ SLUGS = [
     "mailer-box-outside-dimensions-double-wall-dim-weight",
     "how-to-stop-paying-for-air-in-shipping-boxes",
     "fedex-dim-divisor-calculation-examples-ecommerce",
+    "ups-retail-vs-daily-rate-dim-divisor-139-vs-166",
+    "ecommerce-box-sizing-guide-right-size-shopify-amazon",
 ]
 UTM_URL = ("https://parceldie.com/dim-weight-calculator"
            "?utm_source=blog&utm_medium=seo&utm_campaign=dim-wedge")
@@ -66,6 +74,12 @@ FORMULA = "outer_L = cavity_L + 2 × (2t + 2.5t)"
 NEW_SLUGS = (
     "how-to-stop-paying-for-air-in-shipping-boxes",
     "fedex-dim-divisor-calculation-examples-ecommerce",
+)
+# Guides 6–9 use the legal-verified draft's own wording (and Guides 8–9 carry their own
+# non-affiliation notice naming the carriers they compare).
+DRAFT_WORDED_SLUGS = NEW_SLUGS + (
+    "ups-retail-vs-daily-rate-dim-divisor-139-vs-166",
+    "ecommerce-box-sizing-guide-right-size-shopify-amazon",
 )
 
 
@@ -100,7 +114,7 @@ class BlogRouteTests(unittest.TestCase):
     def test_slugs_match_the_draft(self):
         self.assertEqual(list(blog.SLUGS), SLUGS)
 
-    def test_index_and_all_seven_articles_render(self):
+    def test_index_and_all_nine_articles_render(self):
         self.assertIn("<h1>DIM weight &amp; right-sized box guides</h1>", self.index)
         for slug in SLUGS:
             with self.subTest(slug=slug):
@@ -133,12 +147,12 @@ class BlogRouteTests(unittest.TestCase):
             with self.subTest(slug=slug):
                 html = html_mod.unescape(self.pages[slug])
                 self.assertIn(DISCLAIMER, html)
-                if slug in NEW_SLUGS:
-                    # guides 6–7 label their examples in the verified draft's own wording
-                    need = 2 if slug == SLUGS[5] else 1
+                if slug in DRAFT_WORDED_SLUGS:
+                    # guides 6–9 label their examples in the verified draft's own wording
+                    need = {SLUGS[5]: 2, SLUGS[6]: 1, SLUGS[7]: 2, SLUGS[8]: 1}[slug]
                     self.assertGreaterEqual(html.count("made-up inputs"), need)
                     self.assertIn("trademarks of their respective owners", html)
-                    self.assertIn("not affiliated with, endorsed by, or sponsored by any carrier", html)
+                    self.assertIn("not affiliated with, endorsed by, or sponsored by any", html)
                 else:
                     self.assertIn("Example with made-up inputs", html)
                     self.assertGreaterEqual(html.count("Example with made-up inputs"), 2)
@@ -163,6 +177,10 @@ class BlogRouteTests(unittest.TestCase):
                        "up to the next whole inch", "do not round dimensions"),
             SLUGS[6]: ("166", "up to the next whole inch", "next whole pound", "rounded up to the next whole pound",
                        "greater of actual weight and DIM weight", "12.09", "1.55"),
+            SLUGS[7]: ("166", "up to the next whole inch", "next whole pound", "rounded up", "1 lb steps",
+                       "greater of actual weight", "6.33", "7.55"),
+            SLUGS[8]: ("166", "1,728 in³", "up to the next whole inch", "rounded up", "next whole pound",
+                       "do not round dimensions", "1 ft³", "3.56", "2.98"),
         }
         for slug in SLUGS:
             with self.subTest(slug=slug):
@@ -248,7 +266,7 @@ class BlogSeoTests(unittest.TestCase):
         self.assertEqual([b.get("@type") for b in blocks], ["Blog", "BreadcrumbList"])
         blog_ld = blocks[0]
         self.assertEqual(blog_ld["url"], SITE + "/blog")
-        self.assertEqual(len(blog_ld["blogPost"]), 7)
+        self.assertEqual(len(blog_ld["blogPost"]), 9)
         self.assertEqual([p["url"] for p in blog_ld["blogPost"]],
                          ["%s/blog/%s" % (SITE, s) for s in SLUGS])
         self.assertIn('<link rel="canonical" href="%s/blog">' % SITE, self.index)
@@ -285,7 +303,7 @@ class BlogPlumbingTests(unittest.TestCase):
         cls.ko = cls.c.get("/ko").data.decode()
         cls.ko_calc = cls.c.get("/dim-weight-calculator?lang=ko").data.decode()
 
-    def test_sitemap_lists_blog_and_all_seven_articles(self):
+    def test_sitemap_lists_blog_and_all_nine_articles(self):
         root = ET.fromstring(self.sitemap)
         ns = {"sm": "http://www.sitemaps.org/schemas/sitemap/0.9"}
         locs = [e.text for e in root.findall("sm:url/sm:loc", ns)]
@@ -301,7 +319,7 @@ class BlogPlumbingTests(unittest.TestCase):
         # the teaser sits below the calculator card, not in the hero section
         self.assertLess(self.calc.index('class="calc-card"'), self.calc.index('id="guides"'))
         # Korean calculator page keeps the teaser as English guides, no broken mix
-        self.assertIn("부피무게·박스 크기 가이드 7편", self.ko_calc)
+        self.assertIn("부피무게·박스 크기 가이드 9편", self.ko_calc)
         self.assertIn("Read guide (EN)", self.ko_calc)
 
     def test_footer_links_to_blog_on_en_and_ko(self):
@@ -478,6 +496,86 @@ class BlogWorkedExampleAccuracyTests(unittest.TestCase):
                        "400 ÷ 139 = 2.88 → <strong>3 lb</strong>", "5,709.8 cm³", "1.14 → <strong>1.5 kg</strong>",
                        "±1.0 mm carton / ±1.5 mm E·B flute / ±2.0 mm C·BC flute"):
             self.assertIn(needle, html, needle)
+
+    def test_post8_ups_retail_vs_daily_divisor_numbers(self):
+        # Guide 8: UPS Retail 166 vs UPS Daily 139 — numbers from dieline/dimweight.py
+        retail, daily = dw.carrier_profile("ups_retail"), dw.carrier_profile("ups_daily")
+        self.assertEqual((retail["divisor"], retail["dim_round"]), (166.0, "ceil_in"))
+        self.assertEqual((daily["divisor"], daily["dim_round"]), (139.0, "ceil_in"))
+        box = {"L": 14.2 * 25.4, "W": 9.1 * 25.4, "H": 6.4 * 25.4}
+        g = 2.1 * 453.59237
+        r = dw.dim_core(box, g, retail)
+        d = dw.dim_core(box, g, daily)
+        self.assertEqual(r["carrier_dims"], {"L": 15.0, "W": 10.0, "H": 7.0})
+        self.assertEqual(r["volumes"]["carrier_rounded"]["value"], 1050.0)
+        self.assertEqual((r["dim_raw"], r["dim_weight"], r["actual_billed"], r["billable"]),
+                         (6.33, 7.0, 3.0, 7.0))
+        self.assertEqual((d["dim_raw"], d["dim_weight"], d["actual_billed"], d["billable"]),
+                         (7.55, 8.0, 3.0, 8.0))
+        for dims, vol, raw, billed in (((13, 11, 8), 1144.0, 8.23, 9.0),
+                                       ((13, 11, 7), 1001.0, 7.20, 8.0),
+                                       ((13, 11, 6), 858.0, 6.17, 7.0)):
+            c = dw.dim_core({"L": dims[0] * 25.4, "W": dims[1] * 25.4, "H": dims[2] * 25.4}, g, daily)
+            self.assertEqual((c["volumes"]["carrier_rounded"]["value"], c["dim_raw"], c["dim_weight"]),
+                             (vol, raw, billed), dims)
+        html = APP.test_client().get("/blog/%s" % SLUGS[7]).data.decode()
+        plain = html_mod.unescape(html)
+        for needle in ("15 × 10 × 7 = <strong>1,050 in³</strong>",
+                       "1,050 ÷ 166 = <strong>6.33 lb</strong> (6.325 before rounding) → rounded up to <strong>7 lb</strong>",
+                       "1,050 ÷ 139 = <strong>7.55 lb</strong> (7.554 before rounding) → rounded up to <strong>8 lb</strong>",
+                       "13 × 11 × 8 = <strong>1,144 in³</strong>",
+                       "1,144 ÷ 139 = <strong>8.23 lb</strong> → rounded up to <strong>9 lb</strong>",
+                       "1,001 ÷ 139 = <strong>7.20 lb</strong> → <strong>8 lb</strong>",
+                       "858 ÷ 139 = <strong>6.17 lb</strong> → <strong>7 lb</strong>",
+                       "Example with made-up inputs", "28 box structures", "11 verified FEFCO/ECMA-coded designs",
+                       "17 Beta preview-only structures", "$5 Launch Event one-time payment for one design",
+                       "24 January 2027 (UTC)", "Always cut a physical dummy on your production board",
+                       "UPS, The UPS Store, FedEx and other carrier names are trademarks of their respective owners",
+                       "not affiliated with, endorsed by, or sponsored by any carrier",
+                       "ups-vs-fedex-vs-usps-dimensional-weight-same-box",
+                       "mailer-box-1-inch-too-big-ceiling-rounding"):
+            self.assertIn(needle, plain, needle)
+        low = plain.lower()
+        for bad in ("$7", "normally", "100+", "102", "₩", "ecma a1010", "right right", "20%",
+                    "0.75 in", "first-class", "wait—", "194/166", "surcharge", "guaranteed"):
+            self.assertNotIn(bad, low, bad)
+
+    def test_post9_ecommerce_box_sizing_numbers_and_codes(self):
+        # Guide 9: 11 × 9 × 5 in mailer (495 in³), 1 lb actual weight
+        ups_daily, ups_retail, usps = (dw.carrier_profile("ups_daily"), dw.carrier_profile("ups_retail"),
+                                       dw.carrier_profile("usps"))
+        box = {"L": 11 * 25.4, "W": 9 * 25.4, "H": 5 * 25.4}
+        g = 1 * 453.59237
+        a = dw.calc_box(box, g, "ups_daily", "imperial")
+        b = dw.calc_box(box, g, "ups_retail", "imperial")
+        c = dw.calc_box(box, g, "usps", "imperial")
+        self.assertEqual(a["volumes"]["carrier_rounded"]["value"], 495.0)
+        self.assertEqual((a["dim_raw"], a["billable_lb"]), (3.56, 4.0))
+        self.assertEqual((b["dim_raw"], b["billable_lb"]), (2.98, 3.0))
+        self.assertFalse(c["dim_applied"])                 # USPS DIM only above 1,728 in³
+        self.assertEqual(c["billable_lb"], 1.0)
+        self.assertEqual((ups_daily["divisor"], ups_retail["divisor"], usps["divisor"]), (139.0, 166.0, 139.0))
+        html = APP.test_client().get("/blog/%s" % SLUGS[8]).data.decode()
+        plain = html_mod.unescape(html)
+        for needle in ("11 × 9 × 5 in mailer (495 in³)",
+                       "495 ÷ 139 = 3.56 → <strong>4 lb</strong>",
+                       "495 ÷ 166 = 2.98 → <strong>3 lb</strong>",
+                       "USPS bills the <strong>1 lb actual weight</strong>",
+                       "ECMA A20.20.03.01", "ECMA A20.20.03.03", "A60.20", "FEFCO 0201", "FEFCO 0427",
+                       "13.5 mm", "25–50 mm", "1,728 in³", "Example with made-up inputs",
+                       "28 box structures", "11 verified FEFCO/ECMA-coded designs",
+                       "17 Beta preview-only structures", "$5 Launch Event one-time payment for one design",
+                       "24 January 2027 (UTC)", "Always cut a physical dummy on your production board",
+                       "UPS, FedEx, USPS, DHL, Shopify and Amazon (including Amazon FBA) are trademarks of their respective owners",
+                       "not affiliated with, endorsed by, or sponsored by any carrier, Shopify or Amazon",
+                       "https://parceldie.com/dielines?utm_source=blog&utm_medium=seo&utm_campaign=box-sizing",
+                       "right-size-amazon-fba-box-product-size-cushion",
+                       "mailer-box-outside-dimensions-double-wall-dim-weight"):
+            self.assertIn(needle, plain, needle)
+        low = plain.lower()
+        for bad in ("$7", "normally", "100+", "102", "₩", "ecma a1010", "right right", "20%",
+                    "0.75 in", "first-class", "wait—", "194/166", "surcharge", "guaranteed"):
+            self.assertNotIn(bad, low, bad)
 
 
 if __name__ == "__main__":

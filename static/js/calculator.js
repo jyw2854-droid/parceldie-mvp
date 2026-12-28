@@ -223,6 +223,17 @@
     }
   }
 
+  if (resultsEl) {
+    // 2026-12-28 measurement gap (G5): the DIM result CTA ("Generate dieline for this box") was
+    // never counted on /dim-weight-calculator. Delegated click so it survives every re-render;
+    // reported with page='calculator' to match dim_calc_completed on the same page.
+    resultsEl.addEventListener('click', function (e) {
+      var t = e.target;
+      var a = t && t.closest ? t.closest('#dimGenLink') : null;
+      if (a) track('dim_open_optimal_dieline');
+    });
+  }
+
   form.addEventListener('submit', function (e) { e.preventDefault(); run(true); });
   [els.L, els.W, els.H, els.weightValue, els.boxTare, els.padWeight, els.tapeAllow].forEach(function (el) {
     if (el) el.addEventListener('input', schedule);

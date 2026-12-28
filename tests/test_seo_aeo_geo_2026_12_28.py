@@ -4,7 +4,7 @@ Verifies:
   * /llms.txt (HTTP 200, text/plain; charset=utf-8): accurate facts only (28 public structures =
     11 verified sellable + 17 Beta preview, 86 templates, $5 Launch Event), no stale counts
     (no "100+", no "102", no "normally $7"), divisor formula, links to the calculator, sheet
-    calculator, /blog + all 7 guides and /templates; every internal link resolves.
+    calculator, /blog + all 9 guides and /templates; every internal link resolves.
   * /robots.txt: explicit Allow groups for Googlebot, Bingbot, GPTBot, OAI-SearchBot,
     ChatGPT-User, PerplexityBot, ClaudeBot, Google-Extended; /api/admin stays disallowed;
     Sitemap line present.
@@ -56,6 +56,8 @@ BLOG_SLUGS = [
     "mailer-box-outside-dimensions-double-wall-dim-weight",
     "how-to-stop-paying-for-air-in-shipping-boxes",
     "fedex-dim-divisor-calculation-examples-ecommerce",
+    "ups-retail-vs-daily-rate-dim-divisor-139-vs-166",
+    "ecommerce-box-sizing-guide-right-size-shopify-amazon",
 ]
 CHROME_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
              "Chrome/131.0.0.0 Safari/537.36")
@@ -316,7 +318,7 @@ class BlogStructuredDataRegressionTests(unittest.TestCase):
     def test_blog_index_jsonld_valid(self):
         blocks = _jsonld(self.index)
         self.assertEqual([b["@type"] for b in blocks], ["Blog", "BreadcrumbList"])
-        self.assertEqual(len(blocks[0]["blogPost"]), 7)
+        self.assertEqual(len(blocks[0]["blogPost"]), 9)
 
 
 class TechnicalSeoTests(unittest.TestCase):
@@ -440,6 +442,11 @@ class CalculatorTrackingTests(unittest.TestCase):
         # existing listener contract asserted by test_production_spec_p2_p5 stays intact
         self.assertIn("[els.unit, els.weightUnit, els.carrier, els.boardT, els.boxStyle].forEach(function (el) {\n"
                       "    if (el) el.addEventListener('change', run);", js)
+        # 2026-12-28: the result CTA (Generate dieline for this box) reports dim_open_optimal_dieline
+        # with page='calculator' (delegated click so it survives each re-render).
+        self.assertIn("dim_open_optimal_dieline", js)
+        self.assertIn("closest('#dimGenLink')", js)
+        self.assertIn("if (a) track('dim_open_optimal_dieline');", js)
 
     def test_home_wedge_and_shared_track_send_page_property(self):
         c = APP.test_client()

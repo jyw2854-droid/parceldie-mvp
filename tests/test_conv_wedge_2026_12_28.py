@@ -7,7 +7,7 @@ From the 49-competitor benchmark Top 1 & 3 items for ParcelDie:
      Mailer Box 200 x 150 x 50 mm E-flute preset — a raster preview only; the production vector
      download stays locked (no <a download> / no vector endpoint for the clean preset).
   3. /llms.txt expanded from ~7.1 KB to a full guide: all 28 structure URLs with their
-     FEFCO/ECMA codes, the 11 verified sellable vs 17 Beta preview-only split, the 7 /blog posts,
+     FEFCO/ECMA codes, the 11 verified sellable vs 17 Beta preview-only split, the 9 /blog posts,
      /dim-weight-calculator and the exact $5 Single Dieline Pass rules.
 
 Legal guard: no exaggerated claims (no "guaranteed"/"certified"), no forbidden strings
@@ -50,6 +50,8 @@ BLOG_SLUGS = [
     "mailer-box-outside-dimensions-double-wall-dim-weight",
     "how-to-stop-paying-for-air-in-shipping-boxes",
     "fedex-dim-divisor-calculation-examples-ecommerce",
+    "ups-retail-vs-daily-rate-dim-divisor-139-vs-166",
+    "ecommerce-box-sizing-guide-right-size-shopify-amazon",
 ]
 FORBIDDEN = ("$19", "normally $7", "100+", "102", "guaranteed", "certified")
 
@@ -113,6 +115,10 @@ class PricingWedgeTests(unittest.TestCase):
             self.assertIn(needle, self.ko_w, needle)
         self.assertNotIn("$5", self.ko_w)
         self.assertIn("$4", self.ko_w)
+        # 2026-12-28: ko_price_display already carries "(VAT 포함)" — the fine print must not
+        # repeat it ("$4 (VAT 포함) VAT 포함").
+        self.assertNotIn("VAT 포함)", self.ko_w.replace("$4 (VAT 포함)", ""))
+        self.assertIn("(한국 $4 (VAT 포함))", self.ko_w)
 
     def test_no_forbidden_or_exaggerated_words_in_wedge(self):
         for block, path in ((self.en_w, "/pricing"), (self.ko_w, "/pricing?lang=ko")):
@@ -238,10 +244,10 @@ class LlmsTxtExpandedTests(unittest.TestCase):
         ):
             self.assertIn(needle, self.txt, needle)
 
-    def test_llms_txt_lists_all_7_guides_and_calculator(self):
+    def test_llms_txt_lists_all_9_guides_and_calculator(self):
         self.assertIn("%s/dim-weight-calculator" % SITE, self.txt)
         self.assertIn("%s/blog" % SITE, self.txt)
-        self.assertEqual(len(blog.POSTS), 7)
+        self.assertEqual(len(blog.POSTS), 9)
         for slug in BLOG_SLUGS:
             self.assertIn("%s/blog/%s" % (SITE, slug), self.txt, slug)
 

@@ -1,0 +1,57 @@
+<p>If you ship e-commerce orders through UPS, your shipping invoice is a tug-of-war between actual weight and dimensional (DIM) weight. UPS charges whichever is greater. But if your shipping software, ERP or manual checkout assumes a 166 DIM divisor when you are actually billed at 139 — or the other way around — your shipping-cost model can be off by a pound or more per package.</p>
+<p>This guide explains the difference between the <strong>139 Daily Rate divisor</strong> and the <strong>166 Retail Rate divisor</strong>, runs the same box through both, and shows how to check which divisor applies to your own account before you re-price your packaging.</p>
+
+<h2>The Core Difference: 139 (Daily) vs. 166 (Retail)</h2>
+<p>Dimensional weight pricing exists because delivery vehicles run out of space long before they reach their weight limit. Carriers use a standard formula to price that space:</p>
+<p><strong>DIM weight (lb) = (Length × Width × Height) ÷ DIM divisor</strong></p>
+<p>Measure the <strong>outside</strong> of the assembled box in inches, round each side <strong>up to the next whole inch</strong>, multiply, then divide by the divisor. Round the result up to the next whole pound. Billable weight is the greater of actual weight (also rounded up) and DIM weight.</p>
+<ul>
+  <li><strong>The 166 divisor — UPS Retail Rates (US domestic):</strong> applies to UPS retail counter rates — for example, at The UPS Store or another UPS retail counter — rather than a commercial account. Because dividing by 166 produces a <em>smaller</em> number than dividing by 139, the same box gets a <em>lower</em> DIM weight under the Retail divisor.</li>
+  <li><strong>The 139 divisor — UPS Daily Rates (US):</strong> the published divisor for UPS Daily Rates, used by commercial shippers with a UPS account and daily pickup or an integrated shipping platform. Dividing by a smaller number produces a <em>higher</em> DIM weight than 166 for the exact same box.</li>
+</ul>
+<p><strong>The key point:</strong> the divisor is not the whole bill. UPS Daily Rates and UPS Retail Rates are separate rate schedules, so the rate per pound differs too. Compare the full rate — divisor, base rate, zone and service — in the current UPS rate guide, not the divisor alone.</p>
+<p>A lower divisor means a higher calculated DIM weight: at 139 you are billed for more of the "air" in a lightweight, bulky parcel than at 166. Published divisors are not permanent: confirm the current figure in the carrier's own rate guide, because negotiated contracts can use a different divisor.</p>
+
+<h2>Worked Math Example: Retail (166) vs. Daily (139)</h2>
+<blockquote class="blog-example"><strong>Example with made-up inputs.</strong> The box, weight and calculations below are illustrative — not a quote from any carrier or a real shipment.</blockquote>
+<h3>Step 1: Measure and Round Up</h3>
+<p>Under UPS Daily and Retail rules, each outside measurement is rounded up to the next whole inch before multiplying.</p>
+<ul>
+  <li><strong>Raw box dimensions:</strong> 14.2 in × 9.1 in × 6.4 in</li>
+  <li><strong>Carrier-rounded dimensions:</strong> 15 in × 10 in × 7 in</li>
+  <li><strong>Cubic volume:</strong> 15 × 10 × 7 = <strong>1,050 in³</strong></li>
+  <li><strong>Actual scale weight:</strong> 2.1 lb → rounded up to <strong>3 lb</strong> in 1 lb steps</li>
+</ul>
+
+<h3>Scenario A: UPS Retail counter rate (166 divisor)</h3>
+<p>DIM weight = 1,050 ÷ 166 = <strong>6.33 lb</strong> (6.325 before rounding) → rounded up to <strong>7 lb</strong><br>
+Actual weight 3 lb vs. DIM weight 7 lb → <strong>billable weight: 7 lb</strong></p>
+
+<h3>Scenario B: UPS Daily Rate (139 divisor)</h3>
+<p>DIM weight = 1,050 ÷ 139 = <strong>7.55 lb</strong> (7.554 before rounding) → rounded up to <strong>8 lb</strong><br>
+Actual weight 3 lb vs. DIM weight 8 lb → <strong>billable weight: 8 lb</strong></p>
+<p><strong>The takeaway:</strong> for the exact same 15 × 10 × 7 in box, the 139 Daily Rate divisor assigns a higher billable DIM weight — 8 lb vs. 7 lb — than the 166 Retail divisor. Whether your total shipping cost is higher on Daily or Retail depends on the rate schedule you pay, so model the correct divisor for your account rather than assuming "commercial" always means a lower DIM charge.</p>
+
+<h2>How Shaving 2 Inches Can Drop the DIM Tier</h2>
+<p>Because the divisor is applied to the rounded volume, removing an inch from one side can drop the billable weight — but only when the smaller volume crosses a weight threshold.</p>
+<blockquote class="blog-example"><strong>Example with made-up inputs</strong> — UPS Daily Rate, 139 divisor, whole-inch box sides.</blockquote>
+<p>Take an outside box of <strong>13 × 11 × 8 in</strong>:</p>
+<ul>
+  <li>Volume = 13 × 11 × 8 = <strong>1,144 in³</strong></li>
+  <li>DIM weight = 1,144 ÷ 139 = <strong>8.23 lb</strong> → rounded up to <strong>9 lb</strong></li>
+</ul>
+<p>Trim the height by 1 inch to <strong>13 × 11 × 7 in</strong>:</p>
+<ul>
+  <li>Volume = 1,001 in³ → 1,001 ÷ 139 = <strong>7.20 lb</strong> → <strong>8 lb</strong></li>
+</ul>
+<p>Trim 2 inches to <strong>13 × 11 × 6 in</strong>:</p>
+<ul>
+  <li>Volume = 858 in³ → 858 ÷ 139 = <strong>6.17 lb</strong> → <strong>7 lb</strong></li>
+</ul>
+<p>So 2 inches of dead height can move the billable tier from 9 lb to 7 lb per shipment. The dollar saving depends on your carrier rate, zone and service — and the smaller box must still fit the product with its cushioning. For the rounding thresholds behind this, see <a href="/blog/mailer-box-1-inch-too-big-ceiling-rounding">Your mailer box is 1 inch too big</a>; for a side-by-side carrier breakdown, see <a href="/blog/ups-vs-fedex-vs-usps-dimensional-weight-same-box">UPS vs FedEx vs USPS dimensional weight</a>.</p>
+
+<h2>Check Your Own Divisor Before You Re-Price</h2>
+<p>Manual calculations leave room for rounding errors. Verify your package volume, compare divisors, and preview your dieline structures before production.</p>
+<p>👉 <strong><a href="{{ calc_utm }}">Calculate your DIM weight estimate and test box dimensions with the free ParcelDie DIM Weight Calculator</a></strong> — no account needed.</p>
+<p>When you need production dieline files, ParcelDie's public catalog shows 28 box structures with free 2D/3D previews: 11 verified FEFCO/ECMA-coded designs available for a paid export, and 17 Beta preview-only structures. The Single Dieline Pass is a $5 Launch Event one-time payment for one design (SVG, PDF, DXF and AI, 1:1 scale; commercial use licence included) — no subscription. The Launch Event price applies to purchases completed through 24 January 2027 (UTC); a regional discount is applied automatically at checkout by billing country, and your exact price is shown before you pay. Always cut a physical dummy on your production board before ordering a production run.</p>
+<p><em>UPS, The UPS Store, FedEx and other carrier names are trademarks of their respective owners. ParcelDie is not affiliated with, endorsed by, or sponsored by any carrier.</em></p>

@@ -1,8 +1,9 @@
-"""ParcelDie DIM SEO blog — 7 decision-grade guides (published 2026-12-28).
+"""ParcelDie DIM SEO blog — 9 decision-grade guides (published 2026-12-28).
 
 Source drafts: products/distribution-sprint-2026-12-26/PARCELDIE_DIM_SEO_5_POSTS.md
-(guides 1–5) and products/marketing-content-2026-12-28/SEO_DRAFTS_2_LEGAL_VERIFIED.md
-(guides 6–7, legal + number pre-check PASS — body text copied as verified).
+(guides 1–5), products/marketing-content-2026-12-28/SEO_DRAFTS_2_LEGAL_VERIFIED.md
+(guides 6–7) and products/marketing-content-2026-12-28/SEO_DRAFTS_8_9_LEGAL_VERIFIED.md
+(guides 8–9) — legal + number pre-check PASS, body text copied as verified.
 (양원님 「ParcelDie 쐐기 적용 설계서」 §4.1 합격 조건 — 계산 전제 명시, 입력값 공개 예시만,
 계산기 UTM 링크. 가이드 1~5는 메일러 이중벽 공식 outer_L = cavity_L + 2 × (2t + 2.5t) 적용,
 지어낸 절감 사례 금지.)
@@ -31,14 +32,16 @@ DISCLAIMER = ("Estimates use the published 2026 carrier divisor and rounding rul
               "The carrier's own rate guide always wins.")
 
 INDEX_TITLE = "ParcelDie Guides — DIM Weight, Rounding & Mailer Box Sizing (2026)"
-INDEX_DESC = ("Seven worked guides to 2026 dimensional weight: carrier divisors and rounding rules, "
-              "ceiling-rounding thresholds, UPS vs FedEx vs USPS vs DHL vs Amazon FBA, FedEx divisor "
-              "calculation examples, how to stop paying for air in shipping boxes, and the "
+INDEX_DESC = ("Nine worked guides to 2026 dimensional weight: carrier divisors and rounding rules, "
+              "ceiling-rounding thresholds, UPS vs FedEx vs USPS vs DHL vs Amazon FBA, UPS Retail vs "
+              "Daily rate divisors (166 vs 139), FedEx divisor calculation examples, e-commerce box "
+              "sizing for Shopify and Amazon FBA, how to stop paying for air in shipping boxes, and the "
               "FEFCO 0427 mailer double-wall outside formula.")
 INDEX_HEADLINE = "DIM weight & right-sized box guides"
-INDEX_LEDE = ("Seven worked guides to dimensional weight in 2026: the divisor and rounding rules for "
+INDEX_LEDE = ("Nine worked guides to dimensional weight in 2026: the divisor and rounding rules for "
               "UPS, FedEx, USPS, DHL Express and Amazon FBA, the inch thresholds that change the bill, "
-              "FedEx divisor calculation examples, how to stop paying for air in shipping boxes, and the "
+              "UPS Retail vs Daily rate divisors, FedEx divisor calculation examples, Shopify and "
+              "Amazon FBA box sizing, how to stop paying for air in shipping boxes, and the "
               "FEFCO 0427 mailer double-wall formula. Every worked example is labelled "
               "Example with made-up inputs — no invented case studies.")
 
@@ -69,7 +72,7 @@ POSTS = [
     {
         "slug": "dimensional-weight-calculator-right-size-box",
         "number": 1,
-        "eyebrow": "Guide 1 of 7 · DIM weight calculator",
+        "eyebrow": "Guide 1 of 9 · DIM weight calculator",
         "crumb": "Dimensional weight calculator",
         "card_title": "Dimensional weight calculator: find the box size that drops your billable weight",
         "title": "Dimensional weight calculator: find the box size that drops your billable weight",
@@ -104,7 +107,7 @@ POSTS = [
     {
         "slug": "mailer-box-1-inch-too-big-ceiling-rounding",
         "number": 2,
-        "eyebrow": "Guide 2 of 7 · Ceiling rounding",
+        "eyebrow": "Guide 2 of 9 · Ceiling rounding",
         "crumb": "Mailer box 1 inch too big",
         "card_title": "Your mailer box is 1 inch too big: how ceiling rounding raises your shipping bill",
         "title": "Your mailer box is 1 inch too big: how ceiling rounding raises your shipping bill",
@@ -135,7 +138,7 @@ POSTS = [
     {
         "slug": "ups-vs-fedex-vs-usps-dimensional-weight-same-box",
         "number": 3,
-        "eyebrow": "Guide 3 of 7 · Carrier comparison",
+        "eyebrow": "Guide 3 of 9 · Carrier comparison",
         "crumb": "UPS vs FedEx vs USPS DIM weight",
         "card_title": "UPS vs FedEx vs USPS dimensional weight: same box, different billable weight",
         "title": "UPS vs FedEx vs USPS dimensional weight: same box, different billable weight",
@@ -169,7 +172,7 @@ POSTS = [
     {
         "slug": "right-size-amazon-fba-box-product-size-cushion",
         "number": 4,
-        "eyebrow": "Guide 4 of 7 · Amazon FBA",
+        "eyebrow": "Guide 4 of 9 · Amazon FBA",
         "crumb": "Right-size your Amazon FBA box",
         "card_title": "Right-size your Amazon FBA box: product size + cushion → smallest box that fits",
         "title": "Right-size your Amazon FBA box: product size + cushion → smallest box that fits",
@@ -201,7 +204,7 @@ POSTS = [
     {
         "slug": "mailer-box-outside-dimensions-double-wall-dim-weight",
         "number": 5,
-        "eyebrow": "Guide 5 of 7 · Mailer outside dimensions",
+        "eyebrow": "Guide 5 of 9 · Mailer outside dimensions",
         "crumb": "Mailer box outside dimensions",
         "card_title": "Mailer box outside dimensions: why double walls change your DIM weight",
         "title": "Mailer box outside dimensions: why double walls change your DIM weight",
@@ -234,7 +237,7 @@ POSTS = [
     {
         "slug": "how-to-stop-paying-for-air-in-shipping-boxes",
         "number": 6,
-        "eyebrow": "Guide 6 of 7 · Stop paying for air",
+        "eyebrow": "Guide 6 of 9 · Stop paying for air",
         "crumb": "Stop paying for air",
         "card_title": "How to Stop Paying for Air in Shipping Boxes",
         "title": "How to Stop Paying for Air in Shipping Boxes",
@@ -272,7 +275,7 @@ POSTS = [
     {
         "slug": "fedex-dim-divisor-calculation-examples-ecommerce",
         "number": 7,
-        "eyebrow": "Guide 7 of 7 · FedEx DIM examples",
+        "eyebrow": "Guide 7 of 9 · FedEx DIM examples",
         "crumb": "FedEx DIM divisor examples",
         "card_title": "FedEx DIM Divisor Calculation Examples for E-Commerce Sellers",
         "title": "FedEx DIM Divisor Calculation Examples for E-Commerce Sellers",
@@ -308,6 +311,104 @@ POSTS = [
              "24 January 2027, UTC; a regional discount is applied automatically at checkout by billing "
              "country, and the exact price is shown before you pay), unlocks one design in SVG, PDF, "
              "DXF and AI at 1:1 scale, and there are no subscriptions or recurring fees."),
+        ],
+    },
+    {
+        "slug": "ups-retail-vs-daily-rate-dim-divisor-139-vs-166",
+        "number": 8,
+        "eyebrow": "Guide 8 of 9 · UPS Retail vs Daily divisor",
+        "crumb": "UPS Retail vs Daily divisor",
+        "card_title": "UPS Retail vs Daily Rate DIM Weight Divisor (Daily 139 vs Retail 166): Which One Are You Actually Paying?",
+        "title": "UPS Retail vs Daily Rate DIM Weight Divisor (Daily 139 vs Retail 166): Which One Are You Actually Paying?",
+        "meta_title": "UPS Retail vs Daily Rate DIM Weight Divisor (Daily 139 vs Retail 166): Which One Are You Actually Paying?",
+        "meta_desc": ("UPS Retail Rates use a 166 DIM divisor; UPS Daily Rates use 139. See the same "
+                      "15×10×7 in box billed at 7 lb vs 8 lb, plus the rounding rules."),
+        "keywords": ["ups retail vs daily rate dim divisor 139 vs 166", "ups dim divisor", "ups retail 166",
+                     "ups daily 139", "dimensional weight ups retail vs daily"],
+        "date": DATE, "reading_time": "5 min read",
+        "related": ["ups-vs-fedex-vs-usps-dimensional-weight-same-box",
+                    "mailer-box-1-inch-too-big-ceiling-rounding",
+                    "fedex-dim-divisor-calculation-examples-ecommerce"],
+        "faqs": [
+            ("What DIM divisor does UPS Retail use vs UPS Daily Rates?",
+             "UPS Retail Rates (US domestic counter rates) use a 166 divisor; UPS Daily Rates use 139. "
+             "Because 166 divides the same volume into fewer pounds, the same box gets a lower DIM "
+             "weight under the Retail divisor — but the two are separate rate schedules, so compare "
+             "the full rate in the current UPS rate guide."),
+            ("Which divisor gives the higher DIM weight, 139 or 166?",
+             "139 does. A 15 × 10 × 7 in box (1,050 in³) works out to 6.33 lb under 166, which rounds "
+             "up to 7 lb, and 7.55 lb under 139, which rounds up to 8 lb."),
+            ("How does UPS round box dimensions and weight for DIM weight?",
+             "Under UPS Daily and Retail rules, each outside measurement is rounded up to the next "
+             "whole inch before multiplying, the DIM result is rounded up to the next whole pound, "
+             "and billable weight is the greater of actual weight (also rounded up) and DIM weight."),
+            ("Does shaving an inch off a box always lower my UPS bill?",
+             "No. Removing an inch lowers the billable weight only when the smaller volume crosses a "
+             "weight threshold. A 13 × 11 × 8 in box bills 9 lb at the 139 divisor; trimming to "
+             "13 × 11 × 7 in bills 8 lb, and 13 × 11 × 6 in bills 7 lb. The dollar saving depends on "
+             "your rate, zone and service."),
+            ("Are the worked examples a quote from UPS?",
+             "No. The examples use made-up inputs and the published 2026 divisor and rounding rules. "
+             "Your actual rate depends on your carrier contract, zone and service, and the carrier's "
+             "own rate guide always wins."),
+            ("What does the $5 Single Dieline Pass include?",
+             "The Single Dieline Pass is a $5 Launch Event one-time payment for one design (SVG, PDF, "
+             "DXF and AI at 1:1 scale; commercial use licence included) — no subscription. It applies "
+             "to purchases completed through 24 January 2027 (UTC); a regional discount is applied "
+             "automatically at checkout by billing country, and your exact price is shown before you pay."),
+        ],
+    },
+    {
+        "slug": "ecommerce-box-sizing-guide-right-size-shopify-amazon",
+        "number": 9,
+        "eyebrow": "Guide 9 of 9 · E-commerce box sizing",
+        "crumb": "E-commerce box sizing",
+        "card_title": "E-Commerce Box Sizing Guide: How to Pick the Right-Sized Box for Shopify & Amazon FBA",
+        "title": "E-Commerce Box Sizing Guide: How to Pick the Right-Sized Box for Shopify & Amazon FBA",
+        "meta_title": "E-Commerce Box Sizing Guide: How to Pick the Right-Sized Box for Shopify & Amazon FBA",
+        "meta_desc": ("How to right-size boxes for Shopify D2C and Amazon FBA: DIM breakpoints, void "
+                      "fill, cushioning rules of thumb and FEFCO 0201 vs 0427 vs ECMA folding cartons."),
+        "keywords": ["ecommerce box sizing guide right size shopify amazon", "shopify box size",
+                     "amazon fba box sizing", "fefco 0201 vs 0427", "box size for ecommerce shipping"],
+        "date": DATE, "reading_time": "6 min read",
+        "related": ["right-size-amazon-fba-box-product-size-cushion",
+                    "mailer-box-outside-dimensions-double-wall-dim-weight",
+                    "dimensional-weight-calculator-right-size-box"],
+        "faqs": [
+            ("What box sizes trigger DIM weight for Shopify and Amazon FBA orders?",
+             "It depends on the carrier. UPS Daily and FedEx use 139 in³/lb and round each outer side "
+             "up to the next whole inch; UPS Retail uses 166; USPS applies DIM (139) only above "
+             "1,728 in³ (1 ft³); DHL Express and Amazon FBA do not round dimensions. Billable weight "
+             "is the greater of actual weight (rounded up) and DIM weight — fractional pounds are "
+             "rounded up to the next whole pound."),
+            ("How much cushion should I leave around a product?",
+             "As a rule of thumb — not a carrier or FEFCO standard — many packers use 25–50 mm "
+             "(about 1–2 in) of foam or equivalent per side for fragile glassware. The smallest box "
+             "still has to fit the product with its cushioning."),
+            ("Is there an official void fill percentage rule?",
+             "No. There is no official carrier void fill percentage rule — a snug fit is the "
+             "practical target. If every order needs a thick layer of void fill just to stop the "
+             "product moving, the carton is probably too large."),
+            ("What is the difference between FEFCO 0201 and FEFCO 0427?",
+             "FEFCO 0201 is the regular slotted container (RSC): one blank with top and bottom flaps "
+             "that usually needs tape to seal. FEFCO 0427 is a one-piece, glue-free die-cut mailer "
+             "with rolled double side walls, a hinged lid and a front tuck flap with lock ears; it "
+             "generally uses more board per box and may cost more — ask your converter."),
+            ("Can a folding carton ship on its own?",
+             "Usually not. Folding cartons (ECMA styles such as the Reverse Tuck End Carton, "
+             "ECMA A20.20.03.01) have less drop protection than corrugated and most are not designed "
+             "to ship alone as a parcel. Test before relying on one as the only shipper, or place it "
+             "in an outer corrugated box such as an RSC."),
+            ("Does right-sizing a box guarantee lower shipping costs?",
+             "No. Right-sizing can lower billable weight, cut void fill and reduce waste, but the "
+             "dollar saving depends on your carrier rate, zone and service. Estimates use the "
+             "published 2026 carrier divisor and rounding rules shown with each result, and the "
+             "carrier's own rate guide always wins."),
+            ("What does the $5 Single Dieline Pass include?",
+             "The Single Dieline Pass is a $5 Launch Event one-time payment for one design (SVG, PDF, "
+             "DXF and AI at 1:1 scale; commercial use licence included) — no subscription. It applies "
+             "to purchases completed through 24 January 2027 (UTC); a regional discount is applied "
+             "automatically at checkout by billing country, and your exact price is shown before you pay."),
         ],
     },
 ]
