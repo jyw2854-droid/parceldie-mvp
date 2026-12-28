@@ -75,7 +75,7 @@
         {% endif %}
       </ul>
       {% if t.id == 'single' %}<p class="buy-reassure">결제 즉시 다운로드 · 인쇄소 호환 · 14일 파일 보장</p>{% endif %}
-      <button type="button" class="btn {{ 'btn-kraft btn-primary' if t.id == 'single' else 'btn-ink' }} js-buy" data-tier="{{ t.id }}">
+      <button type="button" class="btn {{ 'btn-kraft btn-primary' if t.id == 'single' else 'btn-ghost tier-btn-quiet' }} js-buy" data-tier="{{ t.id }}">
         {% if t.id == 'single' %}{{ ko_price_display }} 구매{% else %}{{ t.price }} 구매{% endif %}
       </button>
       {% if t.id == 'single' %}
@@ -103,7 +103,7 @@
         {% endif %}
       </ul>
       {% if t.id == 'single' %}<p class="buy-reassure">Instant download · Production template · 14-day file guarantee</p>{% endif %}
-      <button type="button" class="btn {{ 'btn-kraft btn-primary' if t.id == 'single' else 'btn-ink' }} js-buy" data-tier="{{ t.id }}">
+      <button type="button" class="btn {{ 'btn-kraft btn-primary' if t.id == 'single' else 'btn-ghost tier-btn-quiet' }} js-buy" data-tier="{{ t.id }}">
         {{ 'Buy for ' + t.price if not demo_mode else 'Sandbox checkout · ' + t.price }}
       </button>
       {% if t.id == 'single' %}

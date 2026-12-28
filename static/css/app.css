@@ -1472,3 +1472,8 @@ dialog.struct-picker[open] { display: flex; }
   .res-actions .res-cta select { flex: 1 1 100%; }
   .res-primary-cta { flex: 1 1 100%; width: 100%; }
 }
+/* 2026-12-29 hierarchy polish: the $5 kraft button is the only filled CTA in the pricing row */
+.tier-card .btn.tier-btn-quiet { background: var(--paper); color: var(--ink); border-color: var(--line-2); }
+.tier-card .btn.tier-btn-quiet:hover { background: var(--card); border-color: var(--kraft); }
+/* home: the hero CTA is the big one; the in-card submit stays a steady 46px */
+.wedge-calc-btn { min-height: 46px; }
