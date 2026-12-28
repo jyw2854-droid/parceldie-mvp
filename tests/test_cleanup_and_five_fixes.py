@@ -66,12 +66,14 @@ class CatalogCleanupTests(unittest.TestCase):
     def setUp(self):
         self.c = APP.test_client()
 
-    def test_public_catalog_is_11_verified_plus_cake_popup(self):
-        # 2026-12-27 reopen batch 2: 11 verified + 17 Beta preview (cake-popup + 8 batch-1 + 8 batch-2)
+    def test_public_catalog_is_14_verified_plus_14_beta(self):
+        # 2026-12-27 reopen batch 2: 11 verified + 17 Beta preview; 2026-12-28 promotion wave:
+        # gable-box / two-piece-box / sleeve-box gain official codes → 14 verified + 14 Beta preview
         verified = [s for s in g.STRUCTURE_ORDER if spec.is_verified(g.STRUCTURES[s].get("code"))]
-        self.assertEqual(len(verified), 11)
+        self.assertEqual(len(verified), 14)
         extra = set(spec.CATALOG_EXTRA_VISIBLE)
         self.assertEqual(len(extra), 17)
+        self.assertEqual(len([s for s in extra if not spec.is_verified(g.STRUCTURES[s].get("code"))]), 14)
         self.assertEqual(set(A.VISIBLE_SLUGS), set(verified) | extra)
         self.assertEqual(len(A.VISIBLE_SLUGS), 28)
         self.assertEqual(len(A.HIDDEN_SLUGS), 74)

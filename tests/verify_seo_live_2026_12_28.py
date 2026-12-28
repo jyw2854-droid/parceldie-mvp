@@ -64,7 +64,7 @@ def main():
           st == 200 and "text/plain" in h.get("Content-Type", "") and "charset=utf-8" in h.get("Content-Type", ""),
           h.get("Content-Type"))
     check("live llms.txt facts (28 = 11+17, 86 templates, $5 Launch Event)",
-          all(x in txt for x in ("28 (11 verified sellable + 17 Beta preview)", "86", "$5 Launch Event")))
+          all(x in txt for x in ("28 (14 verified sellable + 14 Beta preview)", "86", "$5 Launch Event")))
     check("live llms.txt no stale strings", not any(x in txt for x in ("100+", "102", "normally $7")))
     for link in ("https://parceldie.com/dim-weight-calculator", "https://parceldie.com/sheet-calculator",
                  "https://parceldie.com/blog", "https://parceldie.com/templates"):

@@ -389,16 +389,21 @@ class T12CustomThicknessTests(unittest.TestCase):
 
 
 class SalesGateP0Tests(unittest.TestCase):
-    def test_gate_counts_11_verified_and_90_beta(self):
+    def test_gate_counts_14_verified_and_88_beta(self):
         sm = spec.gate_summary(g.STRUCTURES)
         self.assertEqual(sm["total"], 102)
-        self.assertEqual(sm["verified"], 11)
-        self.assertEqual(sm["beta"], 91)
+        self.assertEqual(sm["verified"], 14)
+        self.assertEqual(sm["beta"], 88)
         for slug in ("mailer-box", "rsc-shipping-box", "straight-tuck-end", "tuck-end-carton",
                      "auto-lock-bottom", "snap-lock-bottom", "pillow-box", "flip-top-box",
-                     "hsc-box", "five-panel-folder", "full-overlap-rsc"):
+                     "hsc-box", "five-panel-folder", "full-overlap-rsc",
+                     # 2026-12-28 promotion wave
+                     "gable-box", "two-piece-box", "sleeve-box"):
             self.assertTrue(spec.is_verified(g.STRUCTURES[slug]["code"]), slug)
-        self.assertFalse(spec.is_verified(g.STRUCTURES["gable-box"]["code"]))
+        self.assertEqual(g.STRUCTURES["gable-box"]["code"], "FEFCO 0217")
+        self.assertEqual(g.STRUCTURES["two-piece-box"]["code"], "FEFCO 0300")
+        self.assertEqual(g.STRUCTURES["sleeve-box"]["code"], "FEFCO 0503")
+        self.assertFalse(spec.is_verified(g.STRUCTURES["drawer-box"]["code"]))
 
     def test_beta_structure_page_shows_badge_and_disables_paid_download(self):
         c = APP.test_client()
@@ -446,7 +451,7 @@ class SalesGateP0Tests(unittest.TestCase):
         self.assertEqual(r.status_code, 402)  # pass required, not a beta block
 
     def test_catalog_marks_beta_cards(self):
-        # 2026-12-27 reopen batch 2: 11 verified + 17 Beta / preview only. Every Beta structure card
+        # 2026-12-28 promotion wave: 14 verified + 14 Beta / preview only. Every Beta structure card
         # carries the Beta pill (structures view), and Beta-based templates carry it too.
         import app as _A
         c = APP.test_client()
@@ -454,7 +459,7 @@ class SalesGateP0Tests(unittest.TestCase):
         self.assertIn("Beta / preview only", html)
         self.assertIn('pill pill-beta', html)
         beta_visible = [s for s in _A.VISIBLE_SLUGS if not spec.is_verified(g.STRUCTURES[s].get("code"))]
-        self.assertEqual(len(beta_visible), 17)
+        self.assertEqual(len(beta_visible), 14)
         self.assertEqual(html.count('pill pill-beta'), len(beta_visible))
         for slug in beta_visible:
             self.assertIn('data-slug="%s"' % slug, html)

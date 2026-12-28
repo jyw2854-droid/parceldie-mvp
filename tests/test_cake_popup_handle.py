@@ -147,7 +147,7 @@ class CakePopupHandleRegistrationTests(unittest.TestCase):
         self.assertTrue(doc["gate"]["beta"])
         self.assertFalse(doc["gate"]["sellable"])
         sm = spec.gate_summary(g.STRUCTURES)
-        self.assertEqual((sm["total"], sm["verified"], sm["beta"]), (102, 11, 91))
+        self.assertEqual((sm["total"], sm["verified"], sm["beta"]), (102, 14, 88))
 
     def test_catalog_registries(self):
         self.assertIn(SLUG, pop.STANDARD)

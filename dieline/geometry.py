@@ -152,7 +152,7 @@ STRUCTURES = {
     },
     "sleeve-box": {
         "name": "Sleeve / Slipcase Box",
-        "code": "Tube sleeve",
+        "code": "FEFCO 0503",
         "category": "apparel",
         "sub": "Open-ended wrap with glue seam",
         "blurb": "Four-panel open-ended sleeve that slides over a tray or product. One glue seam, no flaps.",
@@ -169,7 +169,7 @@ STRUCTURES = {
     },
     "two-piece-box": {
         "name": "Two-Piece Lid & Base Box",
-        "code": "Telescope box",
+        "code": "FEFCO 0300",
         "category": "gift",
         "sub": "Separate tray and lid · gift, candle, apparel",
         "blurb": "A glued-corner tray and a matching lid with a calculated clearance, exported as two dielines on one sheet.",
@@ -244,7 +244,7 @@ STRUCTURES = {
     },
     "gable-box": {
         "name": "Gable Box",
-        "code": "Gable carry box",
+        "code": "FEFCO 0217",
         "category": "food",
         "sub": "Built-in handle · bakery, takeaway, gift sets",
         "blurb": "Carry box with pitched roof panels, a finger-hole handle formed by two back-to-back handle panels and triangular gable ends, on a locking 1-2-3 bottom.",
@@ -257,12 +257,12 @@ STRUCTURES = {
             ("Body height (outer, body only)", "body_H = H + 2t"),
             ("Roof rise", "roof_H = max(18, 0.5W)"),
             ("Handle height", "handle_H = clamp(0.55·(W + t), 25, 60)"),
-            ("Total height (DIM)", "total_H = body_H + roof_H + handle_H (computed from geometry)"),
+            ("Total height (DIM)", "total_H = (H + 2t) + roof_H + handle_H (body outer + roof + handle, from geometry)"),
             ("Roof panel", "(L + t) × √(roof_H² + ((W + t)/2)²), folded 90° − roof pitch"),
             ("Handle panel ×2", "(L + t) × clamp(0.55·(W + t), 25, 60), reverse crease"),
-            ("Finger hole ×2", "stadium slot, length min(L + t − 25, 120), height 20"),
+            ("Finger hole ×2", "stadium slot, length clamp(L + t − 25, 24, 120), height 20"),
             ("Gable end ×2", "triangle, base W + t, height roof_H"),
-            ("Bottom", "1-2-3 snap-lock (same geometry as the snap-lock carton)"),
+            ("Bottom", "1-2-3 snap-lock base (ECMA A55.20 geometry — confirm on the converter dummy)"),
         ],
         "uses": "Bakery and cupcake boxes, takeaway meals, party favours, gift sets, meal kits.",
     },
@@ -676,7 +676,17 @@ def union_outline(polys):
                 break
             cur = nxt
         if len(pts) >= 3:
-            loops.append(pts)
+            # 2026-12-28: drop consecutive duplicate vertices (collinear sub-segment junctions
+            # kept the same point twice — gable-box roof/handle seam had 4 zero-length segments)
+            ded = []
+            for pt in pts:
+                if ded and abs(pt[0] - ded[-1][0]) < 1e-3 and abs(pt[1] - ded[-1][1]) < 1e-3:
+                    continue
+                ded.append(pt)
+            while len(ded) > 1 and abs(ded[0][0] - ded[-1][0]) < 1e-3 and abs(ded[0][1] - ded[-1][1]) < 1e-3:
+                ded.pop()
+            if len(ded) >= 3:
+                loops.append(ded)
     return loops
 
 
@@ -2102,9 +2112,17 @@ def _tube_faces(L, W, H, t, part, prefix, labels=("BOTTOM", "SIDE", "TOP", "SIDE
         faces.append(_f(ids[i], labels[i], rect(x[i], 0, x[i + 1], Lm), parent=ids[i - 1] if i else None,
                         hinge=((x[i], 0), (x[i], Lm)) if i else None, angle=90.0, part=part))
     tp = min(4.0, Lm * 0.06)
+    # 2026-12-28 promotion audit (FEFCO 0503 sleeve-box / FEFCO 0300 drawer-box sleeve): the glue
+    # seam used to fold LAST (0.90–1.00), hanging below the bottom panel and swinging up through
+    # it at 96–99.8 %.  It is now a pre-broken seam (fold_choreo: sleeve glue 0.00–0.10, drawer
+    # l_glue 0.00–0.10) that folds inward while the tube is still flat and is carried round by
+    # the closing wall; the board-thickness lift (along −normal, i.e. outward) lets the tab slip
+    # under the bottom edge and seat flush on the outer face of the bottom panel (mid-surface at
+    # −t/2) instead of cutting through it — 0 penetrations on the 0.005 fold grid for all presets
+    # × fc300/fc350/fc400/e-flute (0.001 grid also clean).
     faces.append(_f(prefix + "glue", "GLUE", [(x[4], 0), (x5, tp), (x5 - 3.0, Lm - tp), (x[4], Lm)],
                     parent=ids[3], hinge=((x[4], 0), (x[4], Lm)), angle=90.0, small=True, part=part,
-                    nudge=(0.0, 0.0, _layer_gap(t))))
+                    nudge=(0.0, 0.0, _layer_gap(t)), lift=t))
     faces[2]["print"] = True
     return faces
 
@@ -3093,9 +3111,12 @@ def build_dieline(structure, L, W, H, units="mm", mode="inner", t=None, board=No
         if fc.get("label_pos"):
             cx, cy = fc["label_pos"]
             if fc.get("label_band_h"):
-                # the live preview draws the two-line block (title + dim sub) centred at
-                # y + 0.206 * size * ts — shift the anchor so the block sits in the middle of the band
-                _y_off = -0.206 * size * _lts + 0.15 * size
+                # 2026-12-28 promotion audit: the preview draws a two-line block (title baseline at
+                # y, dim sub baseline at y + 0.95·size·ts). _label_block_box spans
+                # base − 0.74·0.92·size·ts … base + (0.95 + 0.16·0.62)·size·ts, so its centre sits
+                # at base + 0.1842·size·ts. Anchor the baseline there so the whole block (not just
+                # the title) is centred in the label band and the dim sub clears the finger hole.
+                _y_off = 0.1842 * size * _lts
         _fhl = _holes_by_face.get(fc["id"])
         if _fhl:
             _slit_boxes = []

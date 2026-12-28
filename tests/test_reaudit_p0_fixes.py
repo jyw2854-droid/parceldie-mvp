@@ -151,7 +151,10 @@ class PillowShapeAndFormulaTests(unittest.TestCase):
 
 
 class HonestStructureCountTests(unittest.TestCase):
-    """Item 2 — 11 verified sellable structures + Beta preview (never "all sellable")."""
+    """Item 2 — 14 verified sellable structures + 14 Beta preview (never "all sellable").
+
+    2026-12-28 promotion wave: gable-box (FEFCO 0217), two-piece-box (FEFCO 0300) and sleeve-box
+    (FEFCO 0503) moved from Beta preview to verified sellable (11 → 14 verified, 17 → 14 Beta)."""
 
     @classmethod
     def setUpClass(cls):
@@ -163,10 +166,11 @@ class HonestStructureCountTests(unittest.TestCase):
     def test_public_counts_are_split(self):
         pub = A._structures_public()
         self.assertEqual(len(pub), len(A.VISIBLE_SLUGS))
-        self.assertEqual(sum(1 for s in pub if s["sellable"]), 11)
-        self.assertEqual(sum(1 for s in pub if not s["sellable"]), len(A.VISIBLE_SLUGS) - 11)
+        self.assertEqual(sum(1 for s in pub if s["sellable"]), 14)
+        self.assertEqual(sum(1 for s in pub if not s["sellable"]), len(A.VISIBLE_SLUGS) - 14)
         self.assertEqual(sorted(s["slug"] for s in pub if not s["sellable"]),
-                         sorted(spec.CATALOG_EXTRA_VISIBLE))
+                         sorted(s for s in spec.CATALOG_EXTRA_VISIBLE
+                                if not spec.is_verified(g.STRUCTURES[s].get("code"))))
 
     def test_no_page_sells_all_12_as_verified_or_paid(self):
         banned = ["verified structures only", "Verified production structures only",
@@ -176,9 +180,9 @@ class HonestStructureCountTests(unittest.TestCase):
             for bad in banned:
                 self.assertNotIn(bad, html, "%s still says %r" % (path, bad))
 
-    def test_english_pages_state_11_verified_plus_1_beta(self):
-        phrase = "11 verified sellable"
-        nb = A._visible_tab_counts()["all"] - 11
+    def test_english_pages_state_14_verified_plus_14_beta(self):
+        phrase = "14 verified sellable"
+        nb = A._visible_tab_counts()["all"] - 14
         nt = len(A.VISIBLE_PRESETS)
         for path in ("/", "/dielines", "/dielines?view=templates"):
             self.assertIn(phrase, self.pages[path], path)
@@ -186,35 +190,35 @@ class HonestStructureCountTests(unittest.TestCase):
         home_txt = _strip(self.pages["/"])
         pricing_txt = _strip(self.pages["/pricing"])
         # 30-day pass must not promise the Beta structures
-        self.assertIn("All 11 verified sellable structures & %d templates + all formats (%d Beta preview is free to preview only)" % (nt, nb), home_txt)
-        self.assertIn("All 11 verified sellable structures & %d templates, all formats (%d Beta preview is not purchasable)" % (nt, nb), pricing_txt)
+        self.assertIn("All 14 verified sellable structures & %d templates + all formats (%d Beta preview is free to preview only)" % (nt, nb), home_txt)
+        self.assertIn("All 14 verified sellable structures & %d templates, all formats (%d Beta preview is not purchasable)" % (nt, nb), pricing_txt)
         self.assertNotIn("All %d structures & %d templates" % (nt, nt), pricing_txt)
         self.assertNotIn("All %d public structures & %d templates" % (nt, nt), home_txt)
 
-    def test_korean_pages_state_11_verified_plus_beta_1(self):
+    def test_korean_pages_state_14_verified_plus_beta_14(self):
         ns = len(A.VISIBLE_SLUGS)
-        nb = ns - 11
+        nb = ns - 14
         nt = len(A.VISIBLE_PRESETS)
         for path in ("/ko", "/pricing?lang=ko"):
             txt = _strip(APP.test_client().get(path).data.decode())
-            self.assertIn("검증 11종", txt, path)
+            self.assertIn("검증 14종", txt, path)
             self.assertIn("Beta 미리보기 %d종" % nb, txt, path)
         ko_txt = _strip(self.pages["/ko"])
         self.assertIn("공개 %d종 박스 구조" % ns, ko_txt)
-        self.assertIn("검증 11종 구조 전부 + %d종 템플릿 · 모든 형식 (Beta 미리보기 %d종 제외)" % (nt, nb), ko_txt)
+        self.assertIn("검증 14종 구조 전부 + %d종 템플릿 · 모든 형식 (Beta 미리보기 %d종 제외)" % (nt, nb), ko_txt)
         self.assertNotIn("%d종 구조 · %d종 템플릿 · 모든 형식" % (ns, nt), ko_txt)
         self.assertNotIn("%d종 검증 박스 구조" % ns, ko_txt)
 
     def test_catalog_lede_and_guide_are_honest(self):
         en = APP.test_client()   # fresh client → English page (no pd_lang cookie)
         ns = len(A.VISIBLE_SLUGS)
-        nb = ns - 11
+        nb = ns - 14
         txt = _strip(en.get("/dielines").data.decode())
-        self.assertIn("All %d public box structures = 11 verified sellable structures + %d Beta preview" % (ns, nb), txt)
+        self.assertIn("All %d public box structures = 14 verified sellable structures + %d Beta preview" % (ns, nb), txt)
         self.assertIn("Beta — preview only (%d)" % nb, txt)
-        self.assertIn("Verified sellable (11, official FEFCO / ECMA code)", txt)
+        self.assertIn("Verified sellable (14, official FEFCO / ECMA code)", txt)
         ko = _strip(en.get("/dielines?lang=ko").data.decode())
-        self.assertIn("공개 박스 구조 %d종 = 검증 통과한 유료 판매 구조 11종 + Beta 미리보기 %d종" % (ns, nb), ko)
+        self.assertIn("공개 박스 구조 %d종 = 검증 통과한 유료 판매 구조 14종 + Beta 미리보기 %d종" % (ns, nb), ko)
 
 
 class PriceNoteTests(unittest.TestCase):

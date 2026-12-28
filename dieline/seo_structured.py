@@ -69,8 +69,8 @@ SHEET_FAQS = {
         ("Which press sheets and box blanks can I enter?",
          "Presets are SRA3 450 × 320, A2 594 × 420, A1 841 × 594, B2 707 × 500, B1 1000 × 707, "
          "700 × 1000 mm and 28 × 40 in (711 × 1016 mm), or a custom sheet size. You can type any "
-         "blank width and height in mm, or start from one of the 28 public box structures (11 "
-         "verified sellable + 17 Beta preview)."),
+         "blank width and height in mm, or start from one of the 28 public box structures (14 "
+         "verified sellable + 14 Beta preview)."),
     ],
     "ko": [
         ("원지 한 장에 박스가 몇 개(업수) 들어가나요?",
@@ -86,7 +86,7 @@ SHEET_FAQS = {
         ("어떤 인쇄 원지와 박스 전개를 입력할 수 있나요?",
          "SRA3 450 × 320, A2 594 × 420, A1 841 × 594, B2 707 × 500, B1 1000 × 707, 700 × 1000 mm, "
          "28 × 40 in(711 × 1016 mm) 프리셋이나 직접 입력 원지를 쓸 수 있습니다. 전개 가로·세로(mm)를 "
-         "직접 넣거나 공개 박스 구조 28종(검증 11종 + Beta 미리보기 17종)에서 시작하세요."),
+         "직접 넣거나 공개 박스 구조 28종(검증 14종 + Beta 미리보기 14종)에서 시작하세요."),
     ],
 }
 

@@ -215,7 +215,16 @@ class Wave3GeometryTests(unittest.TestCase):
                 self.assertLessEqual(min(zs), -(H + t) + 1.0, slug)
                 self.assertGreaterEqual(max(zs), -0.05, slug)
             else:
-                self.assertGreaterEqual(min(zs), -0.05, "%s pokes through floor (%.2f)" % (slug, min(zs)))
+                # 2026-12-28 FEFCO 0503 promotion: the _tube_faces glue seam (tie-belt-sleeve's
+                # outer sleeve) is pre-glued flat and seats on the OUTER face of its bottom panel
+                # (mid-surface at −t/2); every other face keeps the base on the z = 0 floor.
+                glue_ids = {f["id"] for f in model["faces"] if f.get("is_glue")}
+                zs_ng = [p[2] for fid, pts in w.items() if fid not in glue_ids for p in pts]
+                zs_g = [p[2] for fid, pts in w.items() if fid in glue_ids for p in pts]
+                self.assertGreaterEqual(min(zs_ng), -0.05, "%s pokes through floor (%.2f)" % (slug, min(zs_ng)))
+                if zs_g:
+                    self.assertGreaterEqual(min(zs_g), -(t / 2.0) - 0.05,
+                                            "%s glue seam below the outer base face (%.2f)" % (slug, min(zs_g)))
                 self.assertLess(min(zs), 0.5, "%s must rest on the floor" % slug)
                 self.assertGreater(max(zs), H, "%s closed height must exceed H" % slug)
             for board in ("fc350", "eflute", "bflute"):

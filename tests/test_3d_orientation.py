@@ -174,8 +174,15 @@ class OrientationTests(unittest.TestCase):
             doc = g.build_dieline(slug, 100, 80, 60)
             faces = _world_faces(doc)
             zs = [p[2] for pts in faces.values() for p in pts]
-            self.assertAlmostEqual(min(zs), 0.0, delta=0.05, msg=slug)  # base on the floor
             t = doc["params"]["t"]
+            # 2026-12-28 FEFCO 0503 promotion: the sleeve glue seam is factory-glued flat and
+            # seats on the OUTER face of the bottom panel (mid-surface convention: the base
+            # mid-surface is z = 0, its outer face is z = −t/2).  Every other face keeps the
+            # base on the z = 0 floor.
+            glue_ids = {f["id"] for f in doc["model"]["faces"] if f.get("is_glue")}
+            zs_ng = [p[2] for fid, pts in faces.items() if fid not in glue_ids for p in pts]
+            self.assertAlmostEqual(min(zs_ng), 0.0, delta=0.05, msg=slug)  # base on the floor
+            self.assertGreaterEqual(min(zs), -t / 2.0 - 0.05, slug)
             self.assertGreater(max(zs), 60.0, slug)                      # walls / lid rise above
             self.assertLess(max(zs), 60.0 + t + 3.0, slug)
 
@@ -201,7 +208,14 @@ class OrientationTests(unittest.TestCase):
                 self.assertLessEqual(zmin, -H + 0.6, slug)
                 self.assertGreaterEqual(zmax, 0.0, slug)   # lids/closures reach the top
             else:
-                self.assertGreaterEqual(zmin, -0.05, "%s: something pokes through the floor (z=%.2f)" % (slug, zmin))
+                glue_ids = {f["id"] for f in doc["model"]["faces"] if f.get("is_glue")}
+                zs_ng = [p[2] for fid, pts in faces.items() if fid not in glue_ids for p in pts]
+                zs_g = [p[2] for fid, pts in faces.items() if fid in glue_ids for p in pts]
+                self.assertGreaterEqual(min(zs_ng), -0.05, "%s: something pokes through the floor (z=%.2f)" % (slug, min(zs_ng)))
+                if zs_g:
+                    # a glue seam may seat on the outer face of the base (mid-surface at −t/2)
+                    self.assertGreaterEqual(min(zs_g), -(t / 2.0) - 0.05,
+                                            "%s: glue seam below the outer base face (z=%.2f)" % (slug, min(zs_g)))
                 self.assertLess(zmin, 0.5, "%s: base must sit on the z=0 floor" % slug)
                 self.assertGreater(zmax, H, slug)
 

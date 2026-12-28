@@ -410,7 +410,21 @@ def windows_for(faces, up_axis="z", structure=None):
         wins = _macaron_overrides(by_id, wins)
     if structure == "sandwich-wedge":
         wins = _sandwich_overrides(by_id, wins)
+    if structure == "sleeve-box":
+        wins = _sleeve_overrides(by_id, wins)
     return wins
+
+
+def _sleeve_overrides(by_id, wins):
+    """FEFCO 0503 sleeve: the glue seam is factory-glued FLAT — it is pre-broken inward while the
+    tube is still flat (0.00-0.10), then carried round by the last wall (side_b, 0.76-0.92) and
+    seats on the bottom panel.  Left to the generic wrap schedule (0.90-1.00) the seam hung below
+    the bottom and its cut edge swung up through the bottom panel at 96-99.8 % (2026-12-28
+    promotion audit, 0.005 fold grid)."""
+    out = dict(wins)
+    if "glue" in by_id:
+        out["glue"] = _clamp_window(0.0, 0.10)
+    return out
 
 
 def _sandwich_overrides(by_id, wins):
@@ -453,10 +467,12 @@ def _macaron_overrides(by_id, wins):
 
 def _drawer_overrides(by_id, wins):
     """Sleeve tube folds FIRST (same rhythm as its own walls) so the finished sleeve slides over
-    the tray in one clean pass (the 70 % frame used to catch a half-folded sleeve mid-slide)."""
+    the tray in one clean pass (the 70 % frame used to catch a half-folded sleeve mid-slide).
+    The sleeve's glue seam is the same pre-broken (0.00-0.10) FEFCO 0503 seam as sleeve-box:
+    folded last (0.90-1.00) it swung through the sleeve bottom at 98-99.8 % (2026-12-28 audit)."""
     out = dict(wins)
     plan = {"l_side_a": (0.06, 0.28), "l_top": (0.22, 0.42), "l_side_b": (0.38, 0.56),
-            "l_glue": (0.90, 1.0)}
+            "l_glue": (0.0, 0.10)}
     for fid, w in plan.items():
         if fid in by_id:
             out[fid] = _clamp_window(*w)

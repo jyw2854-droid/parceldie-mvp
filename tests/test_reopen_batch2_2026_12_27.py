@@ -6,8 +6,9 @@ preview only (bakery / takeaway line):
   hotdog-tray · sushi-boat-tray · noodle-takeout · cake-slice-box
 
 Guards:
-  * catalog: 28 public structures = 11 verified sellable + 17 Beta preview (cake-popup + 8
-    batch-1 + 8 batch-2), counts agree on /, /ko, /dielines, /pricing, templates; paid export
+  * catalog: 28 public structures = 14 verified sellable + 14 Beta preview (2026-12-28 promotion
+    wave: cake-popup + 5 batch-1 + 8 batch-2 stay Beta; gable-box / two-piece-box / sleeve-box
+    moved to verified), counts agree on /, /ko, /dielines, /pricing, templates; paid export
     stays beta_preview_only (403) and preview stays free (200); sitemap + PBR thumbnails exist.
   * 3D fold: at the sampled slider stops (40 / 50 / 70 / 85 / 95 / 100 % + mid-choreography
     stops) no face pair penetrates; envelope matches the outer DIMs.
@@ -180,8 +181,8 @@ class ReopenBatch2CatalogTests(unittest.TestCase):
         self.assertEqual(len(A.VISIBLE_SLUGS), 28)
         self.assertEqual(len(A.HIDDEN_SLUGS), 74)
         pub = A._structures_public()
-        self.assertEqual(sum(1 for x in pub if x["sellable"]), 11)
-        self.assertEqual(sum(1 for x in pub if not x["sellable"]), 17)
+        self.assertEqual(sum(1 for x in pub if x["sellable"]), 14)
+        self.assertEqual(sum(1 for x in pub if not x["sellable"]), 14)
 
     def test_counts_match_catalog_everywhere(self):
         ns, nt = len(A.VISIBLE_SLUGS), len(A.VISIBLE_PRESETS)
@@ -191,15 +192,15 @@ class ReopenBatch2CatalogTests(unittest.TestCase):
         cat = APP.test_client().get("/dielines").data.decode()
         tpl = APP.test_client().get("/dielines?view=templates").data.decode()
         pr = APP.test_client().get("/pricing").data.decode()
-        self.assertIn("Browse all %d structures (11 verified sellable + 17 Beta preview)" % ns, home)
+        self.assertIn("Browse all %d structures (14 verified sellable + 14 Beta preview)" % ns, home)
         self.assertIn("the %d ready-size templates" % nt, home)
-        self.assertIn("검증 11종 유료 다운로드 + Beta 미리보기 17종", ko)
+        self.assertIn("검증 14종 유료 다운로드 + Beta 미리보기 14종", ko)
         self.assertIn("%d종 규격 템플릿" % nt, ko)
-        self.assertIn("All %d public box structures = 11 verified sellable structures + 17 Beta preview" % ns, cat)
-        self.assertIn("Beta — preview only (17)", cat)
+        self.assertIn("All %d public box structures = 14 verified sellable structures + 14 Beta preview" % ns, cat)
+        self.assertIn("Beta — preview only (14)", cat)
         self.assertEqual(cat.count('class="struct-card"'), ns)
         self.assertEqual(tpl.count('class="struct-card tpl-card"'), nt)
-        self.assertIn("All 11 verified sellable structures &amp; %d templates" % nt, pr)
+        self.assertIn("All 14 verified sellable structures &amp; %d templates" % nt, pr)
         for slug in BATCH:
             self.assertIn('data-slug="%s"' % slug, cat, slug)
             self.assertIn("Beta / preview only", cat)

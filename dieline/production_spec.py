@@ -40,6 +40,9 @@ LARGE_DIE_H = 1200.0
 # code, so the paid-download gate stays closed until an official code + spec is signed off.
 # 2026-12-27: 2nd reopen batch (bakery / takeaway line, 8 structures, eye-audited + fine-grid
 # geometry audit) joins the Beta / preview-only list the same way.
+# 2026-12-28 promotion wave: gable-box (FEFCO 0217), two-piece-box (FEFCO 0300) and sleeve-box
+# (FEFCO 0503) carry official codes now and are verified/sellable; the slugs stay listed here so
+# the catalog keeps the same 28 public structures (14 verified + 14 Beta preview).
 CATALOG_EXTRA_VISIBLE = (
     "cake-popup-handle-box",
     "gable-box",
@@ -230,6 +233,16 @@ def dimension_warnings(structure, L, W, H, t, board_key=None):
             "Pillow box thickness H = %s mm is larger than the face width W = %s mm — a pillow box requires "
             "H ≤ W (the two curved panels cannot close into a pillow above the face width). "
             "Paid download is locked for this shape." % (_fmt_mm(H), _fmt_mm(W)))
+    if structure == "two-piece-box" and W > L + 1e-9:
+        # 2026-12-28 FEFCO 0300 promotion: the official 0300 corner layout hangs the corner glue
+        # panels on the SHORTER walls (B).  The base + lid builder always puts the four glue tabs
+        # on the left / right walls (the W walls), so the layout only matches FEFCO 0300 when
+        # Length ≥ Width — same rule and wording style as rsc_rows.
+        out.append(
+            "FEFCO 0300 places the corner glue panels on the shorter walls — Length must be ≥ Width "
+            "(L %s mm < W %s mm). Swap L and W so the corner tabs sit on the short walls as the "
+            "FEFCO 0300 drawing shows (otherwise the layout matches neither 0300 nor 0301)." % (
+                _fmt_mm(L), _fmt_mm(W)))
     for axis, val in (("L", L), ("W", W), ("H", H)):
         wmin = STRUCTURE_WARN_MIN.get(structure, {}).get(axis)
         if wmin is not None and val < wmin - 1e-9:

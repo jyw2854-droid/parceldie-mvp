@@ -51,6 +51,12 @@ APP.config["TESTING"] = True
 
 BATCH = ("gable-box", "two-piece-box", "sleeve-box", "drawer-box", "display-tray",
          "bottle-carrier-4", "burger-clamshell", "cupcake-carrier-4")
+# 2026-12-28 promotion wave: the audit (BETA_PROMOTION_AUDIT_2026-12-28.md) cleared these three
+# with official FEFCO codes — gable-box FEFCO 0217, two-piece-box FEFCO 0300, sleeve-box
+# FEFCO 0503.  They are verified / sellable now; the other five stay Beta preview-only.
+PROMOTED = ("gable-box", "two-piece-box", "sleeve-box")
+PROMOTED_CODES = {"gable-box": "FEFCO 0217", "two-piece-box": "FEFCO 0300", "sleeve-box": "FEFCO 0503"}
+BETA_ONLY = tuple(s for s in BATCH if s not in PROMOTED)
 STOPS = (0.4, 0.5, 0.7, 0.85, 0.95, 1.0)
 
 
@@ -239,8 +245,18 @@ class ReopenBatch1CatalogTests(unittest.TestCase):
     def setUp(self):
         self.c = APP.test_client()
 
-    def test_eight_structures_reopened_as_beta_preview(self):
-        for slug in BATCH:
+    def test_eight_structures_reopened_and_three_promoted_verified(self):
+        # 2026-12-28 promotion wave: three of the batch-1 structures carry official FEFCO codes
+        for slug in PROMOTED:
+            self.assertIn(slug, spec.CATALOG_EXTRA_VISIBLE, slug)
+            self.assertIn(slug, A.VISIBLE_SLUGS, slug)
+            code = g.STRUCTURES[slug].get("code") or ""
+            self.assertEqual(code, PROMOTED_CODES[slug], slug)
+            self.assertTrue(spec.is_verified(code), "%s carries an official FEFCO code" % slug)
+            gate = spec.gate_for(slug, g.STRUCTURES)
+            self.assertTrue(gate["sellable"], slug)
+            self.assertFalse(gate["beta"], slug)
+        for slug in BETA_ONLY:
             self.assertIn(slug, spec.CATALOG_EXTRA_VISIBLE, slug)
             self.assertIn(slug, A.VISIBLE_SLUGS, slug)
             code = g.STRUCTURES[slug].get("code") or ""
@@ -248,12 +264,12 @@ class ReopenBatch1CatalogTests(unittest.TestCase):
             gate = spec.gate_for(slug, g.STRUCTURES)
             self.assertTrue(gate["beta"], slug)
             self.assertFalse(gate["sellable"], slug)
-        # 2026-12-27 batch 2 raised the public catalog to 28 = 11 verified + 17 Beta
+        # 2026-12-28 promotion wave: the public catalog stays 28 = 14 verified + 14 Beta preview
         self.assertEqual(len(A.VISIBLE_SLUGS), 28)
         self.assertEqual(len(A.HIDDEN_SLUGS), 74)
         pub = A._structures_public()
-        self.assertEqual(sum(1 for x in pub if x["sellable"]), 11)
-        self.assertEqual(sum(1 for x in pub if not x["sellable"]), 17)
+        self.assertEqual(sum(1 for x in pub if x["sellable"]), 14)
+        self.assertEqual(sum(1 for x in pub if not x["sellable"]), 14)
 
     def test_counts_match_catalog_everywhere(self):
         ns, nt = len(A.VISIBLE_SLUGS), len(A.VISIBLE_PRESETS)
@@ -262,21 +278,22 @@ class ReopenBatch1CatalogTests(unittest.TestCase):
         cat = APP.test_client().get("/dielines").data.decode()
         tpl = APP.test_client().get("/dielines?view=templates").data.decode()
         pr = APP.test_client().get("/pricing").data.decode()
-        self.assertIn("Browse all %d structures (11 verified sellable + 17 Beta preview)" % ns, home)
+        self.assertIn("Browse all %d structures (14 verified sellable + 14 Beta preview)" % ns, home)
         self.assertIn("the %d ready-size templates" % nt, home)
-        self.assertIn("검증 11종 유료 다운로드 + Beta 미리보기 17종", ko)
+        self.assertIn("검증 14종 유료 다운로드 + Beta 미리보기 14종", ko)
         self.assertIn("%d종 규격 템플릿" % nt, ko)
-        self.assertIn("All %d public box structures = 11 verified sellable structures + 17 Beta preview" % ns, cat)
-        self.assertIn("Beta — preview only (17)", cat)
+        self.assertIn("All %d public box structures = 14 verified sellable structures + 14 Beta preview" % ns, cat)
+        self.assertIn("Beta — preview only (14)", cat)
         self.assertEqual(cat.count('class="struct-card"'), ns)
         self.assertEqual(tpl.count('class="struct-card tpl-card"'), nt)
-        self.assertIn("All 11 verified sellable structures &amp; %d templates" % nt, pr)
+        self.assertIn("All 14 verified sellable structures &amp; %d templates" % nt, pr)
         for stale in ("All 12 public box structures", "All 12 structures", " 58 templates", "58종 템플릿",
-                      "1 Beta preview", "Beta 미리보기 1종"):
+                      "1 Beta preview", "Beta 미리보기 1종", "11 verified sellable", "17 Beta preview",
+                      "검증 11종", "Beta 미리보기 17종"):
             self.assertNotIn(stale, home + cat + pr + ko, stale)
 
     def test_paid_export_locked_but_preview_open(self):
-        for slug in BATCH:
+        for slug in BETA_ONLY:
             m = g.STRUCTURES[slug]
             d0 = m["default"]
             qs = "L=%s&W=%s&H=%s&board=%s&bleed=3" % (d0["L"], d0["W"], d0["H"], m["board"])
@@ -291,6 +308,25 @@ class ReopenBatch1CatalogTests(unittest.TestCase):
             html = page.get_data(as_text=True)
             self.assertNotIn('name="robots" content="noindex', html, slug)
             self.assertIn("Beta / preview only", html, slug)
+        # 2026-12-28: promoted structures are sellable — the export gate is the pass gate (402
+        # "A one-time Dieline Pass is required"), never the Beta lock (403 beta_preview_only)
+        for slug in PROMOTED:
+            m = g.STRUCTURES[slug]
+            d0 = m["default"]
+            qs = "L=%s&W=%s&H=%s&board=%s&bleed=3" % (d0["L"], d0["W"], d0["H"], m["board"])
+            r = self.c.get("/api/export/%s/svg?%s" % (slug, qs))
+            self.assertEqual(r.status_code, 402, slug)
+            self.assertNotIn("beta_preview_only", r.get_data(as_text=True), slug)
+            api = self.c.get("/api/dieline/%s?%s" % (slug, qs))
+            self.assertEqual(api.status_code, 200, slug)
+            self.assertTrue(api.get_json()["ok"], slug)
+            page = self.c.get("/dieline/%s" % slug)
+            self.assertEqual(page.status_code, 200, slug)
+            html = page.get_data(as_text=True)
+            self.assertNotIn('name="robots" content="noindex', html, slug)
+            self.assertNotIn("Beta / preview only", html, slug)
+            self.assertIn('data-export="svg"', html, slug)
+            self.assertIn('id="convWedge"', html, slug)
 
     def test_sitemap_and_pbr_thumbs_for_batch(self):
         xml = self.c.get("/sitemap.xml").data.decode()
