@@ -5,6 +5,17 @@
   if (!form) return;
   var KO = (window.PD && window.PD.lang === 'ko') || (document.documentElement.lang || '').toLowerCase() === 'ko';
   function T(en, ko) { return KO ? ko : en; }
+  // 2026-12-28 P3 microcopy + unit labels. KO price comes from the server-rendered data attribute
+  // (ko_price_display = "$4 (VAT 포함)"); never hardcode "$5" on the Korean page.
+  var KO_PRICE = form.getAttribute('data-ko-price') || '$4 (VAT 포함)';
+  var DIM_MM = { mm: 1, cm: 10, 'in': 25.4 };
+  var WEIGHT_G = { g: 1, kg: 1000, oz: 28.349523125, lb: 453.59237 };
+  var UNIT_KEY = 'parceldie.unit';
+  var WUNIT_KEY = 'parceldie.calc_wunit';
+  var P3_EN = 'Stock sizes jump to the next inch — in our worked example, the next stock box bills 22.2% more per parcel. Your exact right-sized inside dimensions (using the clearance and board you chose above) open pre-filled in the dieline generator: 2D, 3D fold preview and fit check are free; the clean 1:1 file is a one-time $5 pass when the fit is right.';
+  var P3_KO = '규격 박스는 다음 인치 단위로 커져서 더 비쌉니다 — 위 계산 예시에서는 다음 규격 박스가 운임당 22.2% 더 나왔습니다. 위에서 고른 여유(clearance)와 원지 두께로 계산된 정확한 추천 내경이 도면 생성기에 미리 채워져 열립니다. 2D·3D 접기 미리보기와 핏 확인은 무료이고, 핏이 맞을 때 1:1 깨끗한 파일만 ' + KO_PRICE + ' 단건입니다.';
+  var EXPORT_NOTE_EN = 'Dieline files export at exact 1:1 true scale in mm (25.4 mm = 1 in), whatever unit you enter above.';
+  var EXPORT_NOTE_KO = '도면 파일은 위에서 고른 단위와 관계없이 항상 정확한 1:1 실척 mm(25.4 mm = 1 in)로 내보내집니다.';
   function withLang(href) {
     if (!KO || /[?&]lang=/.test(href)) return href;
     return href + (href.indexOf('?') >= 0 ? '&' : '?') + 'lang=ko';
@@ -79,6 +90,24 @@
     return s.replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1');
   }
   function mm(v) { return num(v, 1); }
+  function fmtInput(v) {
+    if (!isFinite(v)) return '';
+    return String(Math.round(v * 100) / 100);
+  }
+  function convertDimInputs(fromUnit, toUnit) {
+    var f = (DIM_MM[fromUnit] || 1) / (DIM_MM[toUnit] || 1);
+    if (!f || f === 1) return;
+    [els.L, els.W, els.H].forEach(function (el) {
+      var v = parseFloat(el.value);
+      if (isFinite(v) && v > 0) el.value = fmtInput(v * f);
+    });
+  }
+  function convertWeightInput(fromUnit, toUnit) {
+    var f = (WEIGHT_G[fromUnit] || 1) / (WEIGHT_G[toUnit] || 1);
+    if (!f || f === 1) return;
+    var v = parseFloat(els.weightValue.value);
+    if (isFinite(v) && v > 0) els.weightValue.value = fmtInput(v * f);
+  }
 
     function payload() {
     var unit = els.unit.value;
@@ -137,11 +166,19 @@
   function render(r) {
     var u = r.unit_label;
     var snug = r.snug, big = r.oversize, sav = r.savings;
+    // 2026-12-28 unit consistency: the result dimensions are shown in the dimension unit the
+    // visitor selected (mm / cm / in) — header and values always carry the same unit.
+    var du = String((r.product && r.product.unit) || els.unit.value || 'mm').toLowerCase();
+    if (du !== 'in' && du !== 'cm') du = 'mm';
+    var df = DIM_MM[du] || 1;
+    var ddec = du === 'mm' ? 1 : (du === 'cm' ? 1 : 2);
+    var dimN = function (vmm) { return num(Number(vmm) / df, ddec); };
+    var dimsTxt = function (o) { return dimN(o.L) + ' × ' + dimN(o.W) + ' × ' + dimN(o.H); };
     var dimTxt = function (v) { return v === null || v === undefined ? T('not applied', '적용 안 됨') : (num(v) + ' ' + u); };
     var html = '';
     html += '<div class="res-head">';
-    html += '<div><div class="res-label">' + T('Recommended snug box · inside', '추천 딱 맞는 박스 · 안치수') + '</div><div class="res-size">' + mm(snug.inner.L) + ' × ' + mm(snug.inner.W) + ' × ' + mm(snug.inner.H) + ' mm</div>';
-    html += '<div class="res-outer">' + T('Outside ', '바깥 치수 ') + mm(snug.outer.L) + ' × ' + mm(snug.outer.W) + ' × ' + mm(snug.outer.H) + ' mm · ' + num(r.product.board_t, 2) + T(' mm board · fill ', ' mm 원지 · 충진율 ') + num(snug.fill_pct, 1) + '%</div></div>';
+    html += '<div><div class="res-label">' + T('Recommended snug box · inside', '추천 딱 맞는 박스 · 안치수') + '</div><div class="res-size">' + dimsTxt(snug.inner) + ' ' + du + '</div>';
+    html += '<div class="res-outer">' + T('Outside ', '바깥 치수 ') + dimsTxt(snug.outer) + ' ' + du + ' · ' + num(Number(r.product.board_t) / df, 2) + ' ' + du + T(' board · fill ', ' 원지 · 충진율 ') + num(snug.fill_pct, 1) + '%</div></div>';
     html += '<span class="pill pill-green">' + esc(r.carrier.short) + ' · ' + T('divisor ', '배수 ') + esc(r.carrier.divisor) + ' ' + esc(r.carrier.divisor_unit) + '</span>';
     html += '</div>';
 
@@ -151,9 +188,9 @@
     html += '<div class="res-num is-bill"><span>' + T('Billable weight', '과금 무게') + '</span><strong>' + num(snug.billable_weight) + ' ' + u + '</strong></div>';
     html += '</div>';
 
-    html += '<table class="res-cmp"><thead><tr><th>' + T('Box', '박스') + '</th><th>' + T('Inside (mm)', '안치수 (mm)') + '</th><th class="num">' + T('DIM weight', '부피무게') + '</th><th class="num">' + T('Billable', '과금 무게') + '</th></tr></thead><tbody>';
-    html += '<tr class="is-snug"><td>' + T('Recommended snug box', '추천 딱 맞는 박스') + '</td><td>' + mm(snug.inner.L) + '×' + mm(snug.inner.W) + '×' + mm(snug.inner.H) + '</td><td class="num">' + dimTxt(snug.dim_weight) + '</td><td class="num">' + num(snug.billable_weight) + ' ' + u + '</td></tr>';
-    html += '<tr><td>' + T('Next stock box · ', '다음 규격 박스 · ') + esc(big.label) + '</td><td>' + mm(big.inner.L) + '×' + mm(big.inner.W) + '×' + mm(big.inner.H) + '</td><td class="num">' + dimTxt(big.dim_weight) + '</td><td class="num">' + num(big.billable_weight) + ' ' + u + '</td></tr>';
+    html += '<table class="res-cmp"><thead><tr><th>' + T('Box', '박스') + '</th><th>' + T('Inside (' + du + ')', '안치수 (' + du + ')') + '</th><th class="num">' + T('DIM weight (' + u + ')', '부피무게 (' + u + ')') + '</th><th class="num">' + T('Billable (' + u + ')', '과금 무게 (' + u + ')') + '</th></tr></thead><tbody>';
+    html += '<tr class="is-snug"><td>' + T('Recommended snug box', '추천 딱 맞는 박스') + '</td><td>' + dimsTxt(snug.inner) + '</td><td class="num">' + dimTxt(snug.dim_weight) + '</td><td class="num">' + num(snug.billable_weight) + ' ' + u + '</td></tr>';
+    html += '<tr><td>' + T('Next stock box · ', '다음 규격 박스 · ') + esc(big.label) + '</td><td>' + dimsTxt(big.inner) + '</td><td class="num">' + dimTxt(big.dim_weight) + '</td><td class="num">' + num(big.billable_weight) + ' ' + u + '</td></tr>';
     html += '</tbody></table>';
 
     // savings banner
@@ -184,10 +221,12 @@
     }).join('');
     var firstKey = Object.keys(links)[0];
     var defaultHref = withLang(links['mailer-box'] || '/dielines');
+    html += '<p class="res-cta-pre" id="dimCtaPre">' + esc(T(P3_EN, P3_KO)) + '</p>';
     html += '<div class="res-cta">';
     html += '<select id="dimStructure" aria-label="' + T('Dieline structure', '도면 구조') + '">' + opts + '</select>';
     html += '<a class="btn btn-ink" id="dimGenLink" href="' + esc(defaultHref) + '">' + T('Generate dieline for this box →', '이 박스 도면 만들기 →') + '</a>';
     html += '</div>';
+    html += '<p class="res-export-note" id="dimExportNote">' + esc(T(EXPORT_NOTE_EN, EXPORT_NOTE_KO)) + '</p>';
     html += '<p class="res-rule"><strong>' + T('Rule applied:', '적용된 규칙:') + '</strong> ' + esc(KO ? ruleLineKo(r) : ((r.rule_line || '') + ' · ' + (snug.detail || r.carrier.notes || '') + ' · ' + (r.carrier.notes || ''))) + '</p>';
     // T20: three separately labelled volumes (internal cavity / actual outer / carrier rounded)
     var vols = (snug.volumes || (r.volumes && r.volumes.snug)) || null;
@@ -241,6 +280,67 @@
   // A 'change' listener calls run(event) — the Event object is truthy, so it counts as a user
   // trigger (kept as the exact two-line listener the T22 test asserts). The initial paint below
   // calls run(false), which is never counted.
+  // 2026-12-28 locale-aware defaults / saved state: the server already rendered the locale default
+  // (US English = in + lb, Korean/metric = mm + g) and any explicit ?unit= / ?wunit= override. If the
+  // URL did not set a unit, honour an existing saved preference (parceldie.unit, shared with the
+  // generator/hero toggle) and convert the example numbers to that unit. A manual change below is
+  // never overwritten.
+  function qparam(name) {
+    try { return (new URLSearchParams(window.location.search).get(name) || '').trim().toLowerCase(); }
+    catch (e) { return ''; }
+  }
+  var urlUnit = qparam('unit');
+  var urlWUnit = qparam('wunit') || qparam('weight_unit');
+  var curUnit = els.unit.value;
+  var curWUnit = els.weightUnit.value;
+  if (!(urlUnit in DIM_MM)) {
+    try {
+      var savedUnit = localStorage.getItem(UNIT_KEY);
+      if ((savedUnit === 'in' || savedUnit === 'mm') && savedUnit !== curUnit) {
+        convertDimInputs(curUnit, savedUnit);
+        els.unit.value = savedUnit;
+        curUnit = savedUnit;
+        if (!(urlWUnit in WEIGHT_G)) {
+          var wFollow = savedUnit === 'in' ? 'lb' : 'g';
+          if (wFollow !== curWUnit) {
+            convertWeightInput(curWUnit, wFollow);
+            els.weightUnit.value = wFollow;
+            curWUnit = wFollow;
+          }
+        }
+      }
+    } catch (e) { /* ignore storage errors */ }
+  }
+  if (!(urlWUnit in WEIGHT_G)) {
+    try {
+      var savedW = localStorage.getItem(WUNIT_KEY);
+      if (savedW && (savedW in WEIGHT_G) && savedW !== curWUnit) {
+        convertWeightInput(curWUnit, savedW);
+        els.weightUnit.value = savedW;
+        curWUnit = savedW;
+      }
+    } catch (e) { /* ignore storage errors */ }
+  }
+  // Manual unit switches keep the same physical box/weight (no 330 in surprise) and remember the
+  // choice. Registered before the shared change->run listener so run() sees the converted numbers.
+  var lastDimUnit = els.unit.value;
+  var lastWUnit = els.weightUnit.value;
+  els.unit.addEventListener('change', function () {
+    var to = els.unit.value;
+    if (to !== lastDimUnit) {
+      convertDimInputs(lastDimUnit, to);
+      lastDimUnit = to;
+      try { localStorage.setItem(UNIT_KEY, to === 'in' ? 'in' : 'mm'); } catch (e) { /* ignore */ }
+    }
+  });
+  els.weightUnit.addEventListener('change', function () {
+    var to = els.weightUnit.value;
+    if (to !== lastWUnit) {
+      convertWeightInput(lastWUnit, to);
+      lastWUnit = to;
+      try { localStorage.setItem(WUNIT_KEY, to); } catch (e) { /* ignore */ }
+    }
+  });
   [els.unit, els.weightUnit, els.carrier, els.boardT, els.boxStyle].forEach(function (el) {
     if (el) el.addEventListener('change', run);
   });

@@ -20,6 +20,7 @@
         <li><strong>익명 통계:</strong> 일별 합계 카운터만 저장하고, 고유 방문자는 (UTC 날짜·IP·브라우저 종류)의 단방향 솔트 해시만 저장합니다 — 원본 IP는 저장·기록하지 않습니다.</li>
         <li><strong>후기·사진 제출:</strong> 직접 올린 후기는 표시 이름(선택)·박스 종류·별점·본문·사진과 함께 데이터베이스에 저장됩니다. 이메일은 무료 5건 팩 안내에만 쓰이며 공개 페이지에 절대 표시하지 않습니다. 사진은 위치 정보(EXIF)를 제거하고 WebP로 다시 저장하며, 공개 동의를 체크한 경우에만 관리자 승인 후 공개 갤러리에 게시됩니다.</li>
         <li><strong>처리 위탁·국외이전:</strong> Render(미국, 웹 호스팅) · Neon(미국, PostgreSQL 데이터베이스) · Paddle.com(영국, 결제·세금·환불 대행). 자세한 항목은 아래 영어 본문의 목록을 보세요.</li>
+        <li><strong>B2B 영업 메일:</strong> 회사가 자사 웹사이트·공개 업무 연락처에 게시한 업무용 이메일로만 1:1 소개 메일을 보냅니다. 근거는 정당한 이익(영국·EU GDPR Art. 6(1)(f))이며, 무료 개인 메일이나 소비자가 아닌 기업 수신자만 대상입니다. 수신거부는 메일에 답장 <strong>"unsubscribe"</strong> 또는 <a href="mailto:support@parceldie.com">support@parceldie.com</a> — 영구 억제목록(suppression list)에 넣고 늦어도 10영업일(호주 수신자는 5영업일) 이내에 처리하며, 다시 메일을 보내지 않습니다. 추적 픽셀·오픈·클릭 추적은 쓰지 않습니다. 자세한 내용은 아래 §5를 보세요.</li>
         <li><strong>삭제 요청:</strong> 본인이 올린 후기·사진 또는 이용권 기록의 삭제를 원하시면 <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }})로 요청해 주세요 — 30일 이내에 처리합니다. 전자상거래법에 따라 보관해야 하는 결제·공급 기록(5년)과 청약철회·분쟁 기록(3년)은 예외입니다.</li>
       </ul>
       <p class="fine">아래 본문은 영어 원문입니다.</p>
@@ -29,10 +30,10 @@
 {% endif %}
 <section class="section legal">
   <div class="wrap narrow">
-    <h2>What you send us</h2>
+    <h2>1. What you send us</h2>
     <p>When you use the dieline generator or the DIM calculator, the dimensions, board thickness, bleed, carrier choice and weight you type are sent to our server so the geometry or estimate can be computed. <strong>They are not stored or logged with your identity.</strong> When you download a paid file, we store a one-way SHA-256 hash (a “design signature”) so the same design can be re-downloaded in its other formats without spending another credit — the hash cannot be turned back into your dimensions.</p>
 
-    <h2>What we store</h2>
+    <h2>2. What we store</h2>
     <ul>
       <li><strong>Cookies:</strong> see the Cookies section below. We set only your essential pass cookie and a language-preference cookie ourselves; when checkout is enabled, Paddle's scripts may also set cookies or local storage.</li>
       <li><strong>Orders and passes:</strong> plan, amount, currency, timestamps, payment provider reference and status — kept so we can honour passes and handle refunds.</li>
@@ -40,9 +41,10 @@
       <li><strong>Anonymous traffic counters:</strong> daily totals only — home-page views, dieline page views, paywall opens, checkout starts and paid downloads, with a short referrer/UTM source label (e.g. “reddit”, “direct”). For a daily unique-visitor count we store a one-way salted SHA-256 hash of (UTC day, salt, IP address, coarse browser family such as “chrome”); the raw IP is never written to the database or logs, the hash changes every UTC day and cannot be turned back into an IP, and no cookie is set for it.</li>
       <li><strong>Customer reviews and photos:</strong> when you submit a review on /reviews we store your display name (optional), box type, rating, review text, optional email and optional photo in our database. The email is used only to send your free 5-Pack and is never shown publicly. Photos are re-encoded to WebP with EXIF location data removed, and are published in the public gallery only when you tick the consent box and a moderator approves the review. Ask us to delete your review or photo at any time.</li>
       <li><strong>Server logs:</strong> standard request logs (IP, path, user agent) kept briefly for security and rate limiting.</li>
+      <li><strong>B2B outreach contacts:</strong> if we email a business about ParcelDie, we keep the publicly listed business email address, company name and source page, and the date we contacted you (see section 5).</li>
     </ul>
 
-    <h2>Cookies and similar technologies</h2>
+    <h2>3. Cookies and similar technologies</h2>
     <ul>
       <li><strong><code>pd_pass</code> (essential)</strong> — an HttpOnly, SameSite=Lax cookie that holds your pass token so paid downloads and re-downloads work. It is set when a checkout completes (or a pass is restored) and kept for up to <strong>{{ pass_cookie_days }} days</strong> (one year).</li>
       <li><strong><code>pd_lang</code> (preference)</strong> — remembers the language you chose: <code>ko</code> / <code>en</code>, SameSite=Lax, <strong>{{ lang_cookie_days }} days</strong>. It is set when you open /ko or a ?lang=ko link and cleared when you switch to English with ?lang=en.</li>
@@ -50,13 +52,22 @@
     </ul>
     <p>We do not set our own advertising or analytics cookies. When checkout is not enabled (demo mode), Paddle.js is not loaded.</p>
 
-    <h2>What we do not do</h2>
+    <h2>4. What we do not do</h2>
     <p>We do not run our own third-party analytics, tracking pixels or advertising profiles, and we do not sell or share data for advertising. (Paddle's checkout and retention scripts described under Cookies are the only third-party scripts on the site.) No account creation and no password. Uploaded label artwork stays in your browser only — it is used to draw the 3D preview and is never uploaded to our server.</p>
 
-    <h2>Payments</h2>
+    <h2 id="b2b-outreach">5. B2B outreach emails</h2>
+    <p>We occasionally send one-to-one business (B2B) emails introducing ParcelDie to email addresses that companies, print shops and agencies publish on their own websites for business contact (for example info@, hello@ or sales@ addresses, or a staff member's work email listed for business enquiries). We also check public company registries (for example Companies House, CRO, ABN Lookup or national business registers) to confirm that the recipient is a business. We do not buy, rent or scrape personal email lists, and we do not send these emails to consumers or to personal free-mail addresses.</p>
+    <p><strong>Data controller.</strong> For these outreach emails the data controller is ParcelDie (Republic of Korea). Questions or requests about an outreach email: <a href="mailto:support@parceldie.com">ParcelDie Support</a> (support@parceldie.com).</p>
+    <p><strong>What we collect and where it comes from.</strong> We store only the business email address, the company name, the web page (URL) where the address was published, the date we found it, the date we contacted you, and any opt-out record. These details come from public business sources — the company's own website or published business contact page, and public company registries.</p>
+    <p><strong>Purpose and legal basis.</strong> We use these business contact details only to send one-to-one commercial outreach relevant to the recipient's business role, based on our legitimate interests in promoting our business to other businesses (UK GDPR Art. 6(1)(f), EU GDPR Art. 6(1)(f), and the corresponding legitimate-interest basis under the Korean Personal Information Protection Act). We send these emails only to corporate subscribers and business addresses in jurisdictions that allow business-to-business email on an opt-out basis (for example the UK, Ireland, Sweden, Finland, France and Australia). We do not send them to the United States, Canada or opt-in EU countries without prior consent, and we do not use these details in a way that overrides the recipient's rights.</p>
+    <p><strong>What we keep and for how long.</strong> We keep outreach records only as long as needed for that outreach and to honour opt-outs. On request we delete the contact details, while keeping your email address on a permanent suppression list so we do not contact you again. We do not use tracking pixels, open tracking, click tracking or link personalisation in these emails, and we do not profile recipients.</p>
+    <p><strong>Right to object and opt out.</strong> You have the right to object at any time to our use of your contact details for direct marketing (UK GDPR and EU GDPR Art. 21). To stop hearing from us, simply reply to the email with <strong>"unsubscribe"</strong> or email <a href="mailto:support@parceldie.com">ParcelDie Support</a> (support@parceldie.com). No reason is needed and opting out is free. We add your address to our permanent suppression list immediately and process it within 10 business days, and within 5 working days for recipients in Australia (Spam Act 2003). We will not email you again.</p>
+    <p><strong>Your rights.</strong> You also have the right of access, rectification and erasure, and the right to restrict processing. To exercise any of these rights, contact <a href="mailto:support@parceldie.com">ParcelDie Support</a> (support@parceldie.com). You have the right to lodge a complaint with a data-protection authority — for example the Information Commissioner's Office (ICO) in the UK, your local supervisory authority in the EU, the Office of the Australian Information Commissioner (OAIC) in Australia, or the Personal Information Protection Commission (개인정보보호위원회) in Korea.</p>
+
+    <h2>6. Payments</h2>
     <p>Payments are processed by our reseller <strong>Paddle.com (Paddle.com Market Ltd.)</strong>, which is the Merchant of Record for all our orders; Paddle provides customer service inquiries and handles returns. We never see or store your card number; Paddle shares only the order reference, status and amount needed to deliver your pass.{% if demo_mode %} This deployment is in <strong>demo / sandbox mode</strong>: checkout is simulated and no real payment details are collected.{% endif %}</p>
 
-    <h2>Who processes your data</h2>
+    <h2>7. Who processes your data</h2>
     <ul>
       <li><strong>Render (Render Services, Inc., United States)</strong> — web hosting: receives web request data (IP address, path, user agent) when you use the site.</li>
       <li><strong>Neon (Neon Inc., United States)</strong> — PostgreSQL database hosting: stores orders, passes, unlock hashes, daily counters and reviews/photos.</li>
@@ -64,16 +75,16 @@
     </ul>
     <p>These providers process data outside your country, including in the United States and the United Kingdom.</p>
 
-    <h2>Data retention &amp; your rights</h2>
+    <h2>8. Data retention &amp; your rights</h2>
     <p>Orders and passes are kept while the service operates so passes remain valid. Order, payment and refund records are kept for 5 years (payment and supply records) and 3 years (withdrawal and dispute records) as required by Korean e-commerce law, and as needed for tax reporting. Server logs are kept briefly for security and rate limiting. Reviews and photos are kept until you ask us to delete them.</p>
     <p>We process order, pass and review data to perform our contract with you; payment and tax records to meet legal obligations; and security logs and aggregate counters for our legitimate interest in running and protecting the service.</p>
     <p>You can ask us to delete your pass records, unlocks, reviews and photos at any time by writing to <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}) — the data deletion request address — and we will respond within 30 days. We will honour deletion requests where we are not required to keep a record (for example a tax receipt). You may also ask for access to or correction of your data. You may lodge a complaint with your data-protection authority: in Korea, the Personal Information Protection Commission (개인정보보호위원회); in the EU/UK, your local supervisory authority.</p>
 
-    <h2>Security</h2>
+    <h2>9. Security</h2>
     <p>Traffic is served over HTTPS in production. The pass cookie is HttpOnly and SameSite=Lax. Pass tokens are stored only as SHA-256 hashes.</p>
 
-    <h2>Contact</h2>
-    <p>{{ brand }} (Republic of Korea) · Data controller: {{ brand }} · Privacy and data deletion requests: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }})</p>
+    <h2>10. Contact</h2>
+    <p>{{ brand }} (Republic of Korea) · Data controller: {{ brand }} · Privacy and data deletion requests: <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}) · B2B outreach: <a href="mailto:support@parceldie.com">support@parceldie.com</a></p>
   </div>
 </section>
 {% endblock %}

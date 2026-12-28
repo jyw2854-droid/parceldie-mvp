@@ -954,6 +954,10 @@
     <div class="faq gen-faq">
       <h2 class="section-title">커팅기·레이저 커터, 인치 입력 FAQ</h2>
       <details>
+        <summary>{{ ko_price_display }} 이용권 1장으로 다른 치수·원지·형식도 되나요?</summary>
+        <p>이용권 1장은 디자인 1개(구조 1종 × 치수 1개 × 원지 두께 1개)입니다. 그 디자인의 모든 형식(1:1 SVG·벡터 PDF·DXF·일러스트레이터 호환 레이어드 PDF(.ai)·아트워크 인쇄 PDF·A4/US Letter 분할)이 같은 이용권에 포함되고, 감사 페이지에서 {{ redownload_days }}일 재다운로드 링크를 받습니다. 치수나 원지를 바꾸면 새 디자인입니다.</p>
+      </details>
+      <details>
         <summary>크리컷·실루엣 커팅기나 레이저 커터(Glowforge)로 잘라도 되나요?</summary>
         <p>네. 유료 내보내기에는 CUT(재단)·CREASE(접기)·GLUE(접착) 레이어가 분리된 <strong>1:1 실척 SVG와 DXF</strong>(25.4 mm = 1 in)가 포함되어 크리컷 디자인 스페이스(Cricut Design Space), 실루엣 스튜디오(Silhouette Studio), Glowforge·레이저 커터, 일러스트레이터, CAD에 바로 불러올 수 있습니다. 인쇄소에 벡터 PDF를 그대로 넘겨도 됩니다. 발주 전에는 실제 보드로 가접기(더미)를 먼저 접어 확인하세요.</p>
       </details>
@@ -967,8 +971,9 @@
       "@context": "https://schema.org",
       "@type": "FAQPage",
       "mainEntity": [
-        {"@type": "Question", "name": "크리컷·실루엣 커팅기나 레이저 커터(Glowforge)로 잘라도 되나요?", "acceptedAnswer": {"@type": "Answer", "text": "네. 유료 내보내기에는 CUT·CREASE·GLUE 레이어가 분리된 1:1 실척 SVG와 DXF(25.4 mm = 1 in)가 포함되어 크리컷 디자인 스페이스, 실루엣 스튜디오, Glowforge·레이저 커터, 일러스트레이터, CAD에 바로 불러올 수 있습니다. 인쇄소에 벡터 PDF를 그대로 넘겨도 됩니다."}},
-        {"@type": "Question", "name": "치수를 인치(in)로 넣을 수 있나요?", "acceptedAnswer": {"@type": "Answer", "text": "네. mm | 인치 토글이나 주소 끝 ?unit=in 으로 L·W·H, 원지 두께, 손잡이·창·행잉 홀 크기와 위치, 통계 표시를 인치로 바꿔 입력할 수 있습니다. 내부 계산과 내보내는 파일은 항상 mm 기준 1:1 실척(25.4 mm = 1 in)입니다."}}
+        {"@type": "Question", "name": "{{ ko_price_display }} 이용권 1장으로 다른 치수·원지·형식도 되나요?", "acceptedAnswer": {"@type": "Answer", "text": "이용권 1장은 디자인 1개(구조 1종 × 치수 1개 × 원지 두께 1개)입니다. 그 디자인의 모든 형식(1:1 SVG·벡터 PDF·DXF·일러스트레이터 호환 레이어드 PDF(.ai)·아트워크 인쇄 PDF·A4/US Letter 분할)이 같은 이용권에 포함되고, 감사 페이지에서 {{ redownload_days }}일 재다운로드 링크를 받습니다. 치수나 원지를 바꾸면 새 디자인입니다."}},
+        {"@type": "Question", "name": "크리컷·실루엣 커팅기나 레이저 커터(Glowforge)로 잘라도 되나요?", "acceptedAnswer": {"@type": "Answer", "text": "네. 유료 내보내기에는 CUT(재단)·CREASE(접기)·GLUE(접착) 레이어가 분리된 1:1 실척 SVG와 DXF(25.4 mm = 1 in)가 포함되어 크리컷 디자인 스페이스(Cricut Design Space), 실루엣 스튜디오(Silhouette Studio), Glowforge·레이저 커터, 일러스트레이터, CAD에 바로 불러올 수 있습니다. 인쇄소에 벡터 PDF를 그대로 넘겨도 됩니다. 발주 전에는 실제 보드로 가접기(더미)를 먼저 접어 확인하세요."}},
+        {"@type": "Question", "name": "치수를 인치(in)로 넣을 수 있나요?", "acceptedAnswer": {"@type": "Answer", "text": "네. 치수 칸 위의 mm | 인치 토글(또는 주소 끝 ?unit=in)을 누르면 L·W·H, 원지 두께, 손잡이·창·행잉 홀의 크기와 위치, 통계 표시가 모두 인치로 바뀌고 입력하는 값도 인치로 계산됩니다. 내부 계산과 내보내는 파일은 항상 mm 기준 1:1 실척(25.4 mm = 1 in)이라 반올림 오차가 없습니다."}}
       ]
     }
     </script>
@@ -985,6 +990,10 @@
     <div class="faq gen-faq">
       <h2 class="section-title">Cricut, laser cutting &amp; inches FAQ</h2>
       <details>
+        <summary>Does one $5 pass cover a different size, board or format?</summary>
+        <p>One pass = one design: one structure at one size and board setting. Every format for that design — clean 1:1 SVG, vector PDF, DXF, Illustrator-compatible layered PDF (.ai), the artwork print PDF and tiled A4 / US Letter pages — shares the same pass, with a {{ redownload_days }}-day re-download link on the thank-you page. A different size or board is a new design.</p>
+      </details>
+      <details>
         <summary>Can I cut this dieline on a Cricut, Silhouette or Glowforge laser cutter?</summary>
         <p>Yes. The paid export includes a 1:1 true-scale SVG and DXF (25.4 mm = 1 in) with separate CUT, CREASE and GLUE layers — import it directly into Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator or CAD. Or send the vector PDF straight to a print shop. Always cut a physical test fold on your real board first.</p>
       </details>
@@ -998,8 +1007,9 @@
       "@context": "https://schema.org",
       "@type": "FAQPage",
       "mainEntity": [
-        {"@type": "Question", "name": "Can I cut this dieline on a Cricut, Silhouette or Glowforge laser cutter?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. The paid export includes a 1:1 true-scale SVG and DXF (25.4 mm = 1 in) with separate CUT, CREASE and GLUE layers — import it directly into Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator or CAD. Or send the vector PDF straight to a print shop."}},
-        {"@type": "Question", "name": "Can I enter the box dimensions in inches?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Use the mm | in toggle above the dimension fields (or add ?unit=in to the URL): L, W, H, custom board thickness, cutout widths/heights/offsets and the stats bar all switch to inches. The engine keeps millimetres internally and every export stays exact 1:1 true scale (25.4 mm = 1 in)."}}
+        {"@type": "Question", "name": "Does one $5 pass cover a different size, board or format?", "acceptedAnswer": {"@type": "Answer", "text": "One pass = one design: one structure at one size and board setting. Every format for that design — clean 1:1 SVG, vector PDF, DXF, Illustrator-compatible layered PDF (.ai), the artwork print PDF and tiled A4 / US Letter pages — shares the same pass, with a {{ redownload_days }}-day re-download link on the thank-you page. A different size or board is a new design."}},
+        {"@type": "Question", "name": "Can I cut this dieline on a Cricut, Silhouette or Glowforge laser cutter?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. The paid export includes a 1:1 true-scale SVG and DXF (25.4 mm = 1 in) with separate CUT, CREASE and GLUE layers — import it directly into Cricut Design Space, Silhouette Studio, Glowforge, laser cutters, Illustrator or CAD. Or send the vector PDF straight to a print shop. Always cut a physical test fold on your real board first."}},
+        {"@type": "Question", "name": "Can I enter the box dimensions in inches?", "acceptedAnswer": {"@type": "Answer", "text": "Yes. Use the mm | in toggle above the dimension fields (or add ?unit=in to the URL): L, W, H, custom board thickness, cutout widths/heights/offsets and the stats bar all switch to inches. The engine keeps millimetres internally and every export stays exact 1:1 true scale (25.4 mm = 1 in), so there is no rounding drift."}}
       ]
     }
     </script>

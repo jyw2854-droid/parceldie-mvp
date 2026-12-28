@@ -173,6 +173,8 @@ input, select, button { min-width: 0; max-width: 100%; }
 .res-savings { padding: 10px 12px; border-radius: 10px; background: var(--amber-soft); border: 1px solid #ecd193; font-size: .88rem; margin-bottom: 10px; }
 .res-savings strong { color: #6a4a05; }
 .res-cta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.res-cta-pre { margin: 2px 0 8px; font-size: .84rem; line-height: 1.5; color: var(--ink-2); }
+.res-export-note { margin: 6px 0 0; font-size: .72rem; color: var(--muted); }
 .res-cta select { height: 40px; border: 1px solid var(--line-2); border-radius: 10px; padding: 0 8px; font: inherit; font-size: .88rem; background: #fff; max-width: 100%; min-width: 0; flex: 1 1 180px; }
 .res-rule { font-size: .74rem; color: var(--muted); margin-top: 8px; }
 .res-error { padding: 10px 12px; border-radius: 10px; background: #fde8ec; border: 1px solid #f3b6c2; color: #86122b; font-size: .88rem; }
@@ -1151,6 +1153,7 @@ dialog.struct-picker[open] { display: flex; }
 .wedge-size { display: block; font-family: var(--mono); font-size: .8rem; font-weight: 700; }
 .wedge-sub { display: block; font-size: .68rem; color: var(--muted); font-weight: 500; }
 .wedge-cta { display: flex; width: 100%; margin-top: 2px; text-align: center; line-height: 1.25; font-size: .96rem; }
+.wedge-cta-pre { margin: 8px 0 6px; font-size: .82rem; line-height: 1.5; color: var(--ink-2); }
 .wedge-cta-micro { font-size: .76rem; color: var(--muted); margin: 6px 0 8px; }
 .wedge-cta-micro strong { color: var(--ink); }
 .wedge-warn { font-size: .78rem; color: #86122b; background: #fde8ec; border: 1px solid #f3b6c2; border-radius: 9px; padding: 6px 10px; margin: 0 0 8px; }

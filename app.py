@@ -306,6 +306,74 @@ def _lang_query(ko: bool) -> str:
     return "?lang=ko" if ko else ""
 
 
+# --------------------------------------------------------------------------- locale-aware calculator defaults
+# 2026-12-28: /dim-weight-calculator defaults its input units by language/country.
+#   US English (en-US / CF-IPCountry=US / plain en) -> in + lb
+#   Korean UI and metric locales (en-GB, en-AU, en-CA, de, fr, ja ...) -> mm + g
+# Explicit ?unit= / ?wunit= (or ?weight_unit=) overrides always win. The API contract and
+# dimweight.py formulas are untouched — this only chooses the starting units and example values.
+_CALC_BASE_DIMS_MM = (330.0, 220.0, 120.0)
+_CALC_BASE_WEIGHT_G = 900.0
+_CALC_DIM_UNITS = ("mm", "cm", "in")
+_CALC_WEIGHT_UNITS = ("g", "kg", "oz", "lb")
+
+
+def _accept_language_imperial(header: str):
+    """Top Accept-Language tag -> True (US customary), False (metric locale) or None (absent)."""
+    if not header:
+        return None
+    tag = header.split(",")[0].split(";")[0].strip().lower().replace("_", "-")
+    if not tag or tag == "*":
+        return None
+    parts = tag.split("-")
+    lang = parts[0]
+    region = parts[1] if len(parts) > 1 else ""
+    if region == "us":
+        return True
+    if region:
+        return False
+    return lang == "en"
+
+
+def _calc_default_units(ko: bool) -> tuple:
+    """(dimension unit, weight unit) for /dim-weight-calculator. Priority: URL query override ->
+    Korean UI (metric) -> CF-IPCountry (US = US customary, other countries metric) -> Accept-Language
+    (US / plain English = US customary, metric locales = metric) -> plain English = US customary."""
+    imperial = True
+    if ko:
+        imperial = False
+    else:
+        cc = (request.headers.get("CF-IPCountry") or "").strip().upper()
+        if len(cc) == 2 and cc not in ("XX", "T1"):
+            imperial = (cc == "US")
+        else:
+            al = _accept_language_imperial(request.headers.get("Accept-Language") or "")
+            imperial = True if al is None else bool(al)
+    dim_unit, weight_unit = ("in", "lb") if imperial else ("mm", "g")
+    q = request.args
+    qu = (q.get("unit") or "").strip().lower()
+    if qu in _CALC_DIM_UNITS:
+        dim_unit = qu
+        weight_unit = "lb" if qu == "in" else "g"
+    qw = (q.get("wunit") or q.get("weight_unit") or "").strip().lower()
+    if qw in _CALC_WEIGHT_UNITS:
+        weight_unit = qw
+    return dim_unit, weight_unit
+
+
+def _calc_default_values(dim_unit: str, weight_unit: str) -> dict:
+    """Default example inputs (product 330 x 220 x 120 mm, 900 g) converted to the chosen units."""
+    per = {"mm": 1.0, "cm": 10.0, "in": 25.4}
+    f = per.get(dim_unit, 1.0)
+    dec = 0 if dim_unit == "mm" else 1
+    dims = [round(v / f, dec) for v in _CALC_BASE_DIMS_MM]
+    wf = {"g": 1.0, "kg": 1000.0, "oz": 28.349523125, "lb": 453.59237}
+    weight = round(_CALC_BASE_WEIGHT_G / wf.get(weight_unit, 1.0), 2)
+    return {"dim_unit": dim_unit, "weight_unit": weight_unit,
+            "L": "%g" % dims[0], "W": "%g" % dims[1], "H": "%g" % dims[2],
+            "weight": "%g" % weight}
+
+
 def _is_blog_path() -> bool:
     """/blog and /blog/<slug> are English-only SEO guides (no Korean chrome around EN articles)."""
     p = (request.path or "").rstrip("/")
@@ -686,7 +754,10 @@ def home_ko():
 @app.route("/dim-weight-calculator")
 def calculator_page():
     ko = _want_ko()
+    dim_unit, weight_unit = _calc_default_units(ko)
+    calc_defaults = _calc_default_values(dim_unit, weight_unit)
     return render_template("calculator.html", page="calculator", lang_ko=ko, blog_cards=blog.card_list(),
+                           calc_defaults=calc_defaults,
                            faq_items=seo_struct.DIM_CALC_FAQS["ko" if ko else "en"],
                            jsonld_blocks=seo_struct.calculator_jsonld(_base_url(), ko),
                            title=("부피무게(DIM) 계산기 2026 — UPS·FedEx·USPS·DHL·Amazon FBA 배수 | %s" % BRAND) if ko else
@@ -1177,7 +1248,15 @@ def _render_generator(slug, pre, canonical_path):
 @app.route("/pricing")
 def pricing_page():
     ko = _want_ko()
+    # 2026-12-28 P1-P3: visible FAQ and FAQPage JSON-LD come from the same list (1:1 parity).
+    pfaqs = seo_struct.pricing_faqs(
+        ko, verified=sum(1 for s in _structures_public() if s.get("sellable")),
+        beta=sum(1 for s in _structures_public() if not s.get("sellable")),
+        redownload_days=STORE.REDOWNLOAD_DAYS, support_email=SUPPORT_EMAIL,
+        ko_price_display=KO_PRICE_DISPLAY)
     return render_template("pricing.html", page="pricing", lang_ko=ko,
+                           pricing_faqs=pfaqs,
+                           jsonld_blocks=[seo_struct.faq_jsonld_block(pfaqs)],
                            title=("요금 — 1회 결제 %s, 구독 없음 | %s" % (KO_PRICE_DISPLAY, BRAND)) if ko else
                                  ("Pricing — $5 One-Time Dieline Pass, No Subscription | %s" % BRAND),
                            meta_desc=("무료 미리보기, 무료 레이어 샘플 파일, 무료 워터마크 A4 가접기 PDF. 깨끗한 1:1 파일(SVG + 벡터 PDF + DXF + 일러스트레이터 호환 .ai PDF, 상업 이용)은 1회 결제 $4 (VAT 포함, 한국 자동 할인 적용). 14일 파일 결함 보장. 5건 팩 $19, 30일권 $29. 자동 갱신 없음.") if ko else

@@ -1,17 +1,18 @@
 {% set ko = lang_ko|default(false) %}
-<form id="dimForm" class="dim-app" novalidate aria-label="{{ '부피무게 및 박스 크기 최적화 계산기' if ko else 'DIM weight and box size optimizer' }}">
+{% set cd = calc_defaults|default({'dim_unit': 'mm', 'weight_unit': 'g', 'L': '330', 'W': '220', 'H': '120', 'weight': '900'}) %}
+<form id="dimForm" class="dim-app" novalidate data-ko-price="{{ ko_price_display }}" data-default-unit="{{ cd.dim_unit }}" data-default-wunit="{{ cd.weight_unit }}" aria-label="{{ '부피무게 및 박스 크기 최적화 계산기' if ko else 'DIM weight and box size optimizer' }}">
   <div class="dim-grid">
     <div class="dim-field dim-dims">
       <span class="field-label">{{ '제품 크기' if ko else 'Product size' }} <small>{% if ko %}(안에 들어갈 치수){% else %}(inside fit){% endif %}</small></span>
       <div class="dim-dims-row">
-        <label class="mini-field"><span>L</span><input id="dimL" name="L" type="number" inputmode="decimal" min="0.1" step="any" value="330" aria-label="{{ '제품 길이' if ko else 'Product length' }}"></label>
-        <label class="mini-field"><span>W</span><input id="dimW" name="W" type="number" inputmode="decimal" min="0.1" step="any" value="220" aria-label="{{ '제품 폭' if ko else 'Product width' }}"></label>
-        <label class="mini-field"><span>H</span><input id="dimH" name="H" type="number" inputmode="decimal" min="0.1" step="any" value="120" aria-label="{{ '제품 높이' if ko else 'Product height' }}"></label>
+        <label class="mini-field"><span>L</span><input id="dimL" name="L" type="number" inputmode="decimal" min="0.1" step="any" value="{{ cd.L }}" aria-label="{{ '제품 길이' if ko else 'Product length' }}"></label>
+        <label class="mini-field"><span>W</span><input id="dimW" name="W" type="number" inputmode="decimal" min="0.1" step="any" value="{{ cd.W }}" aria-label="{{ '제품 폭' if ko else 'Product width' }}"></label>
+        <label class="mini-field"><span>H</span><input id="dimH" name="H" type="number" inputmode="decimal" min="0.1" step="any" value="{{ cd.H }}" aria-label="{{ '제품 높이' if ko else 'Product height' }}"></label>
         <label class="mini-field mini-select"><span>{{ '단위' if ko else 'Unit' }}</span>
           <select id="dimUnit" name="unit" aria-label="{{ '치수 단위' if ko else 'Dimension unit' }}">
-            <option value="mm" selected>mm</option>
-            <option value="cm">cm</option>
-            <option value="in">in</option>
+            <option value="mm"{% if cd.dim_unit == 'mm' %} selected{% endif %}>mm</option>
+            <option value="cm"{% if cd.dim_unit == 'cm' %} selected{% endif %}>cm</option>
+            <option value="in"{% if cd.dim_unit == 'in' %} selected{% endif %}>in</option>
           </select>
         </label>
       </div>
@@ -20,13 +21,13 @@
     <div class="dim-field">
       <span class="field-label">{{ '제품 무게' if ko else 'Product weight' }}</span>
       <div class="dim-pair">
-        <label class="mini-field"><span class="sr-only">{{ '무게 값' if ko else 'Weight value' }}</span><input id="weightValue" name="weight" type="number" inputmode="decimal" min="0.01" step="any" value="900" aria-label="{{ '제품 무게' if ko else 'Product weight' }}"></label>
+        <label class="mini-field"><span class="sr-only">{{ '무게 값' if ko else 'Weight value' }}</span><input id="weightValue" name="weight" type="number" inputmode="decimal" min="0.01" step="any" value="{{ cd.weight }}" aria-label="{{ '제품 무게' if ko else 'Product weight' }}"></label>
         <label class="mini-field mini-select"><span class="sr-only">{{ '무게 단위' if ko else 'Weight unit' }}</span>
           <select id="weightUnit" name="weight_unit" aria-label="{{ '무게 단위' if ko else 'Weight unit' }}">
-            <option value="g" selected>g</option>
-            <option value="kg">kg</option>
-            <option value="oz">oz</option>
-            <option value="lb">lb</option>
+            <option value="g"{% if cd.weight_unit == 'g' %} selected{% endif %}>g</option>
+            <option value="kg"{% if cd.weight_unit == 'kg' %} selected{% endif %}>kg</option>
+            <option value="oz"{% if cd.weight_unit == 'oz' %} selected{% endif %}>oz</option>
+            <option value="lb"{% if cd.weight_unit == 'lb' %} selected{% endif %}>lb</option>
           </select>
         </label>
       </div>

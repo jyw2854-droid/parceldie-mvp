@@ -10,7 +10,9 @@ verified on 2026-12-28. No prices, no business identity, no invented ratings.
 """
 from __future__ import annotations
 
+import html as _html
 import json
+import re as _re
 
 # --------------------------------------------------------------------------- /dim-weight-calculator
 DIM_CALC_FAQS = {
@@ -158,3 +160,131 @@ def sheet_calculator_jsonld(base: str, ko: bool = False) -> list[str]:
                 "makeready for SRA3, A2, A1, B2, B1 and 700 × 1000 mm sheets.")
     app_ld = _web_app(base, url_path, name, desc, lang, category="DesignApplication")
     return [_dumps(app_ld), _dumps(faq_jsonld(SHEET_FAQS[lang]))]
+
+
+# --------------------------------------------------------------------------- /pricing (2026-12-28 P1-P3)
+# Single source of truth for the visible /pricing FAQ and its FAQPage JSON-LD: pricing_faqs() returns
+# (question, html_answer); plain_text() strips the inline markup for the JSON-LD answer text so the
+# structured data matches what a visitor reads 1:1.
+
+def plain_text(html_answer: str) -> str:
+    """Visible HTML answer -> plain text for FAQPage JSON-LD (tags stripped, entities decoded)."""
+    return _re.sub(r"\s+", " ", _html.unescape(_re.sub(r"<[^>]+>", "", html_answer or ""))).strip()
+
+
+def faq_jsonld_block(faqs_html) -> str:
+    """FAQPage JSON-LD string from (question, html_answer) pairs (answers converted to plain text)."""
+    return _dumps(faq_jsonld([(q, plain_text(a)) for q, a in faqs_html]))
+
+
+def pricing_faqs(ko: bool, *, verified: int = 14, beta: int = 14, redownload_days: int = 90,
+                 support_email: str = "", ko_price_display: str = "$4 (VAT 포함)"):
+    """Visible /pricing FAQ items in display order. P1 (why pay vs free templates) opens the list;
+    the 'what counts as one dieline' answer carries the P2 format / re-download explanation."""
+    if ko:
+        return [
+            ("무료 도면 템플릿도 있는데 왜 돈을 내나요?",
+             "무료 미리보기(DIM 계산기·2D 전개도·3D 접기·워터마크 A4 가접기 PDF)는 계정 없이 그대로 무료입니다. "
+             "%s 단건 칼선 1회권은 검증된 FEFCO/ECMA 코드 구조(%d종 판매 가능, Beta 미리보기 %d종은 미리보기 전용) "
+             "1개의 워터마크 없는 1:1 파일을 여는 결제입니다 — 보드별 ±1 mm 공차(카톤 ±1.0 · E/B 플루트 ±1.5 · "
+             "C/BC 플루트 ±2.0 mm), 결 방향, CUT / CREASE / GLUE 분리 레이어(SVG·벡터 PDF·DXF·일러스트레이터 "
+             "호환 레이어드 PDF(.ai)), 상업 이용, 14일 파일 결함 보장 포함. 무료 레이어 샘플 파일로 먼저 비교해 "
+             "보세요. 양산 발주 전에는 항상 실제 생산 원지로 실물 더미를 잘라 접어 확인하세요."
+             % (ko_price_display, verified, beta)),
+            ("다음 달에 또 청구되나요?",
+             "아니요. 모든 이용권은 1회 결제입니다. 30일 무제한 이용권은 30일이 끝나면 그냥 종료되고, "
+             "자동 갱신이나 카드 저장은 없습니다."),
+            ("%s 결제에는 무엇이 포함되나요? 체험판인가요?" % ko_price_display,
+             "아니요, 도면 1개에 대한 1회 결제입니다. 깨끗한 1:1 SVG, 벡터 PDF, DXF, 일러스트레이터 호환 "
+             "레이어드 PDF(.ai), 아트워크 인쇄 PDF, 분할 A4 / US Letter 페이지, 스펙 시트, 상업 이용이 포함됩니다. "
+             "단건은 <strong>%s</strong>이며 한국 자동 할인이 적용되고, 해외결제 수수료는 별도로 붙을 수 있습니다. "
+             "자동 갱신은 없습니다." % ko_price_display),
+            ("인쇄소가 파일을 거절하면 어떻게 되나요?",
+             "인쇄소가 <strong>파일 자체의 결함</strong>(레이어 누락, 1:1 축척 오류, 선 끊김, 파일 열림 불가, "
+             "입력한 치수와 다른 패널 치수)으로 거절하면 결제 후 <strong>14일 이내</strong> 거절 사유(캡처 또는 메일)를 "
+             "ParcelDie Support에 보내 주세요. <strong>14일 이내에 파일을 수정하거나 환불</strong>해 드립니다. "
+             "직접 입력한 치수·보드 선택 실수, 인쇄소 장비·후가공 한계, 아트워크 문제는 제외됩니다. "
+             "<a href=\"/refund?lang=ko\">전체 조건 →</a>"),
+            ("다른 기기에서 파일을 다시 받으려면?",
+             "결제 직후 감사 페이지에 <strong>%d일 재다운로드 링크</strong>가 표시됩니다(계정 불필요). 링크를 "
+             "저장해 두고 어떤 기기에서든 열면 같은 크레딧으로 이용권이 복원됩니다. 링크를 잃어버렸다면 "
+             "%d일 이내 주문번호와 함께 <a href=\"mailto:%s\">ParcelDie Support</a>로 메일 주세요. "
+             "<a href=\"/redownload?lang=ko\">안내 →</a>" % (redownload_days, redownload_days, support_email)),
+            ("도면 1개는 어떻게 세나요?",
+             "구조 1개를 한 치수·한 보드 설정으로 뽑은 것이 도면 1개입니다. 그 디자인의 모든 형식(1:1 SVG·"
+             "벡터 PDF·DXF·일러스트레이터 호환 레이어드 PDF(.ai)·아트워크 인쇄 PDF·분할 A4/US Letter 페이지)이 "
+             "같은 이용권 1개를 쓰고, 감사 페이지에서 %d일 재다운로드 링크를 받습니다. 치수나 원지를 바꾸면 "
+             "새 디자인입니다." % redownload_days),
+            ("AI 파일은 어도비 일러스트레이터 원본 파일인가요?",
+             "<strong>일러스트레이터 호환 레이어드 PDF(.ai)</strong>입니다. 확장자가 .ai인 실제 벡터 PDF로, "
+             "1:1 mm 크기에 CUT / CREASE / GLUE 선이 편집 가능한 상태로 들어 있습니다. 최신 Adobe Illustrator에서 "
+             "편집 가능한 벡터 문서로 바로 열립니다. 사유 재산인 Illustrator CS/CC 원본 바이너리는 아니므로 "
+             "“일러스트레이터 호환 레이어드 PDF(.ai)”라고 정확하게 표기합니다."),
+            ("인쇄 PDF에 면별 편집기 디자인이 들어가나요?",
+             "네 — 내보내기 바에서 “아트워크 포함 · 1:1 견본”을 고르면 바깥/안쪽 마감 색, 면별 배경색, 문구 "
+             "1~2줄, 업로드한 로고가 1:1 mm 실척으로 들어가고 그 위에 재단·접기·절취선 레이어와 50 mm 눈금 자가 "
+             "얹힙니다. 순수한 공학 도면만 필요하면 “도면만”을 고르세요."),
+            ("파일을 상업적으로 써도 되나요?",
+             "네. 유료 내보내기에는 직접 설계·제조·판매하는 포장에 쓸 수 있는 상업 이용 허가가 포함됩니다. "
+             "단, 전개도 파일 자체를 템플릿 모음으로 재판매할 수는 없습니다. 환불하면 해당 파일의 상업 이용 "
+             "허가도 종료됩니다."),
+            ("무료 A4 가접기 PDF를 인쇄소에 넘겨도 되나요?",
+             "아니요. 무료 A4 가접기 PDF는 <strong>접어보기 전용</strong>으로 워터마크가 있고 미리보기 "
+             "해상도(비트맵)이며 벡터 레이어가 없습니다. A4에 100%로 출력해 겹침을 테이프로 붙이고 집에서 "
+             "더미를 접어 보는 용도이며, 인쇄소 납품에는 유료 깨끗한 1:1 벡터 파일이 필요합니다."),
+        ]
+    return [
+        ("Why pay for a dieline when some sites offer free templates?",
+         "Free previews stay free — the DIM calculator, 2D dieline, 3D fold preview and watermarked A4 "
+         "test-fold PDF need no account. The $5 Single Dieline Pass is the clean 1:1 file for one verified "
+         "FEFCO/ECMA-coded design (%d verified sellable structures; %d Beta structures are preview-only), "
+         "with ±1 mm tolerance by board (carton ±1.0 · E/B flute ±1.5 · C/BC flute ±2.0 mm), grain "
+         "direction, separate CUT / CREASE / GLUE layers in SVG, vector PDF, DXF and Illustrator-compatible "
+         "layered PDF (.ai), plus commercial use and a 14-day file-defect guarantee. Compare the free "
+         "layered sample first. Always cut a physical dummy on your production board before ordering a "
+         "production run." % (verified, beta)),
+        ("Will I be charged again next month?",
+         "No. Every pass is a single payment. The 30-Day Unlimited Pass simply stops at the end of 30 days; "
+         "nothing renews and no card is kept."),
+        ("What does the $5 price include? Is it a trial?",
+         "No, it is a one-time payment for one dieline. Clean 1:1 SVG, vector PDF, DXF and the "
+         "Illustrator-compatible layered PDF (.ai), the artwork print PDF, the tiled A4 / US Letter pages, "
+         "the spec sheet and commercial use. One-time price: <strong>$5</strong>. $5 Launch Event price — a "
+         "regional discount is applied automatically at checkout by billing country (e.g. Korea $4 incl. "
+         "VAT); your exact price is shown before you pay. It does not renew and nothing is charged again."),
+        ("What if a print shop rejects the file?",
+         "If the print shop rejects the file because of a file defect on our side — a missing layer, 1:1 "
+         "scale error, broken line, unopenable file, or panel dimensions that don’t match what you entered — "
+         "email <strong>ParcelDie Support</strong> within <strong>14 days</strong> of purchase with the print "
+         "shop’s rejection screenshot or email. We fix the file or refund you within 14 days. Not covered: "
+         "wrong dimensions you entered, wrong board thickness choice, print-shop equipment limits and "
+         "artwork/design issues. <a href=\"/refund\">Full scope →</a>"),
+        ("How do I get my files back on another device?",
+         "Right after payment the thank-you page shows your <strong>%d-day re-download link</strong> (no "
+         "account required). Save it and open it on any device — your pass comes back on the same credit. "
+         "Lost the link? Email <a href=\"mailto:%s\">ParcelDie Support</a> with your order ID within %d days. "
+         "<a href=\"/redownload\">More →</a>" % (redownload_days, support_email, redownload_days)),
+        ("What counts as one dieline?",
+         "One structure at one size and board setting. Every format for that design — clean 1:1 SVG, vector "
+         "PDF, DXF, Illustrator-compatible layered PDF (.ai), the artwork print PDF and tiled A4 / US Letter "
+         "pages — shares the same pass, with a %d-day re-download link on the thank-you page. A different "
+         "size or board is a new design." % redownload_days),
+        ("Is the AI file a native Adobe Illustrator file?",
+         "It is an <strong>Illustrator-compatible layered PDF (.ai)</strong>: a true vector PDF with an .ai "
+         "extension, saved at 1:1 mm with editable CUT / CREASE / GLUE strokes. Modern Adobe Illustrator opens "
+         "it directly as an editable vector document. It is not a proprietary native Illustrator CS/CC "
+         "binary file, so “Illustrator-compatible layered PDF (.ai)” is the honest description."),
+        ("Does the print PDF include my Panel Editor design?",
+         "Yes — choose “With artwork · 1:1 proof” in the export bar and the PDF carries your outside/inside "
+         "finish colours, per-panel background colours, 1–2 lines of text and an uploaded logo at true 1:1 mm, "
+         "with the cut, crease and perforation layers on top and a 50 mm test ruler. Choose “Dieline only” for "
+         "the clean engineering drawing."),
+        ("Can I use the files commercially?",
+         "Yes. Purchased exports come with a commercial-use licence for packaging you design, manufacture "
+         "and sell. You may not resell the dieline files themselves as a template library. A refund ends the "
+         "commercial-use licence for that file."),
+        ("What is the free A4 test-fold PDF — can I send it to a print shop?",
+         "No. The free A4 test-fold PDF is <strong>for folding test only</strong>: watermarked, preview "
+         "resolution (bitmap), and it contains no vector layers. Print it at 100% on A4, tape the overlap and "
+         "fold a dummy at home. For print-shop delivery you need the paid clean 1:1 vector files."),
+    ]

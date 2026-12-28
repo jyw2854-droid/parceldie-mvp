@@ -141,21 +141,109 @@
   }
   </script>
   <script type="application/ld+json">
-  {
-    "@context": "https://schema.org",
-    "@type": "FAQPage",
-    "mainEntity": [
-      {"@type": "Question", "name": "무료로 어디까지 할 수 있나요?", "acceptedAnswer": {"@type": "Answer", "text": "부피무게 계산기, 2D 박스 도면(칼선·접는선·재단 여유·치수) 전체 보기, 3D 접기 미리보기, 워터마크가 있는 PNG 미리보기는 계정과 결제 없이 무료입니다. 인쇄소에 넘길 깨끗한 1:1 파일(SVG·PDF·DXF·AI)은 1회권으로 내려받습니다."}},
-      {"@type": "Question", "name": "일러스트레이터(.ai)나 PDF로 바로 열 수 있나요?", "acceptedAnswer": {"@type": "Answer", "text": "네. AI 파일은 일러스트레이터에서 바로 열리는 일러스트레이터 호환 PDF(.ai) 형식이며, PDF·AI 모두 1:1 mm 크기로 CUT(재단)·FOLD(접기)·BLEED(재단 여유) 레이어가 분리되어 있습니다. 벡터 PDF는 별도로 제공됩니다."}},
-      {"@type": "Question", "name": "인쇄소에 바로 넘겨도 되나요?", "acceptedAnswer": {"@type": "Answer", "text": "모든 선은 입력한 가로×세로×높이와 보드 두께로 계산한 생산용 도면입니다. 다만 실제 골판지·박지의 두께와 접힘 보정은 지종과 결 방향에 따라 달라지므로, 발주 전에 실제 보드로 흰색 더미(가접기)를 먼저 떠 보시길 권합니다."}},
-      {"@type": "Question", "name": "국내 택배와 해외 배송 박스 모두 되나요? 치수 단위는요?", "acceptedAnswer": {"@type": "Answer", "text": "국내 택배 상자(RSC·택배 박스·손잡이 캐리 메일러)부터 화장품 단상자, 베이커리 박스, 선물함, 진열대까지 공개 {{ public_count }}종 구조(검증 {{ public_verified_count }}종 유료 다운로드 + Beta 미리보기 {{ public_beta_count }}종)를 제공합니다. 치수는 mm ↔ 인치(in) 토글(?unit=in)을 지원하고 안치수(내경)·바깥치수(외경) 기준을 고를 수 있습니다."}},
-      {"@type": "Question", "name": "크리컷·실루엣 커팅기나 레이저 커터(Glowforge)로 잘라도 되나요?", "acceptedAnswer": {"@type": "Answer", "text": "네. 유료 내보내기에는 CUT(재단)·CREASE(접기)·GLUE(접착) 레이어가 분리된 1:1 실척 SVG와 DXF(25.4 mm = 1 in)가 포함되어 크리컷 디자인 스페이스(Cricut Design Space), 실루엣 스튜디오(Silhouette Studio), Glowforge·레이저 커터, 일러스트레이터, CAD에 바로 불러올 수 있습니다. 인쇄소에 벡터 PDF를 그대로 넘겨도 됩니다."}},
-      {"@type": "Question", "name": "3D 박스 목업은 어떻게 쓸 수 있나요?", "acceptedAnswer": {"@type": "Answer", "text": "전개도에서 닫힌 박스까지 슬라이더로 접어 보고 드래그해서 회전할 수 있으며, 패널별 색상·문구·로고를 얹어 미리보기도 할 수 있습니다. 3D 공유 링크를 복사하면 로그인 없이 고객이나 인쇄소에 보여 줄 수 있습니다."}},
-      {"@type": "Question", "name": "부피무게 계산기와 원지 수율 계산기는 무엇인가요?", "acceptedAnswer": {"@type": "Answer", "text": "부피무게(DIM) 계산기는 UPS·FedEx·USPS·DHL·Amazon FBA의 2026년 배수를 적용해 실제 무게와 부피무게를 비교하고, 과금 무게를 줄이는 가장 작은 박스 치수를 찾아 드립니다. 원지 수율 계산기는 SRA3·A2·A1·B2·B1·700×1000mm 원지에 전개도가 몇 장 들어가는지(업수)와 활용률·폐지율·필요 원지 수를 계산합니다."}},
-      {"@type": "Question", "name": "결제는 어떻게 되고 자동 갱신은 없나요?", "acceptedAnswer": {"@type": "Answer", "text": "모든 결제는 1회 결제이며 구독이나 자동 갱신이 없습니다. 단건 $4 (VAT 포함 · 한국 자동 할인 적용), 5건 팩 $19, 30일 무제한 $29 중 골라 쓰면 됩니다. 해외결제 수수료는 별도로 붙을 수 있으며 상업적 이용이 포함됩니다."}}
-    ]
-  }
-  </script>
+{
+  "@context": "https://schema.org",
+  "@type": "FAQPage",
+  "mainEntity": [
+    {
+      "@type": "Question",
+      "name": "무료로 어디까지 할 수 있나요?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "부피무게 계산기, 2D 박스 도면(칼선·접는선·재단 여유·치수) 전체 보기, 3D 접기 미리보기, 워터마크가 있는 PNG 미리보기가 계정과 결제 없이 무료입니다. 여기에 더해 실제 레이어 샘플 파일(SVG·PDF)과 워터마크 A4 가접기 PDF(미리보기 해상도·벡터 레이어 없음, 접어보기 전용)도 무료로 받을 수 있습니다. 인쇄소에 넘길 깨끗한 1:1 파일(SVG·PDF·DXF·AI)은 1회권으로 내려받습니다."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "무료 도면 템플릿도 있는데 왜 돈을 내나요?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "무료 미리보기(DIM 계산기·2D 전개도·3D 접기·워터마크 A4 가접기 PDF)는 계정 없이 그대로 무료입니다. {{ ko_price_display }} 단건 칼선 1회권은 검증된 FEFCO/ECMA 코드 구조({{ public_verified_count }}종 판매 가능, Beta 미리보기 {{ public_beta_count }}종은 미리보기 전용) 1개의 워터마크 없는 1:1 파일을 여는 결제입니다 — 보드별 ±1 mm 공차(카톤 ±1.0 · E/B 플루트 ±1.5 · C/BC 플루트 ±2.0 mm), 결 방향, CUT / CREASE / GLUE 분리 레이어(SVG·벡터 PDF·DXF·일러스트레이터 호환 레이어드 PDF(.ai)), 상업 이용, 14일 파일 결함 보장 포함. 무료 레이어 샘플 파일로 먼저 비교해 보세요. 양산 발주 전에는 항상 실제 생산 원지로 실물 더미를 잘라 접어 확인하세요."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "인쇄소가 파일을 거절하면 어떻게 되나요?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "인쇄소가 파일 자체의 결함(레이어 누락, 1:1 축척 오류, 선 끊김, 파일 열림 불가, 입력한 치수와 다른 패널 치수)으로 거절하면 결제 후 14일 이내 거절 사유(캡처/메일)를 ParcelDie Support에 보내 주세요. 14일 이내에 파일을 수정하거나 환불해 드립니다. 직접 입력한 치수·보드 선택 실수·인쇄소 장비 한계·아트워크 문제는 제외됩니다. 전체 조건 보기 →"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "무료 A4 가접기 PDF를 인쇄소에 넘겨도 되나요?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "아니요. 무료 A4 가접기 PDF는 접어보기 전용입니다 — 워터마크가 있고 미리보기 해상도의 이미지라 벡터 레이어가 없습니다. A4에 100%로 출력해 집에서 종이 더미를 접어 보는 용도이고, 인쇄소 납품에는 유료 1:1 벡터 파일이 필요합니다."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "다른 기기에서 파일을 다시 받으려면?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "결제 직후 감사 페이지에 90일 재다운로드 링크가 표시됩니다(계정 불필요). 그 링크를 저장해 두고 다른 기기에서 열으면 같은 이용권(같은 크레딧)으로 파일을 다시 받을 수 있습니다. 링크를 잃어버렸다면 90일 이내 주문번호와 함께 ParcelDie Support에 메일을 보내 주세요. 안내 보기 →"
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "일러스트레이터(.ai)나 PDF로 바로 열 수 있나요?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "네. AI 파일은 일러스트레이터에서 바로 열리는 일러스트레이터 호환 PDF(.ai) 형식이며, PDF·AI 모두 1:1 mm 크기로 CUT(재단)·FOLD(접기)·BLEED(재단 여유) 레이어가 분리되어 있습니다. 벡터 PDF는 별도로 제공됩니다."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "인쇄소에 바로 넘겨도 되나요?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "모든 선은 입력한 가로×세로×높이와 보드 두께로 계산한 생산용 도면입니다. 다만 실제 골판지·박지의 두께와 접힘 보정은 지종과 결 방향에 따라 달라지므로, 발주 전에 실제 보드로 흰색 더미(가접기)를 먼저 떠 보시길 권합니다."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "국내 택배와 해외 배송 박스 모두 되나요? 치수 단위는요?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "국내 택배 상자(RSC·택배 박스·손잡이 캐리 메일러)부터 화장품 단상자, 베이커리 박스, 선물함, 진열대까지 공개 {{ public_count }}종 구조(검증 {{ public_verified_count }}종 유료 다운로드 + Beta 미리보기 {{ public_beta_count }}종)를 제공합니다. 치수는 mm ↔ 인치(in) 토글(?unit=in)을 지원하고 안치수(내경)·바깥치수(외경) 기준을 고를 수 있습니다. 화면에 보이는 단위만 바뀌고 내보내는 파일은 항상 1:1 실척(25.4 mm = 1 in)입니다."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "크리컷·실루엣 커팅기나 레이저 커터(Glowforge)로 잘라도 되나요?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "네. 유료 내보내기에는 CUT(재단)·CREASE(접기)·GLUE(접착) 레이어가 분리된 1:1 실척 SVG와 DXF(25.4 mm = 1 in)가 포함되어 크리컷 디자인 스페이스(Cricut Design Space), 실루엣 스튜디오(Silhouette Studio), Glowforge·레이저 커터, 일러스트레이터, CAD에 바로 불러올 수 있습니다. 인쇄소에 벡터 PDF를 그대로 넘겨도 됩니다. 발주 전에는 실제 보드로 가접기(더미)를 먼저 접어 확인하세요."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "3D 박스 목업은 어떻게 쓸 수 있나요?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "전개도에서 닫힌 박스까지 슬라이더로 접어 보고 드래그해서 회전할 수 있으며, 패널별 색상·문구·로고를 얹어 미리보기도 할 수 있습니다. 3D 공유 링크를 복사하면 로그인 없이 고객이나 인쇄소에 보여 줄 수 있습니다."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "부피무게 계산기와 원지 수율 계산기는 무엇인가요?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "부피무게(DIM) 계산기는 UPS·FedEx·USPS·DHL·Amazon FBA의 2026년 배수를 적용해 실제 무게와 부피무게를 비교하고, 과금 무게를 줄이는 가장 작은 박스 치수를 찾아 드립니다. 원지 수율 계산기는 SRA3·A2·A1·B2·B1·700×1000mm 원지에 전개도가 몇 장 들어가는지(업수)와 활용률·폐지율·필요 원지 수를 계산합니다."
+      }
+    },
+    {
+      "@type": "Question",
+      "name": "결제는 어떻게 되고 자동 갱신은 없나요?",
+      "acceptedAnswer": {
+        "@type": "Answer",
+        "text": "모든 결제는 1회 결제이며 구독이나 자동 갱신이 없습니다. 단건 $4 (VAT 포함 · 한국 자동 할인 적용), 5건 팩 $19, 30일 무제한 $29 중 골라 쓰면 됩니다. 해외결제 수수료는 별도로 붙을 수 있으며 상업적 이용이 포함되고 결제 즉시 다운로드됩니다."
+      }
+    }
+  ]
+}
+</script>
 </head>
 <body class="page-{{ page }}{% if demo_mode %} is-demo{% endif %}">
 <a class="skip-link" href="#main">본문으로 건너뛰기</a>
@@ -515,6 +603,10 @@
       <details open>
         <summary>무료로 어디까지 할 수 있나요?</summary>
         <p>부피무게 계산기, 2D 박스 도면(칼선·접는선·재단 여유·치수) 전체 보기, 3D 접기 미리보기, 워터마크가 있는 PNG 미리보기가 계정과 결제 없이 무료입니다. 여기에 더해 <strong>실제 레이어 샘플 파일(SVG·PDF)</strong>과 <strong>워터마크 A4 가접기 PDF</strong>(미리보기 해상도·벡터 레이어 없음, 접어보기 전용)도 무료로 받을 수 있습니다. 인쇄소에 넘길 깨끗한 1:1 파일(SVG·PDF·DXF·AI)은 1회권으로 내려받습니다.</p>
+      </details>
+      <details>
+        <summary>무료 도면 템플릿도 있는데 왜 돈을 내나요?</summary>
+        <p>무료 미리보기(DIM 계산기·2D 전개도·3D 접기·워터마크 A4 가접기 PDF)는 계정 없이 그대로 무료입니다. {{ ko_price_display }} 단건 칼선 1회권은 검증된 FEFCO/ECMA 코드 구조({{ public_verified_count }}종 판매 가능, Beta 미리보기 {{ public_beta_count }}종은 미리보기 전용) 1개의 워터마크 없는 1:1 파일을 여는 결제입니다 — 보드별 ±1 mm 공차(카톤 ±1.0 · E/B 플루트 ±1.5 · C/BC 플루트 ±2.0 mm), 결 방향, CUT / CREASE / GLUE 분리 레이어(SVG·벡터 PDF·DXF·일러스트레이터 호환 레이어드 PDF(.ai)), 상업 이용, 14일 파일 결함 보장 포함. 무료 레이어 샘플 파일로 먼저 비교해 보세요. 양산 발주 전에는 항상 실제 생산 원지로 실물 더미를 잘라 접어 확인하세요.</p>
       </details>
       <details>
         <summary>인쇄소가 파일을 거절하면 어떻게 되나요?</summary>

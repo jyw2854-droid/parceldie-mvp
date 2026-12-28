@@ -32,6 +32,7 @@
     return isFinite(v) && v >= 0 ? v : null;
   }
   var UNIT_KEY = 'parceldie.unit';
+  var WEDGE_CTA_PRE = 'Stock sizes jump to the next inch — and the next stock box up bills more per parcel. Your exact right-sized inside dimensions (using the clearance and board you chose above) open pre-filled in the dieline generator: 2D, 3D fold preview and fit check are free; the clean 1:1 file is a one-time $5 pass when the fit is right.';
   var activeBtn = document.querySelector('#dim-calculator .seg-btn.is-active');
   var state = { unit: activeBtn ? activeBtn.getAttribute('data-wunit') : 'in' };
   var timer = null;
@@ -269,6 +270,10 @@
 
     // ---- paid CTA — only with a settled right-sized box; includes the computed outside size
     if (cta.href && cta.label) {
+      // 2026-12-28 P3 micro-copy right above the CTA (same copy as the /dim-weight-calculator
+      // result; the static worked-example 22.2% figure is left out because this result is the
+      // visitor's own inputs, not the worked example).
+      html += '<p class="wedge-cta-pre" id="wedgeCtaPre">' + esc(WEDGE_CTA_PRE) + '</p>';
       html += '<a class="btn btn-kraft btn-lg wedge-cta" id="wedgeCta" href="' + esc(cta.href) + '" data-slug="' + esc(cta.slug) + '">' + esc(cta.label) + '</a>';
       html += '<p class="wedge-cta-micro">' + esc(cta.formats || '') + ' · 14-day file-defect guarantee · ' + esc(cta.price_notice || '') + '</p>';
       html += '<p class="wedge-cta-micro">' + esc(cta.fold_check || '') + ' ' + esc(cta.dummy_line || '') + '</p>';
