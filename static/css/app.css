@@ -1513,12 +1513,30 @@ dialog.struct-picker[open] { display: flex; }
 .res-proof-savings strong { font-family: var(--mono); font-size: 1.12rem; line-height: 1.25; font-weight: 800; color: #3d2c04; }
 .res-proof-basis { font-size: .73rem; line-height: 1.4; color: var(--muted); }
 .res-proof-format { margin: 0; padding-top: 6px; border-top: 1px dashed #e0cba8; font-size: .75rem; line-height: 1.45; font-weight: 600; color: #123f33; }
+/* 2026-12-30 payback + zero-risk proof: break-even payback line, 14-day file-defect guarantee
+   (same scope as /refund) and the free fixed-size layered sample link. */
+.res-proof-payback { margin: 0; font-size: .82rem; line-height: 1.38; color: #3d2c04; }
+.res-proof-payback strong { font-size: .95rem; font-weight: 800; color: #8a3b12; }
+.res-proof-payback .res-proof-basis { display: block; }
+.res-proof-guarantee { margin: 0; font-size: .74rem; line-height: 1.42; color: #123f33; }
+.res-proof-guarantee strong { font-weight: 700; }
+.res-proof-guarantee a { font-weight: 700; white-space: normal; }
+.res-proof-sample { margin: 0; font-size: .72rem; line-height: 1.42; color: var(--muted); }
+.res-proof-sample a { font-weight: 700; white-space: normal; }
 .buy-proof { margin: 10px 0 4px; padding: 9px 10px; border: 1px solid #e2cda6; border-left: 3px solid var(--kraft); border-radius: 9px; background: #fff9ef; text-align: left; overflow-wrap: anywhere; }
 .buy-proof-label { display: block; font-size: .62rem; line-height: 1.3; text-transform: uppercase; letter-spacing: .06em; font-weight: 800; color: #8a5a2b; }
 .buy-proof-savings { margin: 2px 0 0; display: flex; flex-direction: column; gap: 2px; }
 .buy-proof-savings strong { font-family: var(--mono); font-size: 1rem; line-height: 1.25; font-weight: 800; color: #3d2c04; }
 .buy-proof-basis { font-size: .69rem; line-height: 1.38; color: var(--muted); }
 .buy-proof-basis a { font-weight: 700; white-space: normal; }
+.buy-proof-payback { margin: 6px 0 0; font-size: .76rem; line-height: 1.38; color: #3d2c04; }
+.buy-proof-payback strong { font-size: .88rem; font-weight: 800; color: #8a3b12; }
+.buy-proof-payback .buy-proof-basis { display: block; margin-top: 1px; }
+.buy-proof-guarantee { margin: 5px 0 0; font-size: .69rem; line-height: 1.4; color: #123f33; }
+.buy-proof-guarantee strong { font-weight: 700; }
+.buy-proof-guarantee a { font-weight: 700; white-space: normal; }
+.buy-proof-sample { margin: 4px 0 0; font-size: .67rem; line-height: 1.4; color: var(--muted); }
+.buy-proof-sample a { font-weight: 700; white-space: normal; }
 .buy-proof-format { margin: 6px 0 0; padding-top: 6px; border-top: 1px dashed #e0cba8; font-size: .72rem; line-height: 1.42; font-weight: 600; color: #123f33; }
 @media (max-width: 640px) {
   .res-proof { padding: 10px; }

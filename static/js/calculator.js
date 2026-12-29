@@ -33,6 +33,22 @@
   var PROOF_FORMAT_KO = '1:1 실척 SVG · PDF · DXF · .ai (CUT / CREASE / BLEED 레이어 분리, 인쇄소·CAD 바로 사용 — 실제 더미 먼저 접어 확인)';
   var PROOF_EXAMPLE_EN = '$2/order · $1,000/mo @ 500 orders';
   var PROOF_EXAMPLE_KO = '$2/주문 · $1,000/월 @ 500건';
+  // 2026-12-30 (irresistible payback + zero-risk proof) — break-even payback ceil(pass price ÷
+  // $ saved per order), the existing 14-day file-defect guarantee (same scope as /refund — no
+  // wider promise), and a direct link to the EXISTING free fixed-size layered sample file
+  // (no user-custom free dieline, no optimal box dims). Display-only price: EN launch price,
+  // KR parsed from the server-rendered local display price — Paddle prices untouched.
+  var PROOF_PASS_PRICE = (function () {
+    var m = String(KO ? KO_PRICE : '$5').replace(/,/g, '').match(/[0-9]+(\.[0-9]+)?/);
+    return m ? parseFloat(m[0]) : 5;
+  })();
+  var PROOF_EXAMPLE_RATE = 2;
+  var PROOF_GUARANTEE_EN = 'File won\'t open at your print shop? Full refund or free fix within 14 days.';
+  var PROOF_GUARANTEE_KO = '인쇄소에서 파일 안 열리면 14일 안에 무료 수정 또는 전액 환불.';
+  var PROOF_SAMPLE_SVG = '/api/sample/mailer-box-layered.svg';
+  var PROOF_SAMPLE_PDF = '/api/sample/mailer-box-layered.pdf';
+  var PROOF_SAMPLE_LEAD_EN = 'Before you pay: open a real layered sample — CUT / CREASE layers, fixed 200 × 150 × 50 mm mailer box (not your size):';
+  var PROOF_SAMPLE_LEAD_KO = '결제 전 실제 레이어 확인 — CUT / CREASE 레이어, 고정 200 × 150 × 50 mm 메일러 박스(내 치수 아님):';
   function withLang(href) {
     if (!KO || /[?&]lang=/.test(href)) return href;
     return href + (href.indexOf('?') >= 0 ? '&' : '?') + 'lang=ko';
@@ -145,9 +161,23 @@
       value = T(PROOF_EXAMPLE_EN, PROOF_EXAMPLE_KO);
       basis = T('1 lb saved × $2/lb, 500 parcels/mo', '1 lb 절감 × $2/lb, 월 500건 기준');
     }
+    // Break-even payback: how many parcels of this saving pay for the pass — ceil(pass ÷ $/order).
+    // Dynamic with the visitor's own $/order; otherwise the labelled $2/order example.
+    var perOrderSaved = null;
+    if (saved > 0.001 && rate !== null && rate > 0) perOrderSaved = saved * rate;
+    var paybackN = Math.max(1, Math.ceil(PROOF_PASS_PRICE / (perOrderSaved !== null ? perOrderSaved : PROOF_EXAMPLE_RATE) - 1e-9));
+    var paybackHead = T('Pays for itself in ' + paybackN + (paybackN === 1 ? ' parcel' : ' parcels'),
+                        '딱 ' + paybackN + '건만 줄여도 바로 본전');
+    var paybackBasis = perOrderSaved !== null
+      ? T('$' + PROOF_PASS_PRICE + ' pass ÷ ' + moneyFmt(perOrderSaved) + '/order saved',
+          '이용권 ' + KO_PRICE + ' ÷ 주문당 ' + moneyFmt(perOrderSaved) + ' 절감')
+      : T('example: $2/order → ' + paybackN + ' parcels', '예시: 주문당 $2 → ' + paybackN + '건');
     var html = '<div class="res-proof" id="dimProof">';
     html += '<p class="res-proof-savings" id="dimProofSavings"><span class="res-proof-label">' + esc(label) + '</span><strong>' + esc(value) + '</strong><span class="res-proof-basis">' + esc(basis) + '</span></p>';
+    html += '<p class="res-proof-payback" id="dimProofPayback"><strong>' + esc(paybackHead) + '</strong> <span class="res-proof-basis">' + esc(paybackBasis) + '</span></p>';
+    html += '<p class="res-proof-guarantee" id="dimProofGuarantee"><strong>' + esc(T(PROOF_GUARANTEE_EN, PROOF_GUARANTEE_KO)) + '</strong> <a href="' + withLang('/refund') + '">' + esc(T('Full refund policy →', '환불 정책 전체 →')) + '</a></p>';
     html += '<p class="res-proof-format" id="dimProofFormat">' + esc(T(PROOF_FORMAT_EN, PROOF_FORMAT_KO)) + '</p>';
+    html += '<p class="res-proof-sample" id="dimProofSample">' + esc(T(PROOF_SAMPLE_LEAD_EN, PROOF_SAMPLE_LEAD_KO)) + ' <a href="' + PROOF_SAMPLE_SVG + '" download>' + esc(T('Sample SVG', '샘플 SVG')) + '</a> · <a href="' + PROOF_SAMPLE_PDF + '" download>PDF</a></p>';
     html += '</div>';
     return html;
   }
