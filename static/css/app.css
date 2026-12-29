@@ -144,7 +144,7 @@ small { font-size: .8em; }
 .mini-field input, .mini-field select { width: 100%; height: 38px; border: 1px solid var(--line-2); border-radius: 9px; padding: 0 8px; font: inherit; font-size: .95rem; color: var(--ink); background: #fff; }
 .dim-pair { display: grid; grid-template-columns: 1.3fr 1fr; gap: 7px; }
 .dim-field > select { width: 100%; height: 38px; border: 1px solid var(--line-2); border-radius: 9px; padding: 0 8px; font: inherit; font-size: .9rem; color: var(--ink); background: #fff; }
-.dim-field input[type="range"], .ctrl-group input[type="range"] { width: 100%; accent-color: var(--kraft); }
+.dim-field input[type="range"], .ctrl-group input[type="range"] { width: 100%; margin: 0; accent-color: var(--kraft); }
 .range-scale { display: flex; justify-content: space-between; font-size: .7rem; color: var(--muted); margin-top: 2px; }
 .dim-actions { display: flex; align-items: center; gap: 12px; margin-top: 14px; }
 .dim-hint { font-size: .8rem; color: var(--muted); }
@@ -188,7 +188,6 @@ input, select, button { min-width: 0; max-width: 100%; }
 
 .calc-layout { display: grid; grid-template-columns: 1.5fr .8fr; gap: 26px; align-items: start; padding-top: 8px; padding-bottom: 20px; }
 .calc-card { background: var(--card); border: 1px solid var(--line); border-radius: 18px; padding: 22px; box-shadow: var(--shadow); }
-.calc-card .dim-grid { grid-template-columns: 1fr 1fr; }
 .calc-aside { background: var(--paper-2); border: 1px solid var(--line); border-radius: 16px; padding: 20px; }
 .calc-aside h3 { margin-top: 0; }
 .aside-list { margin: 0 0 10px; padding-left: 20px; font-size: .9rem; display: grid; gap: 7px; }
@@ -576,10 +575,15 @@ dialog.pay-dialog::backdrop { background: rgba(17, 28, 35, .55); backdrop-filter
   .hero-card, .calc-card { padding: 16px; border-radius: 14px; }
   .dim-grid { grid-template-columns: 1fr; }
   .dim-dims-row { grid-template-columns: 1fr 1fr 1fr .9fr; }
+  /* 2026-12-29 mobile label overlap fix (390px): labels and hints may wrap onto a second line
+     instead of colliding with the range value / sibling hint when the text is wider than the column. */
+  .field-label { flex-wrap: wrap; row-gap: 1px; }
+  .field-label .label-main, .field-label small { white-space: normal; }
   .res-nums { grid-template-columns: 1fr 1fr 1fr; }
   .res-cmp { font-size: .76rem; }
   .res-cmp th, .res-cmp td { padding: 5px 4px; }
-  .res-cmp th { font-size: .62rem; }
+  /* keep header words whole (BILLABLE, INSIDE…) — break only between words, never mid-word */
+  .res-cmp th { font-size: .62rem; letter-spacing: .02em; overflow-wrap: normal; word-break: normal; }
   .res-rule { overflow-wrap: anywhere; }
   .struct-grid { grid-template-columns: 1fr; }
   .tier-grid { grid-template-columns: 1fr; }
