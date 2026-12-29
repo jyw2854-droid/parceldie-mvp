@@ -82,6 +82,19 @@
         <label class="mini-field"><span class="sr-only">{{ '테이프·라벨 여유 (g)' if ko else 'Tape and label allowance (g)' }}</span><input id="tapeAllow" name="tape_allowance" type="number" inputmode="decimal" min="0" step="1" placeholder="{{ '테이프 0' if ko else 'tape 0' }}" aria-label="{{ '테이프·라벨 여유 (g)' if ko else 'Tape and label allowance in grams' }}"></label>
       </div>
     </div>
+
+    {# 2026-12-30 Chairman Directive #2: optional rate & monthly volume power the concrete
+       $/order · $/month value proof shown right above the unlock button. Example values are
+       prefilled (labelled — edit to yours), like the home DIM calculator. #}
+    <div class="dim-field">
+      <span class="field-label">{{ '운임 요율 ($/과금 단위)' if ko else 'Your shipping rate ($/billable unit)' }} <small>{{ '선택 · 예시 2.00' if ko else 'optional · example 2.00' }}</small></span>
+      <label class="mini-field"><span class="sr-only">{{ '운임 요율 ($/과금 단위)' if ko else 'Your shipping rate per billable unit' }}</span><input id="dimRate" name="rate" type="number" inputmode="decimal" min="0" step="0.1" value="2" placeholder="2.00" aria-label="{{ '과금 단위당 운임 요율 (달러, 선택)' if ko else 'Your shipping rate per billable unit in dollars (optional)' }}"></label>
+    </div>
+
+    <div class="dim-field">
+      <span class="field-label">{{ '월 발송량 (건)' if ko else 'Monthly shipments' }} <small>{{ '선택 · 예시 500' if ko else 'optional · example 500' }}</small></span>
+      <label class="mini-field"><span class="sr-only">{{ '월 발송량 (건)' if ko else 'Monthly shipments' }}</span><input id="dimMonthly" name="monthly" type="number" inputmode="numeric" min="0" step="1" value="500" placeholder="500" aria-label="{{ '월 발송량 (건, 선택)' if ko else 'Monthly shipments (optional)' }}"></label>
+    </div>
   </div>
 
   <div class="dim-actions">

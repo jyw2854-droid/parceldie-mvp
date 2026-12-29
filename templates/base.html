@@ -139,6 +139,12 @@
     <p class="pay-sub">모든 유료 이용권에는 SVG + 벡터 PDF + DXF + <strong>일러스트레이터 호환 레이어드 PDF(.ai) — CUT / CREASE / GLUE 편집 가능</strong>(Cut / Fold / Bleed 레이어 분리), <strong>아트워크 + 도면 1:1 인쇄 PDF</strong>(및 가정용 프린터용 <strong>A4 / US Letter 분할 페이지</strong>), 치수·스펙 시트, <strong>상업 이용 허가</strong>가 포함됩니다. 자동 갱신은 없고, 디자인은 단방향 해시만 저장됩니다.</p>
     <p class="pay-guarantee" id="payGuarantee"><strong>{{ guarantee_line_ko }}</strong> <a href="/refund?lang=ko">환불 정책 전체 →</a></p>
     <p class="buy-reassure pay-reassure">결제 즉시 다운로드 · 생산용 템플릿 · 14일 파일 보장</p>
+    {# 2026-12-30 Chairman Directive #2: value proof right above the pay buttons. #}
+    <div class="buy-proof pay-proof" id="payProof">
+      <span class="buy-proof-label">예시 절감액 · 무료 계산기에서 내 금액 확인</span>
+      <p class="buy-proof-savings"><strong>$2/주문 · $1,000/월 @ 500건</strong><span class="buy-proof-basis">1 lb 절감 × $2/lb · 월 500건 기준 — <a href="/dim-weight-calculator?lang=ko">내 요율로 계산 →</a></span></p>
+      <p class="buy-proof-format">1:1 실척 SVG · PDF · DXF · .ai (CUT / CREASE / BLEED 레이어 분리, 인쇄소·CAD 바로 사용 — 실제 더미 먼저 접어 확인)</p>
+    </div>
     <div class="pay-tiers" role="group" aria-label="이용권 선택">
       {% for t in tiers %}
       <button type="button" class="pay-tier {{ 'is-featured' if t.id == 'single' }}" data-tier="{{ t.id }}">
@@ -166,6 +172,12 @@
     <p class="pay-sub">Every paid pass includes SVG + vector PDF + DXF + <strong>Illustrator-compatible layered PDF (.ai) — editable CUT / CREASE / GLUE vector</strong> with separate Cut / Fold / Bleed layers, the <strong>artwork + dieline 1:1 print PDF</strong> (and <strong>tiled A4 / US Letter pages</strong> for a home printer test), the dimensions sheet and a <strong>commercial-use licence</strong>. Nothing renews. Nothing is stored about your design except a one-way hash.</p>
     <p class="pay-guarantee" id="payGuarantee"><strong>{{ guarantee_line }}</strong> <a href="/refund">Full refund policy →</a></p>
     <p class="buy-reassure pay-reassure">Instant download · Production template · 14-day file guarantee</p>
+    {# 2026-12-30 Chairman Directive #2: value proof right above the pay buttons. #}
+    <div class="buy-proof pay-proof" id="payProof">
+      <span class="buy-proof-label">Example saving · your own in the free calculator</span>
+      <p class="buy-proof-savings"><strong>$2/order · $1,000/mo @ 500 orders</strong><span class="buy-proof-basis">1 lb saved × $2/lb · 500 parcels/mo — <a href="/dim-weight-calculator">run your own rate →</a></span></p>
+      <p class="buy-proof-format">1:1 real-scale SVG · PDF · DXF · .ai (separate CUT / CREASE / BLEED layers, print-shop &amp; CAD ready — cut a physical dummy first)</p>
+    </div>
     <div class="pay-tiers" role="group" aria-label="Pass options">
       {% for t in tiers %}
       <button type="button" class="pay-tier {{ 'is-featured' if t.id == 'single' }}" data-tier="{{ t.id }}">

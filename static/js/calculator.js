@@ -25,6 +25,14 @@
   var UNLOCK_LABEL_KO = '최적 박스 치수 & 1:1 도면 잠금 해제 — ' + KO_PRICE + ' 1회 결제';
   var EXPORT_NOTE_EN = 'Dieline files export at exact 1:1 true scale in mm (25.4 mm = 1 in), whatever unit you enter above.';
   var EXPORT_NOTE_KO = '도면 파일은 위에서 고른 단위와 관계없이 항상 정확한 1:1 실척 mm(25.4 mm = 1 in)로 내보내집니다.';
+  // 2026-12-30 Chairman Directive #2: value proof right above the pay button — the concrete
+  // $ saving (the visitor's own $/order · $/month from their rate × the weight saved, else the
+  // clearly labelled example) + print-shop / die-maker readiness. Free view only: no optimal
+  // box size and no /dieline/ link — this is the value proof, not the answer.
+  var PROOF_FORMAT_EN = '1:1 real-scale SVG · PDF · DXF · .ai (separate CUT / CREASE / BLEED layers, print-shop & CAD ready — cut a physical dummy first)';
+  var PROOF_FORMAT_KO = '1:1 실척 SVG · PDF · DXF · .ai (CUT / CREASE / BLEED 레이어 분리, 인쇄소·CAD 바로 사용 — 실제 더미 먼저 접어 확인)';
+  var PROOF_EXAMPLE_EN = '$2/order · $1,000/mo @ 500 orders';
+  var PROOF_EXAMPLE_KO = '$2/주문 · $1,000/월 @ 500건';
   function withLang(href) {
     if (!KO || /[?&]lang=/.test(href)) return href;
     return href + (href.indexOf('?') >= 0 ? '&' : '?') + 'lang=ko';
@@ -51,7 +59,8 @@
     weightValue: $('weightValue'), weightUnit: $('weightUnit'),
     padding: $('padding'), paddingOut: $('paddingOut'),
     carrier: $('carrier'), boardT: $('boardT'),
-    boxTare: $('boxTare'), boxStyle: $('boxStyle'), padWeight: $('padWeight'), tapeAllow: $('tapeAllow')
+    boxTare: $('boxTare'), boxStyle: $('boxStyle'), padWeight: $('padWeight'), tapeAllow: $('tapeAllow'),
+    rate: $('dimRate'), monthly: $('dimMonthly')
   };
   function optNum(el) {
     if (!el) return null;
@@ -99,6 +108,49 @@
     return s.replace(/\.0+$/, '').replace(/(\.\d*?)0+$/, '$1');
   }
   function mm(v) { return num(v, 1); }
+  function moneyFmt(v) {
+    var r = Math.round(Math.max(0, Number(v) || 0) * 100) / 100;
+    var whole = Math.abs(r - Math.round(r)) < 0.005;
+    var parts = (whole ? String(Math.round(r)) : r.toFixed(2)).split('.');
+    parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+    return '$' + parts.join('.');
+  }
+  function intFmt(v) {
+    return String(Math.round(Math.max(0, Number(v) || 0))).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  function proofHtml(r) {
+    var sav = (r && r.savings) || {};
+    var u = (r && r.unit_label) || 'lb';
+    var saved = Math.max(0, Number(sav.billable_weight_saved) || 0);
+    var rate = els.rate ? optNum(els.rate) : null;
+    var monthly = els.monthly ? optNum(els.monthly) : null;
+    var label, value, basis;
+    if (saved > 0.001 && rate !== null && rate > 0) {
+      var perOrder = saved * rate;
+      var rateIsExample = Math.abs(rate - 2) < 0.005;
+      label = rateIsExample ? T('Example rate $2 — edit your rate above', '예시 요율 $2 기준 — 위에서 내 요율로 수정')
+        : T('Your saving at your rate', '내 요율 기준 절감액');
+      value = moneyFmt(perOrder) + T('/order', '/주문');
+      if (monthly !== null && monthly > 0) {
+        value += ' · ' + moneyFmt(perOrder * monthly) + T('/mo @ ' + intFmt(monthly) + ' orders', '/월 @ ' + intFmt(monthly) + '건');
+      } else {
+        value += T(' — add monthly shipments for $/month', ' — 월 발송량 입력 시 월 절감액');
+      }
+      basis = T((rateIsExample ? 'at the $2 example rate' : 'at your ' + moneyFmt(rate) + '/' + u + ' rate') + ' × ' + num(saved) + ' ' + u + ' saved per parcel — edit your rate above',
+                (rateIsExample ? '예시 요율 $2' : '내 요율 ' + moneyFmt(rate) + '/' + u) + ' × 건당 ' + num(saved) + ' ' + u + ' 절감 기준 — 위에서 요율을 고쳐 보세요');
+    } else {
+      label = (rate === null || rate <= 0)
+        ? T('Example saving — enter your rate above for yours', '예시 절감액 — 위에 요율을 입력하면 내 금액')
+        : T('Example saving — no billable-weight saving at your current weight', '예시 절감액 — 현재 조건에서는 과금 무게 절감 없음');
+      value = T(PROOF_EXAMPLE_EN, PROOF_EXAMPLE_KO);
+      basis = T('1 lb saved × $2/lb, 500 parcels/mo', '1 lb 절감 × $2/lb, 월 500건 기준');
+    }
+    var html = '<div class="res-proof" id="dimProof">';
+    html += '<p class="res-proof-savings" id="dimProofSavings"><span class="res-proof-label">' + esc(label) + '</span><strong>' + esc(value) + '</strong><span class="res-proof-basis">' + esc(basis) + '</span></p>';
+    html += '<p class="res-proof-format" id="dimProofFormat">' + esc(T(PROOF_FORMAT_EN, PROOF_FORMAT_KO)) + '</p>';
+    html += '</div>';
+    return html;
+  }
   function fmtInput(v) {
     if (!isFinite(v)) return '';
     return String(Math.round(v * 100) / 100);
@@ -212,6 +264,8 @@
     if (els.boxTare && String(els.boxTare.value).trim() !== '') p.set('tare', String(els.boxTare.value).trim());
     if (els.padWeight && String(els.padWeight.value).trim() !== '') p.set('padw', String(els.padWeight.value).trim());
     if (els.tapeAllow && String(els.tapeAllow.value).trim() !== '') p.set('tape', String(els.tapeAllow.value).trim());
+    if (els.rate && String(els.rate.value).trim() !== '') p.set('rate', String(els.rate.value).trim());
+    if (els.monthly && String(els.monthly.value).trim() !== '') p.set('monthly', String(els.monthly.value).trim());
     if (KO) p.set('lang', 'ko');
     return p;
   }
@@ -267,6 +321,8 @@
     numTo(els.boxTare, 'tare', 0);
     numTo(els.padWeight, 'padw', 0);
     numTo(els.tapeAllow, 'tape', 0);
+    numTo(els.rate, 'rate', 0);
+    numTo(els.monthly, 'monthly', 0);
     return applied;
   }
 
@@ -352,6 +408,9 @@
     html += '<div class="res-actions" id="dimActions">';
     if (locked) {
       var unlockLabel = (r.unlock && r.unlock.label) || T(UNLOCK_LABEL_EN, UNLOCK_LABEL_KO);
+      // 2026-12-30 Chairman Directive #2: value proof (saving + print-shop readiness) sits
+      // directly ABOVE the pay button so the visitor sees what the $5 pass is worth before paying.
+      html += proofHtml(r);
       html += '<div class="res-cta">';
       html += '<button type="button" class="btn btn-kraft btn-lg res-primary-cta" id="dimUnlockBtn" data-tier="single">' + esc(unlockLabel) + '</button>';
       html += '</div>';
@@ -441,6 +500,10 @@
 
   form.addEventListener('submit', function (e) { e.preventDefault(); run(true); });
   [els.L, els.W, els.H, els.weightValue, els.boxTare, els.padWeight, els.tapeAllow].forEach(function (el) {
+    if (el) el.addEventListener('input', schedule);
+  });
+  // 2026-12-30 Directive #2: the optional rate / monthly volume re-render the value proof.
+  [els.rate, els.monthly].forEach(function (el) {
     if (el) el.addEventListener('input', schedule);
   });
   // A 'change' listener calls run(event) — the Event object is truthy, so it counts as a user

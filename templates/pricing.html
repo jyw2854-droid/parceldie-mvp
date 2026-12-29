@@ -74,7 +74,15 @@
         <li>상업 이용 허가 포함</li>
         {% endif %}
       </ul>
-      {% if t.id == 'single' %}<p class="buy-reassure">결제 즉시 다운로드 · 인쇄소 호환 · 14일 파일 보장</p>{% endif %}
+      {% if t.id == 'single' %}
+      {# 2026-12-30 Chairman Directive #2: value proof right above the pay button — concrete
+         example saving (labelled) + print-shop / die-maker readiness. No optimal dims. #}
+      <div class="buy-proof" id="buyProof">
+        <span class="buy-proof-label">예시 절감액 · 무료 계산기에서 내 금액 확인</span>
+        <p class="buy-proof-savings"><strong>$2/주문 · $1,000/월 @ 500건</strong><span class="buy-proof-basis">1 lb 절감 × $2/lb · 월 500건 기준 — <a href="/dim-weight-calculator?lang=ko">내 요율로 계산 →</a></span></p>
+        <p class="buy-proof-format">1:1 실척 SVG · PDF · DXF · .ai (CUT / CREASE / BLEED 레이어 분리, 인쇄소·CAD 바로 사용 — 실제 더미 먼저 접어 확인)</p>
+      </div>
+      <p class="buy-reassure">결제 즉시 다운로드 · 인쇄소 호환 · 14일 파일 보장</p>{% endif %}
       <button type="button" class="btn {{ 'btn-kraft btn-primary' if t.id == 'single' else 'btn-ghost tier-btn-quiet' }} js-buy" data-tier="{{ t.id }}">
         {% if t.id == 'single' %}{{ ko_price_display }} 구매{% else %}{{ t.price }} 구매{% endif %}
       </button>
@@ -102,7 +110,15 @@
         <li>Commercial use licence included</li>
         {% endif %}
       </ul>
-      {% if t.id == 'single' %}<p class="buy-reassure">Instant download · Production template · 14-day file guarantee</p>{% endif %}
+      {% if t.id == 'single' %}
+      {# 2026-12-30 Chairman Directive #2: value proof right above the pay button — concrete
+         example saving (labelled) + print-shop / die-maker readiness. No optimal dims. #}
+      <div class="buy-proof" id="buyProof">
+        <span class="buy-proof-label">Example saving · your own in the free calculator</span>
+        <p class="buy-proof-savings"><strong>$2/order · $1,000/mo @ 500 orders</strong><span class="buy-proof-basis">1 lb saved × $2/lb · 500 parcels/mo — <a href="/dim-weight-calculator">run your own rate →</a></span></p>
+        <p class="buy-proof-format">1:1 real-scale SVG · PDF · DXF · .ai (separate CUT / CREASE / BLEED layers, print-shop &amp; CAD ready — cut a physical dummy first)</p>
+      </div>
+      <p class="buy-reassure">Instant download · Production template · 14-day file guarantee</p>{% endif %}
       <button type="button" class="btn {{ 'btn-kraft btn-primary' if t.id == 'single' else 'btn-ghost tier-btn-quiet' }} js-buy" data-tier="{{ t.id }}">
         {{ 'Buy for ' + t.price if not demo_mode else 'Sandbox checkout · ' + t.price }}
       </button>

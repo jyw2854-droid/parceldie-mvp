@@ -1504,3 +1504,24 @@ dialog.struct-picker[open] { display: flex; }
 .buy-reassure { text-wrap: balance; }
 /* Hero → trust badges: a little air so the badge strip does not touch the calculator card */
 .trust-badges { margin-top: 28px; }
+
+/* 2026-12-30 Chairman Directive #2: value proof right above the pay button
+   (concrete $ saving + print-shop / die-maker readiness). Free view — no optimal dims. */
+.res-proof { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid #e2cda6; border-left: 4px solid var(--kraft); border-radius: 10px; background: #fff9ef; max-width: 100%; overflow-wrap: anywhere; }
+.res-proof-savings { margin: 0; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.res-proof-label { font-size: .66rem; line-height: 1.35; text-transform: uppercase; letter-spacing: .06em; font-weight: 800; color: #8a5a2b; }
+.res-proof-savings strong { font-family: var(--mono); font-size: 1.12rem; line-height: 1.25; font-weight: 800; color: #3d2c04; }
+.res-proof-basis { font-size: .73rem; line-height: 1.4; color: var(--muted); }
+.res-proof-format { margin: 0; padding-top: 6px; border-top: 1px dashed #e0cba8; font-size: .75rem; line-height: 1.45; font-weight: 600; color: #123f33; }
+.buy-proof { margin: 10px 0 4px; padding: 9px 10px; border: 1px solid #e2cda6; border-left: 3px solid var(--kraft); border-radius: 9px; background: #fff9ef; text-align: left; overflow-wrap: anywhere; }
+.buy-proof-label { display: block; font-size: .62rem; line-height: 1.3; text-transform: uppercase; letter-spacing: .06em; font-weight: 800; color: #8a5a2b; }
+.buy-proof-savings { margin: 2px 0 0; display: flex; flex-direction: column; gap: 2px; }
+.buy-proof-savings strong { font-family: var(--mono); font-size: 1rem; line-height: 1.25; font-weight: 800; color: #3d2c04; }
+.buy-proof-basis { font-size: .69rem; line-height: 1.38; color: var(--muted); }
+.buy-proof-basis a { font-weight: 700; white-space: normal; }
+.buy-proof-format { margin: 6px 0 0; padding-top: 6px; border-top: 1px dashed #e0cba8; font-size: .72rem; line-height: 1.42; font-weight: 600; color: #123f33; }
+@media (max-width: 640px) {
+  .res-proof { padding: 10px; }
+  .res-proof-savings strong { font-size: 1.06rem; }
+  .buy-proof { padding: 9px 10px; }
+}
