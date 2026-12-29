@@ -49,6 +49,15 @@ def _js(name: str) -> str:
         return f.read()
 
 
+def _unlocked_client():
+    """2026-12-29 lock: an active pass gives the full DIM math (optimal dims); free stays locked."""
+    order = A.STORE.create_order("day30", "demo")
+    _, _, tok = A.STORE.complete_order(order["id"], provider_ref="test-unlock", paid=False)
+    c = APP.test_client()
+    c.set_cookie("pd_pass", tok)
+    return c
+
+
 def _wedge_payload(**over):
     p = {
         "unit": "in",
@@ -174,7 +183,7 @@ class Phase2ValidationTests(unittest.TestCase):
         snap = r["clearance_snap"]
         self.assertGreaterEqual(snap["snapped_inside_mm"]["L"], snap["raw_inside_mm"]["L"])
         # API
-        j = self.c.post("/api/dim/savings", json=_wedge_payload(product={"L": 7.01, "W": 5, "H": 2.5, "unit": "in"})).get_json()
+        j = _unlocked_client().post("/api/dim/savings", json=_wedge_payload(product={"L": 7.01, "W": 5, "H": 2.5, "unit": "in"})).get_json()
         self.assertGreaterEqual(j["optimal"]["inside"]["L"], 7.51)
         # core helper property check
         self.assertGreaterEqual(dw._ceil_snap(7.51, 0.25), 7.51)
@@ -307,7 +316,7 @@ class Phase3UnifiedDimCoreTests(unittest.TestCase):
         self.assertIn("Actual outer volume (148.6 in³)", cur_lines)
         self.assertTrue(any("Carrier rounded volume (192 in³ — 8×6×4" in s for s in cur_lines))
         # full calculator response carries the three labelled volumes too
-        j = self.c.post("/api/dim/calculate", json={
+        j = _unlocked_client().post("/api/dim/calculate", json={
             "product": {"L": 180, "W": 130, "H": 70, "unit": "mm"},
             "weight": {"value": 500, "unit": "g"}, "padding_mm": 0, "carrier": "ups_daily", "board_t": 3,
         }).get_json()
@@ -424,19 +433,26 @@ class Phase3UnifiedDimCoreTests(unittest.TestCase):
         ov = dw.calculate_savings(_wedge_payload(box_tare_g=120))
         self.assertEqual(ov["box_tare"]["optimal"]["source"], "manual")
         self.assertEqual(ov["box_tare"]["optimal"]["grams"], 120.0)
-        # full calculator: estimate + override via API
+        # full calculator: estimate + override via API (pass view — the 2026-12-29 free view hides it)
         base = {"product": {"L": 200, "W": 150, "H": 100, "unit": "mm"},
                 "weight": {"value": 500, "unit": "g"}, "padding_mm": 0, "carrier": "ups_daily", "board_t": 1.5}
-        j = self.c.post("/api/dim/calculate", json=base).get_json()
+        uc = _unlocked_client()
+        j = uc.post("/api/dim/calculate", json=base).get_json()
         ts = j["box_tare"]["snug"]
         self.assertEqual(ts["source"], "estimated")
         self.assertIn("blank area", ts["formula"])
         self.assertIn("390 g/m²", ts["formula"])
         self.assertAlmostEqual(j["actual_breakdown"]["snug_total_g"], 500 + ts["grams"], delta=0.6)
-        jo = self.c.post("/api/dim/calculate", json=dict(base, box_tare_g=90)).get_json()
+        jo = uc.post("/api/dim/calculate", json=dict(base, box_tare_g=90)).get_json()
         self.assertEqual(jo["box_tare"]["snug"]["source"], "manual")
         self.assertEqual(jo["box_tare"]["snug"]["grams"], 90.0)
         self.assertAlmostEqual(jo["actual_breakdown"]["snug_total_g"], 590.0, delta=0.01)
+        # free view: grams only (blank area / formula removed), dims locked
+        jf = self.c.post("/api/dim/calculate", json=base).get_json()
+        self.assertTrue(jf["dims_locked"])
+        self.assertEqual(jf["box_tare"]["snug"]["source"], "estimated")
+        self.assertIsNone(jf["box_tare"]["snug"].get("formula"))
+        self.assertNotIn("oversize", jf["box_tare"])
         # UI inputs exist
         html = self.c.get("/dim-weight-calculator").data.decode()
         for needle in ('id="boxTare"', 'id="boxStyle"', 'id="padWeight"', 'id="tapeAllow"'):

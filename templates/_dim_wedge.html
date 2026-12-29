@@ -63,7 +63,7 @@
 
     <fieldset class="wedge-group">
       <legend><b>2</b> Current box <small>(outside)</small></legend>
-      <label class="wedge-check"><input type="checkbox" id="wNoCurrent"> I don't have a current box — show the right-sized box only</label>
+      <label class="wedge-check"><input type="checkbox" id="wNoCurrent"> I don't have a current box — show my savings vs. the next stock size up</label>
       <div class="wedge-3" id="wCurRow">
         <label class="mini-field"><span>L (<em class="wu">in</em>)</span>
           <input id="wCurL" type="number" inputmode="decimal" min="0.01" step="any" value="{{ '%g'|format(wx.current_box.L) if wx.current_box else 10 }}" aria-label="Current box length"></label>

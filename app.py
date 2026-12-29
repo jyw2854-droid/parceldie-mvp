@@ -699,7 +699,7 @@ def home():
     # the hero shows a placeholder plus the labelled example inputs (wedge.js calculates live).
     return render_template("index.html", page="home",
                            title="%s — DIM Weight Savings Calculator & Optimal Box Dieline (Free)" % BRAND,
-                           meta_desc="For Amazon & Shopify sellers paying dimensional weight: enter your product size and current box, see the right-sized box and the billable-weight difference free — then open the dieline for that exact size in one click ($5 Launch Event price; a regional discount is applied automatically at checkout by billing country and shown before you pay). No account. Paid exports include 1:1 true-scale SVG & DXF cut lines for Cricut Design Space, Silhouette, Glowforge and laser cutting, plus vector PDF and Illustrator-compatible layered PDF (.ai).",
+                           meta_desc="For Amazon & Shopify sellers paying dimensional weight: enter your product size and current box, see your current billable weight, the weight a right-sized box cuts and the dollar saving at your own rate free — the exact right-sized size and its production dieline are one $5 pass (Launch Event price; a regional discount is applied automatically at checkout by billing country and shown before you pay). No account. Paid exports include 1:1 true-scale SVG & DXF cut lines for Cricut Design Space, Silhouette, Glowforge and laser cutting, plus vector PDF and Illustrator-compatible layered PDF (.ai).",
                            preselect_cat=request.args.get("category", "all"),
                            featured_structures=best8,
                            dim_example=dw.WEDGE_DEFAULT_PAYLOAD,
@@ -763,7 +763,7 @@ def calculator_page():
                            title=("부피무게(DIM) 계산기 2026 — UPS·FedEx·USPS·DHL·Amazon FBA 배수 | %s" % BRAND) if ko else
                                  ("Dimensional Weight Calculator 2026 — UPS, FedEx, USPS, DHL & Amazon FBA | %s" % BRAND),
                            meta_desc=("2026년 확인된 택배사 배수(UPS 139/166, FedEx 139, USPS 139, DHL 5000, Amazon FBA 139)로 과금 무게를 줄이는 가장 작은 박스 크기를 찾고, 한 번에 박스 도면을 만들어 보세요. 무료, 계정 없음.") if ko else
-                                     ("Free 2026 DIM weight calculator with verified carrier divisors (UPS 139/166, FedEx 139, USPS 139, DHL 5000, Amazon FBA 139). Find the smallest box that cuts your billable weight and generate its dieline in one click."),
+                                     ("Free 2026 DIM weight calculator with verified carrier divisors (UPS 139/166, FedEx 139, USPS 139, DHL 5000, Amazon FBA 139). See your current billable weight, the weight you can cut and the dollar saving; the exact right-sized size and its dieline come with a one-time $5 pass."),
                            divisors=dw.divisors_table(), standard_boxes=dw.STANDARD_BOXES)
 
 
@@ -1493,8 +1493,9 @@ def llms_txt():
         "",
         "> ParcelDie (https://parceldie.com) is a free online dimensional (DIM) weight calculator and a "
         "parametric box dieline generator for e-commerce sellers. Enter a product size and current box to "
-        "see the right-sized box and the billable-weight change free — no account needed — then open a "
-        "1:1 print-ready dieline for that exact box.",
+        "see your current billable weight, the weight a right-sized box cuts and the dollar saving free — "
+        "no account needed; the exact right-sized size and its 1:1 print-ready dieline unlock with one "
+        "$5 pass.",
         "",
         "## Key facts",
         "",
@@ -1547,7 +1548,8 @@ def llms_txt():
         "## Free tools",
         "",
         "- [DIM weight calculator](%s/dim-weight-calculator): product size, weight, padding and carrier -> "
-        "recommended snug box, DIM weight and billable weight for UPS, FedEx, USPS, DHL Express and Amazon FBA." % base,
+        "billable weight, weight saved and the $5 pass that reveals the exact right-sized box and dieline "
+        "for UPS, FedEx, USPS, DHL Express and Amazon FBA." % base,
         "- [Sheet yield and nesting calculator](%s/sheet-calculator): how many box blanks fit on a press "
         "sheet (ups), utilisation, waste and sheets needed for SRA3, A2, A1, B2, B1 and 700 x 1000 mm sheets." % base,
         "- [Box dieline catalog](%s/dielines): %d public box structures (%d verified sellable + %d Beta preview) "
@@ -2039,6 +2041,29 @@ def api_export_print(slug):
 # --------------------------------------------------------------------------- API: DIM calculator
 
 
+# 2026-12-29 "diagnosis free, cure paid" (chairman directive): billable weight, weight saved,
+# $ savings and volume reduction % are free; the OPTIMAL BOX SIZE and the 1:1 dieline are the
+# paid unlock. A request holding an active paid pass (pd_pass cookie / X-Pass-Token / ?pass)
+# gets the full result; everyone else gets the redacted view (no optimal L×W×H in JSON, DOM or
+# CTA URLs) plus the unlock label for the $5 Single Dieline Pass (same payDialog / Paddle flow).
+
+def _dim_unlocked() -> bool:
+    try:
+        tok = _pass_token()
+        if not tok:
+            return False
+        return bool(STORE.pass_info(tok).get("active"))
+    except Exception:
+        return False
+
+
+def _dim_unlock_block(ko: bool) -> dict:
+    return {"tier": "single",
+            "label": dw.UNLOCK_LABEL_KO if ko else dw.UNLOCK_LABEL_EN,
+            "label_open": dw.UNLOCK_OPEN_LABEL_KO if ko else dw.UNLOCK_OPEN_LABEL_EN,
+            "price": dw.PASS_PRICE_KO if ko else dw.PASS_PRICE_EN}
+
+
 @app.route("/api/dim/calculate", methods=["POST"])
 def api_dim_calc():
     if not _rate_limit("dim", 240, 600):
@@ -2048,6 +2073,14 @@ def api_dim_calc():
         res = dw.calculate(payload)
     except dw.DimError as e:
         return jsonify({"ok": False, "error": e.code, "message": e.message}), 400
+    ko = _want_ko()
+    if _dim_unlocked():
+        res["dims_locked"] = False
+        res["pass_price"] = dw.PASS_PRICE_KO if ko else dw.PASS_PRICE_EN
+    else:
+        res = dw.redact_calculate_result(res)
+        res["pass_price"] = dw.PASS_PRICE_KO if ko else dw.PASS_PRICE_EN
+    res["unlock"] = _dim_unlock_block(ko)
     return jsonify(res)
 
 
@@ -2065,6 +2098,18 @@ def api_dim_savings():
         res = dw.calculate_savings(payload)
     except dw.DimError as e:
         return jsonify({"ok": False, "error": e.code, "message": e.message}), 400
+    ko = _want_ko()
+    if _dim_unlocked():
+        res["dims_locked"] = False
+        res["pass_price"] = dw.PASS_PRICE_KO if ko else dw.PASS_PRICE_EN
+        if isinstance(res.get("cta"), dict):
+            res["cta"]["label"] = dw.UNLOCK_OPEN_LABEL_KO if ko else dw.UNLOCK_OPEN_LABEL_EN
+    else:
+        res = dw.redact_savings_result(res)
+        res["pass_price"] = dw.PASS_PRICE_KO if ko else dw.PASS_PRICE_EN
+        if ko and isinstance(res.get("cta"), dict):
+            res["cta"]["label"] = dw.UNLOCK_LABEL_KO
+    res["unlock"] = _dim_unlock_block(ko)
     return jsonify(res)
 
 

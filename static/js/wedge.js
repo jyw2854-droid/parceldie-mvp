@@ -32,7 +32,12 @@
     return isFinite(v) && v >= 0 ? v : null;
   }
   var UNIT_KEY = 'parceldie.unit';
-  var WEDGE_CTA_PRE = 'Stock sizes jump to the next inch — and the next stock box up bills more per parcel. Your exact right-sized inside dimensions (using the clearance and board you chose above) open pre-filled in the dieline generator: 2D, 3D fold preview and fit check are free; the clean 1:1 file is a one-time $5 pass when the fit is right.';
+  // 2026-12-29 "diagnosis free, cure paid": the free result (dims_locked) shows the billable
+  // weight, weight saved and $ savings; the exact right-sized size + 1:1 dieline unlock with the
+  // $5 Single Dieline Pass (cta.label from the API). Pass active → unlocked render with the link.
+  var WEDGE_CTA_PRE_LOCK = 'Your billable weight and savings are free. The exact right-sized size (inside + outside, with the clearance and board you chose above) and its production dieline are one $5 pass: it reveals the exact size, opens it pre-filled in the 3D fold preview, and downloads the clean 1:1 file.';
+  var WEDGE_CTA_PRE_OPEN = 'Your exact right-sized inside dimensions open pre-filled in the dieline generator: 2D, 3D fold preview and fit check are free; your pass covers the clean 1:1 files when the fit is right.';
+  var lastLocked = false;
   var activeBtn = document.querySelector('#dim-calculator .seg-btn.is-active');
   var state = { unit: activeBtn ? activeBtn.getAttribute('data-wunit') : 'in' };
   var timer = null;
@@ -219,7 +224,10 @@
 
   function render(r) {
     var d = r.display, s = r.savings, cta = r.cta || {};
+    var locked = !!r.dims_locked;
+    lastLocked = locked;
     var hasCur = !!r.current;
+    var lockedTitle = 'Right-sized ' + (r.box_style_noun || 'box') + ' — exact size locked (in the $5 pass)';
     var html = '';
 
     // ---- verdict block
@@ -238,12 +246,12 @@
       html += '<strong class="wedge-verdict-main">' + esc(d.savings_line) + '</strong>';
       html += '<span class="wedge-verdict-money">Enter your own rate per billable ' + esc(r.weight_unit_label) + ' to convert this into a dollar estimate (we never invent one).</span>';
     } else if (s.verdict === 'no_current') {
-      html += '<strong class="wedge-verdict-main">' + esc(d.optimal_title) + '</strong>';
+      html += '<strong class="wedge-verdict-main">' + esc(locked ? lockedTitle : d.optimal_title) + '</strong>';
       html += '<span class="wedge-verdict-money">' + esc(d.savings_line) + '</span>';
     } else {
       html += '<strong class="wedge-verdict-main">' + esc(d.savings_line) + '</strong>';
       html += '<span class="wedge-verdict-money">' + (s.billable_weight_saved !== null
-        ? esc(d.saved_weight + ' difference; the right-sized box is ' + d.optimal_title)
+        ? esc(d.saved_weight + ' difference; the right-sized box is ' + (locked ? 'locked (exact size in the $5 pass)' : d.optimal_title))
         : '') + '</span>';
     }
     html += '</div>';
@@ -252,29 +260,38 @@
     html += '<p class="wedge-basis wedge-basis-line" id="wedgeBasisLine"><strong>' + esc(d.basis_line) + '</strong></p>';
 
     // ---- right-sized box line
-    html += '<p class="wedge-optimal-line" id="wedgeOptimalLine">' + esc(d.optimal_title) + '</p>';
+    html += '<p class="wedge-optimal-line" id="wedgeOptimalLine">' + (locked
+      ? esc('Right-sized box: ' + d.optimal_billable + ' billable · exact inside & outside size 🔒 in the $5 pass')
+      : esc(d.optimal_title)) + '</p>';
 
     // ---- comparison table (current optional)
     html += '<table class="wedge-cmp"><thead><tr><th>Box</th><th>Size</th><th class="num">DIM wt</th><th class="num">Billable</th></tr></thead><tbody>';
     if (hasCur) {
-      html += '<tr><td>Current</td><td><span class="wedge-size">' + esc(d.current_size) + '</span><small class="wedge-sub">' + esc(d.current_volume) + '</small></td>';
+      html += '<tr><td>Your box today</td><td><span class="wedge-size">' + esc(d.current_size) + '</span><small class="wedge-sub">' + esc(d.current_volume) + '</small></td>';
       html += '<td class="num">' + esc(d.current_dim) + '</td><td class="num">' + esc(d.current_billable) + '</td></tr>';
     }
-    html += '<tr class="is-opt"><td>Right-sized</td><td><span class="wedge-size">' + esc(d.optimal_inside) + ' inside</span><small class="wedge-sub">' + esc(d.optimal_volume) + ' · outside ' + esc(d.optimal_outside) + '</small></td>';
-    html += '<td class="num">' + esc(d.optimal_dim) + '</td><td class="num">' + esc(d.optimal_billable) + '</td></tr>';
+    if (locked) {
+      html += '<tr class="is-opt"><td>Right-sized</td><td><span class="wedge-size wedge-locked">🔒 Locked</span><small class="wedge-sub">exact inside &amp; outside size · $5 pass</small></td>';
+      html += '<td class="num">' + esc(d.optimal_dim) + '</td><td class="num">' + esc(d.optimal_billable) + '</td></tr>';
+    } else {
+      html += '<tr class="is-opt"><td>Right-sized</td><td><span class="wedge-size">' + esc(d.optimal_inside) + ' inside</span><small class="wedge-sub">' + esc(d.optimal_volume) + ' · outside ' + esc(d.optimal_outside) + '</small></td>';
+      html += '<td class="num">' + esc(d.optimal_dim) + '</td><td class="num">' + esc(d.optimal_billable) + '</td></tr>';
+    }
     html += '</tbody></table>';
 
     if (d.why_line) {
       html += '<p class="wedge-why" id="wedgeWhy">' + esc(d.why_line) + '</p>';
     }
 
-    // ---- paid CTA — only with a settled right-sized box; includes the computed outside size
-    if (cta.href && cta.label) {
-      // 2026-12-28 P3 micro-copy right above the CTA (same copy as the /dim-weight-calculator
-      // result; the static worked-example 22.2% figure is left out because this result is the
-      // visitor's own inputs, not the worked example).
-      html += '<p class="wedge-cta-pre" id="wedgeCtaPre">' + esc(WEDGE_CTA_PRE) + '</p>';
-      html += '<a class="btn btn-kraft btn-lg wedge-cta" id="wedgeCta" href="' + esc(cta.href) + '" data-slug="' + esc(cta.slug) + '">' + esc(cta.label) + '</a>';
+    // ---- paid CTA — only with a settled right-sized box
+    if (cta.label) {
+      html += '<p class="wedge-cta-pre" id="wedgeCtaPre">' + esc(locked ? WEDGE_CTA_PRE_LOCK : WEDGE_CTA_PRE_OPEN) + '</p>';
+      if (locked || !cta.href) {
+        // free view: the unlock button opens the existing $5 Single Dieline Pass payDialog
+        html += '<button type="button" class="btn btn-kraft btn-lg wedge-cta" id="wedgeCta" data-tier="single" data-href="' + esc(cta.href || '/pricing') + '">' + esc(cta.label) + '</button>';
+      } else {
+        html += '<a class="btn btn-kraft btn-lg wedge-cta" id="wedgeCta" href="' + esc(cta.href) + '" data-slug="' + esc(cta.slug) + '">' + esc(cta.label) + '</a>';
+      }
       html += '<p class="wedge-cta-micro">' + esc(cta.formats || '') + ' · 14-day file-defect guarantee · ' + esc(cta.price_notice || '') + '</p>';
       html += '<p class="wedge-cta-micro">' + esc(cta.fold_check || '') + ' ' + esc(cta.dummy_line || '') + '</p>';
       html += '<p class="wedge-cta-micro">' + esc(cta.refund_line || '') + '</p>';
@@ -302,13 +319,14 @@
 
     html += '<p class="wedge-basis"><strong>Rule applied:</strong> ' + esc(r.rule_line || d.rule_line || '') + '</p>';
     html += '<p class="wedge-basis"><strong>How this is estimated:</strong> ' + (d.formula_current ? 'Current box ' + esc(d.formula_current) + '. ' : '') +
-      'Right-sized box ' + esc(d.formula_optimal) + '. ' + esc(r.basis.dim_rule) + ' ' + esc(r.basis.actual) + '</p>';
+      'Right-sized box ' + (locked ? esc('exact size locked — ' + (d.optimal_billable || '') + ' billable (details in the $5 pass)') : esc(d.formula_optimal)) + '. ' + esc(r.basis.dim_rule) + ' ' + esc(r.basis.actual) + '</p>';
     html += '<p class="wedge-basis-detail">' + esc(r.basis.clearance) + ' ' + esc(r.basis.board) + ' ' + esc(r.basis.rate) + ' ' + esc(r.basis.tare || '') + ' ' + esc(r.basis.carrier_note) + ' <strong>' + esc(d.disclaimer) + '</strong></p>';
     if (r.box_tare) {
       var tO = r.box_tare.optimal, tC = r.box_tare.current;
+      var tareLen = function (t) { return ' ' + esc(t.grams) + ' g' + (t.formula ? ' (' + esc(t.formula) + ')' : ''); };
       html += '<p class="wedge-basis-detail"><strong>Box tare:</strong> ' +
-        (hasCur ? (tC ? ('current ' + esc(tC.grams) + ' g' + (tC.source === 'manual' ? ' (manual)' : ' (' + esc(tC.formula) + ')')) : 'current — no estimate (enter a measured tare)') : 'no current box') + ' · ' +
-        (tO ? ('right-sized ' + esc(tO.grams) + ' g' + (tO.source === 'manual' ? ' (manual)' : ' (' + esc(tO.formula) + ')')) : 'right-sized — no estimate (enter a measured tare)') +
+        (hasCur ? (tC ? ('current' + tareLen(tC)) : 'current — no estimate (enter a measured tare)') : 'no current box') + ' · ' +
+        (tO ? ('right-sized' + tareLen(tO)) : 'right-sized — no estimate (enter a measured tare)') +
         (r.actual_breakdown ? (' · actual weight incl. box tare: ' + esc(r.actual_breakdown.optimal_total_g) + ' g (right-sized)' + (hasCur ? ' / ' + esc(r.actual_breakdown.current_total_g) + ' g (current)' : '')) : '') + '</p>';
     }
 
@@ -338,7 +356,22 @@
     resultsEl.addEventListener('click', function (e) {
       var t = e.target;
       var a = t && t.closest ? t.closest('#wedgeCta') : null;
-      if (a) track('dim_open_optimal_dieline');
+      if (a) {
+        track('dim_open_optimal_dieline');
+        if (a.tagName === 'BUTTON') {
+          // 2026-12-29 free view: open the existing $5 Single Dieline Pass payDialog
+          e.preventDefault();
+          if (window.PD && typeof window.PD.openDialog === 'function') window.PD.openDialog('single');
+          else window.location.href = a.getAttribute('data-href') || '/pricing';
+        }
+      }
+    });
+  }
+  // 2026-12-29: after a successful $5 pass payment, re-run the calculation so the server returns
+  // the unlocked result (exact size + pre-filled generator link). Not a user calculation (null).
+  if (window.PD && typeof window.PD.onPassChange === 'function') {
+    window.PD.onPassChange(function (p) {
+      if (p && p.active && lastLocked) run(null);
     });
   }
 

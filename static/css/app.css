@@ -170,6 +170,13 @@ input, select, button { min-width: 0; max-width: 100%; }
 .res-cmp th { font-size: .7rem; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .res-cmp td.num, .res-cmp th.num { text-align: right; font-family: var(--mono); }
 .res-cmp tr.is-snug td { background: var(--green-soft); font-weight: 700; }
+/* 2026-12-29 paywall lock: free diagnosis row shows a lock instead of the box size */
+.res-locked-cell, .wedge-locked { font-family: var(--mono); font-size: .8rem; font-weight: 700; color: #6a4a05; background: var(--amber-soft); border: 1px solid #ecd193; border-radius: 8px; padding: 2px 6px; display: inline-block; white-space: nowrap; }
+.res-head.is-locked { background: var(--amber-soft); border-color: #ecd193; }
+.res-head.is-locked .res-label { color: #6a4a05; }
+.res-head.is-locked .res-size { color: #3d2c04; }
+.res-head.is-locked .res-outer { color: #6a4a05; }
+.wedge-cmp tr.is-opt td .wedge-locked { margin-bottom: 2px; }
 .res-savings { padding: 10px 12px; border-radius: 10px; background: var(--amber-soft); border: 1px solid #ecd193; font-size: .88rem; margin-bottom: 10px; }
 .res-savings strong { color: #6a4a05; }
 .res-cta { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }

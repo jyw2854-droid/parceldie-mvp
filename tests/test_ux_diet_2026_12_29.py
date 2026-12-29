@@ -109,7 +109,8 @@ class HomeDietTests(unittest.TestCase):
         cls.hero = cls.en.split('<section class="hero hero-wedge">')[1].split("</section>")[0]
 
     def test_hero_value_line_is_short_and_points_to_the_cta(self):
-        self.assertIn("See the right-sized box and your billable-weight savings — free. The exact dieline is <strong>$5</strong>, one time.", self.hero)
+        # 2026-12-29 "diagnosis free, cure paid": free = diagnosis numbers, $5 = exact size + dieline
+        self.assertIn("Enter your product size and the box you ship today. <strong>Free:</strong> your current billable weight, the weight a right-sized box cuts, and the dollar saving at your own rate. <strong>The exact right-sized size and its production dieline are one $5 pass.</strong>", self.hero)
         self.assertNotIn("compare billable weight across carriers, and estimate your monthly savings", self.hero)
         # CTA comes right after the value line (before the proof line and the folded proof points)
         self.assertLess(self.hero.index("lede"), self.hero.index("hero-cta"))
@@ -174,12 +175,18 @@ class CalculatorShareLinkTests(unittest.TestCase):
             self.assertIn(needle, self.js, needle)
         for needle in (".res-actions", ".res-primary-cta", ".res-actions .res-share-btn"):
             self.assertIn(needle, self.css, needle)
-        # ONE action block right under the savings banner: savings number -> primary dieline CTA
-        # ("Generate dieline for this box", btn-kraft btn-lg, 52px) -> Copy result link
+        # ONE action block right under the savings banner: savings number -> primary CTA
+        # (locked: "Unlock optimal box size & 1:1 dieline — $5 one-time"; pass active: generator
+        # link) -> Copy result link
         self.assertLess(self.js.index("res-savings"), self.js.index('id="dimActions"'))
-        self.assertLess(self.js.index('id="dimActions"'), self.js.index('id="dimGenLink"'))
+        self.assertLess(self.js.index('id="dimActions"'), self.js.index('id="dimUnlockBtn"'))
+        self.assertIn('class="btn btn-kraft btn-lg res-primary-cta" id="dimUnlockBtn"', self.js)
         self.assertIn('class="btn btn-kraft btn-lg res-primary-cta" id="dimGenLink"', self.js)
-        self.assertLess(self.js.index('id="dimGenLink"'), self.js.index('id="dimShareBtn"'))
+        actions_src = self.js.split("id=\"dimActions\"")[1]
+        locked_src = actions_src.split("if (locked) {")[1].split("} else {")[0]
+        unlocked_src = actions_src.split("} else {")[1].split("\n    html += '</div>';")[0]
+        self.assertLess(locked_src.index('id="dimUnlockBtn"'), locked_src.index("shareBtn"))
+        self.assertLess(unlocked_src.index('id="dimGenLink"'), unlocked_src.index("shareBtn"))
         self.assertLess(self.js.index('id="dimShareBtn"'), self.js.index("id=\"dimExportNote\""))
         self.assertIn(".res-primary-cta { flex: 1 1 260px; min-height: 52px;", self.css)
 

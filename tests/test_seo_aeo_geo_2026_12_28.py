@@ -186,8 +186,13 @@ class CalculatorStructuredDataTests(unittest.TestCase):
             "/sheet-calculator": APP.test_client().get("/sheet-calculator").data.decode(),
             "/sheet-calculator?lang=ko": APP.test_client().get("/sheet-calculator?lang=ko").data.decode(),
         }
-        # Verified API outputs the quick-answer numbers must match.
-        cls.dim_api = cls.c.post("/api/dim/calculate", json={
+        # Verified API outputs the quick-answer numbers must match. 2026-12-29: the optimal box
+        # dims are a paid (pass) view, so read the full math with an active pass token.
+        uc = APP.test_client()
+        order = A.STORE.create_order("day30", "demo")
+        _, _, tok = A.STORE.complete_order(order["id"], provider_ref="test-unlock", paid=False)
+        uc.set_cookie("pd_pass", tok)
+        cls.dim_api = uc.post("/api/dim/calculate", json={
             "product": {"L": 330, "W": 220, "H": 120, "unit": "mm"},
             "weight": {"value": 900, "unit": "g"},
             "padding_mm": 5, "carrier": "ups_daily", "board_t": 1.5, "box_style": "mailer-box",

@@ -13,6 +13,7 @@ can use a different divisor; the carrier's own rate guide / contract always wins
 """
 from __future__ import annotations
 
+import copy
 import math
 
 IN_PER_MM = 1.0 / 25.4
@@ -1405,3 +1406,105 @@ def calculate_savings(payload: dict) -> dict:
         "display": display,
         "disclaimer": WEDGE_DISCLAIMER,
     }
+
+
+# --------------------------------------------------------------------------- 2026-12-29 "diagnosis free, cure paid" lock
+# Chairman directive (2026-12-29) + sales-master boundary review §2-3(b): DIM diagnosis stays free
+# (current billable weight, weight saved, $ at the visitor's own rate, volume reduction %), while
+# the OPTIMAL BOX SIZE (the "cure") is a paid unlock tied to the existing $5 Single Dieline Pass.
+# The compute functions above still return the full math; the public HTTP API (app.py) runs every
+# result through the redaction below unless the request carries an active paid pass, so free JSON
+# responses / DOM / CTA URLs never carry optimal L×W×H (or absolute volumes that can back-solve it).
+UNLOCK_LABEL_EN = "Unlock optimal box size & 1:1 dieline — $5 one-time"
+UNLOCK_LABEL_KO = "최적 박스 치수 & 1:1 도면 잠금 해제 — $4 (VAT 포함) 1회 결제"
+UNLOCK_OPEN_LABEL_EN = "Open your 1:1 dieline in the generator →"
+UNLOCK_OPEN_LABEL_KO = "도면 생성기에서 1:1 도면 열기 →"
+FREE_CTA_HREF = "/pricing"
+PASS_PRICE_EN = "$5"
+PASS_PRICE_KO = "$4 (VAT 포함)"
+
+
+def _free_tare(info):
+    """Box tare weight (g) stays; blank area / gsm formula (can be back-solved for the size) goes."""
+    if not isinstance(info, dict):
+        return info
+    out = {k: info.get(k) for k in ("grams", "source") if k in info}
+    out["formula"] = (info.get("formula") or "manual override (user entered)") if info.get("source") == "manual" else None
+    return out
+
+
+def redact_calculate_result(res: dict) -> dict:
+    """Free view of /api/dim/calculate — billable weights & savings kept, box sizes locked.
+
+    Removed (per sales-master review §2-3(b)): snug.inner/outer, oversize.inner/outer/label,
+    links[*] L/W/H query strings, volumes (dims + absolute volumes), fill %, volume_m3, dim_raw,
+    detail strings (they embed the rounded volume), box_tare.oversize and tare formulas.
+    Added: dims_locked=True, links_plain=[slug…], pass_price.
+    """
+    out = copy.deepcopy(res)
+    out["dims_locked"] = True
+    out["pass_price"] = PASS_PRICE_EN
+    for key in ("snug", "oversize"):
+        blk = out.get(key)
+        if not isinstance(blk, dict):
+            continue
+        for k in ("inner", "outer", "label", "volume_m3", "fill_pct", "volumes", "detail", "dim_raw"):
+            blk.pop(k, None)
+        if isinstance(blk.get("box_tare"), dict):
+            blk["box_tare"] = _free_tare(blk["box_tare"])
+    # the top-level volume breakdown is gone in the free view (absolute volumes back-solve the size)
+    out.pop("volumes", None)
+    bt = out.get("box_tare")
+    if isinstance(bt, dict):
+        bt.pop("oversize", None)
+        if isinstance(bt.get("snug"), dict):
+            bt["snug"] = _free_tare(bt["snug"])
+    # generator deep links carry the optimal inside L×W×H in the query string — keep slug names only
+    slugs = [str(k) for k in (res.get("links") or {}).keys()]
+    out.pop("links", None)
+    out["links_plain"] = slugs
+    return out
+
+
+def redact_savings_result(res: dict) -> dict:
+    """Free view of /api/dim/savings — savings diagnosis kept, optimal box size + CTA link locked.
+
+    Removed (per sales-master review §2-3(b)): display.optimal_title / optimal_inside /
+    optimal_outside / optimal_volume / formula_optimal, optimal.inside|outside|inside_mm|
+    outside_mm|inside_text|outside_text|outer_used|volume|vol_text|dim_raw|detail|formula,
+    clearance_snap.raw_inside_mm|snapped_inside_mm, volumes.optimal, box_tare.optimal formula,
+    cta.inside|outside|outside_text (cta.label = unlock label, cta.href = /pricing — no dims).
+    Added: dims_locked=True, pass_price.
+    """
+    out = copy.deepcopy(res)
+    out["dims_locked"] = True
+    out["pass_price"] = PASS_PRICE_EN
+    snap = out.get("clearance_snap")
+    if isinstance(snap, dict):
+        out["clearance_snap"] = {k: snap.get(k) for k in ("snap_unit", "snap_mm") if k in snap}
+    opt = out.get("optimal")
+    if isinstance(opt, dict):
+        for k in ("inside", "inside_mm", "outside", "outside_mm", "outside_text", "inside_text",
+                  "outer_used", "volume", "vol_text", "volume_unit", "dim_raw", "detail", "formula", "volumes"):
+            opt.pop(k, None)
+    disp = out.get("display")
+    if isinstance(disp, dict):
+        for k in ("optimal_title", "optimal_inside", "optimal_outside", "optimal_volume", "formula_optimal"):
+            disp.pop(k, None)
+        vl = disp.get("volume_lines")
+        if isinstance(vl, dict):
+            vl.pop("optimal", None)
+    bt = out.get("box_tare")
+    if isinstance(bt, dict) and isinstance(bt.get("optimal"), dict):
+        bt["optimal"] = _free_tare(bt["optimal"])
+    vols = out.get("volumes")
+    if isinstance(vols, dict):
+        vols.pop("optimal", None)
+    cta = out.get("cta")
+    if isinstance(cta, dict):
+        for k in ("inside", "outside", "outside_text"):
+            cta.pop(k, None)
+        cta["href"] = FREE_CTA_HREF
+        cta["label"] = UNLOCK_LABEL_EN
+        cta["locked"] = True
+    return out

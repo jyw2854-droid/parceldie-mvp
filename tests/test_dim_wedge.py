@@ -32,6 +32,16 @@ CHROME_UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTM
 BOT_UA = "Googlebot/2.1 (+http://www.google.com/bot.html)"
 HEADLINE = "Your box might be 1 inch too big. That's a charge on every shipment."
 DEFAULT_CTA = "/dieline/mailer-box?l=7.5&w=5.5&h=3&unit=in&mode=inner&board=eflute&bleed=3"
+UNLOCK_LABEL = "Unlock optimal box size & 1:1 dieline — $5 one-time"
+
+
+def _unlocked_client():
+    """Test client with an active paid pass (2026-12-29 lock): the DIM API returns the full view."""
+    order = A.STORE.create_order("day30", "demo")
+    _, _, tok = A.STORE.complete_order(order["id"], provider_ref="test-unlock", paid=False)
+    c = APP.test_client()
+    c.set_cookie("pd_pass", tok)
+    return c
 
 
 def payload(**over):
@@ -238,8 +248,8 @@ class WedgeHeroPageTests(unittest.TestCase):
         self.assertIn("<h1>%s</h1>" % HEADLINE, self.html)
         self.assertIn("Your box might be 1 inch too big.", self.html)
         self.assertIn("For Amazon &amp; Shopify sellers paying dimensional weight", self.hero)
-        # 2026-12-29 UX diet: one-line value proposition (24 words) instead of a 65-word paragraph
-        self.assertIn("Enter your product size and current box. See the right-sized box and your billable-weight savings — free. The exact dieline is <strong>$5</strong>, one time.", self.hero)
+        # 2026-12-29 "diagnosis free, cure paid": the lede promises free diagnosis only
+        self.assertIn("Enter your product size and the box you ship today. <strong>Free:</strong> your current billable weight, the weight a right-sized box cuts, and the dollar saving at your own rate. <strong>The exact right-sized size and its production dieline are one $5 pass.</strong>", self.hero)
         self.assertIn("Calculate my savings — free", self.hero)
         self.assertIn("Browse dieline structures", self.hero)
         self.assertIn("14-day file-defect refund", self.hero)
@@ -249,7 +259,7 @@ class WedgeHeroPageTests(unittest.TestCase):
         self.assertIn("<summary>How it works</summary>", self.hero)
         self.assertIn("Free calculation, no account:", self.hero)
         self.assertIn("Honest result:", self.hero)
-        self.assertIn("One click to the exact dieline:", self.hero)
+        self.assertIn("The exact size is the paid part:", self.hero)
         # the DIM formula line is folded (How DIM is calculated), not a paragraph on the first screen
         self.assertIn("<summary>How DIM is calculated</summary>", self.hero)
         self.assertIn('id="wRuleHint"', self.hero)
@@ -331,8 +341,8 @@ class WedgeHeroPageTests(unittest.TestCase):
         self.assertNotIn("guaranteed", self.hero.lower())
 
     def test_below_the_fold_sections_and_footer_intact(self):
-        for needle in ("Enter product → compare DIM savings free → open the exact dieline &amp; print",
-                       "See the right-sized box and the difference", "Open the exact dieline &amp; print",
+        for needle in ("Enter product → see the billable weight you can cut, free → unlock the exact size + dieline for $5",
+                       "See the billable-weight difference — free", "Unlock the exact size + dieline — $5",
                        "The 8 boxes packaging actually orders", "footer-featured",
                        "No auto-renewal. No advertising or own analytics cookies.", "$5 once"):
             self.assertIn(needle, self.html)
@@ -412,11 +422,14 @@ class WedgeDeepLinkTests(unittest.TestCase):
         self.assertIn('seg-btn is-active" data-unit="mm"', html)
 
     def test_every_style_cta_href_opens_the_generator_with_the_api_dims(self):
+        # 2026-12-29: the deep link with dims is a PAID view (active pass); the free response is locked.
+        unlocked = _unlocked_client()
         for style, slug, board in (("mailer-box", "mailer-box", "eflute"),
                                    ("rsc-shipping-box", "rsc-shipping-box", "bflute"),
                                    ("tuck-end-carton", "tuck-end-carton", "fc350")):
             with self.subTest(style=style):
-                res = self.c.post("/api/dim/savings", json=payload(box_style=style)).get_json()
+                res = unlocked.post("/api/dim/savings", json=payload(box_style=style)).get_json()
+                self.assertFalse(res["dims_locked"])
                 href = res["cta"]["href"]
                 self.assertTrue(href.startswith("/dieline/%s?" % slug), href)
                 self.assertIn("board=%s" % board, href)
@@ -426,6 +439,14 @@ class WedgeDeepLinkTests(unittest.TestCase):
                 want = {k: ("%g" % res["cta"]["inside"][k]) for k in ("L", "W", "H")}
                 self.assertEqual(self._inputs(html), want)
                 self.assertIn('"board": "%s"' % board, html)
+                # the same request WITHOUT a pass never carries the dimensions
+                fres = self.c.post("/api/dim/savings", json=payload(box_style=style)).get_json()
+                self.assertTrue(fres["dims_locked"])
+                self.assertEqual(fres["cta"]["href"], "/pricing")
+                self.assertEqual(fres["cta"]["label"], UNLOCK_LABEL)
+                self.assertNotIn("inside", fres["cta"])
+                self.assertNotIn("outside", fres["cta"])
+                self.assertNotIn("outside_text", fres["cta"])
 
     def test_bad_lowercase_values_fall_back_safely(self):
         r = self.c.get("/dieline/mailer-box?l=abc&w=-3&h=0&unit=in")
@@ -527,9 +548,16 @@ class WedgeTelemetryTests(unittest.TestCase):
         j = r.get_json()
         self.assertTrue(j["ok"])
         self.assertTrue(j["estimated"])
-        self.assertEqual(j["cta"]["href"], DEFAULT_CTA)
+        # 2026-12-29: free response is locked (no optimal dims, CTA to /pricing + unlock label)
+        self.assertTrue(j["dims_locked"])
+        self.assertEqual(j["cta"]["href"], "/pricing")
+        self.assertEqual(j["cta"]["label"], UNLOCK_LABEL)
         self.assertEqual(j["savings"]["est_savings_per_order"], 2.0)
         self.assertEqual(j["display"]["est_per_month"], "$1,000.00")
+        # paid pass → the full pre-filled deep link
+        ju = _unlocked_client().post("/api/dim/savings", json=payload()).get_json()
+        self.assertFalse(ju["dims_locked"])
+        self.assertEqual(ju["cta"]["href"], DEFAULT_CTA)
         # invalid input → 400 with a message, never a 500
         bad = self.c.post("/api/dim/savings", json={"unit": "in", "product": {"L": "x"}})
         self.assertEqual(bad.status_code, 400)

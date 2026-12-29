@@ -214,19 +214,19 @@ class ObjectionFaqP1P3Tests(unittest.TestCase):
         js = get("/static/js/calculator.js").data.decode()
         wedge = get("/static/js/wedge.js").data.decode()
         css = get("/static/css/app.css").data.decode()
-        for needle in ("Stock sizes jump to the next inch — in our worked example, the next stock box bills 22.2% more per parcel.",
-                       "open pre-filled in the dieline generator: 2D, 3D fold preview and fit check are free; the clean 1:1 file is a one-time $5 pass when the fit is right.",
-                       "규격 박스는 다음 인치 단위로 커져서 더 비쌉니다",
-                       "위에서 고른 여유(clearance)와 원지 두께로 계산된 정확한 추천 내경이 도면 생성기에 미리 채워져 열립니다",
-                       "1:1 깨끗한 파일만 ",
-                       "dimCtaPre", "res-cta-pre", "data-ko-price", "KO_PRICE"):
+        # 2026-12-29 "diagnosis free, cure paid": the result micro-copy now describes the $5 unlock
+        lock_en = "Your billable weight and savings are free. The exact right-sized size (inside + outside, with the clearance and board you chose above) and its production dieline are one $5 pass: it reveals the exact size, opens it pre-filled in the 3D fold preview, and downloads the clean 1:1 file."
+        for needle in (lock_en,
+                       "과금 무게와 절감액은 무료입니다. 위에서 고른 여유(clearance)와 원지 두께로 계산된 정확한 추천 내경·외경과 도면 파일은 ",
+                       "결제 후 정확한 치수가 열리고 3D 접기 미리보기에 채워지며, 깨끗한 1:1 파일을 내려받습니다.",
+                       "dimCtaPre", "res-cta-pre", "data-ko-price", "KO_PRICE",
+                       "14-day file-defect guarantee", "Always cut a physical dummy with your actual board", "24 January 2027 (UTC)"):
             self.assertIn(needle, js, needle)
         self.assertNotIn("$5 pass when the fit is right.' + KO_PRICE", js)
-        # home hero wedge: same micro-copy without the static worked-example 22.2% figure
-        self.assertIn("Stock sizes jump to the next inch — and the next stock box up bills more per parcel.", wedge)
-        self.assertIn("open pre-filled in the dieline generator: 2D, 3D fold preview and fit check are free; the clean 1:1 file is a one-time $5 pass when the fit is right.", wedge)
+        # home hero wedge uses the same locked micro-copy
+        self.assertIn(lock_en, wedge)
         self.assertIn("wedgeCtaPre", wedge)
-        self.assertNotIn("22.2%", wedge.split("WEDGE_CTA_PRE = ")[1].split(";")[0])
+        self.assertIn("dim_open_optimal_dieline", wedge)
         self.assertIn(".res-cta-pre", css)
         self.assertIn(".wedge-cta-pre", css)
         self.assertIn(".res-export-note", css)
@@ -355,6 +355,11 @@ class CalculatorDefaultUnitsTests(unittest.TestCase):
 
     def test_default_payloads_give_the_same_worked_example_answer(self):
         c = APP.test_client()
+        # 2026-12-29: the optimal inside dims are a paid (pass) view — unlocked with a day30 pass.
+        order = A.STORE.create_order("day30", "demo")
+        _, _, tok = A.STORE.complete_order(order["id"], provider_ref="test-unlock", paid=False)
+        uc = APP.test_client()
+        uc.set_cookie("pd_pass", tok)
         mm = c.post("/api/dim/calculate", json={
             "product": {"L": 330, "W": 220, "H": 120, "unit": "mm"},
             "weight": {"value": 900, "unit": "g"}, "padding_mm": 5,
@@ -369,10 +374,19 @@ class CalculatorDefaultUnitsTests(unittest.TestCase):
         self.assertEqual(mm["savings"]["billable_pct_saved"], 22.2)
         self.assertEqual(inch["savings"]["billable_pct_saved"], 22.2)
         self.assertEqual(mm["unit_label"], inch["unit_label"])
+        # free response: locked (no optimal inside dims), still enough to match the worked example
+        self.assertTrue(mm["dims_locked"])
+        self.assertNotIn("inner", mm["snug"])
         # API contract intact: unit label, divisor & rounding stay carrier-driven
         self.assertEqual(inch["carrier"]["divisor"], 139)
-        self.assertAlmostEqual(inch["snug"]["inner"]["L"], 343.0, delta=1.0)
         self.assertEqual(inch["product"]["unit"], "in")
+        # paid pass view carries the optimal inside dims
+        umm = uc.post("/api/dim/calculate", json={
+            "product": {"L": 330, "W": 220, "H": 120, "unit": "mm"},
+            "weight": {"value": 900, "unit": "g"}, "padding_mm": 5,
+            "carrier": "ups_daily", "board_t": 1.5, "box_style": "mailer-box"}).get_json()
+        self.assertFalse(umm["dims_locked"])
+        self.assertAlmostEqual(umm["snug"]["inner"]["L"], 343.0, delta=1.0)
 
     def test_carrier_formulas_unchanged_for_metric_and_imperial_submissions(self):
         c = APP.test_client()

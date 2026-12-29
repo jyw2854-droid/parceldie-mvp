@@ -607,8 +607,8 @@ class Command13070ChecklistTests(unittest.TestCase):
             self.assertNotIn("was-price", html, path)
             self.assertNotIn("normally", html.lower(), path)
         home = self.c.get("/").data.decode()
-        # 2026-12-29 UX diet: the hero value line is now 24 words; the offer it carried stays visible
-        self.assertIn("Enter your product size and current box. See the right-sized box and your billable-weight savings — free. The exact dieline is <strong>$5</strong>, one time.", home)
+        # 2026-12-29 "diagnosis free, cure paid": the hero value line promises free diagnosis only
+        self.assertIn("Enter your product size and the box you ship today. <strong>Free:</strong> your current billable weight, the weight a right-sized box cuts, and the dollar saving at your own rate. <strong>The exact right-sized size and its production dieline are one $5 pass.</strong>", home)
         ko = self.c.get("/ko").data.decode()
         self.assertNotIn("$5", ko)
         self.assertNotIn("5,500", ko)

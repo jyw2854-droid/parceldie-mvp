@@ -227,7 +227,10 @@ class DielineApiTests(unittest.TestCase):
         j = r.get_json()
         self.assertEqual(j["snug"]["billable_weight"], 7)
         self.assertEqual(j["oversize"]["billable_weight"], 11)
-        self.assertIn("mailer-box", j["links"])
+        # 2026-12-29 lock: free response lists structure slugs only (links_plain), no L/W/H links
+        self.assertIn("mailer-box", j["links_plain"])
+        self.assertNotIn("links", j)
+        self.assertTrue(j["dims_locked"])
         r = self.c.post("/api/dim/calculate", json={"product": {"L": -1, "W": 9, "H": 7, "unit": "in"},
                                                    "weight": {"value": 1, "unit": "lb"}, "carrier": "ups_daily"})
         self.assertEqual(r.status_code, 400)

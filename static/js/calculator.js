@@ -12,8 +12,17 @@
   var WEIGHT_G = { g: 1, kg: 1000, oz: 28.349523125, lb: 453.59237 };
   var UNIT_KEY = 'parceldie.unit';
   var WUNIT_KEY = 'parceldie.calc_wunit';
-  var P3_EN = 'Stock sizes jump to the next inch — in our worked example, the next stock box bills 22.2% more per parcel. Your exact right-sized inside dimensions (using the clearance and board you chose above) open pre-filled in the dieline generator: 2D, 3D fold preview and fit check are free; the clean 1:1 file is a one-time $5 pass when the fit is right.';
-  var P3_KO = '규격 박스는 다음 인치 단위로 커져서 더 비쌉니다 — 위 계산 예시에서는 다음 규격 박스가 운임당 22.2% 더 나왔습니다. 위에서 고른 여유(clearance)와 원지 두께로 계산된 정확한 추천 내경이 도면 생성기에 미리 채워져 열립니다. 2D·3D 접기 미리보기와 핏 확인은 무료이고, 핏이 맞을 때 1:1 깨끗한 파일만 ' + KO_PRICE + ' 단건입니다.';
+  // 2026-12-29 "diagnosis free, cure paid": the result above (billable weight, savings, volume
+  // reduction %) is free; the exact right-sized inside/outside dimensions and the 1:1 dieline are
+  // the paid unlock — the same $5 Single Dieline Pass (14-day file-defect guarantee).
+  var P3_LOCK_EN = 'Your billable weight and savings are free. The exact right-sized size (inside + outside, with the clearance and board you chose above) and its production dieline are one $5 pass: it reveals the exact size, opens it pre-filled in the 3D fold preview, and downloads the clean 1:1 file.';
+  var P3_LOCK_KO = '과금 무게와 절감액은 무료입니다. 위에서 고른 여유(clearance)와 원지 두께로 계산된 정확한 추천 내경·외경과 도면 파일은 ' + KO_PRICE + ' 1회권입니다: 결제 후 정확한 치수가 열리고 3D 접기 미리보기에 채워지며, 깨끗한 1:1 파일을 내려받습니다.';
+  var P3_OPEN_EN = 'Your exact right-sized inside dimensions open pre-filled in the dieline generator: 2D, 3D fold preview and fit check are free; your pass covers the clean 1:1 files when the fit is right.';
+  var P3_OPEN_KO = '위에서 고른 여유(clearance)와 원지 두께로 계산된 정확한 추천 내경이 도면 생성기에 미리 채워져 열립니다. 2D·3D 접기 미리보기와 핏 확인은 무료이고, 1:1 깨끗한 파일은 보유하신 이용권으로 받습니다.';
+  var LOCK_LEGAL_EN = 'SVG · PDF · DXF · Illustrator-compatible .ai, 1:1 scale · 14-day file-defect guarantee · $5 Launch Event price (regional discount applied automatically at checkout) — until 24 January 2027 (UTC). Always cut a physical dummy with your actual board before production.';
+  var LOCK_LEGAL_KO = 'SVG · PDF · DXF · 일러스트레이터 호환 .ai, 1:1 실척 · 14일 파일 결함 보장 · 1회 결제 ' + KO_PRICE + ' · 런칭가 2027-01-24 UTC까지. 양산 전 반드시 실제 원지로 더미를 먼저 접어 확인하세요.';
+  var UNLOCK_LABEL_EN = 'Unlock optimal box size & 1:1 dieline — $5 one-time';
+  var UNLOCK_LABEL_KO = '최적 박스 치수 & 1:1 도면 잠금 해제 — ' + KO_PRICE + ' 1회 결제';
   var EXPORT_NOTE_EN = 'Dieline files export at exact 1:1 true scale in mm (25.4 mm = 1 in), whatever unit you enter above.';
   var EXPORT_NOTE_KO = '도면 파일은 위에서 고른 단위와 관계없이 항상 정확한 1:1 실척 mm(25.4 mm = 1 in)로 내보내집니다.';
   function withLang(href) {
@@ -214,7 +223,7 @@
     window.PD_RESULT_URL = url;   // exposed for tests / manual copy fallback
     copyText(url).then(function (ok) {
       if (window.PD) {
-        if (ok) window.PD.toast(T('Result link copied — opens with the same size, weight and result.', '결과 링크를 복사했습니다 — 같은 치수·무게로 결과가 바로 열립니다.'));
+        if (ok) window.PD.toast(T('Result link copied — opens with the same inputs, weight and result.', '결과 링크를 복사했습니다 — 같은 입력값·무게로 결과가 바로 열립니다.'));
         else window.PD.toast(T('Result link: ', '결과 링크: ') + url);
       }
     });
@@ -264,6 +273,9 @@
   function render(r) {
     var u = r.unit_label;
     var snug = r.snug, big = r.oversize, sav = r.savings;
+    // 2026-12-29 "diagnosis free, cure paid": free view (dims_locked) hides the box sizes in the
+    // DOM; a visitor with an active paid pass receives the unlocked result (dims_locked:false).
+    var locked = !!r.dims_locked;
     // 2026-12-28 unit consistency: the result dimensions are shown in the dimension unit the
     // visitor selected (mm / cm / in) — header and values always carry the same unit.
     var du = String((r.product && r.product.unit) || els.unit.value || 'mm').toLowerCase();
@@ -274,9 +286,14 @@
     var dimsTxt = function (o) { return dimN(o.L) + ' × ' + dimN(o.W) + ' × ' + dimN(o.H); };
     var dimTxt = function (v) { return v === null || v === undefined ? T('not applied', '적용 안 됨') : (num(v) + ' ' + u); };
     var html = '';
-    html += '<div class="res-head">';
-    html += '<div><div class="res-label">' + T('Recommended snug box · inside', '추천 딱 맞는 박스 · 안치수') + '</div><div class="res-size">' + dimsTxt(snug.inner) + ' ' + du + '</div>';
-    html += '<div class="res-outer">' + T('Outside ', '바깥 치수 ') + dimsTxt(snug.outer) + ' ' + du + ' · ' + num(Number(r.product.board_t) / df, 2) + ' ' + du + T(' board · fill ', ' 원지 · 충진율 ') + num(snug.fill_pct, 1) + '%</div></div>';
+    html += '<div class="res-head' + (locked ? ' is-locked' : '') + '">';
+    if (locked) {
+      html += '<div><div class="res-label">' + T('Right-sized box · billable', '딱 맞는 박스 · 과금 무게') + '</div><div class="res-size" id="dimLockedSize">' + num(snug.billable_weight) + ' ' + u + '</div>';
+      html += '<div class="res-outer">' + T('Exact inside & outside size 🔒 in the ', '정확한 안치수·바깥 치수는 🔒 ') + T('$5 pass', KO_PRICE + ' 이용권') + ' · ' + num(Number(r.product.board_t) / df, 2) + ' ' + du + T(' board', ' 원지') + '</div></div>';
+    } else {
+      html += '<div><div class="res-label">' + T('Recommended snug box · inside', '추천 딱 맞는 박스 · 안치수') + '</div><div class="res-size">' + dimsTxt(snug.inner) + ' ' + du + '</div>';
+      html += '<div class="res-outer">' + T('Outside ', '바깥 치수 ') + dimsTxt(snug.outer) + ' ' + du + ' · ' + num(Number(r.product.board_t) / df, 2) + ' ' + du + T(' board · fill ', ' 원지 · 충진율 ') + num(snug.fill_pct, 1) + '%</div></div>';
+    }
     html += '<span class="pill pill-green">' + esc(r.carrier.short) + ' · ' + T('divisor ', '배수 ') + esc(r.carrier.divisor) + ' ' + esc(r.carrier.divisor_unit) + '</span>';
     html += '</div>';
 
@@ -287,8 +304,15 @@
     html += '</div>';
 
     html += '<table class="res-cmp"><thead><tr><th>' + T('Box', '박스') + '</th><th>' + T('Inside (' + du + ')', '안치수 (' + du + ')') + '</th><th class="num">' + T('DIM weight (' + u + ')', '부피무게 (' + u + ')') + '</th><th class="num">' + T('Billable (' + u + ')', '과금 무게 (' + u + ')') + '</th></tr></thead><tbody>';
-    html += '<tr class="is-snug"><td>' + T('Recommended snug box', '추천 딱 맞는 박스') + '</td><td>' + dimsTxt(snug.inner) + '</td><td class="num">' + dimTxt(snug.dim_weight) + '</td><td class="num">' + num(snug.billable_weight) + ' ' + u + '</td></tr>';
-    html += '<tr><td>' + T('Next stock box · ', '다음 규격 박스 · ') + esc(big.label) + '</td><td>' + dimsTxt(big.inner) + '</td><td class="num">' + dimTxt(big.dim_weight) + '</td><td class="num">' + num(big.billable_weight) + ' ' + u + '</td></tr>';
+    if (locked) {
+      // Review §2-3(a): one size row is locked — today's box (the next stock size up we compare
+      // against) first, then the right-sized box; billable & DIM weights stay free.
+      html += '<tr><td>' + T('Your box today (next size up)', '지금 박스 (다음 규격)') + '</td><td><span class="res-locked-cell" id="dimLockedCell">🔒 ' + T('Size in the $5 pass', '치수는 $5 이용권') + '</span></td><td class="num">' + dimTxt(big.dim_weight) + '</td><td class="num">' + num(big.billable_weight) + ' ' + u + '</td></tr>';
+      html += '<tr class="is-snug"><td>' + T('Right-sized box', '딱 맞는 박스') + '</td><td><span class="res-locked-cell">🔒 ' + T('Size in the $5 pass', '치수는 $5 이용권') + '</span></td><td class="num">' + dimTxt(snug.dim_weight) + '</td><td class="num">' + num(snug.billable_weight) + ' ' + u + '</td></tr>';
+    } else {
+      html += '<tr class="is-snug"><td>' + T('Recommended snug box', '추천 딱 맞는 박스') + '</td><td>' + dimsTxt(snug.inner) + '</td><td class="num">' + dimTxt(snug.dim_weight) + '</td><td class="num">' + num(snug.billable_weight) + ' ' + u + '</td></tr>';
+      html += '<tr><td>' + T('Next stock box · ', '다음 규격 박스 · ') + esc(big.label) + '</td><td>' + dimsTxt(big.inner) + '</td><td class="num">' + dimTxt(big.dim_weight) + '</td><td class="num">' + num(big.billable_weight) + ' ' + u + '</td></tr>';
+    }
     html += '</tbody></table>';
 
     // savings banner
@@ -313,31 +337,44 @@
     html += '</div>';
 
     // 2026-12-29 conversion block (chairman directive): the savings number stays on top, then
-    // ONE aligned action block — primary "Generate dieline for this box →" + "Copy result link".
+    // ONE aligned action block. Free view (dims_locked): primary = "Unlock optimal box size &
+    // 1:1 dieline — $5 one-time" (opens the existing $5 Single Dieline Pass payDialog) +
+    // "Copy result link" (inputs only). Pass active (unlocked): the pre-filled generator link.
     var links = r.links || {};
     var opts = Object.keys(links).map(function (k) {
       return '<option value="' + esc(k) + '">' + esc(KO ? (KO_STRUCT_NAMES[k] || STRUCT_NAMES[k] || k) : (STRUCT_NAMES[k] || k)) + '</option>';
     }).join('');
     var firstKey = Object.keys(links)[0];
     var defaultHref = withLang(links['mailer-box'] || '/dielines');
-    var ctaPreHtml = '<p class="res-cta-pre" id="dimCtaPre">' + esc(T(P3_EN, P3_KO)) + '</p>';
+    var shareBtn = '<button type="button" class="btn btn-ghost res-share-btn" id="dimShareBtn" title="' + T('Copy a link that opens this calculator with the same inputs, weight and result — no login needed', '같은 입력값·무게로 이 계산 결과를 여는 링크 복사 — 로그인 불필요') + '">' +
+      '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/></svg>' +
+      '<span>' + T('Copy result link', '결과 링크 복사') + '</span></button>';
     html += '<div class="res-actions" id="dimActions">';
-    html += '<div class="res-cta">';
-    html += '<select id="dimStructure" aria-label="' + T('Dieline structure', '도면 구조') + '">' + opts + '</select>';
-    html += '<a class="btn btn-kraft btn-lg res-primary-cta" id="dimGenLink" href="' + esc(defaultHref) + '">' + T('Generate dieline for this box →', '이 박스 도면 만들기 →') + '</a>';
-    html += '</div>';
-    html += '<div class="res-action-row">';
-    html += '<button type="button" class="btn btn-ghost res-share-btn" id="dimShareBtn" title="' + T('Copy a link that opens this calculator with the same size, weight and result — no login needed', '같은 치수·무게로 이 계산 결과를 여는 링크 복사 — 로그인 불필요') + '">';
-    html += '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z"/><path d="M4 7.5l8 4.5 8-4.5"/><path d="M12 12v9"/></svg>';
-    html += '<span>' + T('Copy result link', '결과 링크 복사') + '</span></button>';
-    html += '</div>';
-    html += ctaPreHtml;
-    html += '<p class="res-export-note" id="dimExportNote">' + esc(T(EXPORT_NOTE_EN, EXPORT_NOTE_KO)) + '</p>';
+    if (locked) {
+      var unlockLabel = (r.unlock && r.unlock.label) || T(UNLOCK_LABEL_EN, UNLOCK_LABEL_KO);
+      html += '<div class="res-cta">';
+      html += '<button type="button" class="btn btn-kraft btn-lg res-primary-cta" id="dimUnlockBtn" data-tier="single">' + esc(unlockLabel) + '</button>';
+      html += '</div>';
+      html += '<div class="res-action-row">' + shareBtn + '</div>';
+      html += '<p class="res-cta-pre" id="dimCtaPre">' + esc(T(P3_LOCK_EN, P3_LOCK_KO)) + '</p>';
+      html += '<p class="res-export-note" id="dimExportNote">' + esc(T(LOCK_LEGAL_EN, LOCK_LEGAL_KO)) + '</p>';
+      html += '<p class="res-export-note">' + esc(T(EXPORT_NOTE_EN, EXPORT_NOTE_KO)) + '</p>';
+    } else {
+      html += '<div class="res-cta">';
+      html += '<select id="dimStructure" aria-label="' + T('Dieline structure', '도면 구조') + '">' + opts + '</select>';
+      html += '<a class="btn btn-kraft btn-lg res-primary-cta" id="dimGenLink" href="' + esc(defaultHref) + '">' + T('Generate dieline for this box →', '이 박스 도면 만들기 →') + '</a>';
+      html += '</div>';
+      html += '<div class="res-action-row">' + shareBtn + '</div>';
+      html += '<p class="res-cta-pre" id="dimCtaPre">' + esc(T(P3_OPEN_EN, P3_OPEN_KO)) + '</p>';
+      html += '<p class="res-export-note" id="dimExportNote">' + esc(T(EXPORT_NOTE_EN, EXPORT_NOTE_KO)) + '</p>';
+    }
     html += '</div>';
     html += '<p class="res-rule"><strong>' + T('Rule applied:', '적용된 규칙:') + '</strong> ' + esc(KO ? ruleLineKo(r) : ((r.rule_line || '') + ' · ' + (snug.detail || r.carrier.notes || '') + ' · ' + (r.carrier.notes || ''))) + '</p>';
     // T20: three separately labelled volumes (internal cavity / actual outer / carrier rounded)
+    // 2026-12-29: the volume breakdown (absolute volumes + dims) is not returned to free users;
+    // the volume reduction % above stays free. Paid pass holders still see the full breakdown.
     var vols = (snug.volumes || (r.volumes && r.volumes.snug)) || null;
-    if (vols) {
+    if (!locked && vols) {
       html += '<div class="res-volumes" id="dimVolumes"><strong>' + T('Volume breakdown (recommended snug box)', '용적 상세 (추천 딱 맞는 박스)') + '</strong><ul>';
       ['inner', 'outer_actual', 'carrier_rounded'].forEach(function (k) {
         if (!vols[k]) return;
@@ -354,10 +391,14 @@
     }
     if (r.box_tare) {
       var ts = r.box_tare.snug, tb = r.box_tare.oversize;
+      var tareTxt = function (t, fallback) {
+        if (!t) return fallback;
+        return esc(t.grams) + ' g' + (t.formula ? ' (' + esc(t.formula) + ')' : '');
+      };
       html += '<p class="res-rule"><strong>' + T('Box tare:', '빈 박스 무게:') + '</strong> ' + T('snug ', '딱 맞는 박스 ') +
-        (ts ? (esc(ts.grams) + ' g (' + esc(ts.formula) + ')') : T('no estimate — enter a measured tare', '추정 불가 — 실측 무게를 직접 입력')) +
-        ' · ' + T('next stock ', '다음 규격 ') + (tb ? (esc(tb.grams) + ' g (' + esc(tb.formula) + ')') : T('no estimate', '추정 불가')) +
-        (r.actual_breakdown ? (T(' · actual weight incl. tare: snug ', ' · 빈 박스 포함 실제 무게: 딱 맞는 박스 ') + esc(r.actual_breakdown.snug_total_g) + ' g / ' + T('next ', '다음 ') + esc(r.actual_breakdown.oversize_total_g) + ' g') : '') + '</p>';
+        tareTxt(ts, T('no estimate — enter a measured tare', '추정 불가 — 실측 무게를 직접 입력')) +
+        (tb ? (' · ' + T('next stock ', '다음 규격 ') + tareTxt(tb, '')) : (locked ? '' : ' · ' + T('next stock ', '다음 규격 ') + T('no estimate', '추정 불가'))) +
+        (r.actual_breakdown ? (T(' · actual weight incl. tare: snug ', ' · 빈 박스 포함 실제 무게: 딱 맞는 박스 ') + esc(r.actual_breakdown.snug_total_g) + ' g' + (r.actual_breakdown.oversize_total_g !== undefined && r.actual_breakdown.oversize_total_g !== null ? ' / ' + T('next ', '다음 ') + esc(r.actual_breakdown.oversize_total_g) + ' g' : '')) : '') + '</p>';
     }
     html += '<p class="res-rule">' + esc(KO ? KO_DISCLAIMER : (r.disclaimer || '')) + '</p>';
 
@@ -373,12 +414,28 @@
     // 2026-12-28 measurement gap (G5): the DIM result CTA ("Generate dieline for this box") was
     // never counted on /dim-weight-calculator. Delegated click so it survives every re-render;
     // reported with page='calculator' to match dim_calc_completed on the same page.
+    // 2026-12-29: the free CTA is now the paid unlock — same $5 Single Dieline Pass payDialog.
     resultsEl.addEventListener('click', function (e) {
       var t = e.target;
       var a = t && t.closest ? t.closest('#dimGenLink') : null;
       if (a) track('dim_open_optimal_dieline');
+      var ub = t && t.closest ? t.closest('#dimUnlockBtn') : null;
+      if (ub) {
+        track('dim_open_optimal_dieline');
+        if (window.PD && typeof window.PD.openDialog === 'function') window.PD.openDialog('single');
+        else window.location.href = '/pricing';
+        return;
+      }
       var sb = t && t.closest ? t.closest('#dimShareBtn') : null;
       if (sb) copyResultLink();
+    });
+  }
+  // 2026-12-29: after a successful $5 pass payment (payDialog / Paddle overlay → pass cookie
+  // set), re-run the calculation so the server returns the unlocked result with the exact size
+  // and the pre-filled generator link.
+  if (window.PD && typeof window.PD.onPassChange === 'function') {
+    window.PD.onPassChange(function (p) {
+      if (p && p.active && lastRes && lastRes.dims_locked) run(false);
     });
   }
 
