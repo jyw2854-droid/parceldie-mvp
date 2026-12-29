@@ -5,7 +5,7 @@
   <div class="wrap narrow-left">
     <p class="eyebrow">{{ '법적 고지' if ko else 'Legal' }}</p>
     <h1>{{ '이용약관' if ko else 'Terms of use' }}</h1>
-    <p class="lede">{{ ('%s 이용을 위한 쉬운 말 약관입니다. 최종 갱신: 2026년 12월 28일.' % brand) if ko else ('Plain-language terms for using %s. Last updated: December 28, 2026.' % brand) }}</p>
+    <p class="lede">{{ ('%s 이용을 위한 쉬운 말 약관입니다. 최종 갱신: 2026년 12월 29일.' % brand) if ko else ('Plain-language terms for using %s. Last updated: December 29, 2026.' % brand) }}</p>
   </div>
 </section>
 {% if ko %}
@@ -16,10 +16,10 @@
       <ul>
         <li><strong>요금:</strong> 모든 유료 이용권은 1회 결제이며 자동 갱신이 없습니다. 단건 {{ ko_price_display }} · 한국 자동 할인 적용, 5건 팩 $19, 30일 무제한 $29. 단건 런치 이벤트 가격은 2027년 1월 24일(UTC)까지 결제 완료분에 적용됩니다. 카드 정보는 저장하지 않습니다.</li>
         <li><strong>결제 대행:</strong> 주문 결제는 온라인 리셀러 Paddle.com을 통해 처리됩니다. Paddle.com이 모든 주문의 판매자(Merchant of Record)이며 고객 문의와 반품·환불 처리를 담당합니다.</li>
-        <li><strong>포함 내용:</strong> 결제한 도면 1개의 1:1 SVG · 벡터 PDF · DXF · 일러스트레이터 호환 레이어드 PDF(.ai), 치수·스펙 시트, 상업 이용 허가, 90일 재다운로드 링크.</li>
-        <li><strong>상업 이용:</strong> 구매한 도면으로 실제 포장을 설계·제조·인쇄·판매할 수 있는 세계적·영구 라이선스가 포함됩니다. 단, 전개도 파일 자체를 템플릿으로 재판매할 수는 없습니다.</li>
+        <li><strong>포함 내용·형식:</strong> 결제한 도면 1개의 1:1 SVG · 벡터 PDF · DXF · 일러스트레이터 호환 레이어드 PDF(.ai) — CUT / CREASE / GLUE / BLEED 레이어 분리, 치수·스펙 시트, 상업 이용 허가, 90일 재다운로드 링크. 치수는 mm 또는 in로 입력할 수 있고 파일은 항상 1:1 실척(25.4 mm = 1 in)으로 내보냅니다.</li>
+        <li><strong>상업 이용:</strong> 구매한 도면으로 자사·고객사의 실제 박스·패키징을 설계·제조·인쇄·판매하고 인쇄소에 전달할 수 있는 세계적·영구 라이선스가 포함됩니다. 단, 전개도 파일 자체(또는 변형본)를 템플릿으로 재판매·재배포하거나 경쟁 도면·템플릿 서비스를 구축·제공하는 데 쓸 수 없습니다.</li>
         <li><strong>생산용 템플릿:</strong> 도면은 입력한 치수와 원지 두께로 계산된 생산용 템플릿입니다. 양산·칼형 발주 전에 반드시 실제 보드로 더미(가접기)를 접어 확인하세요.</li>
-        <li><strong>파일 결함 보장:</strong> {{ guarantee_line_ko }} <a href="/refund?lang=ko">환불 정책 전체 →</a></li>
+        <li><strong>파일 결함 보장:</strong> {{ guarantee_line_ko }} 파일 자체의 결함(잘못된 도면 기하, 레이어 누락, 1:1 축척 오류, 선 끊김, 파일 열림 불가, 입력한 치수와 다른 패널 치수) 또는 인쇄소의 파일 결함 거절 시 결제 후 14일 이내 주문·영수증 번호, 결함 설명·스크린샷(또는 인쇄소 거절 사유)을 {{ support_email }}로 보내면 접수일로부터 14일 이내에 수정하거나 전액 환불합니다. <a href="/refund?lang=ko">환불 정책 전체 →</a></li>
         <li><strong>법정 소비자 권리:</strong> 이 약관은 거주 국가의 강행 소비자보호법에 따른 권리를 제한하지 않습니다. 한국 소비자의 7일 무조건 청약철회권, EU/EEA/영국 소비자의 14일 철회권 등 법령상 권리가 적용되는 경우 그 권리가 우선합니다.</li>
         <li><strong>부피무게 추정:</strong> 공개된 택배사 정가 계산식에 따른 추정치이며 계약 요율·실측에 따라 달라질 수 있습니다.</li>
       </ul>
@@ -32,6 +32,7 @@
   <div class="wrap narrow">
     <h2>1. The service</h2>
     <p>{{ brand }} provides a free dimensional-weight calculator, parametric box dieline previews (2D and 3D) and paid, one-time downloads of production dieline files (SVG, Vector PDF, DXF and AI — an Illustrator-compatible PDF with an .ai extension, not a proprietary native Illustrator binary) for the structure, dimensions and board you enter.</p>
+    <p><strong>File formats, layers and units.</strong> Every paid design is delivered in four formats: SVG, vector PDF, DXF and AI (an Illustrator-compatible layered PDF with an .ai extension). Every file is exported at 1:1 true scale with separate CUT, CREASE, GLUE and BLEED layers, plus a dimensions/specification sheet. Dimensions can be entered in millimetres (mm) or inches (in); the exported file is always 1:1 true scale (25.4 mm = 1 in), so a size entered in inches prints at the same physical size.</p>
     <p><strong>Production template — physical dummy test required before a press run.</strong> Paid files are sold for structures that carry a verified FEFCO/ECMA code or a signed-off specification (see the <em>Beta / preview only</em> badge on unverified structures: those are free preview only and cannot be purchased). Even for a verified structure the file is a production template: always cut and fold a physical dummy on your production board before ordering dies or a production run.</p>
 
     <h2>2. One-time payments — no auto-renewal</h2>
@@ -47,7 +48,7 @@
     <p>The free preview — calculator, 2D dieline preview, 3D fold preview, a watermarked PNG (showing the structure name and box L×W×H only), a real layered sample file and a watermarked preview-resolution A4 test-fold PDF (no vector layers, for folding test only) — stays free and requires no account.</p>
 
     <h2>4. Commercial-use licence</h2>
-    <p>When you purchase an export, you receive a worldwide, royalty-free, perpetual licence to use that dieline to design, order, manufacture, print and sell physical packaging made from it, including commercially. You may send the files to your printer or die maker for that purpose. You may not sell, sublicense or redistribute the dieline files themselves as templates, nor claim authorship of the structure.</p>
+    <p>When you purchase an export, you receive a worldwide, royalty-free, perpetual licence to use that dieline to design, order, manufacture, print and sell physical packaging made from it for you or for your clients, including commercially. You may send the files to your printer or die maker for that purpose. You may not sell, resell, sublicense or redistribute the dieline files themselves (or a modified version of them) as templates or stock, use them to build or supply a competing dieline or packaging-template service, or claim authorship of the structure.</p>
 
     <h2>5. Accuracy and tolerance disclaimer</h2>
     <p>Dielines are generated from mathematical formulas using the dimensions and board thickness you enter. <strong>Always cut a physical sample (white dummy) on the production board and test-fold it with your product before ordering dies or a production run.</strong> Flute compression, crease take-up, caliper and grain direction vary between mills and batches; your die maker may apply their own allowances. 3D previews and lock-bottom animations are kinematic guides, not quality approval. {{ brand }} makes no warranty that a generated dieline fits a specific press, die or product, and is not liable for material waste, production loss or rework.</p>
@@ -60,7 +61,7 @@
     <p>Do not misuse the service: no automated scraping that degrades it, no attempting to bypass the paid download gate, no illegal contents. We may rate-limit requests to protect the service.</p>
 
     <h2>8. File-defect guarantee and refunds</h2>
-    <p>The full, binding scope is on our <a href="/refund">File-defect guarantee &amp; refund policy</a> page: if a print shop rejects a file because of a file defect on our side (missing layer, 1:1 scale error, broken lines, unopenable file, or panel dimensions that differ from what you entered), email <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}) within <strong>14 days</strong> of purchase with the print shop’s rejection screenshot or email. We fix the file or refund you within 14 days. Not covered: dimensions you entered incorrectly, wrong board-thickness choice, print-shop equipment or finishing limits, and artwork/design issues. A refund ends the commercial-use licence for the refunded file and ends access to that pass.</p>
+    <p>The full, binding scope is on our <a href="/refund">File-defect guarantee &amp; refund policy</a> page. If a file has a defect on our side — wrong geometry, a missing layer, a 1:1 scale error, broken or missing lines, an unopenable file, or panel dimensions that differ from what you entered — or a print shop rejects the file for such a defect, email <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}) within <strong>14 days</strong> of purchase with your order or receipt number, the affected file format, a description or screenshot of the defect, and the print shop’s rejection screenshot or email stating the reason. We fix the file or refund you in full within 14 days of your claim. Not covered: dimensions you entered incorrectly, wrong board-thickness or material choice, print-shop equipment or finishing limits, and artwork/design issues. A refund ends the commercial-use licence for the refunded file and ends access to that pass.</p>
     <p>Nothing in this policy limits any right you have under mandatory consumer-protection law. Where local law gives you a statutory right to withdraw, that right applies and takes precedence over this policy — for example, the 7-day unconditional withdrawal right for consumers in South Korea, and the 14-day right of withdrawal for consumers in the EU/EEA/UK where applicable. For digital content supplied immediately, the EU/EEA/UK withdrawal right ends only where you validly consent to immediate access and acknowledge that you lose the right of withdrawal. To exercise a statutory right, email <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}) or contact Paddle through the Paddle buyer portal (paddle.net) within the applicable period. In addition, Paddle may consider discretionary refund requests submitted within 14 days of the transaction.</p>
 
     <h2>9. Governing law and statutory consumer rights</h2>

@@ -121,6 +121,11 @@
   </div>
   <div class="wrap footer-bottom">
     <p class="tolerance">{{ '주의: 칼선 제작이나 양산 발주 전에는 반드시 실제 보드로 흰색 더미(가접기)를 먼저 떠 보세요. 골판지 압착과 접힘 보정은 지종과 결 방향에 따라 달라집니다. 부피무게 계산은 공개된 택배사 정가 배수를 사용하며 계약 요율에 따라 달라질 수 있습니다.' if is_ko else 'Tolerance disclaimer: always cut a physical sample/dummy before ordering dies or a production run. Flute compression and crease take-up vary by mill and grain direction. Estimates use published carrier list-rate formulas — your contract can differ.' }}</p>
+    {% if is_ko %}
+    <p class="fine footer-legal">유료 파일: 1:1 실척 SVG · 벡터 PDF · DXF · 일러스트레이터 호환 레이어드 PDF(.ai), CUT / CREASE / GLUE / BLEED 레이어 분리 — 치수는 mm 또는 in로 입력(파일은 1:1 실척, 25.4 mm = 1 in). 라이선스: 자사·고객사의 실제 박스·패키징 생산과 인쇄소 전달 가능, 원본 전개도 템플릿 파일의 재판매·재배포나 경쟁 서비스 구축은 금지. 파일 결함·인쇄소 파일 결함 거절 시 결제 후 14일 이내 수정 또는 전액 환불 — 주문·영수증 번호, 결함 설명·스크린샷, 인쇄소 거절 사유를 <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }})로 보내 주세요. 입력 치수·원지 선택 실수는 제외. 법정 소비자 권리(한국 7일 청약철회, EU/EEA/영국 14일 철회 등)는 제한하지 않습니다.</p>
+    {% else %}
+    <p class="fine footer-legal">Paid files: 1:1 true-scale SVG · vector PDF · DXF · Illustrator-compatible layered PDF (.ai) with separate CUT / CREASE / GLUE / BLEED layers — enter dimensions in mm or inches (files export at 1:1, 25.4 mm = 1 in). Licence: make packaging for your own or your clients’ business and send files to your print shop; reselling, redistributing or building a competing service from the dieline template files is not allowed. File defect or print-shop file rejection? We fix it or refund you in full within 14 days — email <a href="mailto:{{ support_email }}">ParcelDie Support</a> ({{ support_email }}) with your order/receipt number, a defect description or screenshot and the print-shop rejection; wrong input size or board choice is excluded. Statutory consumer rights (e.g. Korea 7-day, EU/EEA/UK 14-day withdrawal) are not limited.</p>
+    {% endif %}
     <p>© {{ year }} {{ brand }}. {{ '자동 갱신 없음. 자체 광고·분석 쿠키 없음.' if is_ko else 'No auto-renewal. No advertising or own analytics cookies.' }}</p>
   </div>
 </footer>

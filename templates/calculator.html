@@ -118,8 +118,8 @@
       {% endif %}
     </div>
     <div>
-      <h2 class="section-title">{{ '비교 대상 규격 박스 크기' if ko else 'Stock box sizes we compare against' }}</h2>
-      <p class="fine">{{ '안치수(인치) 기준 — 직접 입력하지 않으면 딱 맞는 박스가 들어가는 다음 규격 크기를 ‘너무 큰 박스’로 비교합니다.' if ko else 'Inner dimensions in inches — the next size up that fits your snug box is used as the "oversized" comparison, unless you pass your own box.' }}</p>
+      <h2 class="section-title">{{ '자주 쓰는 규격 박스 크기' if ko else 'Common stock box sizes' }}</h2>
+      <p class="fine">{{ '안치수(인치) 기준 — 직접 입력하지 않으면 딱 맞는 박스가 들어가는 다음 규격 크기를 ‘너무 큰 박스’로 비교합니다.' if ko else 'Inner dimensions in inches — unless you enter your own box, the calculator compares against the next stock size up that fits your snug box.' }}</p>
       <div class="chip-row">
         {% for b in standard_boxes %}
         <span class="chip">{{ b.label }}</span>

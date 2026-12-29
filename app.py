@@ -756,6 +756,11 @@ def calculator_page():
     ko = _want_ko()
     dim_unit, weight_unit = _calc_default_units(ko)
     calc_defaults = _calc_default_values(dim_unit, weight_unit)
+    # 2026-12-29 directive #5: the generic chip list omits the one stock size that coincides with the
+    # worked example's snug box rounded dims (14 × 10 × 6 in = 840 in³) so the free page shows no
+    # number that can be mistaken for the paid answer. The calculator still uses the full
+    # dw.STANDARD_BOXES list for its "next size up" comparison.
+    _chip_boxes = [b for b in dw.STANDARD_BOXES if b["label"] != "14 × 10 × 6 in"]
     return render_template("calculator.html", page="calculator", lang_ko=ko, blog_cards=blog.card_list(),
                            calc_defaults=calc_defaults,
                            faq_items=seo_struct.DIM_CALC_FAQS["ko" if ko else "en"],
@@ -764,7 +769,7 @@ def calculator_page():
                                  ("Dimensional Weight Calculator 2026 — UPS, FedEx, USPS, DHL & Amazon FBA | %s" % BRAND),
                            meta_desc=("2026년 확인된 택배사 배수(UPS 139/166, FedEx 139, USPS 139, DHL 5000, Amazon FBA 139)로 과금 무게를 줄이는 가장 작은 박스 크기를 찾고, 한 번에 박스 도면을 만들어 보세요. 무료, 계정 없음.") if ko else
                                      ("Free 2026 DIM weight calculator with verified carrier divisors (UPS 139/166, FedEx 139, USPS 139, DHL 5000, Amazon FBA 139). See your current billable weight, the weight you can cut and the dollar saving; the exact right-sized size and its dieline come with a one-time $5 pass."),
-                           divisors=dw.divisors_table(), standard_boxes=dw.STANDARD_BOXES)
+                           divisors=dw.divisors_table(), standard_boxes=_chip_boxes)
 
 
 @app.route("/blog")
@@ -1600,7 +1605,8 @@ def llms_txt():
         "A regional discount is applied automatically at checkout by billing country (e.g. Korea $4 incl. "
         "VAT); the final price shown in the checkout window is the price charged.",
         "- Terms: no subscription, no auto-renewal, no stored card; commercial use is included for products "
-        "you design, make and sell (reselling the dieline files themselves as a template library is not allowed).",
+        "you design, make and sell for yourself or your clients and send to your print shop (reselling, "
+        "redistributing or building a competing service from the dieline template files is not allowed).",
         "- Refund: 14-day file-defect guarantee — if a print shop rejects a file because of a defect on "
         "ParcelDie's side, ParcelDie fixes the file or refunds within 14 days (%s/refund)." % base,
         "- What the clean paid files include: 1:1 true-scale SVG, vector PDF, DXF and an Illustrator-compatible "

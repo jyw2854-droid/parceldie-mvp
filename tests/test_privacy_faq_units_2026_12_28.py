@@ -104,8 +104,10 @@ class PrivacyB2BOutreachTests(unittest.TestCase):
         self.assertEqual(order, sorted(order))
 
     def test_privacy_last_updated_date(self):
-        self.assertIn("Last updated: December 28, 2026.", self.en)
-        self.assertIn("최종 갱신: 2026년 12월 28일.", self.ko)
+        # 2026-12-29: privacy updated for directive #3 (collection/purpose/retention summary, Paddle tax,
+        # statutory withdrawal rights cross-reference).
+        self.assertIn("Last updated: December 29, 2026.", self.en)
+        self.assertIn("최종 갱신: 2026년 12월 29일.", self.ko)
 
     def test_korean_summary_has_b2b_parity(self):
         i = self.ko.index('id="koSummary"')

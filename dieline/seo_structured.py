@@ -32,8 +32,8 @@ DIM_CALC_FAQS = {
          "least 2 in for width and height."),
         ("How much padding should I enter?",
          "0 mm for a bare box, 2–5 mm for tissue or a poly mailer, 5–10 mm for bubble wrap or paper "
-         "void fill, and 25–50 mm for foam inserts or fragile glassware. Padding is per side — the "
-         "calculator adds it to both sides of every axis."),
+         "void fill, and 25–50 mm for foam inserts or fragile glassware. Padding is per side — enter the "
+         "cushion you use on each face of the product."),
     ],
     "ko": [
         ("제 부피무게가 택배사 청구서와 다른 이유는 무엇인가요?",
@@ -48,7 +48,7 @@ DIM_CALC_FAQS = {
          "139 기준 부피무게 중 큰 값을 쓰고, bulky/oversize 등급은 폭과 높이를 최소 2 in로 측정합니다."),
         ("완충재는 얼마나 넣어야 하나요?",
          "맨박스 0 mm, 얇은 티슈·폴리메일러 2~5 mm, 에어캡·종이 완충재 5~10 mm, 폼 인서트·깨지기 쉬운 "
-         "유리제품 25~50 mm입니다. 완충재는 면당 기준이며 계산기는 모든 축의 양쪽에 더합니다."),
+         "유리제품 25~50 mm입니다. 완충재는 면당 기준입니다 — 제품의 각 면에 넣는 완충 두께를 입력하세요."),
     ],
 }
 
@@ -200,11 +200,12 @@ def pricing_faqs(ko: bool, *, verified: int = 14, beta: int = 14, redownload_day
              "단건은 <strong>%s</strong>이며 한국 자동 할인이 적용되고, 해외결제 수수료는 별도로 붙을 수 있습니다. "
              "자동 갱신은 없습니다." % ko_price_display),
             ("인쇄소가 파일을 거절하면 어떻게 되나요?",
-             "인쇄소가 <strong>파일 자체의 결함</strong>(레이어 누락, 1:1 축척 오류, 선 끊김, 파일 열림 불가, "
-             "입력한 치수와 다른 패널 치수)으로 거절하면 결제 후 <strong>14일 이내</strong> 거절 사유(캡처 또는 메일)를 "
-             "ParcelDie Support에 보내 주세요. <strong>14일 이내에 파일을 수정하거나 환불</strong>해 드립니다. "
+             "인쇄소가 <strong>파일 자체의 결함</strong>(잘못된 도면 기하, 레이어 누락, 1:1 축척 오류, 선 끊김, 파일 열림 불가, "
+             "입력한 치수와 다른 패널 치수)으로 거절하면 결제 후 <strong>14일 이내</strong> 주문·영수증 번호, 결함 설명 또는 "
+             "스크린샷, 인쇄소 거절 사유(캡처 또는 메일)를 <a href=\"mailto:%s\">ParcelDie Support</a> (%s)에 보내 주세요. "
+             "<strong>접수일로부터 14일 이내에 파일을 수정하거나 전액 환불</strong>해 드립니다. "
              "직접 입력한 치수·보드 선택 실수, 인쇄소 장비·후가공 한계, 아트워크 문제는 제외됩니다. "
-             "<a href=\"/refund?lang=ko\">전체 조건 →</a>"),
+             "<a href=\"/refund?lang=ko\">전체 조건 →</a>" % (support_email, support_email)),
             ("다른 기기에서 파일을 다시 받으려면?",
              "결제 직후 감사 페이지에 <strong>%d일 재다운로드 링크</strong>가 표시됩니다(계정 불필요). 링크를 "
              "저장해 두고 어떤 기기에서든 열면 같은 크레딧으로 이용권이 복원됩니다. 링크를 잃어버렸다면 "
@@ -225,9 +226,9 @@ def pricing_faqs(ko: bool, *, verified: int = 14, beta: int = 14, redownload_day
              "1~2줄, 업로드한 로고가 1:1 mm 실척으로 들어가고 그 위에 재단·접기·절취선 레이어와 50 mm 눈금 자가 "
              "얹힙니다. 순수한 공학 도면만 필요하면 “도면만”을 고르세요."),
             ("파일을 상업적으로 써도 되나요?",
-             "네. 유료 내보내기에는 직접 설계·제조·판매하는 포장에 쓸 수 있는 상업 이용 허가가 포함됩니다. "
-             "단, 전개도 파일 자체를 템플릿 모음으로 재판매할 수는 없습니다. 환불하면 해당 파일의 상업 이용 "
-             "허가도 종료됩니다."),
+             "네. 유료 내보내기에는 자사·고객사의 실제 박스·패키징을 설계·제조·인쇄·판매하고 인쇄소에 전달할 수 있는 "
+             "상업 이용 허가가 포함됩니다. 단, 전개도 파일 자체(또는 변형본)를 템플릿 모음으로 재판매·재배포하거나 "
+             "경쟁 서비스를 구축하는 데 쓸 수는 없습니다. 환불하면 해당 파일의 상업 이용 허가도 종료됩니다."),
             ("무료 A4 가접기 PDF를 인쇄소에 넘겨도 되나요?",
              "아니요. 무료 A4 가접기 PDF는 <strong>접어보기 전용</strong>으로 워터마크가 있고 미리보기 "
              "해상도(비트맵)이며 벡터 레이어가 없습니다. A4에 100%로 출력해 겹침을 테이프로 붙이고 집에서 "
@@ -253,12 +254,14 @@ def pricing_faqs(ko: bool, *, verified: int = 14, beta: int = 14, redownload_day
          "regional discount is applied automatically at checkout by billing country (e.g. Korea $4 incl. "
          "VAT); your exact price is shown before you pay. It does not renew and nothing is charged again."),
         ("What if a print shop rejects the file?",
-         "If the print shop rejects the file because of a file defect on our side — a missing layer, 1:1 "
-         "scale error, broken line, unopenable file, or panel dimensions that don’t match what you entered — "
-         "email <strong>ParcelDie Support</strong> within <strong>14 days</strong> of purchase with the print "
-         "shop’s rejection screenshot or email. We fix the file or refund you within 14 days. Not covered: "
-         "wrong dimensions you entered, wrong board thickness choice, print-shop equipment limits and "
-         "artwork/design issues. <a href=\"/refund\">Full scope →</a>"),
+         "If the print shop rejects the file because of a file defect on our side — wrong geometry, a missing "
+         "layer, a 1:1 scale error, a broken or missing line, an unopenable file, or panel dimensions that "
+         "don’t match what you entered — email <strong>ParcelDie Support</strong> (%s) within "
+         "<strong>14 days</strong> of purchase with your order or receipt number, a description or screenshot "
+         "of the defect, and the print shop’s rejection screenshot or email. We fix the file or refund you in "
+         "full within 14 days of your claim. Not covered: wrong dimensions you entered, wrong board thickness "
+         "choice, print-shop equipment limits and artwork/design issues. <a href=\"/refund\">Full scope →</a>"
+         % support_email),
         ("How do I get my files back on another device?",
          "Right after payment the thank-you page shows your <strong>%d-day re-download link</strong> (no "
          "account required). Save it and open it on any device — your pass comes back on the same credit. "
@@ -280,9 +283,11 @@ def pricing_faqs(ko: bool, *, verified: int = 14, beta: int = 14, redownload_day
          "with the cut, crease and perforation layers on top and a 50 mm test ruler. Choose “Dieline only” for "
          "the clean engineering drawing."),
         ("Can I use the files commercially?",
-         "Yes. Purchased exports come with a commercial-use licence for packaging you design, manufacture "
-         "and sell. You may not resell the dieline files themselves as a template library. A refund ends the "
-         "commercial-use licence for that file."),
+         "Yes. Purchased exports come with a commercial-use licence to design, manufacture, print and sell "
+         "packaging made from them for yourself or your clients, and to send the files to your print shop. "
+         "You may not resell, redistribute or sublicense the dieline files themselves (or a modified version) "
+         "as a template library, or use them to build a competing service. A refund ends the commercial-use "
+         "licence for that file."),
         ("What is the free A4 test-fold PDF — can I send it to a print shop?",
          "No. The free A4 test-fold PDF is <strong>for folding test only</strong>: watermarked, preview "
          "resolution (bitmap), and it contains no vector layers. Print it at 100% on A4, tape the overlap and "

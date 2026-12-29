@@ -59,7 +59,7 @@
       {% if t.id == 'pack5' %}<p class="tier-note">크레딧 만료 없음</p>{% elif t.id != 'single' %}<p class="tier-note">1회 결제 · 자동 갱신 없음</p>{% endif %}
       <ul>
         {% if t.id == 'single' %}
-        <li><strong>도면 1개</strong> — 깨끗한 1:1 SVG + 벡터 PDF + DXF + 일러스트레이터 호환 레이어드 PDF(.ai) — CUT / CREASE / GLUE 편집</li>
+        <li><strong>도면 1개</strong> — 깨끗한 1:1 SVG + 벡터 PDF + DXF + 일러스트레이터 호환 레이어드 PDF(.ai) — CUT / CREASE / GLUE / BLEED 레이어 편집</li>
         <li><strong>아트워크 + 도면 1:1 인쇄 PDF</strong> · <strong>A4 / US Letter 분할 출력 PDF</strong></li>
         <li><strong>결제 즉시 다운로드 + {{ redownload_days }}일 재다운로드 링크</strong> (계정 불필요)</li>
         <li>상업 이용 허가 포함</li>
@@ -87,7 +87,7 @@
       {% if t.id != 'single' %}<p class="tier-note">{{ t.per }}</p>{% endif %}
       <ul>
         {% if t.id == 'single' %}
-        <li><strong>1 dieline</strong> — clean 1:1 SVG + vector PDF + DXF + Illustrator-compatible layered PDF (.ai), editable CUT / CREASE / GLUE</li>
+        <li><strong>1 dieline</strong> — clean 1:1 SVG + vector PDF + DXF + Illustrator-compatible layered PDF (.ai), editable CUT / CREASE / GLUE / BLEED layers</li>
         <li><strong>Artwork + dieline 1:1 print PDF</strong> · <strong>tiled A4 / US Letter print PDF</strong></li>
         <li><strong>Instant download + {{ redownload_days }}-day re-download link</strong> (no account required)</li>
         <li>Commercial use licence included</li>
@@ -262,8 +262,8 @@
         {% if ko %}
         <ul class="tick-list">
           <li><strong>1회 결제 = 이용권 1개.</strong> 카드 저장 없음, 반복 청구 없음.</li>
-          <li><strong>도면 1개에 모든 형식.</strong> SVG, PDF, DXF, 일러스트레이터 호환 레이어드 PDF(.ai), 아트워크 인쇄 PDF, 분할 A4 / US Letter 페이지까지 같은 디자인은 크레딧 1개를 함께 씁니다.</li>
-          <li><strong>상업 이용 포함</strong> — 직접 설계·제작·판매하는 제품에 쓸 수 있습니다.</li>
+          <li><strong>도면 1개에 모든 형식.</strong> SVG, PDF, DXF, 일러스트레이터 호환 레이어드 PDF(.ai), 아트워크 인쇄 PDF, 분할 A4 / US Letter 페이지까지 같은 디자인은 크레딧 1개를 함께 씁니다. 모든 파일은 1:1 실척(CUT / CREASE / GLUE / BLEED 레이어 분리)이며 치수는 mm 또는 in로 입력할 수 있습니다(내보내는 파일은 항상 1:1 실척, 25.4 mm = 1 in).</li>
+          <li><strong>상업 이용 포함</strong> — 자사·고객사의 실제 박스·패키징을 설계·제조·인쇄·판매하고 인쇄소에 전달할 수 있습니다. 원본 전개도 템플릿 파일의 재판매·재배포나 경쟁 서비스 구축에는 쓸 수 없습니다.</li>
           <li><strong>파일 결함 보장.</strong> {{ guarantee_line_ko }} — <a href="/refund?lang=ko">환불 정책 전체</a>를 보세요.</li>
           <li><strong>항상 실제 더미를 먼저 접어 보세요.</strong> 골판지 압착과 접힘 보정은 지종과 결 방향에 따라 달라집니다 — 무료 A4 가접기 PDF가 바로 그 용도입니다.</li>
           <li><strong>생산용 템플릿이며 인쇄 보증이 아닙니다.</strong> 모든 유료 파일은 생산용 템플릿이고, 양산 전 실제 보드로 더미 테스트가 필요합니다. 파일 결함은 환불 정책으로 보장하고, 핏과 입력 치수 착오는 보장하지 않습니다.</li>
@@ -272,8 +272,8 @@
         {% else %}
         <ul class="tick-list">
           <li><strong>One payment = one pass.</strong> No stored card, no recurring charge.</li>
-          <li><strong>All formats per dieline.</strong> SVG, PDF, DXF and Illustrator-compatible layered PDF (.ai) — plus the artwork print PDF and the tiled A4 / US Letter pages — for the same design share one credit.</li>
-          <li><strong>Commercial use included</strong> for products you design, make and sell.</li>
+          <li><strong>All formats per dieline.</strong> SVG, PDF, DXF and Illustrator-compatible layered PDF (.ai) — plus the artwork print PDF and the tiled A4 / US Letter pages — for the same design share one credit. Every file is 1:1 true scale with separate CUT / CREASE / GLUE / BLEED layers; enter dimensions in mm or inches (in) — files always export at 1:1 true scale (25.4 mm = 1 in).</li>
+          <li><strong>Commercial use included</strong> — make packaging for your own or your clients’ business and send the files to your print shop. Reselling or redistributing the dieline template files, or building a competing service with them, is not allowed.</li>
           <li><strong>File-defect guarantee.</strong> {{ guarantee_line }} — see <a href="/refund">the full refund policy</a>.</li>
           <li><strong>Always cut a physical dummy first.</strong> Flute compression and crease take-up vary by mill and grain direction — the free A4 test-fold PDF is there for exactly that.</li>
           <li><strong>Production template, not a press-ready guarantee.</strong> Every paid file is a production template; a physical dummy test on your real board is required before a press run. File defects are covered by the refund policy — fit and buyer-entered sizing are not.</li>
