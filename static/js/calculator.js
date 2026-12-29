@@ -307,8 +307,8 @@
     if (locked) {
       // Review §2-3(a): one size row is locked — today's box (the next stock size up we compare
       // against) first, then the right-sized box; billable & DIM weights stay free.
-      html += '<tr><td>' + T('Your box today (next size up)', '지금 박스 (다음 규격)') + '</td><td><span class="res-locked-cell" id="dimLockedCell">🔒 ' + T('Size in the $5 pass', '치수는 $5 이용권') + '</span></td><td class="num">' + dimTxt(big.dim_weight) + '</td><td class="num">' + num(big.billable_weight) + ' ' + u + '</td></tr>';
-      html += '<tr class="is-snug"><td>' + T('Right-sized box', '딱 맞는 박스') + '</td><td><span class="res-locked-cell">🔒 ' + T('Size in the $5 pass', '치수는 $5 이용권') + '</span></td><td class="num">' + dimTxt(snug.dim_weight) + '</td><td class="num">' + num(snug.billable_weight) + ' ' + u + '</td></tr>';
+      html += '<tr><td>' + T('Your box today (next size up)', '지금 박스 (다음 규격)') + '</td><td><span class="res-locked-cell" id="dimLockedCell">🔒 ' + T('Size in the $5 pass', '치수는 ' + KO_PRICE + ' 이용권') + '</span></td><td class="num">' + dimTxt(big.dim_weight) + '</td><td class="num">' + num(big.billable_weight) + ' ' + u + '</td></tr>';
+      html += '<tr class="is-snug"><td>' + T('Right-sized box', '딱 맞는 박스') + '</td><td><span class="res-locked-cell">🔒 ' + T('Size in the $5 pass', '치수는 ' + KO_PRICE + ' 이용권') + '</span></td><td class="num">' + dimTxt(snug.dim_weight) + '</td><td class="num">' + num(snug.billable_weight) + ' ' + u + '</td></tr>';
     } else {
       html += '<tr class="is-snug"><td>' + T('Recommended snug box', '추천 딱 맞는 박스') + '</td><td>' + dimsTxt(snug.inner) + '</td><td class="num">' + dimTxt(snug.dim_weight) + '</td><td class="num">' + num(snug.billable_weight) + ' ' + u + '</td></tr>';
       html += '<tr><td>' + T('Next stock box · ', '다음 규격 박스 · ') + esc(big.label) + '</td><td>' + dimsTxt(big.inner) + '</td><td class="num">' + dimTxt(big.dim_weight) + '</td><td class="num">' + num(big.billable_weight) + ' ' + u + '</td></tr>';

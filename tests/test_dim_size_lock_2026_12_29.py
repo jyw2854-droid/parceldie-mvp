@@ -266,6 +266,22 @@ class FrontEndWiringTests(unittest.TestCase):
         self.assertIn("Always cut a physical dummy", js)
         self.assertIn("14일 파일 결함 보장", js)
 
+    def test_korean_lock_cell_uses_ko_price_not_hardcoded_5(self):
+        # 2026-12-29: the locked size-table cells show "치수는 $5 이용권" ($5 is the global price;
+        # Korea pays $4 incl. VAT). The Korean text must come from KO_PRICE (data-ko-price).
+        js = self.calc_js
+        self.assertNotIn("치수는 $5", js)
+        self.assertEqual(js.count("'치수는 ' + KO_PRICE + ' 이용권'"), 2)
+        self.assertIn('T(\'Size in the $5 pass\', \'치수는 \' + KO_PRICE + \' 이용권\')', js)
+        # the seller-rendered Korean page carries the $4 price the script reads
+        ko = self.c.get("/dim-weight-calculator?lang=ko").data.decode()
+        self.assertIn('data-ko-price="$4 (VAT 포함)"', ko)
+        # no Korean string literal in the calculator script hardcodes the global $5 price
+        for m in re.finditer(r"'([^'\\]*(?:\\.[^'\\]*)*)'", js):
+            lit = m.group(1)
+            if "$5" in lit and any("\uac00" <= ch <= "\ud7a3" for ch in lit):
+                self.fail("hardcoded $5 in Korean string literal: " + lit)
+
     def test_wedge_js_locked_ui_and_unlock_flow(self):
         js = self.wedge_js
         self.assertIn("r.dims_locked", js)
