@@ -19,7 +19,7 @@ Verifies:
   * guides 6–7 (how-to-stop-paying-for-air / fedex-dim-divisor-calculation-examples) carry
     the verified legal text: non-affiliation trademark notice, $5 Single Dieline Pass, physical
     dummy warning, and the worked numbers 512÷139 = 3.68 → 4 lb, 72÷139 = 0.52 → 1 lb,
-    1,680÷139 = 12.09 → 13 lb, 216÷139 = 1.55 → 5 lb actual
+    1,680÷139 = 12.09 → 13 lb, 125÷139 = 0.90 → 5 lb actual
   * guides 8–9 (ups-retail-vs-daily-rate-dim-divisor-139-vs-166 / ecommerce-box-sizing-guide-
     right-size-shopify-amazon) carry the verified numbers 1,050÷166 = 6.33 → 7 lb,
     1,050÷139 = 7.55 → 8 lb, 1,144÷139 = 8.23 → 9 lb, 1,001÷139 = 7.20 → 8 lb,
@@ -212,7 +212,7 @@ class BlogRouteTests(unittest.TestCase):
             SLUGS[5]: ("166", "1,728 in³ / 1 ft³", "0.5 kg", "1 lb steps for UPS, FedEx, USPS and Amazon FBA",
                        "up to the next whole inch", "do not round dimensions"),
             SLUGS[6]: ("166", "up to the next whole inch", "next whole pound", "rounded up to the next whole pound",
-                       "greater of actual weight and DIM weight", "12.09", "1.55"),
+                       "greater of actual weight and DIM weight", "12.09", "0.90"),
             SLUGS[7]: ("166", "up to the next whole inch", "next whole pound", "rounded up", "1 lb steps",
                        "greater of actual weight", "6.33", "7.55"),
             SLUGS[8]: ("166", "1,728 in³", "up to the next whole inch", "rounded up", "next whole pound",
@@ -400,20 +400,23 @@ class BlogWorkedExampleAccuracyTests(unittest.TestCase):
         self.assertEqual(a["dim_weight"], 13.0)
         self.assertEqual(dw.calc_box({"L": 14 * 25.4, "W": 12 * 25.4, "H": 10 * 25.4},
                                      1.5 * 453.59237, "fedex", "imperial")["billable_lb"], 13.0)
-        b = dw.dim_core({"L": 6 * 25.4, "W": 6 * 25.4, "H": 6 * 25.4}, 4.2 * 453.59237, fedex)
-        self.assertEqual(b["volumes"]["carrier_rounded"]["value"], 216.0)
-        self.assertAlmostEqual(b["dim_raw"], 1.55, places=2)
-        self.assertEqual(b["dim_weight"], 2.0)
-        self.assertEqual(dw.calc_box({"L": 6 * 25.4, "W": 6 * 25.4, "H": 6 * 25.4},
+        b = dw.dim_core({"L": 5 * 25.4, "W": 5 * 25.4, "H": 5 * 25.4}, 4.2 * 453.59237, fedex)
+        self.assertEqual(b["volumes"]["carrier_rounded"]["value"], 125.0)
+        self.assertAlmostEqual(b["dim_raw"], 0.90, places=2)
+        self.assertEqual(b["dim_weight"], 1.0)
+        self.assertEqual(dw.calc_box({"L": 5 * 25.4, "W": 5 * 25.4, "H": 5 * 25.4},
                                      4.2 * 453.59237, "fedex", "imperial")["billable_lb"], 5.0)
         html = APP.test_client().get("/blog/%s" % SLUGS[6]).data.decode()
         for needle in ("1,680 cubic inches", "1,680 ÷ 139 = 12.09 lbs (12.086 before rounding)",
-                       "216 cubic inches", "216 ÷ 139 = 1.55 lbs (1.554 before rounding)",
-                       "<strong>13 lbs</strong>", "<strong>5 lbs</strong>", "14” x 12” x 10”", "6” x 6” x 6”",
+                       "125 cubic inches", "125 ÷ 139 = 0.90 lbs (0.899 before rounding)",
+                       "<strong>13 lbs</strong>", "<strong>5 lbs</strong>", "14” x 12” x 10”", "5” x 5” x 5”",
                        "UPS Retail counter rates use 166", "$5 (Launch Event price for purchases completed through 24 January 2027, UTC",
                        "29 box structures", "no subscriptions or recurring fees",
                        "Always cut a physical dummy on your production board"):
             self.assertIn(needle, html, needle)
+        # 2026-12-29: the 6 × 6 × 6 / 216 cubic inches example (coincided with the answer volume) is gone
+        for leak in ("216 cubic inches", "216 ÷ 139", "6” x 6” x 6”", "1.554 before rounding"):
+            self.assertNotIn(leak, html, leak)
 
     def test_post1_default_payload_numbers(self):
         r = dw.calculate_savings(dict(dw.WEDGE_DEFAULT_PAYLOAD))

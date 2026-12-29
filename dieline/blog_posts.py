@@ -309,9 +309,9 @@ POSTS = [
             ("What is the billable weight for a 14 × 12 × 10 in box weighing 1.5 lbs?",
              "14 × 12 × 10 = 1,680 cubic inches; 1,680 ÷ 139 = 12.09 lbs (12.086 before rounding). The "
              "DIM result rounds up to 13 lbs; actual weight 1.5 lbs rounds to 2 lbs; the greater is 13 lbs."),
-            ("What is the billable weight for a 6 × 6 × 6 in box weighing 4.2 lbs?",
-             "6 × 6 × 6 = 216 cubic inches; 216 ÷ 139 = 1.55 lbs (1.554 before rounding). DIM weight "
-             "1.55 lbs rounds to 2 lbs; actual weight 4.2 lbs rounds up to 5 lbs; the greater is 5 lbs."),
+            ("What is the billable weight for a 5 × 5 × 5 in box weighing 4.2 lbs?",
+             "5 × 5 × 5 = 125 cubic inches; 125 ÷ 139 = 0.90 lbs (0.899 before rounding). DIM weight "
+             "0.90 lbs rounds to 1 lb; actual weight 4.2 lbs rounds up to 5 lbs; the greater is 5 lbs."),
             ("How can I reduce DIM weight under the 139 divisor?",
              "Measure your products with interior void fill included, then select the tightest possible "
              "box, and never order bulk structural cartons without testing the dimensional impact first."),
