@@ -84,7 +84,9 @@ class CalcLockTests(unittest.TestCase):
         self.assertEqual(j["oversize"]["billable_weight"], 9.0)
         self.assertEqual(j["savings"]["billable_weight_saved"], 2.0)
         self.assertEqual(j["savings"]["billable_pct_saved"], 22.2)
-        self.assertEqual(j["savings"]["volume_pct_saved"], 23.9)
+        # 2026-12-29: the volume-reduction % is a back-solve route (current volume × (1 − pct)
+        # = the snug volume → its rounded sides) — not part of the free view either
+        self.assertNotIn("volume_pct_saved", j["savings"])
         self.assertEqual(j["carrier"]["divisor"], 139)
         # optimal size fields removed (review §2-3(b))
         for blk in ("snug", "oversize"):
@@ -162,7 +164,7 @@ class SavingsLockTests(unittest.TestCase):
         self.assertEqual(j["savings"]["billable_pct_saved"], 33.3)
         self.assertEqual(j["savings"]["est_savings_per_order"], 2.0)
         self.assertEqual(j["savings"]["est_savings_per_month"], 1000.0)
-        self.assertIsNotNone(j["savings"]["volume_pct_saved"])
+        self.assertNotIn("volume_pct_saved", j["savings"])
         self.assertEqual(j["display"]["saved_weight"], "1 lb")
         self.assertEqual(j["display"]["est_per_month"], "$1,000.00")
         self.assertEqual(j["display"]["current_size"], "10 × 8 × 5 in")
@@ -290,7 +292,7 @@ class FrontEndWiringTests(unittest.TestCase):
 
     def test_first_screen_copy_matches_the_boundary(self):
         home = self.c.get("/").data.decode()
-        self.assertIn("Enter your product size and the box you ship today. <strong>Free:</strong> your current billable weight, the weight a right-sized box cuts, and the dollar saving at your own rate. <strong>The exact right-sized size and its production dieline are one $5 pass.</strong>", home)
+        self.assertIn("Enter your product size and the box you ship today. <strong>Free:</strong> your current billable weight, the weight a right-sized box cuts, and your <strong>dollar saving — $ per order and $ per month</strong> at your rate. <strong>The exact right-sized size and its production dieline are one $5 pass.</strong>", home)
         self.assertNotIn("See the right-sized box and your billable-weight savings — free", home)
         self.assertNotIn("see the right-sized box free", home)
         self.assertNotIn("show the right-sized box only", home)

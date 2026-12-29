@@ -186,7 +186,13 @@ class BlogRouteTests(unittest.TestCase):
                 else:
                     self.assertIn("Example with made-up inputs", html)
                     self.assertGreaterEqual(html.count("Example with made-up inputs"), 2)
-                    self.assertIn(FORMULA, html)
+        # 2026-12-29 chairman: the mailer build-up formula (a back-solve route to the paid
+        # right-sized box) is no longer published in any guide.
+        for slug in SLUGS:
+            with self.subTest(slug=slug):
+                html = html_mod.unescape(self.pages[slug])
+                self.assertNotIn(FORMULA, html)
+                self.assertNotIn("2t + 2.5t", html)
 
     def test_2026_divisor_and_rounding_rules_in_every_article(self):
         # Each article carries the 2026 divisor + rounding rules its examples run on (draft self-check):
@@ -419,15 +425,16 @@ class BlogWorkedExampleAccuracyTests(unittest.TestCase):
         self.assertEqual((cur["volume"], cur["dim_raw"], cur["dim_weight"]), (400, 2.88, 3.0))
         self.assertEqual((opt["volume"], opt["dim_raw"], opt["dim_weight"]), (216, 1.55, 2.0))
         self.assertEqual((cur["actual_weight"], opt["actual_weight"]), (1.3, 1.03))
-        # 2026-12-29 boundary: the right-sized box L×W×H is locked; the diagnosis stays free
+        # 2026-12-29 chairman: the example ANSWER volumes and division chains are gone; the
+        # before/after billable weight, % and $ saving stay.
         for needle in ("🔒 Locked", "Exact right-sized dimensions and the 1:1 print-ready dieline are unlocked "
                        "with the $5 one-time pass (launch price through Jan 24, 2027 UTC).",
-                       "400 ÷ 139 = 2.88 → <strong>3 lb</strong>",
-                       "216 ÷ 139 = 1.55 → <strong>2 lb</strong>", "1.30 lb", "1.03 lb",
-                       "−46%", "33.3%", "$2.00 per order", "$1,000/month"):
+                       "<tr><td>DIM weight</td><td><strong>3 lb</strong></td><td>🔒 Locked</td></tr>",
+                       "1.30 lb", "1.03 lb",
+                       "33.3%", "$2.00 per order", "$1,000/month"):
             self.assertIn(needle, html, needle)
         for leak in ("7.5 × 5.5", "8.03 × 5.62 × 3.12", "204.0 × 142.7 × 79.2", "9 × 6 × 4",
-                     "190.5", "142.7", "79.2"):
+                     "190.5", "142.7", "79.2", "216", "400 ÷", "1.55", "−46%", "Rounded volume"):
             self.assertNotIn(leak, html, leak)
 
     def test_post4_fba_worked_example_numbers(self):
@@ -455,15 +462,17 @@ class BlogWorkedExampleAccuracyTests(unittest.TestCase):
         self.assertAlmostEqual(opt_fba["volumes"]["outer_actual"]["value"], 211.6, places=1)
         self.assertEqual((opt_fba["dim_raw"], opt_fba["dim_weight"], opt_fba["billable"]), (1.52, 2.0, 2.0))
         html = APP.test_client().get("/blog/%s" % SLUGS[3]).data.decode()
-        # 2026-12-29 boundary: the right-sized box L×W×H is locked; the diagnosis stays free
+        # 2026-12-29 boundary: the right-sized box L×W×H and its volume/DIM math are locked;
+        # the billable-weight result stays free.
         for needle in ("🔒 Locked", "Exact right-sized dimensions and the 1:1 print-ready dieline are unlocked "
                        "with the $5 one-time pass (launch price through Jan 24, 2027 UTC).",
-                       "211.6 in³",
-                       "3.11 → <strong>4 lb</strong>", "1.52 → <strong>2 lb</strong>",
-                       "1.05 lb → 2 lb", "0.88 lb → 1 lb", "$3.80 per order", "$3,800/month"):
+                       "<tr><td>DIM weight (÷139)</td><td><strong>4 lb</strong></td><td>🔒 Locked</td></tr>",
+                       "1.05 lb → 2 lb", "0.88 lb → 1 lb", "$3.80 per order", "$3,800/month",
+                       "4 lb → 2 lb", "50% of current", "would round each side up and bill <strong>3 lb</strong> instead of 2 lb"):
             self.assertIn(needle, html, needle)
         for leak in ("9 × 7 × 3 in", "9.53 × 7.12 × 3.12", "242.1 × 180.8 × 79.2", "10 × 8 × 4",
-                     "320 in³", "228.6", "177.8", "180.8"):
+                     "320 in³", "228.6", "177.8", "180.8", "211.6", "432 in³", "3.11", "1.52",
+                     "2t + 2.5t", "13.5 mm"):
             self.assertNotIn(leak, html, leak)
         self.assertNotIn("1.06 lb", html)  # draft typo corrected against the calculator tare
 
@@ -488,9 +497,16 @@ class BlogWorkedExampleAccuracyTests(unittest.TestCase):
         self.assertEqual((wrong["volumes"]["carrier_rounded"]["value"], wrong["dim_raw"], wrong["dim_weight"]),
                          (400.0, 2.88, 3.0))
         html = APP.test_client().get("/blog/%s" % SLUGS[1]).data.decode()
-        for needle in ("10 × 7 × 5 in", "350 in³ (+54%)", "263.5 mm", "11 × 10 × 4 in = 440 in³ ÷ 139 = 3.17 → 4 lb",
-                       "10 × 10 × 4 in = 400 in³ ÷ 139 = 2.88 → 3 lb"):
+        for needle in ("10 × 7 × 5 in", "350 in³ (+54%)", "350 ÷ 139 = 2.52 → <strong>3 lb</strong>",
+                       "16 × 12 × 10 in", "1,920 in³", "13.81", "<strong>14 lb</strong>",
+                       "15 × 12 × 10 in", "1,800 in³", "12.95", "<strong>13 lb</strong>",
+                       "14 × 12 × 10 in", "1,680 in³", "12.09", "13 lb (no further gain)",
+                       "16 × 12 × 11 in", "2,112 in³", "15.19", "<strong>16 lb</strong>",
+                       "<strong>4 lb</strong> DIM instead of 3 lb"):
             self.assertIn(needle, html, needle)
+        # 2026-12-29: the answer box (14 × 10 × 6 in = 840 in³) and the mailer build-up constants are gone
+        for leak in ("840 in³", "14 × 10 × 6", "13.5 mm", "263.5", "440 in³", "2t + 2.5t"):
+            self.assertNotIn(leak, html, leak)
 
     def test_post3_carrier_comparison_numbers(self):
         box = {"L": 12 * 25.4, "W": 10 * 25.4, "H": 8 * 25.4}
@@ -537,10 +553,13 @@ class BlogWorkedExampleAccuracyTests(unittest.TestCase):
         cflute = spec.inner_to_outer("mailer-box", 250.0, 230.0, 90.0, 4.0)
         self.assertEqual((cflute["L"], cflute["W"], cflute["H"]), (286.0, 238.0, 98.0))
         html = APP.test_client().get("/blog/%s" % SLUGS[4]).data.decode()
-        for needle in ("250 + 13.5 = <strong>263.5 mm</strong>", "11 × 10 × 4 in", "440 in³",
-                       "400 ÷ 139 = 2.88 → <strong>3 lb</strong>", "5,709.8 cm³", "1.14 → <strong>1.5 kg</strong>",
+        for needle in ("🔒 Locked (exact build-up in the $5 pass)", "<strong>4 lb</strong>", "3 lb",
+                       "1.5 kg", "not a supported build", "rolled double side wall",
                        "±1.0 mm carton / ±1.5 mm E·B flute / ±2.0 mm C·BC flute"):
             self.assertIn(needle, html, needle)
+        # 2026-12-29: the mailer build-up constants (+13.5 mm, 2t + 2.5t, 263.5 mm, 440 in³) are gone
+        for leak in ("13.5", "2.5t", "s_side", "263.5", "440 in³", "5,709.8", "400 in³", "255"):
+            self.assertNotIn(leak, html, leak)
 
     def test_post8_ups_retail_vs_daily_divisor_numbers(self):
         # Guide 8: UPS Retail 166 vs UPS Daily 139 — numbers from dieline/dimweight.py
@@ -607,7 +626,7 @@ class BlogWorkedExampleAccuracyTests(unittest.TestCase):
                        "495 ÷ 166 = 2.98 → <strong>3 lb</strong>",
                        "USPS bills the <strong>1 lb actual weight</strong>",
                        "ECMA A20.20.03.01", "ECMA A20.20.03.03", "A60.20", "FEFCO 0201", "FEFCO 0427",
-                       "13.5 mm", "25–50 mm", "1,728 in³", "Example with made-up inputs",
+                       "25–50 mm", "1,728 in³", "Example with made-up inputs",
                        "29 box structures", "16 verified FEFCO/ECMA-coded designs",
                        "13 Beta preview-only structures", "$5 Launch Event one-time payment for one design",
                        "24 January 2027 (UTC)", "Always cut a physical dummy on your production board",
@@ -672,9 +691,9 @@ class BlogWorkedExampleAccuracyTests(unittest.TestCase):
                        "58.0 mm</strong> × 40 − 2 = <strong>38.0 mm", "52.0 × 32.0 mm", "Ø 29.0 mm", "60.0 mm",
                        "2.40 × 1.61 × 4.76 in", "3 × 2 × 5 in", "30 in³", "<strong>0.22 lb</strong>",
                        "0.2158 before rounding", "billable weight 1 lb",
-                       "243.5 mm", "9.59 × 6.81 × 3.07", "10 × 7 × 4 in", "280 in³",
-                       "<strong>2.01 lb</strong>", "2.0144 before rounding", "<strong>1.69 lb</strong>",
-                       "billable weight 3 lb",
+                       "DIM weight (UPS Daily / FedEx, ÷139): <strong>3 lb</strong>",
+                       "billable weight 3 lb", "UPS Retail: <strong>2 lb</strong>",
+                       "exact inside → outside size for this cavity is unlocked with the $5 pass",
                        "ECMA A20.20.03.01", "ECMA A20.20.03.03", "ECMA A60.20.00.03", "ECMA A55.20.01.03",
                        "Beta / preview only", "paid export is disabled",
                        "no verified FEFCO/ECMA code", "noindex",

@@ -11,6 +11,15 @@
     <span class="pill pill-green">No login</span>
   </div>
 
+  <!-- 2026-12-29 chairman: the $ saving ($/order · $/month) is the top number — the result sits
+       ABOVE the form, directly under the card head, so it lands at the top without scrolling. -->
+  <div id="wedgeResults" class="wedge-results" aria-live="polite">
+    <div class="wedge-placeholder" id="wedgePlaceholder">
+      <p><strong>{{ wedge_placeholder }}</strong></p>
+      <p class="wedge-basis-detail">{{ wedge_example_note }}</p>
+    </div>
+  </div>
+
   <form id="wedgeForm" class="wedge-form" novalidate aria-label="Free DIM weight calculator" data-divisor-rules='{{ wedge_divisor_rules|tojson }}' data-rate-units='{{ wedge_rate_units|tojson }}'>
     <div class="wedge-topline">
       <div class="seg seg-unit" role="group" aria-label="Dimension unit">
@@ -56,8 +65,8 @@
             </select>
           </span>
         </label>
-        <label class="mini-field"><span>Monthly shipments <small>optional</small></span>
-          <input id="wMonthly" type="number" inputmode="numeric" min="0" step="1" value="" placeholder="e.g. 500" aria-label="Monthly shipments"></label>
+        <label class="mini-field"><span>Monthly shipments <small>example — edit</small></span>
+          <input id="wMonthly" type="number" inputmode="numeric" min="0" step="1" value="500" placeholder="e.g. 500" aria-label="Monthly shipments"></label>
       </div>
     </fieldset>
 
@@ -89,8 +98,8 @@
             <option value="rsc-shipping-box">RSC Shipping Box · FEFCO 0201</option>
             <option value="tuck-end-carton">Tuck-End Carton</option>
           </select></label>
-        <label class="mini-field"><span>Your rate / billable <em class="wu-rate">lb</em> ($) <small>optional</small></span>
-          <input id="wRate" type="number" inputmode="decimal" min="0" step="0.1" value="" placeholder="blank = weight only" aria-label="Your rate per billable unit (optional)"></label>
+        <label class="mini-field"><span>Your rate / billable <em class="wu-rate">lb</em> ($) <small>example — edit to yours</small></span>
+          <input id="wRate" type="number" inputmode="decimal" min="0" step="0.1" value="2" placeholder="blank = weight only" aria-label="Your rate per billable unit (optional)"></label>
       </div>
       <details class="wedge-adv">
         <summary>Optional: box tare, padding &amp; label weight</summary>
@@ -109,11 +118,4 @@
       <button type="submit" class="btn btn-ink wedge-calc-btn" id="wedgeCalcBtn">Calculate my savings — free</button>
     </div>
   </form>
-
-  <div id="wedgeResults" class="wedge-results" aria-live="polite">
-    <div class="wedge-placeholder" id="wedgePlaceholder">
-      <p><strong>{{ wedge_placeholder }}</strong></p>
-      <p class="wedge-basis-detail">{{ wedge_example_note }}</p>
-    </div>
-  </div>
 </div>

@@ -248,8 +248,9 @@ class WedgeHeroPageTests(unittest.TestCase):
         self.assertIn("<h1>%s</h1>" % HEADLINE, self.html)
         self.assertIn("Your box might be 1 inch too big.", self.html)
         self.assertIn("For Amazon &amp; Shopify sellers paying dimensional weight", self.hero)
-        # 2026-12-29 "diagnosis free, cure paid": the lede promises free diagnosis only
-        self.assertIn("Enter your product size and the box you ship today. <strong>Free:</strong> your current billable weight, the weight a right-sized box cuts, and the dollar saving at your own rate. <strong>The exact right-sized size and its production dieline are one $5 pass.</strong>", self.hero)
+        # 2026-12-29 "diagnosis free, cure paid" + chairman savings-first hero: the lede leads with
+        # the dollar saving per order and per month; the exact size is the paid part
+        self.assertIn("Enter your product size and the box you ship today. <strong>Free:</strong> your current billable weight, the weight a right-sized box cuts, and your <strong>dollar saving — $ per order and $ per month</strong> at your rate. <strong>The exact right-sized size and its production dieline are one $5 pass.</strong>", self.hero)
         self.assertIn("Calculate my savings — free", self.hero)
         self.assertIn("Browse dieline structures", self.hero)
         self.assertIn("14-day file-defect refund", self.hero)
@@ -289,9 +290,10 @@ class WedgeHeroPageTests(unittest.TestCase):
         self.assertIn('value="8" aria-label="Current box width"', self.hero)
         self.assertIn('value="5" aria-label="Current box height"', self.hero)
         self.assertIn('value="0.8" aria-label="Actual product weight"', self.hero)
-        # rate + monthly are OPTIONAL and start blank
-        self.assertIn('value="" placeholder="e.g. 500" aria-label="Monthly shipments"', self.hero)
-        self.assertIn('value="" placeholder="blank = weight only" aria-label="Your rate per billable unit (optional)"', self.hero)
+        # 2026-12-29 chairman: the example rate + monthly volume are pre-filled (labelled example
+        # inputs) so the $ saving is the top number; the terms stay editable
+        self.assertIn('value="500" placeholder="e.g. 500" aria-label="Monthly shipments"', self.hero)
+        self.assertIn('value="2" placeholder="blank = weight only" aria-label="Your rate per billable unit (optional)"', self.hero)
         self.assertIn("Example with made-up inputs", self.hero)
         # placeholder, no result, no dollar figure, no CTA before input
         self.assertIn("Your estimate appears here — based only on the numbers you enter.", self.hero)

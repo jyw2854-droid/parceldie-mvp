@@ -1,48 +1,40 @@
-<p>Two mailer boxes with the same printed inside size (say 250 × 230 × 90 mm) can be billed at different weights — because <strong>carriers measure the outside</strong>, and a mailer's outside is not "inside + one board thickness". A FEFCO 0427 mailer has a <strong>rolled double side wall</strong>, so the outside length grows by <strong>2 × (2t + 2.5t)</strong>, not 2t.</p>
-<p>Get that formula wrong and your DIM weight estimate is wrong at every inch boundary. Here is the build-up, a worked example where the difference is a full billed pound, and the board limits to watch.</p>
+<p>Two mailer boxes with the same printed inside size (say 250 × 230 × 90 mm) can be billed at different weights — because <strong>carriers measure the outside</strong>, and a mailer's outside is not simply "inside + one board thickness". A FEFCO 0427 mailer has a <strong>rolled double side wall</strong>, so its outside length grows more than its width and height.</p>
+<p>Get that build-up wrong and your DIM weight estimate is wrong at every inch boundary. Here is what changes the outside size, a worked example where the difference is a full billed pound, and the board limits to watch.</p>
 
-<h2>The mailer outside formula</h2>
-<pre><code>s_side  = 2t + g,  g = 2.5t      → per side wall thickness = 4.5t
-outer_L = cavity_L + 2 × (2t + 2.5t)   = cavity_L + 9t
-outer_W = cavity_W + 2t
-outer_H = cavity_H + 2t</code></pre>
-<p>The <code>2t</code> is the outer and inner liner of the rolled wall; the <code>g = 2.5t</code> is the roll gap (the air/roll allowance between them). Width and height only cross the top and bottom boards, so they add 2t each.</p>
+<h2>Why the mailer's outside is longer than "inside + 2t"</h2>
+<p>The FEFCO 0427 side wall is rolled double: the outer liner wraps around a roll gap and the inner liner. Width and height only cross the top and bottom boards, so they grow by the board thickness on each side — which is why a mailer's outside length grows noticeably more than its width and height. The exact inside → outside build-up for your product, cushion, structure and board is what the $5 pass reveals; it is not a number to guess.</p>
 
 <h2>Board thickness by flute</h2>
 <div class="table-scroll">
 <table class="div-table">
   <thead>
-    <tr><th>Board</th><th>t</th><th>Per-side wall s_side = 2t + 2.5t</th><th>Added to outer_L</th><th>Added to outer_W/H</th></tr>
+    <tr><th>Board</th><th>Caliper t</th><th>FEFCO 0427 mailer build</th></tr>
   </thead>
   <tbody>
-    <tr><td>Folding carton (350 gsm)</td><td class="mono">0.5 mm</td><td class="mono">2.25 mm</td><td class="mono">+4.5 mm</td><td class="mono">+1 mm</td></tr>
-    <tr><td><strong>E-flute</strong> (recommended for mailers)</td><td class="mono">1.5 mm</td><td class="mono"><strong>6.75 mm</strong></td><td class="mono"><strong>+13.5 mm</strong></td><td class="mono">+3 mm</td></tr>
-    <tr><td>B-flute</td><td class="mono">3.0 mm</td><td class="mono">13.5 mm</td><td class="mono">+27 mm</td><td class="mono">+6 mm</td></tr>
-    <tr><td>C-flute</td><td class="mono">4.0 mm</td><td class="mono">18 mm</td><td>double-wall mailer <strong>not a supported build</strong></td><td>—</td></tr>
+    <tr><td>Folding carton (350 gsm)</td><td class="mono">0.5 mm</td><td>allowed with a stiffness warning</td></tr>
+    <tr><td><strong>E-flute</strong> (recommended for mailers)</td><td class="mono">1.5 mm</td><td>supported — the standard mailer board</td></tr>
+    <tr><td>B-flute</td><td class="mono">3.0 mm</td><td>allowed with a warning — the thicker board adds more to the outside length</td></tr>
+    <tr><td>C-flute</td><td class="mono">4.0 mm</td><td>double-wall mailer <strong>not a supported build</strong> — use an <a href="/dieline/rsc-shipping-box">RSC shipping box</a></td></tr>
   </tbody>
 </table>
 </div>
-<p>B-flute is allowed with a warning: "s_side = 2t + 2.5t = 13.50 mm per side (+27.0 mm to outer length)". C-flute (4 mm) double-wall mailers are blocked — the rolled wall would add 18 mm per side; use an <a href="/dieline/rsc-shipping-box">RSC shipping box</a> instead. Folding board is allowed with a stiffness warning.</p>
+<p>The thicker the board, the more the rolled wall adds to the outside length. The calculator and the <a href="/dieline/mailer-box">mailer</a> dieline generator apply the same structure build-up, board by board, so the outside size the calculator shows is the outside size the dieline produces.</p>
 
 <h2>Worked example — Example with made-up inputs</h2>
 <blockquote class="blog-example"><strong>Example with made-up inputs:</strong> cavity 250 × 230 × 90 mm · E-flute mailer (t = 1.5 mm) · UPS Daily divisor 139, each side rounded up to the next whole inch · metric check with 5,000 cm³/kg (DHL Express / Amazon FBA, no dimension rounding).</blockquote>
 <div class="table-scroll">
 <table class="div-table">
   <thead>
-    <tr><th></th><th>Correct outside</th><th>"+2t only" outside</th></tr>
+    <tr><th></th><th>Rolled double-wall mailer</th><th>"inside + 2t only" guess</th></tr>
   </thead>
   <tbody>
-    <tr><td>Outside L</td><td>250 + 2 × (2×1.5 + 2.5×1.5) = 250 + 13.5 = <strong>263.5 mm</strong></td><td>250 + 3 = 253.0 mm</td></tr>
-    <tr><td>Outside W × H</td><td>230 + 3 = 233 mm · 90 + 3 = 93 mm</td><td>233 × 93 mm</td></tr>
-    <tr><td>In inches</td><td>10.37 × 9.17 × 3.66 in</td><td>9.96 × 9.17 × 3.66 in</td></tr>
-    <tr><td>Carrier-rounded (ceil)</td><td><strong>11 × 10 × 4 in</strong></td><td>10 × 10 × 4 in</td></tr>
-    <tr><td>Rounded volume</td><td>440 in³</td><td>400 in³</td></tr>
-    <tr><td>DIM weight (÷139)</td><td>440 ÷ 139 = 3.17 → <strong>4 lb</strong></td><td>400 ÷ 139 = 2.88 → <strong>3 lb</strong></td></tr>
+    <tr><td>Outside size</td><td>🔒 Locked (exact build-up in the $5 pass)</td><td>—</td></tr>
+    <tr><td>UPS Daily DIM weight (÷139)</td><td><strong>4 lb</strong></td><td>3 lb</td></tr>
+    <tr><td>Metric check (5,000 cm³/kg, 0.5 kg step)</td><td><strong>1.5 kg</strong></td><td>1.5 kg</td></tr>
   </tbody>
 </table>
 </div>
-<p>The missing 13.5 mm on the length crosses the 10-inch boundary (254 mm): 263.5 mm rounds up to 11 in, while 253 mm stays at 10 in. Result: the "+2t only" estimate undercounts by <strong>1 lb per shipment</strong>.</p>
-<p><strong>Metric check (no dimension rounding):</strong> 26.35 × 23.3 × 9.3 cm = 5,709.8 cm³ ÷ 5,000 = 1.14 → <strong>1.5 kg</strong> (0.5 kg step). The "+2t only" box gives 5,482.3 cm³ ÷ 5,000 = 1.10 → 1.5 kg — here the metric result happens to match; the difference shows up when the exact volume crosses a 0.5 kg step or an inch boundary.</p>
+<p>The extra length on the rolled double wall crosses an inch boundary: the true outside rounds up a whole inch further than the "+2t only" guess, so the carrier bills <strong>1 lb more per shipment</strong>. The guess undercounts the bill by one pound.</p>
 
 <h2>Tolerance: the real outside is not exact</h2>
 <p>Assembly tolerance for the cavity is printed on every ParcelDie export: <strong>±1.0 mm carton / ±1.5 mm E·B flute / ±2.0 mm C·BC flute</strong>. A carrier scan can also see a slight bulge at the seam. Design and estimate with that in mind — don't build a listing or a DIM estimate on a number that assumes zero tolerance.</p>
@@ -50,9 +42,9 @@ outer_H = cavity_H + 2t</code></pre>
 <h2>How to get the outside size right</h2>
 <ol>
   <li>Design from the <strong>inside (cavity) size you need</strong> — product + cushion per side.</li>
-  <li>Apply the structure's build-up: mailer <code>outer_L = cavity_L + 2 × (2t + 2.5t)</code>, <code>outer_W/H = cavity + 2t</code>; RSC and tuck-end = inside + 2t per axis.</li>
+  <li>Apply the <strong>structure's build-up</strong> — the mailer grows more on the length than on the width and height; an RSC or tuck-end carton adds the board thickness on every axis. The exact build-up for your board is in the calculator's $5 pass.</li>
   <li>Round each side up to the carrier's rule (UPS Daily/FedEx/USPS: next whole inch; DHL Express/FBA: none).</li>
   <li>Compute DIM weight and compare with actual weight (product + box tare + padding + tape).</li>
   <li>Cut a physical dummy with your actual board before ordering a production run.</li>
 </ol>
-<p>ParcelDie's <a href="{{ calc_utm }}">dimensional weight calculator</a> uses the same build-up as the <a href="/dieline/mailer-box">mailer</a> generator, so the outside size it shows is the outside size the dieline produces — for FEFCO 0427, E-flute adds 13.5 mm to the length, not 3 mm.</p>
+<p>ParcelDie's <a href="{{ calc_utm }}">dimensional weight calculator</a> uses the same build-up as the <a href="/dieline/mailer-box">mailer</a> generator, so the outside size it shows is the outside size the dieline produces.</p>

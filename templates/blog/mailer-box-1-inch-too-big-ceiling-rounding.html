@@ -53,22 +53,18 @@
     <tr><th>Box (outside)</th><th>Rounded volume</th><th>Volume ÷ 139</th><th>Billable DIM weight</th></tr>
   </thead>
   <tbody>
-    <tr><td>14 × 10 × 6 in</td><td>840 in³</td><td>6.04</td><td><strong>7 lb</strong></td></tr>
-    <tr><td>13 × 10 × 6 in</td><td>780 in³</td><td>5.61</td><td><strong>6 lb</strong></td></tr>
-    <tr><td>12 × 10 × 6 in</td><td>720 in³</td><td>5.18</td><td>6 lb (no further gain)</td></tr>
-    <tr><td>14 × 10 × 7 in</td><td>980 in³</td><td>7.05</td><td><strong>8 lb</strong></td></tr>
+    <tr><td>16 × 12 × 10 in</td><td>1,920 in³</td><td>13.81</td><td><strong>14 lb</strong></td></tr>
+    <tr><td>15 × 12 × 10 in</td><td>1,800 in³</td><td>12.95</td><td><strong>13 lb</strong></td></tr>
+    <tr><td>14 × 12 × 10 in</td><td>1,680 in³</td><td>12.09</td><td>13 lb (no further gain)</td></tr>
+    <tr><td>16 × 12 × 11 in</td><td>2,112 in³</td><td>15.19</td><td><strong>16 lb</strong></td></tr>
   </tbody>
 </table>
 </div>
-<p>Removing 1 inch from the length (14 → 13 in) drops a full billed pound; removing another inch (13 → 12) saves nothing. <strong>Only the inch that crosses a threshold matters</strong> — which is exactly what a calculator is for.</p>
+<p>Removing 1 inch from the length (16 → 15 in) drops a full billed pound; removing another inch (15 → 14) saves nothing. <strong>Only the inch that crosses a threshold matters</strong> — which is exactly what a calculator is for.</p>
 
 <h2>Why the mailer's outside length is longer than you think</h2>
-<p>For a FEFCO 0427 <a href="/dieline/mailer-box">mailer</a>, the side wall is a rolled double wall. Carriers measure the outside, so:</p>
-<pre><code>outer_L = cavity_L + 2 × (2t + 2.5t)      (g = 2.5t is the roll gap)
-outer_W = cavity_W + 2t
-outer_H = cavity_H + 2t</code></pre>
-<p>With E-flute (t = 1.5 mm) that is <strong>+13.5 mm (0.53 in) on the length</strong>. Use a 250 mm cavity: the real outside length is 263.5 mm = <strong>10.37 in → rounds up to 11 in</strong>. If you built the outside as "inside + 2t" (253 mm = 9.96 in), you would expect 10 in.</p>
-<blockquote class="blog-example"><strong>Example with made-up inputs:</strong> cavity 250 × 230 × 90 mm, E-flute mailer (t = 1.5 mm), UPS Daily 139. Correct outside 263.5 × 233 × 93 mm → carrier-rounded <strong>11 × 10 × 4 in = 440 in³ ÷ 139 = 3.17 → 4 lb</strong>. The "+2t only" outside (253 × 233 × 93 mm) → 10 × 10 × 4 in = 400 in³ ÷ 139 = 2.88 → 3 lb. The wrong outside undercounts the bill by one pound.</blockquote>
+<p>For a FEFCO 0427 <a href="/dieline/mailer-box">mailer</a>, the side wall is a rolled double wall. Carriers measure the outside, so the outside length grows more than the width and height — and a "inside + 2t only" guess can land a whole rounded inch too small.</p>
+<blockquote class="blog-example"><strong>Example with made-up inputs:</strong> cavity 250 × 230 × 90 mm, E-flute mailer (t = 1.5 mm), UPS Daily 139. The real rolled-wall outside rounds up one whole inch further than the "inside + 2t only" guess: <strong>4 lb</strong> DIM instead of 3 lb. The wrong outside undercounts the bill by one pound.</blockquote>
 
 <h2>How to use this on your own box</h2>
 <ol>

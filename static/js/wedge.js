@@ -38,6 +38,7 @@
   var WEDGE_CTA_PRE_LOCK = 'Your billable weight and savings are free. The exact right-sized size (inside + outside, with the clearance and board you chose above) and its production dieline are one $5 pass: it reveals the exact size, opens it pre-filled in the 3D fold preview, and downloads the clean 1:1 file.';
   var WEDGE_CTA_PRE_OPEN = 'Your exact right-sized inside dimensions open pre-filled in the dieline generator: 2D, 3D fold preview and fit check are free; your pass covers the clean 1:1 files when the fit is right.';
   var lastLocked = false;
+  var pendingScroll = false;
   var activeBtn = document.querySelector('#dim-calculator .seg-btn.is-active');
   var state = { unit: activeBtn ? activeBtn.getAttribute('data-wunit') : 'in' };
   var timer = null;
@@ -212,6 +213,12 @@
           return;
         }
         render(res.body);
+        if (pendingScroll) {
+          // 2026-12-29 chairman: the $ saving is the top number — when the visitor presses
+          // "Calculate my savings — free" the result is brought into view without them scrolling.
+          pendingScroll = false;
+          try { resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) { /* ignore */ }
+        }
         if (userTriggered) {
           if (sig !== lastSig) {
             lastSig = sig;
@@ -231,20 +238,27 @@
     var html = '';
 
     // ---- verdict block
+    // 2026-12-29 chairman: lead with the dollar saving — $/order and $/month are the top numbers,
+    // the billable weight before → after is the line under them. No rate → no invented dollar.
     html += '<div class="wedge-verdict is-' + esc(s.verdict) + '" id="wedgeVerdict">';
     html += '<span class="wedge-verdict-tag">' + esc(d.verdict_text) + '</span>';
     if (s.verdict === 'savings' && s.rate_provided) {
-      html += '<strong class="wedge-verdict-main">' + esc(d.savings_line) + '</strong>';
-      html += '<span class="wedge-verdict-money">';
+      html += '<div class="wedge-money-row" id="wedgeMoneyRow">';
+      html += '<div class="wedge-money-cell"><b class="wedge-money-num" id="wedgeMoneyOrder">' + esc(d.est_per_order) + '</b><span class="wedge-money-per">/ order</span></div>';
       if (d.est_per_month) {
-        html += '≈ <b>' + esc(d.est_per_order) + '/order</b> · ≈ <b>' + esc(d.est_per_month) + '/month</b> at ' + esc(d.monthly_shipments) + ' shipments/month <em>(using your rate)</em>';
+        html += '<div class="wedge-money-cell"><b class="wedge-money-num" id="wedgeMoneyMonth">' + esc(d.est_per_month) + '</b><span class="wedge-money-per">/ month</span>';
+        html += '<span class="wedge-money-sub">at ' + esc(d.monthly_shipments) + ' shipments/month</span></div>';
       } else {
-        html += '≈ <b>' + esc(d.est_per_order) + '/order</b> <em>(using your rate)</em> · enter monthly shipments to see a monthly estimate';
+        html += '<div class="wedge-money-cell is-empty"><b class="wedge-money-num">—</b><span class="wedge-money-per">/ month</span>';
+        html += '<span class="wedge-money-sub">enter monthly shipments</span></div>';
       }
-      html += '</span>';
+      html += '</div>';
+      html += '<span class="wedge-verdict-money">Billable weight <b>' + esc(d.current_billable) + ' → ' + esc(d.optimal_billable) + '</b> per shipment' +
+        (d.saved_weight ? ' · <b>' + esc(d.saved_weight) + (d.saved_pct ? ' (' + esc(d.saved_pct) + ')' : '') + ' less</b>' : '') +
+        ' · your rate ' + esc(d.rate_plain || '') + '/' + esc(r.weight_unit_label) + ' <em>(using your rate)</em></span>';
     } else if (s.verdict === 'savings') {
       html += '<strong class="wedge-verdict-main">' + esc(d.savings_line) + '</strong>';
-      html += '<span class="wedge-verdict-money">Enter your own rate per billable ' + esc(r.weight_unit_label) + ' to convert this into a dollar estimate (we never invent one).</span>';
+      html += '<span class="wedge-verdict-money">Enter your rate per billable ' + esc(r.weight_unit_label) + ' to see your $ saving per order and per month (we never invent one).</span>';
     } else if (s.verdict === 'no_current') {
       html += '<strong class="wedge-verdict-main">' + esc(locked ? lockedTitle : d.optimal_title) + '</strong>';
       html += '<span class="wedge-verdict-money">' + esc(d.savings_line) + '</span>';
@@ -333,7 +347,7 @@
     resultsEl.innerHTML = html;
   }
 
-  form.addEventListener('submit', function (e) { e.preventDefault(); run(true); });
+  form.addEventListener('submit', function (e) { e.preventDefault(); pendingScroll = true; run(true); });
   [els.prodL, els.prodW, els.prodH, els.weight, els.monthly, els.curL, els.curW, els.curH, els.rate, els.customDivisor,
     els.tare, els.paddingW, els.tapeW, els.customDivisor]
     .forEach(function (el) { if (el) el.addEventListener('input', function () { if (el === els.customDivisor) syncDivisor(); schedule(); }); });

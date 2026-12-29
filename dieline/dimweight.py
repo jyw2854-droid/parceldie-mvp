@@ -774,7 +774,8 @@ WEDGE_TRUST_LINE = ("Free calculation · No account needed to calculate · File-
                     "(see /refund terms)")
 WEDGE_PLACEHOLDER = "Your estimate appears here — based only on the numbers you enter."
 WEDGE_EXAMPLE_NOTE = ("Example with made-up inputs: product 7 × 5 × 2.5 in, 0.8 lb, current box "
-                      "10 × 8 × 5 in.")
+                      "10 × 8 × 5 in, rate 2.00 per billable lb, 500 shipments/month — edit any field "
+                      "to your numbers.")
 
 WEDGE_DIVISOR_PRESETS = {
     "us_domestic": {
@@ -1463,6 +1464,11 @@ def redact_calculate_result(res: dict) -> dict:
     slugs = [str(k) for k in (res.get("links") or {}).keys()]
     out.pop("links", None)
     out["links_plain"] = slugs
+    # 2026-12-29: the volume-reduction % is a back-solve route (current volume × (1 − pct) = the
+    # snug volume → its rounded sides), so it is not part of the free diagnosis either.
+    sav = out.get("savings")
+    if isinstance(sav, dict):
+        sav.pop("volume_pct_saved", None)
     return out
 
 
@@ -1507,4 +1513,20 @@ def redact_savings_result(res: dict) -> dict:
         cta["href"] = FREE_CTA_HREF
         cta["label"] = UNLOCK_LABEL_EN
         cta["locked"] = True
+    # 2026-12-29: the volume-reduction % lets a visitor back-solve the snug volume (current box
+    # volume × (1 − pct)) and therefore its rounded sides — drop it from the free view too.
+    sav = out.get("savings")
+    if isinstance(sav, dict):
+        sav.pop("volume_pct_saved", None)
+    # 2026-12-29: basis.board / basis.clearance spelled out the inside → outside build-up
+    # (outside L = inside L + 2 × (2t + 2.5t) = +13.5 mm …) — the paid answer's formula.
+    # The free basis keeps which carrier rule, rate and clearance choice were used, minus the formula.
+    basis = out.get("basis")
+    if isinstance(basis, dict):
+        basis["board"] = ("The right-sized box uses the same structure build-up (board caliper, wall and "
+                          "gap) as its dieline generator — the exact inside and outside dimensions are "
+                          "unlocked with the $5 pass.")
+        basis["clearance"] = ("The right-sized box fits your product with the clearance you chose per side "
+                              "(achieved clearance is always ≥ requested) — the exact inside and outside "
+                              "dimensions are unlocked with the $5 pass.")
     return out

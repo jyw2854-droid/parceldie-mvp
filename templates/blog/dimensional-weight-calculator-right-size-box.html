@@ -31,13 +31,8 @@
 <p>Negotiated contracts can use a different divisor. The divisor printed on your rate card wins over any published table.</p>
 
 <h2>How to find the smallest box that drops the billable weight</h2>
-<p><strong>Step 1 — Measure the product and pick a cushion.</strong> Product L × W × H (in, or mm) plus a cushion per side: 0.25 in for a snug mailer with tissue, 0.375–0.5 in for bubble wrap or paper void fill. The calculator adds the cushion to both sides of every axis.</p>
-<p><strong>Step 2 — Turn the cavity into an outside size.</strong> Inside = product + 2 × cushion, snapped UP to the next 0.25 in (imperial) or 1 mm (metric) so the cavity never rounds down.</p>
-<p>For a FEFCO 0427 <a href="/dieline/mailer-box">mailer box</a>, the outside is not simply "inside + 2t". The side wall is rolled double:</p>
-<pre><code>outer_L = cavity_L + 2 × (2t + 2.5t)      g = 2.5t is the roll gap
-outer_W = cavity_W + 2t
-outer_H = cavity_H + 2t</code></pre>
-<p>With E-flute (t = 1.5 mm) that is <strong>+13.5 mm on the length</strong> and +3 mm on width and height. An <a href="/dieline/rsc-shipping-box">RSC</a> or tuck-end carton uses inside + 2t on every axis.</p>
+<p><strong>Step 1 — Measure the product and pick a cushion.</strong> Product L × W × H (in, or mm) plus a cushion per side: 0.25 in for a snug mailer with tissue, 0.375–0.5 in for bubble wrap or paper void fill.</p>
+<p><strong>Step 2 — Turn the product into a box the carrier measures on the outside.</strong> Carriers bill the outside of the assembled box, and each structure builds up from the cavity differently — a FEFCO 0427 <a href="/dieline/mailer-box">mailer box</a> has a rolled double side wall, so its outside length grows more than its width and height, while an <a href="/dieline/rsc-shipping-box">RSC</a> or tuck-end carton adds the board thickness on every axis. The exact inside and outside dimensions for your product, cushion, structure and board are what the $5 pass reveals.</p>
 <p><strong>Step 3 — Apply the carrier's rounding and divisor.</strong> Round each outer side up to the next whole inch (UPS Daily/FedEx/USPS) → multiply → divide by 139 → round up to the next lb. Then compare with actual weight (product + box tare + padding + tape) and take the greater.</p>
 <p><strong>Step 4 — Compare before and after.</strong> Only the same carrier and service can be compared; savings never come from switching carriers.</p>
 
@@ -52,17 +47,16 @@ outer_H = cavity_H + 2t</code></pre>
     <tr><td>Inside (cavity)</td><td>— (box is 10 × 8 × 5 in outside)</td><td>🔒 Locked</td></tr>
     <tr><td>Outside</td><td>10 × 8 × 5 in</td><td>🔒 Locked</td></tr>
     <tr><td>Carrier-rounded sides</td><td>10 × 8 × 5 in</td><td>🔒 Locked</td></tr>
-    <tr><td>Rounded volume</td><td>400 in³</td><td>216 in³ (−46%)</td></tr>
-    <tr><td>DIM weight</td><td>400 ÷ 139 = 2.88 → <strong>3 lb</strong></td><td>216 ÷ 139 = 1.55 → <strong>2 lb</strong></td></tr>
+    <tr><td>DIM weight</td><td><strong>3 lb</strong></td><td>🔒 Locked</td></tr>
     <tr><td>Actual weight (0.8 lb product + estimated box tare)</td><td>1.30 lb → 2 lb</td><td>1.03 lb → 2 lb</td></tr>
     <tr><td><strong>Billable weight</strong></td><td><strong>3 lb</strong></td><td><strong>2 lb</strong></td></tr>
   </tbody>
 </table>
 </div>
-<p><strong>Locked:</strong> Exact right-sized dimensions and the 1:1 print-ready dieline are unlocked with the $5 one-time pass (launch price through Jan 24, 2027 UTC). The volume reduction and billable-weight result below are the free diagnosis — <a href="{{ calc_utm }}">check your own numbers in the free DIM weight calculator</a>.</p>
+<p><strong>Locked:</strong> Exact right-sized dimensions and the 1:1 print-ready dieline are unlocked with the $5 one-time pass (launch price through Jan 24, 2027 UTC). The billable-weight result below is the free diagnosis — <a href="{{ calc_utm }}">check your own numbers in the free DIM weight calculator</a>.</p>
 <p><strong>Result:</strong> billable weight drops <strong>3 lb → 2 lb</strong> per shipment (1 lb, 33.3% of the current billable weight). At the made-up $2.00/lb rate that is <strong>$2.00 per order</strong>; at 500 shipments a month, <strong>$1,000/month</strong>. The dollar figure exists only because a rate was entered — with no rate, the calculator shows just "Billable weight: 3 lb → 2 lb", and with no monthly volume it shows no monthly total.</p>
 
-<h2>Why the double-wall formula matters for the answer</h2>
-<p>If a mailer's outside length were built as "inside + 2t" instead of the rolled-wall build-up, E-flute (t = 1.5 mm) would come out about 10.5 mm (0.41 in) short — +3 mm instead of +13.5 mm. Most of the time the rounded inch stays the same, but near an inch boundary that missing length changes the rounded side and therefore the billed pound. That is why the calculator uses the same build-up formula as the mailer dieline generator (see <a href="/blog/mailer-box-outside-dimensions-double-wall-dim-weight">the mailer outside-dimensions guide</a>).</p>
+<h2>Why the double-wall build-up matters for the answer</h2>
+<p>A mailer's outside length is not simply "inside + 2t": the FEFCO 0427 side wall is rolled double, so the outside length grows more than the width and height. Most of the time the rounded inch stays the same, but near an inch boundary that extra length changes the rounded side and therefore the billed pound. That is why the calculator uses the same structure build-up as the mailer dieline generator (see <a href="/blog/mailer-box-outside-dimensions-double-wall-dim-weight">the mailer outside-dimensions guide</a>).</p>
 
 <p class="blog-cta-row"><a class="btn btn-ink" href="{{ calc_utm }}">Calculate your own box → dimensional weight calculator</a></p>

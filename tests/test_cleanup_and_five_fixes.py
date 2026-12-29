@@ -520,9 +520,10 @@ class WedgeHonestyTests(unittest.TestCase):
         low = html.lower()
         for bad in ("guaranteed savings", "guarantee savings", "save up to $"):
             self.assertNotIn(bad, low)
-        # rate & monthly inputs start blank (optional)
-        self.assertIn('value="" placeholder="e.g. 500"', html)
-        self.assertIn('value="" placeholder="blank = weight only"', html)
+        # 2026-12-29 chairman: the example rate (2 per billable lb) and 500 shipments/month are
+        # pre-filled as labelled example inputs so the $/order and $/month saving is the first number
+        self.assertIn('value="500" placeholder="e.g. 500"', html)
+        self.assertIn('value="2" placeholder="blank = weight only"', html)
         self.assertIn('id="wNoCurrent"', html)
 
     def test_api_contract_for_no_rate_and_no_current(self):
@@ -607,8 +608,8 @@ class Command13070ChecklistTests(unittest.TestCase):
             self.assertNotIn("was-price", html, path)
             self.assertNotIn("normally", html.lower(), path)
         home = self.c.get("/").data.decode()
-        # 2026-12-29 "diagnosis free, cure paid": the hero value line promises free diagnosis only
-        self.assertIn("Enter your product size and the box you ship today. <strong>Free:</strong> your current billable weight, the weight a right-sized box cuts, and the dollar saving at your own rate. <strong>The exact right-sized size and its production dieline are one $5 pass.</strong>", home)
+        # 2026-12-29 "diagnosis free, cure paid" + chairman savings-first hero
+        self.assertIn("Enter your product size and the box you ship today. <strong>Free:</strong> your current billable weight, the weight a right-sized box cuts, and your <strong>dollar saving — $ per order and $ per month</strong> at your rate. <strong>The exact right-sized size and its production dieline are one $5 pass.</strong>", home)
         ko = self.c.get("/ko").data.decode()
         self.assertNotIn("$5", ko)
         self.assertNotIn("5,500", ko)

@@ -125,8 +125,11 @@ class LlmsAndRobotsTests(unittest.TestCase):
     def test_llms_txt_has_formula_divisors_and_workded_example(self):
         for needle in ("DIM weight = box volume", "139 in³/lb", "166 in³/lb", "5,000 cm³/kg",
                        "1,728 in³", "Billable weight = the greater of actual weight and DIM weight",
-                       "840 in³", "7.0 lb", "2.64 lb", "9.0 lb", "22.2%"):
+                       "7.0 lb", "2.64 lb", "9.0 lb", "22.2%"):
             self.assertIn(needle, self.txt, needle)
+        # 2026-12-29 chairman: example ANSWER volumes and the division chains are gone
+        for leak in ("840", "1,155", "6.04", "8.31"):
+            self.assertNotIn(leak, self.txt, leak)
         for d in dw.divisors_table():
             self.assertIn(d["name"], self.txt, d["name"])
 
@@ -259,24 +262,25 @@ class CalculatorStructuredDataTests(unittest.TestCase):
         block = en.split('id="quick-answer"')[1].split("</div>")[0]
         block_text = html_mod.unescape(re.sub(r"<[^>]+>", "", block))
         for needle in ("Quick answer", "139 in³/lb", "166 in³/lb", "5,000 cm³/kg", "1,728 in³",
-                       "840 in³", "840 ÷ 139 = 6.04",
-                       "7.0 lb", "2.64 lb", "1,155 in³", "9.0 lb", "22.2%",
+                       "7.0 lb", "2.64 lb", "9.0 lb", "22.2%",
                        "Exact right-sized dimensions and the 1:1 print-ready dieline are unlocked with "
                        "the $5 one-time pass (launch price through Jan 24, 2027 UTC)."):
             self.assertIn(needle, block_text, needle)
-        # 2026-12-29 boundary: the free quick answer never prints the recommended box L×W×H
-        for leak in ("342", "232", "132", "355.5", "235", "135", "14 × 10 × 6", "15 × 11 × 7"):
+        # 2026-12-29 boundary + chairman: no recommended box L×W×H, no answer volume, no division chain
+        for leak in ("342", "232", "132", "355.5", "235", "135", "14 × 10 × 6", "15 × 11 × 7",
+                     "840 in³", "1,155 in³", "6.04", "8.31", "840 ÷", "1,155 ÷", "22.2% more"):
             self.assertNotIn(leak, block_text, leak)
+        self.assertIn("the next stock box bills 9.0 lb; the snug right-sized box bills 7.0 lb (actual 2.64 lb) — 22.2% less per parcel", block_text)
         # the quick answer sits near the top, before the calculator card
         self.assertLess(en.index('id="quick-answer"'), en.index('class="calc-card"'))
 
         ko = self.pages["/dim-weight-calculator?lang=ko"]
         kblock = html_mod.unescape(re.sub(r"<[^>]+>", "", ko.split('id="quick-answer"')[1].split("</div>")[0]))
-        for needle in ("한 줄 답", "840 in³",
-                       "6.04", "7.0 lb", "2.64 lb", "9.0 lb", "22.2%",
+        for needle in ("한 줄 답", "7.0 lb", "2.64 lb", "9.0 lb", "22.2%",
                        "정확한 추천 치수와 1:1 인쇄용 도면은 $4 (VAT 포함) 1회권(런칭가 2027년 1월 24일 UTC까지)으로 열립니다."):
             self.assertIn(needle, kblock, needle)
-        for leak in ("342", "232", "132", "355.5", "235", "135", "14 × 10 × 6", "15 × 11 × 7"):
+        for leak in ("342", "232", "132", "355.5", "235", "135", "14 × 10 × 6", "15 × 11 × 7",
+                     "840 in³", "1,155 in³", "6.04", "8.31", "840 ÷"):
             self.assertNotIn(leak, kblock, leak)
         self.assertNotIn("Quick answer:", kblock)
 

@@ -109,8 +109,8 @@ class HomeDietTests(unittest.TestCase):
         cls.hero = cls.en.split('<section class="hero hero-wedge">')[1].split("</section>")[0]
 
     def test_hero_value_line_is_short_and_points_to_the_cta(self):
-        # 2026-12-29 "diagnosis free, cure paid": free = diagnosis numbers, $5 = exact size + dieline
-        self.assertIn("Enter your product size and the box you ship today. <strong>Free:</strong> your current billable weight, the weight a right-sized box cuts, and the dollar saving at your own rate. <strong>The exact right-sized size and its production dieline are one $5 pass.</strong>", self.hero)
+        # 2026-12-29 "diagnosis free, cure paid" + chairman savings-first hero: $/order · $/month first
+        self.assertIn("Enter your product size and the box you ship today. <strong>Free:</strong> your current billable weight, the weight a right-sized box cuts, and your <strong>dollar saving — $ per order and $ per month</strong> at your rate. <strong>The exact right-sized size and its production dieline are one $5 pass.</strong>", self.hero)
         self.assertNotIn("compare billable weight across carriers, and estimate your monthly savings", self.hero)
         # CTA comes right after the value line (before the proof line and the folded proof points)
         self.assertLess(self.hero.index("lede"), self.hero.index("hero-cta"))

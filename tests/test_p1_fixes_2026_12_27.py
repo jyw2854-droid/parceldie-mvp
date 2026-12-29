@@ -85,9 +85,13 @@ class FaqDefaultRateTests(unittest.TestCase):
         for bad in ("$2.00", "2.00/lb", "기본 요율"):
             self.assertNotIn(bad, ko, bad)
 
-    def test_rate_input_starts_blank_and_without_rate_no_dollar_is_returned(self):
+    def test_rate_input_carries_labelled_example_and_without_rate_no_dollar_is_returned(self):
+        # 2026-12-29 chairman savings-first hero: the rate input carries a labelled example value
+        # ("example — edit to yours") so the $/order · $/month saving is the top number. The API
+        # rule is unchanged: a request with no rate still returns no dollar amount.
         home = get("/").data.decode()
-        self.assertRegex(home, r'<input id="wRate"[^>]*value=""')
+        self.assertRegex(home, r'<input id="wRate"[^>]*value="2"')
+        self.assertIn("example — edit to yours", home)
         r = dw.calculate_savings(savings(rate_per_unit=None))
         self.assertIsNone(r["display"]["est_per_order"])
         self.assertIsNone(r["display"]["est_per_month"])

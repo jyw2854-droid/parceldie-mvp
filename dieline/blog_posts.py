@@ -196,8 +196,9 @@ POSTS = [
              "No. The FBA profile uses the exact outside size (139 in³/lb) and rounds the weight up to "
              "the next whole lb."),
             ("What is the smallest FBA box size?",
-             "There is no fixed minimum size — the smallest box is your product plus the cushion you "
-             "need per side, snapped up to the next 0.25 in, plus the board build-up for the outside."),
+             "There is no fixed minimum size — the smallest box is the tightest box of the structure you "
+             "pick that holds your product plus the cushion you need per side, measured on the outside. "
+             "The exact size is unlocked with the $5 pass."),
             ("When does DIM weight not apply on FBA?",
              "For small standard items (≤15 × 12 × 0.75 in and ≤16 oz), fees use unit weight only."),
             ("What cushion should I enter?",
@@ -216,8 +217,8 @@ POSTS = [
         "card_title": "Mailer box outside dimensions: why double walls change your DIM weight",
         "title": "Mailer box outside dimensions: why double walls change your DIM weight",
         "meta_title": "Mailer Box Outside Size: Why Double Walls Change DIM Weight",
-        "meta_desc": ("A FEFCO 0427 mailer has a rolled double side wall: outside L = cavity L + "
-                      "2×(2t + 2.5t). On a 250×230×90 mm cavity that's 13.5 mm more — one more billed pound."),
+        "meta_desc": ("A FEFCO 0427 mailer has a rolled double side wall, so its outside length grows "
+                      "more than the width and height — and can round up into the next billed pound."),
         "keywords": ["mailer box outside dimensions", "mailer box dimensional weight",
                      "fefco 0427 dimensions", "double wall mailer box", "dieline outside size"],
         "date": DATE, "reading_time": "6 min read",
@@ -225,14 +226,15 @@ POSTS = [
                     "right-size-amazon-fba-box-product-size-cushion"],
         "faqs": [
             ("Why is a mailer's outside longer than the inside plus two board thicknesses?",
-             "Because the side wall is rolled double: outer liner + roll gap (2.5t) + inner liner = "
-             "4.5t per side, so the length grows by 9t in total."),
-            ("What is g = 2.5t?",
-             "The roll allowance of the rolled side wall in the FEFCO 0427 mailer structure, expressed "
-             "as a multiple of the board thickness."),
+             "Because the side wall is rolled double — the outer liner, a roll gap and the inner liner "
+             "stack across the length, so the outside length grows by more than twice the board "
+             "thickness."),
+            ("What is the roll gap in the FEFCO 0427 mailer?",
+             "The allowance built into the rolled side wall between the inner and outer liner that the "
+             "fold needs. It scales with the board thickness."),
             ("Can I use B-flute or C-flute for a mailer?",
-             "B-flute (3 mm) is allowed with a warning — the rolled wall adds 27 mm to the outer length. "
-             "C-flute (4 mm) double-wall mailers are not a supported build; use an RSC box."),
+             "B-flute (3 mm) is allowed with a warning — the thicker rolled wall adds more to the outer "
+             "length. C-flute (4 mm) double-wall mailers are not a supported build; use an RSC box."),
             ("Does this affect DHL Express or Amazon FBA the same way?",
              "Yes for the outside size — both measure the outer volume and use 5,000 cm³/kg "
              "(139 in³/lb). They just don't round dimensions, so the effect appears at weight steps "
