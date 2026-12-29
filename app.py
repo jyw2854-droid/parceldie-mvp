@@ -1539,11 +1539,11 @@ def llms_txt():
         "",
         "- Input: product 330 x 220 x 120 mm, 900 g, 5 mm padding per side, E-flute (1.5 mm) mailer box, UPS "
         "Daily (139 in³/lb).",
-        "- Recommended snug box: inside 342 x 232 x 132 mm, outside 355.5 x 235 x 135 mm, which rounds to "
-        "14 x 10 x 6 in = 840 in³.",
+        "- Right-sized (snug) box: 840 in³ carrier-rounded volume. Exact right-sized dimensions and the "
+        "1:1 print-ready dieline are unlocked with the $5 one-time pass (launch price through Jan 24, "
+        "2027 UTC).",
         "- DIM weight: 840 / 139 = 6.04 -> 7.0 lb; actual weight 2.64 lb -> billable 7.0 lb.",
-        "- Next stock box: inside 14 x 10 x 6 in, rounds to 15 x 11 x 7 in = 1,155 in³; 1,155 / 139 = 8.31 "
-        "-> 9.0 lb billable (22.2% more per parcel).",
+        "- Next stock box up: 1,155 in³; 1,155 / 139 = 8.31 -> 9.0 lb billable (22.2% more per parcel).",
         "",
         "## Free tools",
         "",

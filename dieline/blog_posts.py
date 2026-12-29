@@ -84,8 +84,8 @@ POSTS = [
         "card_title": "Dimensional weight calculator: find the box size that drops your billable weight",
         "title": "Dimensional weight calculator: find the box size that drops your billable weight",
         "meta_title": "DIM Weight Calculator: Find the Box That Drops Your Bill",
-        "meta_desc": ("Enter product size, current box and carrier. See the right-sized box, the DIM "
-                      "math (divisor + rounding) and billable weight before and after — free."),
+        "meta_desc": ("Enter product size, current box and carrier. Free: billable weight before and "
+                      "after and weight saved. Exact right-sized size + 1:1 dieline: $5 pass."),
         "keywords": ["dimensional weight calculator", "dim weight calculator 2026", "box size calculator shipping",
                      "billable weight calculator", "right-size shipping box"],
         "date": DATE, "reading_time": "6 min read",

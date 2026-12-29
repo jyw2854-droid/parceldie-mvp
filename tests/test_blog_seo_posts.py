@@ -419,11 +419,16 @@ class BlogWorkedExampleAccuracyTests(unittest.TestCase):
         self.assertEqual((cur["volume"], cur["dim_raw"], cur["dim_weight"]), (400, 2.88, 3.0))
         self.assertEqual((opt["volume"], opt["dim_raw"], opt["dim_weight"]), (216, 1.55, 2.0))
         self.assertEqual((cur["actual_weight"], opt["actual_weight"]), (1.3, 1.03))
-        for needle in ("8.03 × 5.62 × 3.12 in", "204.0 × 142.7 × 79.2 mm",
+        # 2026-12-29 boundary: the right-sized box L×W×H is locked; the diagnosis stays free
+        for needle in ("🔒 Locked", "Exact right-sized dimensions and the 1:1 print-ready dieline are unlocked "
+                       "with the $5 one-time pass (launch price through Jan 24, 2027 UTC).",
                        "400 ÷ 139 = 2.88 → <strong>3 lb</strong>",
                        "216 ÷ 139 = 1.55 → <strong>2 lb</strong>", "1.30 lb", "1.03 lb",
-                       "33.3%", "$2.00 per order", "$1,000/month"):
+                       "−46%", "33.3%", "$2.00 per order", "$1,000/month"):
             self.assertIn(needle, html, needle)
+        for leak in ("7.5 × 5.5", "8.03 × 5.62 × 3.12", "204.0 × 142.7 × 79.2", "9 × 6 × 4",
+                     "190.5", "142.7", "79.2"):
+            self.assertNotIn(leak, html, leak)
 
     def test_post4_fba_worked_example_numbers(self):
         payload = {"unit": "in", "product": {"L": 8, "W": 6, "H": 2, "unit": "in"},
@@ -450,10 +455,16 @@ class BlogWorkedExampleAccuracyTests(unittest.TestCase):
         self.assertAlmostEqual(opt_fba["volumes"]["outer_actual"]["value"], 211.6, places=1)
         self.assertEqual((opt_fba["dim_raw"], opt_fba["dim_weight"], opt_fba["billable"]), (1.52, 2.0, 2.0))
         html = APP.test_client().get("/blog/%s" % SLUGS[3]).data.decode()
-        for needle in ("9.53 × 7.12 × 3.12 in", "242.1 × 180.8 × 79.2 mm", "211.6 in³",
+        # 2026-12-29 boundary: the right-sized box L×W×H is locked; the diagnosis stays free
+        for needle in ("🔒 Locked", "Exact right-sized dimensions and the 1:1 print-ready dieline are unlocked "
+                       "with the $5 one-time pass (launch price through Jan 24, 2027 UTC).",
+                       "211.6 in³",
                        "3.11 → <strong>4 lb</strong>", "1.52 → <strong>2 lb</strong>",
                        "1.05 lb → 2 lb", "0.88 lb → 1 lb", "$3.80 per order", "$3,800/month"):
             self.assertIn(needle, html, needle)
+        for leak in ("9 × 7 × 3 in", "9.53 × 7.12 × 3.12", "242.1 × 180.8 × 79.2", "10 × 8 × 4",
+                     "320 in³", "228.6", "177.8", "180.8"):
+            self.assertNotIn(leak, html, leak)
         self.assertNotIn("1.06 lb", html)  # draft typo corrected against the calculator tare
 
     def test_post2_ceiling_rounding_numbers(self):

@@ -49,10 +49,9 @@ outer_H = cavity_H + 2t</code></pre>
     <tr><th></th><th>Current box</th><th>Right-sized box</th></tr>
   </thead>
   <tbody>
-    <tr><td>Inside (cavity)</td><td>— (box is 10 × 8 × 5 in outside)</td><td>7.5 × 5.5 × 3.0 in (product + 0.25 in per side)</td></tr>
-    <tr><td>Outside</td><td>10 × 8 × 5 in</td><td><strong>8.03 × 5.62 × 3.12 in</strong> (204.0 × 142.7 × 79.2 mm)</td></tr>
-    <tr><td>How the outside was built</td><td>as measured</td><td>L: 190.5 + 2 × (2×1.5 + 2.5×1.5) = 190.5 + 13.5 = 204.0 mm · W: 139.7 + 3 = 142.7 mm · H: 76.2 + 3 = 79.2 mm</td></tr>
-    <tr><td>Carrier-rounded sides</td><td>10 × 8 × 5 in</td><td>9 × 6 × 4 in</td></tr>
+    <tr><td>Inside (cavity)</td><td>— (box is 10 × 8 × 5 in outside)</td><td>🔒 Locked</td></tr>
+    <tr><td>Outside</td><td>10 × 8 × 5 in</td><td>🔒 Locked</td></tr>
+    <tr><td>Carrier-rounded sides</td><td>10 × 8 × 5 in</td><td>🔒 Locked</td></tr>
     <tr><td>Rounded volume</td><td>400 in³</td><td>216 in³ (−46%)</td></tr>
     <tr><td>DIM weight</td><td>400 ÷ 139 = 2.88 → <strong>3 lb</strong></td><td>216 ÷ 139 = 1.55 → <strong>2 lb</strong></td></tr>
     <tr><td>Actual weight (0.8 lb product + estimated box tare)</td><td>1.30 lb → 2 lb</td><td>1.03 lb → 2 lb</td></tr>
@@ -60,9 +59,10 @@ outer_H = cavity_H + 2t</code></pre>
   </tbody>
 </table>
 </div>
+<p><strong>Locked:</strong> Exact right-sized dimensions and the 1:1 print-ready dieline are unlocked with the $5 one-time pass (launch price through Jan 24, 2027 UTC). The volume reduction and billable-weight result below are the free diagnosis — <a href="{{ calc_utm }}">check your own numbers in the free DIM weight calculator</a>.</p>
 <p><strong>Result:</strong> billable weight drops <strong>3 lb → 2 lb</strong> per shipment (1 lb, 33.3% of the current billable weight). At the made-up $2.00/lb rate that is <strong>$2.00 per order</strong>; at 500 shipments a month, <strong>$1,000/month</strong>. The dollar figure exists only because a rate was entered — with no rate, the calculator shows just "Billable weight: 3 lb → 2 lb", and with no monthly volume it shows no monthly total.</p>
 
 <h2>Why the double-wall formula matters for the answer</h2>
-<p>If the mailer's outside length had been built as "inside + 2t" (190.5 + 3 = 193.5 mm = 7.62 in), the rounded side would still be 8 in here — but at sizes near an inch boundary the missing 0.5 in changes the rounded inch and therefore the billed pound. That is why the calculator uses the same build-up formula as the mailer dieline generator (see <a href="/blog/mailer-box-outside-dimensions-double-wall-dim-weight">the mailer outside-dimensions guide</a>).</p>
+<p>If a mailer's outside length were built as "inside + 2t" instead of the rolled-wall build-up, E-flute (t = 1.5 mm) would come out about 10.5 mm (0.41 in) short — +3 mm instead of +13.5 mm. Most of the time the rounded inch stays the same, but near an inch boundary that missing length changes the rounded side and therefore the billed pound. That is why the calculator uses the same build-up formula as the mailer dieline generator (see <a href="/blog/mailer-box-outside-dimensions-double-wall-dim-weight">the mailer outside-dimensions guide</a>).</p>
 
 <p class="blog-cta-row"><a class="btn btn-ink" href="{{ calc_utm }}">Calculate your own box → dimensional weight calculator</a></p>

@@ -23,10 +23,10 @@
   <div class="quick-answer" id="quick-answer">
     {% if ko %}
     <p><strong>한 줄 답:</strong> 부피무게(DIM) = 박스 바깥 부피(가로 × 세로 × 높이) ÷ 택배사 배수. UPS Daily·FedEx·USPS 139 in³/lb(USPS는 1,728 in³(1 ft³) 초과분만), UPS Retail 166 in³/lb, DHL Express·Amazon FBA 5,000 cm³/kg입니다. UPS·FedEx·USPS는 곱하기 전에 바깥 각 변을 다음 1인치로 올림하고, DHL Express·Amazon FBA는 치수 반올림을 하지 않습니다. 과금 무게는 실제 무게와 부피무게 중 큰 값입니다.</p>
-    <p><strong>계산 예시(지어낸 입력값):</strong> 제품 330 × 220 × 120 mm, 900 g, 면당 완충 5 mm, E-플루트(1.5 mm) 메일러 박스, UPS Daily — 추천 안치수 342 × 232 × 132 mm, 바깥 355.5 × 235 × 135 mm → 14 × 10 × 6 in로 올림 = 840 in³ → 840 ÷ 139 = 6.04 → 부피무게 7.0 lb(실제 2.64 lb)라서 과금 7.0 lb. 다음 규격 박스(안치수 14 × 10 × 6 in → 15 × 11 × 7 in = 1,155 in³)는 9.0 lb로 건당 22.2% 더 냅니다.</p>
+    <p><strong>계산 예시(지어낸 입력값):</strong> 제품 330 × 220 × 120 mm, 900 g, 면당 완충 5 mm, E-플루트(1.5 mm) 메일러 박스, UPS Daily — 딱 맞는 추천 박스의 반올림 부피 840 in³ → 840 ÷ 139 = 6.04 → 부피무게 7.0 lb(실제 2.64 lb)라서 과금 7.0 lb. 다음 규격 박스(1,155 in³)는 9.0 lb로 건당 22.2% 더 냅니다. 정확한 추천 치수와 1:1 인쇄용 도면은 $4 (VAT 포함) 1회권(런칭가 2027년 1월 24일 UTC까지)으로 열립니다.</p>
     {% else %}
     <p><strong>Quick answer:</strong> dimensional weight = box volume (outside L × W × H) ÷ the carrier divisor. UPS Daily, FedEx and USPS use 139 in³/lb (USPS only above 1,728 in³ / 1 ft³), UPS Retail uses 166 in³/lb, and DHL Express and Amazon FBA use 5,000 cm³/kg. UPS, FedEx and USPS round each outside side up to the next whole inch before multiplying; DHL Express and Amazon FBA do not round dimensions. Billable weight is the greater of actual weight and DIM weight.</p>
-    <p><strong>Worked example (made-up inputs):</strong> a 330 × 220 × 120 mm product, 900 g, 5 mm padding per side, E-flute (1.5 mm) mailer box, UPS Daily — snug inside 342 × 232 × 132 mm, outside 355.5 × 235 × 135 mm → rounds to 14 × 10 × 6 in = 840 in³ → 840 ÷ 139 = 6.04 → DIM 7.0 lb vs actual 2.64 lb, so billable 7.0 lb. The next stock box (inside 14 × 10 × 6 in → 15 × 11 × 7 in = 1,155 in³) bills 9.0 lb — 22.2% more per parcel.</p>
+    <p><strong>Worked example (made-up inputs):</strong> a 330 × 220 × 120 mm product, 900 g, 5 mm padding per side, E-flute (1.5 mm) mailer box, UPS Daily — the snug right-sized box rounds to 840 in³ → 840 ÷ 139 = 6.04 → DIM 7.0 lb vs actual 2.64 lb, so billable 7.0 lb. The next stock box (1,155 in³) bills 9.0 lb — 22.2% more per parcel. Exact right-sized dimensions and the 1:1 print-ready dieline are unlocked with the $5 one-time pass (launch price through Jan 24, 2027 UTC).</p>
     {% endif %}
   </div>
 </section>
