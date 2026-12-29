@@ -147,7 +147,7 @@ LAYOUT_JS = r"""
   const pp = document.getElementById('payProof');
   const tiers = document.querySelector('.pay-tiers');
   out.dialog = pp ? {
-    text: pp.innerText,
+    text: (pp.innerText || pp.textContent || ''),
     beforeTiers: !!(pp && tiers && (pp.compareDocumentPosition(tiers) & Node.DOCUMENT_POSITION_FOLLOWING)),
     box: box(pp),
   } : null;
