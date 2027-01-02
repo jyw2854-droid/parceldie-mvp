@@ -641,9 +641,9 @@ dialog.pay-dialog::backdrop { background: rgba(17, 28, 35, .55); backdrop-filter
   .section-head { flex-direction: column; align-items: flex-start; }
   .footer-bottom { flex-direction: column; gap: 8px; }
   .footer-grid { grid-template-columns: 1fr; gap: 18px; }
-  .footer-featured { margin-top: 22px; padding-top: 18px; gap: 6px 8px; }
+  .footer-featured { margin-top: 22px; padding-top: 18px; gap: 6px 6px; }
   .footer-featured-label { line-height: 28px; }
-  .footer-featured > a { height: 30px; padding: 0 8px; border-radius: 8px; }
+  .footer-featured > a { height: 30px; padding: 0 6px; border-radius: 8px; }
   .footer-featured img { height: 18px; }
   .div-table { min-width: 460px; }
   h1 { font-size: 1.9rem; }
