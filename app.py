@@ -767,7 +767,7 @@ def calculator_page():
                            jsonld_blocks=seo_struct.calculator_jsonld(_base_url(), ko),
                            title=("부피무게(DIM) 계산기 2026 — UPS·FedEx·USPS·DHL·Amazon FBA 배수 | %s" % BRAND) if ko else
                                  ("Dimensional Weight Calculator 2026 — UPS, FedEx, USPS, DHL & Amazon FBA | %s" % BRAND),
-                           meta_desc=("2026년 확인된 택배사 배수(UPS 139/166, FedEx 139, USPS 139, DHL 5000, Amazon FBA 139)로 과금 무게를 줄이는 가장 작은 박스 크기를 찾고, 한 번에 박스 도면을 만들어 보세요. 무료, 계정 없음.") if ko else
+                           meta_desc=("2026년 확인된 택배사 배수(UPS 139/166, FedEx 139, USPS 139, DHL 5000, Amazon FBA 139)로 현재 과금 무게·줄일 수 있는 무게·절감액을 무료로 확인하세요. 정확한 최적 박스 치수와 1:1 도면은 $4 (VAT 포함) 1회권으로 열립니다.") if ko else
                                      ("Free 2026 DIM weight calculator with verified carrier divisors (UPS 139/166, FedEx 139, USPS 139, DHL 5000, Amazon FBA 139). See your current billable weight, the weight you can cut and the dollar saving; the exact right-sized size and its dieline come with a one-time $5 pass."),
                            divisors=dw.divisors_table(), standard_boxes=_chip_boxes)
 

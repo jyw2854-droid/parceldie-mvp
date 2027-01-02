@@ -16,6 +16,18 @@
         <a class="btn btn-ghost btn-lg" href="/dielines">Browse dieline structures</a>
       </div>
       <p class="hero-proof-line"><span class="dot dot-cut"></span>Cut <span class="dot dot-fold"></span>Fold <span class="dot dot-bleed"></span>Bleed · Free calculation, no account · <a href="/refund">14-day file-defect refund →</a></p>
+      {# 2027-01-02: hero visual — a real 3D engine render next to its flat 2D dieline, so the first
+         screen says "box dieline / 3D mockup" at a glance. Static example images (a generic mailer
+         box, not the visitor's numbers); both open the mailer-box generator. #}
+      <div class="hero-visual" id="heroVisual">
+        <a class="hero-visual-tile" href="/dieline/mailer-box" aria-label="Open the Mailer Box generator — 3D box view">
+          <img src="{{ url_for('static', filename='mockups/hero-mailer-3d.webp') }}" alt="E-commerce mailer box — real 3D engine render (Mailer Box, coffee kraft example)" width="616" height="392" decoding="async">
+        </a>
+        <a class="hero-visual-tile" href="/dieline/mailer-box" aria-label="Open the Mailer Box generator — flat 2D dieline view">
+          <img src="/thumb2d/mailer-box.svg" alt="Mailer Box flat 2D dieline preview — red cut lines and blue fold lines" width="264" height="168" decoding="async">
+        </a>
+        <p class="hero-visual-cap"><strong>Real 3D render · 2D dieline preview</strong> — click to open the box in the generator</p>
+      </div>
       <details class="inline-details hero-how">
         <summary>How it works</summary>
         <div class="inline-details-body">
@@ -190,7 +202,7 @@
         <h3>Free preview</h3>
         <p class="tier-price">$0 <small>no account</small></p>
         <ul>
-          <li>Full DIM weight calculator &amp; optimal box size</li>
+          <li>DIM weight &amp; billable-weight savings calculator (the exact right-sized size + dieline come with a $5 pass)</li>
           <li>2D dieline preview with all layers</li>
           <li>Interactive 3D fold preview</li>
           <li>Watermarked low-res PNG preview</li>

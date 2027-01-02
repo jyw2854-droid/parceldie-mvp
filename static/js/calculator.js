@@ -200,6 +200,26 @@
     if (isFinite(v) && v > 0) els.weightValue.value = fmtInput(v * f);
   }
 
+  // 2027-01-02: locked preview right above the $5 unlock button — a blurred generic 2D dieline +
+  // 3D box of the box style picked above (static thumbnail files only). No computed L×W×H,
+  // volume or generator link from this result is read or rendered here.
+  var LOCK_PREVIEW_SLUGS = { 'mailer-box': 1, 'rsc-shipping-box': 1, 'tuck-end-carton': 1 };
+  var LOCK_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  function lockedPreviewHtml() {
+    var slug = (els.boxStyle && LOCK_PREVIEW_SLUGS[els.boxStyle.value]) ? els.boxStyle.value : 'mailer-box';
+    var name = String((KO ? (KO_STRUCT_NAMES[slug] || STRUCT_NAMES[slug]) : (STRUCT_NAMES[slug] || slug)) || slug).split(' · ')[0];
+    var pv = '';
+    pv += '<div class="lock-preview" id="dimLockPreview">';
+    pv += '<div class="lock-preview-tiles">';
+    pv += '<span class="lock-tile lock-tile-3d"><img src="/static/thumbs_pbr/' + slug + '.webp" alt="" width="720" height="540" loading="lazy" decoding="async"></span>';
+    pv += '<span class="lock-tile lock-tile-2d"><img src="/thumb2d/' + slug + '.svg" alt="" width="264" height="168" loading="lazy" decoding="async"></span>';
+    pv += '<span class="lock-preview-badge">' + LOCK_ICON_SVG + T('Exact L×W×H &amp; 1:1 cut lines locked', '정확한 L×W×H · 1:1 칼선 잠금') + '</span>';
+    pv += '</div>';
+    pv += '<p class="lock-preview-note">' + T('Sample preview — a generic ' + esc(name) + ' example, not your size. Unlocks your exact box size and 1:1 dieline.', '예시 미리보기 — 일반 ' + esc(name) + ' 샘플이며 내 치수가 아닙니다. 결제하면 정확한 내 박스 치수와 1:1 도면이 열립니다.') + '</p>';
+    pv += '</div>';
+    return pv;
+  }
+
     function payload() {
     var unit = els.unit.value;
     var p = {
@@ -441,6 +461,8 @@
       // 2026-12-30 Chairman Directive #2: value proof (saving + print-shop readiness) sits
       // directly ABOVE the pay button so the visitor sees what the $5 pass is worth before paying.
       html += proofHtml(r);
+      // 2027-01-02: blurred generic 2D dieline + 3D box preview, directly above the pay button.
+      html += lockedPreviewHtml();
       html += '<div class="res-cta">';
       html += '<button type="button" class="btn btn-kraft btn-lg res-primary-cta" id="dimUnlockBtn" data-tier="single">' + esc(unlockLabel) + '</button>';
       html += '</div>';

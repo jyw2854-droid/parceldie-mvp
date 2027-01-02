@@ -1543,3 +1543,38 @@ dialog.struct-picker[open] { display: flex; }
   .res-proof-savings strong { font-size: 1.06rem; }
   .buy-proof { padding: 9px 10px; }
 }
+
+/* 2027-01-02: hero visual — a real 3D engine render next to its flat 2D dieline on the home first
+   screen. Static example images (a generic mailer box); sits under the proof line so the CTA
+   stays where it was. */
+.hero-visual { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; max-width: 560px; margin: 14px 0 0; }
+.hero-visual-tile { display: block; border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #f7f0e3; aspect-ratio: 264 / 168; text-decoration: none; transition: border-color .15s ease, box-shadow .15s ease; }
+.hero-visual-tile:hover, .hero-visual-tile:focus-visible { border-color: var(--kraft); box-shadow: var(--shadow); }
+.hero-visual-tile img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hero-visual-cap { grid-column: 1 / -1; margin: 0; font-size: .76rem; line-height: 1.4; color: var(--muted); }
+.hero-visual-cap strong { color: var(--ink-2); }
+@media (max-width: 640px) {
+  .hero-visual { margin-top: 12px; }
+  .hero-visual-cap { font-size: .72rem; }
+}
+
+/* 2027-01-02: locked preview right above the $5 unlock button — blurred generic 2D dieline +
+   3D box with a lock badge. Static template images only: no computed L×W×H, volume or dieline
+   path from the visitor's inputs is ever placed in the DOM, alt, aria or URL. */
+.lock-preview { margin: 0 0 8px; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--paper-2); }
+.lock-preview-tiles { position: relative; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.lock-tile { position: relative; display: block; aspect-ratio: 264 / 168; border-radius: 9px; overflow: hidden; background: #f7f0e3; border: 1px solid var(--line); }
+.lock-tile img { display: block; width: 100%; height: 100%; object-fit: cover; filter: blur(3.4px) saturate(.85); transform: scale(1.08); opacity: .8; pointer-events: none; user-select: none; }
+.lock-tile-2d img { filter: blur(2.2px) saturate(.9); }
+.lock-preview-badge { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: inline-flex; align-items: center; gap: 6px; max-width: 94%; padding: 7px 12px; border-radius: 99px; background: rgba(27, 42, 51, .93); color: #fff; font-size: .78rem; font-weight: 800; line-height: 1.25; text-align: center; box-shadow: 0 8px 20px -10px rgba(0, 0, 0, .6); }
+.lock-preview-badge svg { flex: 0 0 auto; width: 15px; height: 15px; }
+.lock-preview-note { margin: 7px 2px 0; font-size: .71rem; line-height: 1.4; color: var(--muted); }
+@media (max-width: 640px) {
+  .lock-preview { padding: 7px; }
+  .lock-preview-badge { font-size: .72rem; padding: 6px 10px; }
+}
+
+/* 2027-01-02: home wedge — break-even payback line above the $5 unlock button (your own rate only,
+   never a guarantee: the pass price ÷ the saving per order at the rate the visitor entered). */
+.wedge-payback { margin: 0 0 8px; padding: 7px 10px; border-radius: 9px; background: #fff4e0; border: 1px solid #e8c98f; font-size: .82rem; line-height: 1.4; color: #5a3605; }
+.wedge-payback strong { color: #8a3b12; font-weight: 800; }

@@ -135,12 +135,14 @@ def calculator_jsonld(base: str, ko: bool = False) -> list[str]:
     if ko:
         name = "ParcelDie 부피무게(DIM) 계산기 · 박스 크기 최적화"
         desc = ("2026년 확인된 택배사 배수(UPS 139/166, FedEx 139, USPS 139, DHL 5000, Amazon FBA 139)로 "
-                "과금 무게를 줄이는 가장 작은 박스 크기를 찾는 무료 부피무게(DIM) 계산기.")
+                "현재 과금 무게·줄일 수 있는 무게·절감액을 무료로 확인하는 부피무게(DIM) 계산기. "
+                "정확한 최적 박스 치수와 1:1 도면은 $4 (VAT 포함) 1회권으로 열립니다.")
     else:
         name = "ParcelDie DIM Weight Calculator & Box Size Optimizer"
         desc = ("Free 2026 dimensional weight calculator with verified carrier divisors (UPS 139/166, "
-                "FedEx 139, USPS 139, DHL 5000, Amazon FBA 139). Find the smallest box that cuts "
-                "your billable weight.")
+                "FedEx 139, USPS 139, DHL 5000, Amazon FBA 139). See your current billable weight, "
+                "the weight you can cut and the dollar saving; the exact right-sized size and its "
+                "1:1 dieline come with a one-time $5 pass.")
     app_ld = _web_app(base, url_path, name, desc, lang)
     return [_dumps(app_ld), _dumps(faq_jsonld(DIM_CALC_FAQS[lang]))]
 

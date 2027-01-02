@@ -229,6 +229,38 @@
       .catch(function () { showError('Network error — could not reach the calculator.'); });
   }
 
+  // 2027-01-02: locked preview above the $5 unlock button — a blurred generic 2D dieline + 3D box
+  // of the structure the visitor picked (static thumbnail files) and a break-even payback line at
+  // the visitor's own rate. No computed L×W×H, volume or dieline link is read or rendered here.
+  var LOCK_PREVIEW_NAMES = { 'mailer-box': 'Mailer Box', 'rsc-shipping-box': 'RSC Shipping Box', 'tuck-end-carton': 'Tuck-End Carton' };
+  var LOCK_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>';
+  function lockPreviewHtml() {
+    var slug = (els.style && LOCK_PREVIEW_NAMES[els.style.value]) ? els.style.value : 'mailer-box';
+    return '<div class="lock-preview" id="wedgeLockPreview">' +
+      '<div class="lock-preview-tiles">' +
+      '<span class="lock-tile lock-tile-3d"><img src="/static/thumbs_pbr/' + slug + '.webp" alt="" width="720" height="540" loading="lazy" decoding="async"></span>' +
+      '<span class="lock-tile lock-tile-2d"><img src="/thumb2d/' + slug + '.svg" alt="" width="264" height="168" loading="lazy" decoding="async"></span>' +
+      '<span class="lock-preview-badge">' + LOCK_SVG + 'Exact L×W×H &amp; 1:1 cut lines locked</span>' +
+      '</div>' +
+      '<p class="lock-preview-note">Sample preview — a generic ' + esc(LOCK_PREVIEW_NAMES[slug]) + ' example, not your size. Unlocks your exact box size and 1:1 dieline.</p>' +
+      '</div>';
+  }
+  // Break-even: pass price ÷ the saving per order at the rate entered above (ceil). Shown only when
+  // the result actually has a positive $ saving from a visitor-entered rate — never an invented one.
+  function paybackHtml(r) {
+    var s = (r && r.savings) || {};
+    if (s.verdict !== 'savings' || !s.rate_provided) return '';
+    var perOrder = Number(s.est_savings_per_order);
+    if (!(perOrder > 0)) return '';
+    var price = 5;
+    var m = String((r.cta && r.cta.price) || r.pass_price || '').replace(/,/g, '').match(/[0-9]+(\.[0-9]+)?/);
+    if (m) price = parseFloat(m[0]);
+    if (!(price > 0)) return '';
+    var n = Math.max(1, Math.ceil(price / perOrder - 1e-9));
+    return '<p class="wedge-payback" id="wedgePayback"><strong>Pays for itself in ' + n + (n === 1 ? ' parcel' : ' parcels') + '</strong>' +
+      ' — ' + esc('$' + price + ' pass ÷ $' + perOrder.toFixed(2) + ' saved per order, based on your rate.') + '</p>';
+  }
+
   function render(r) {
     var d = r.display, s = r.savings, cta = r.cta || {};
     var locked = !!r.dims_locked;
@@ -300,6 +332,10 @@
     // ---- paid CTA — only with a settled right-sized box
     if (cta.label) {
       html += '<p class="wedge-cta-pre" id="wedgeCtaPre">' + esc(locked ? WEDGE_CTA_PRE_LOCK : WEDGE_CTA_PRE_OPEN) + '</p>';
+      if (locked) {
+        html += lockPreviewHtml();
+        html += paybackHtml(r);
+      }
       if (locked || !cta.href) {
         // free view: the unlock button opens the existing $5 Single Dieline Pass payDialog
         html += '<button type="button" class="btn btn-kraft btn-lg wedge-cta" id="wedgeCta" data-tier="single" data-href="' + esc(cta.href || '/pricing') + '">' + esc(cta.label) + '</button>';
