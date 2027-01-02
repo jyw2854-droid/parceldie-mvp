@@ -348,11 +348,10 @@ class WedgeHeroPageTests(unittest.TestCase):
                        "The 8 boxes packaging actually orders", "footer-featured",
                        "No auto-renewal. No advertising or own analytics cookies.", "$5 once"):
             self.assertIn(needle, self.html)
-        # all 6 Featured-on badges remain
+        # all 5 Featured-on badges remain (Startups Lab badge removed after its CDN went down)
         for src in ("https://saaslineup.com/badge/parceldie.svg",
                     "https://huzzler.so/assets/images/embeddable-badges/featured.png",
                     "https://www.startupinspire.com/images/badge_2.svg",
-                    "https://cdn.startupslab.site/site-images/logos/badges/badge-dark.png",
                     "https://indiehustles.com/badge/featured-dark.svg",
                     "https://fazier.com/api/v1//public/badges/launch_badges.svg?badge_type=launched&theme=light"):
             self.assertIn('src="%s"' % src, self.html)

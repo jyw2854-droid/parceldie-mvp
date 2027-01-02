@@ -38,10 +38,6 @@ BADGES = [
      '<a href="https://www.startupinspire.com" target="_blank">',
      "https://www.startupinspire.com/images/badge_2.svg",
      'alt="Featured on Startup Inspire"'),
-    ("startupslab",
-     '<a href="https://startupslab.site" target="_blank" rel="noopener">',
-     "https://cdn.startupslab.site/site-images/logos/badges/badge-dark.png",
-     'alt="Launched on Startups Lab"'),
     ("indiehustles",
      '<a href="https://indiehustles.com" target="_blank" title="Featured on Indie Hustles">',
      "https://indiehustles.com/badge/featured-dark.svg",
@@ -56,7 +52,6 @@ IMG_HOSTS = (
     "https://saaslineup.com",
     "https://huzzler.so",
     "https://www.startupinspire.com",
-    "https://cdn.startupslab.site",
     "https://indiehustles.com",
     "https://fazier.com",
 )
