@@ -348,12 +348,15 @@ class WedgeHeroPageTests(unittest.TestCase):
                        "The 8 boxes packaging actually orders", "footer-featured",
                        "No auto-renewal. No advertising or own analytics cookies.", "$5 once"):
             self.assertIn(needle, self.html)
-        # all 5 Featured-on badges remain (Startups Lab badge removed after its CDN went down)
+        # all 7 Featured-on badges remain (Startups Lab removed after its CDN went down;
+        # Product Hunt + LaunchNest added 2027-01-02)
         for src in ("https://saaslineup.com/badge/parceldie.svg",
                     "https://huzzler.so/assets/images/embeddable-badges/featured.png",
                     "https://www.startupinspire.com/images/badge_2.svg",
+                    "https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1380135&theme=dark",
                     "https://indiehustles.com/badge/featured-dark.svg",
-                    "https://fazier.com/api/v1//public/badges/launch_badges.svg?badge_type=launched&theme=light"):
+                    "https://fazier.com/api/v1//public/badges/launch_badges.svg?badge_type=launched&theme=light",
+                    "https://launchnest.io/badge/parceldie.svg?variant=listed"):
             self.assertIn('src="%s"' % src, self.html)
         # scripts: wedge.js (not the old hero calculator.js)
         self.assertIn("/static/js/wedge.js", self.html)

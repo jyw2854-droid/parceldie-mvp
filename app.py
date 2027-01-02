@@ -670,7 +670,8 @@ def security_headers(resp):
     resp.headers.setdefault(
         "Content-Security-Policy",
         "default-src 'self'; img-src 'self' data: blob: https://saaslineup.com https://huzzler.so "
-        "https://www.startupinspire.com https://cdn.startupslab.site https://indiehustles.com https://fazier.com; "
+        "https://www.startupinspire.com https://api.producthunt.com https://indiehustles.com https://fazier.com "
+        "https://launchnest.io; "
         "style-src 'self' 'unsafe-inline' https://cdn.paddle.com; "
         "script-src 'self' 'unsafe-inline' https://cdn.paddle.com https://public.profitwell.com; "
         "connect-src 'self' https://*.paddle.com https://public.profitwell.com; frame-src https://*.paddle.com; "

@@ -38,6 +38,12 @@ BADGES = [
      '<a href="https://www.startupinspire.com" target="_blank">',
      "https://www.startupinspire.com/images/badge_2.svg",
      'alt="Featured on Startup Inspire"'),
+    # 2027-01-02: Product Hunt official "Find us on Product Hunt" embed (post_id 1380135)
+    # and LaunchNest "Listed on" embed (badge required for the free listing).
+    ("producthunt",
+     '<a href="https://www.producthunt.com/products/parceldie?embed=true&utm_source=badge-featured&utm_medium=badge&utm_campaign=badge-parceldie" target="_blank" rel="noopener noreferrer">',
+     "https://api.producthunt.com/widgets/embed-image/v1/featured.svg?post_id=1380135&theme=dark",
+     'alt="ParcelDie - Free DIM weight calculator + 29 box dielines in 3D | Product Hunt"'),
     ("indiehustles",
      '<a href="https://indiehustles.com" target="_blank" title="Featured on Indie Hustles">',
      "https://indiehustles.com/badge/featured-dark.svg",
@@ -46,14 +52,20 @@ BADGES = [
      '<a href="https://fazier.com/launches/parceldie.com" target="_blank">',
      "https://fazier.com/api/v1//public/badges/launch_badges.svg?badge_type=launched&theme=light",
      'alt="Fazier badge"'),
+    ("launchnest",
+     '<a href="https://launchnest.io/p/parceldie" target="_blank">',
+     "https://launchnest.io/badge/parceldie.svg?variant=listed",
+     'alt="ParcelDie on LaunchNest"'),
 ]
 
 IMG_HOSTS = (
     "https://saaslineup.com",
     "https://huzzler.so",
     "https://www.startupinspire.com",
+    "https://api.producthunt.com",
     "https://indiehustles.com",
     "https://fazier.com",
+    "https://launchnest.io",
 )
 
 
@@ -68,6 +80,22 @@ class FooterBadgeTests(unittest.TestCase):
         # The strip sits after the link columns and before the legal line.
         self.assertLess(html.index('class="wrap footer-grid"'), html.index('class="wrap footer-featured"'))
         self.assertLess(html.index('class="wrap footer-featured"'), html.index('class="wrap footer-bottom"'))
+
+    def test_strip_carries_exactly_seven_badges(self):
+        html = self.c.get("/").data.decode("utf-8")
+        strip = html.split('class="wrap footer-featured"', 1)[1].split('class="wrap footer-bottom"', 1)[0]
+        self.assertEqual(len(BADGES), 7)
+        self.assertEqual(strip.count("<a "), 7)
+
+    def test_dead_startups_lab_badge_is_removed(self):
+        html = self.c.get("/").data.decode("utf-8")
+        self.assertNotIn("startupslab", html.lower())
+
+    def test_launchnest_badge_link_is_followable(self):
+        # LaunchNest only verifies the free listing when the badge link is not
+        # marked nofollow / sponsored / ugc, so the anchor must stay plain.
+        html = self.c.get("/").data.decode("utf-8")
+        self.assertIn('<a href="https://launchnest.io/p/parceldie" target="_blank"><img src="https://launchnest.io/badge/parceldie.svg?variant=listed"', html)
 
     def test_each_badge_keeps_exact_href_src_and_alt(self):
         html = self.c.get("/").data.decode("utf-8")
