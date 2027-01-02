@@ -74,7 +74,10 @@ small { font-size: .8em; }
 
 .site-footer { background: #17242c; color: #cfd8de; margin-top: 40px; padding: 48px 0 22px; }
 .site-footer a { color: #e8d7bf; }
-.footer-grid { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 34px; }
+.footer-grid { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 30px 34px; }
+.footer-col h4:first-child { margin-top: 0; }
+.site-footer .footer-links a { text-decoration: none; transition: color .15s ease; }
+.site-footer .footer-links a:hover, .site-footer .footer-links a:focus-visible { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
 .footer-brand p { color: #aebbc4; font-size: .92rem; max-width: 380px; }
 .footer-logo { font-size: 1.3rem; font-weight: 850; color: #fff; margin-bottom: 10px; }
 .footer-logo em { color: #e0a970; font-style: normal; }
@@ -82,12 +85,18 @@ small { font-size: .8em; }
 .footer-bottom { border-top: 1px solid rgba(255,255,255,.12); margin-top: 30px; padding-top: 18px; display: flex; justify-content: space-between; gap: 30px; font-size: .8rem; color: #93a3ad; flex-wrap: wrap; }
 .footer-bottom .tolerance { max-width: 720px; }
 .site-footer .fine { color: #93a3ad; }
-/* Featured-on badge strip: one muted row above the legal line (24px tall, wraps on phones). */
-.footer-featured { display: flex; align-items: center; gap: 8px 10px; flex-wrap: wrap; margin-top: 28px; }
-.footer-featured-label { font-size: .66rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #7f929d; white-space: nowrap; line-height: 24px; margin-right: 2px; }
-.footer-featured > a { display: inline-flex; align-items: center; line-height: 0; border-radius: 6px; opacity: .82; transition: opacity .15s ease; }
-.footer-featured > a:hover, .footer-featured > a:focus-visible { opacity: 1; }
-.footer-featured img { height: 24px; width: auto; display: block; border-radius: 4px; }
+/* Featured-on badge strip: one tidy row of uniform framed chips above the legal line. */
+.footer-featured { display: flex; align-items: center; gap: 8px 8px; flex-wrap: wrap; margin-top: 30px; padding-top: 22px; border-top: 1px solid rgba(255,255,255,.09); }
+.footer-featured-label { font-size: .66rem; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #7f929d; white-space: nowrap; line-height: 34px; margin-right: 6px; }
+.footer-featured > a { display: inline-flex; align-items: center; justify-content: center; box-sizing: border-box; height: 36px; padding: 0 10px; line-height: 0; border-radius: 9px; background: rgba(255,255,255,.055); border: 1px solid rgba(255,255,255,.10); opacity: .88; transition: opacity .15s ease, background .15s ease, border-color .15s ease; }
+.footer-featured > a:hover, .footer-featured > a:focus-visible { opacity: 1; background: rgba(255,255,255,.10); border-color: rgba(255,255,255,.22); }
+.footer-featured img { height: 22px; width: auto; max-width: 100%; display: block; border-radius: 4px; }
+/* The SaaSLineup badge ships on a white plate: soften it slightly so it sits with the dark badges. */
+.footer-featured > a:nth-of-type(1) img { filter: brightness(.94) saturate(.94); }
+@media (max-width: 1210px) {
+  .footer-grid { grid-template-columns: 1fr 1fr; gap: 24px 34px; }
+  .footer-brand { grid-column: 1 / -1; }
+}
 
 /* ---------- buttons / pills / chips */
 .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 10px; border: 1px solid transparent; font: inherit; font-weight: 700; font-size: .95rem; padding: 10px 16px; cursor: pointer; text-decoration: none; transition: transform .05s ease, background .15s ease, box-shadow .15s ease; }
@@ -555,7 +564,8 @@ dialog.pay-dialog::backdrop { background: rgba(17, 28, 35, .55); backdrop-filter
   /* iOS Safari zooms the whole page when a field smaller than 16px gets focus. */
   .ctrl-input, .dim-input input, .mini-field input, .mini-field select, .dim-field > select,
   .res-cta select, .custom-t input, .opt-grid .ctrl-input, .art-nudge input, .art-slider-row select { font-size: 16px; }
-  .footer-grid { grid-template-columns: 1fr; gap: 18px; }
+  .footer-grid { grid-template-columns: 1fr 1fr; gap: 24px 30px; }
+  .footer-brand { grid-column: 1 / -1; }
   .stats-row { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .stat:nth-child(3), .stat:nth-child(6) { border-right: 0; }
   .stat:nth-child(-n+6) { border-bottom: 1px solid var(--line); }
@@ -630,9 +640,11 @@ dialog.pay-dialog::backdrop { background: rgba(17, 28, 35, .55); backdrop-filter
   .section { padding: 40px 0; }
   .section-head { flex-direction: column; align-items: flex-start; }
   .footer-bottom { flex-direction: column; gap: 8px; }
-  .footer-featured { margin-top: 22px; gap: 6px 8px; }
-  .footer-featured-label { line-height: 22px; }
-  .footer-featured img { height: 22px; }
+  .footer-grid { grid-template-columns: 1fr; gap: 18px; }
+  .footer-featured { margin-top: 22px; padding-top: 18px; gap: 6px 8px; }
+  .footer-featured-label { line-height: 28px; }
+  .footer-featured > a { height: 30px; padding: 0 8px; border-radius: 8px; }
+  .footer-featured img { height: 18px; }
   .div-table { min-width: 460px; }
   h1 { font-size: 1.9rem; }
 }
